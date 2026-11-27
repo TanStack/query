@@ -1,5 +1,5 @@
 import react from '@vitejs/plugin-react'
-import { defineConfig } from 'vitest/config'
+import { configDefaults, defineConfig } from 'vitest/config'
 import packageJson from './package.json'
 
 export default defineConfig({
@@ -18,6 +18,8 @@ export default defineConfig({
   test: {
     name: packageJson.name,
     dir: './src',
+    // Run by 'test:oracle', with vitest.oracle.config.ts.
+    exclude: [...configDefaults.exclude, '**/*.oracle.test.tsx'],
     watch: false,
     environment: 'jsdom',
     setupFiles: ['test-setup.ts'],
