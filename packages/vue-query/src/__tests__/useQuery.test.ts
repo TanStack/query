@@ -1,7 +1,6 @@
 import {
   QueryObserver,
   experimental_streamedQuery,
-  noop,
   skipToken,
 } from '@tanstack/query-core'
 import { createKey, sleep } from '@tanstack/query-test-utils'
