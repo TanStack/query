@@ -7,6 +7,16 @@ import { queryOptions } from '../queryOptions'
 import { useQueries } from '../useQueries'
 import { useQuery } from '../useQuery'
 import type { InitialDataFunction } from '@tanstack/query-core'
+import type {
+  DefinedInitialQueryOptionsWithDataTag,
+  MaybeRefOrGetter,
+  QueryBehavior,
+  RetryDelayValue,
+  RetryValue,
+  ShallowOption,
+  UndefinedInitialQueryOptionsWithDataTag,
+} from '..'
+import type { Equal } from '../types'
 
 // Regression test for exported queryOptions inference under declaration emit.
 // TypeScript should be able to name the return type without expanding the
@@ -18,6 +28,31 @@ export const exportedQueryOptions = queryOptions({
 export const exportedQueryOptionsGetter = queryOptions(() => ({
   queryKey: ['invalid'],
 }))
+
+export const exportedDefinedQueryOptions = queryOptions({
+  queryKey: ['defined'] as const,
+  queryFn: () => Promise.resolve({ value: 1 }),
+  initialData: { value: 0 },
+})
+
+export function exportedQueryOptionsFactory(id: string | undefined) {
+  const queryKey = ['thing', { id }] as const
+  return queryOptions<
+    { value: number },
+    Error,
+    { value: number },
+    typeof queryKey
+  >({
+    enabled: () => !!id,
+    queryKey,
+    queryFn: () => Promise.resolve({ value: 1 }),
+  })
+}
+
+export const exportedSpreadQueryOptions = queryOptions({
+  ...exportedQueryOptionsFactory('1'),
+  select: (data) => data.value,
+})
 
 describe('queryOptions', () => {
   it('should not allow excess properties', () => {
@@ -564,5 +599,83 @@ describe('queryOptions', () => {
     const { data } = reactive(useQuery(options))
 
     expectTypeOf(data).toEqualTypeOf<{ id: string } | undefined>()
+  })
+
+  it('should preserve DataTag and select inference when spreading exported queryOptions', () => {
+    expectTypeOf<
+      Equal<
+        ReturnType<typeof exportedQueryOptionsFactory>,
+        UndefinedInitialQueryOptionsWithDataTag<
+          { value: number },
+          Error,
+          { value: number },
+          readonly ['thing', { readonly id: string | undefined }]
+        >
+      >
+    >().toEqualTypeOf<true>()
+    expectTypeOf<
+      Equal<
+        typeof exportedDefinedQueryOptions,
+        DefinedInitialQueryOptionsWithDataTag<
+          { value: number },
+          Error,
+          { value: number },
+          readonly ['defined']
+        >
+      >
+    >().toEqualTypeOf<true>()
+    expectTypeOf<
+      Equal<
+        typeof exportedSpreadQueryOptions,
+        UndefinedInitialQueryOptionsWithDataTag<
+          { value: number },
+          Error,
+          number,
+          readonly ['thing', { readonly id: string | undefined }]
+        >
+      >
+    >().toEqualTypeOf<true>()
+
+    const selectedUndefined = queryOptions({
+      ...exportedQueryOptionsFactory('1'),
+      select: (data) => {
+        expectTypeOf(data).toEqualTypeOf<{ value: number }>()
+        return data.value
+      },
+    })
+    const { data: undefinedData } = reactive(useQuery(selectedUndefined))
+    expectTypeOf(undefinedData).toEqualTypeOf<number | undefined>()
+
+    const selectedDefined = queryOptions({
+      ...exportedDefinedQueryOptions,
+      select: (data) => {
+        expectTypeOf(data).toEqualTypeOf<{ value: number }>()
+        return data.value
+      },
+    })
+    const { data: definedData } = reactive(useQuery(selectedDefined))
+    expectTypeOf(definedData).toEqualTypeOf<number>()
+
+    const queryClient = new QueryClient()
+    expectTypeOf(
+      queryClient.getQueryData(selectedUndefined.queryKey),
+    ).toEqualTypeOf<{ value: number } | undefined>()
+    expectTypeOf(
+      queryClient.getQueryData(selectedDefined.queryKey),
+    ).toEqualTypeOf<{ value: number } | undefined>()
+    expectTypeOf(selectedUndefined.queryKey[dataTagSymbol]).toEqualTypeOf<{
+      value: number
+    }>()
+    expectTypeOf(selectedDefined.queryKey[dataTagSymbol]).toEqualTypeOf<{
+      value: number
+    }>()
+  })
+
+  it('should export supporting types referenced by queryOptions signatures', () => {
+    expectTypeOf<ShallowOption>().toEqualTypeOf<{ shallow?: boolean }>()
+    expectTypeOf<MaybeRefOrGetter<string>>().not.toBeNever()
+    expectTypeOf<RetryValue<Error>>().not.toBeNever()
+    expectTypeOf<RetryDelayValue<Error>>().not.toBeNever()
+    expectTypeOf<QueryBehavior>().not.toBeNever()
   })
 })

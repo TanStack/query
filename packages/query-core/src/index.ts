@@ -23,6 +23,7 @@ export type { QueryCacheNotifyEvent } from './queryCache'
 export { QueryClient } from './queryClient'
 export { QueryObserver } from './queryObserver'
 export { CancelledError, isCancelledError } from './retryer'
+export type { RetryDelayValue, RetryValue } from './retryer'
 export {
   timeoutManager,
   type ManagedTimerId,
@@ -57,7 +58,14 @@ export type { MutationState } from './mutation'
 export type { MutationCacheConfig } from './mutationCache'
 export type { QueriesObserverOptions } from './queriesObserver'
 export { Query } from './query'
-export type { QueryState } from './query'
+export type {
+  FetchContext,
+  FetchDirection,
+  FetchMeta,
+  FetchOptions,
+  QueryBehavior,
+  QueryState,
+} from './query'
 export type { QueryCacheConfig } from './queryCache'
 export { dataTagSymbol, dataTagErrorSymbol, unsetMarker } from './types'
 export type {
