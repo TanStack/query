@@ -1,5 +1,5 @@
-import { createSignal } from 'solid-js'
-import { afterEach, assert, beforeEach, describe, expect, it, vi } from 'vitest'
+import { createLocalStorage } from '@solid-primitives/storage'
+import { cleanup, fireEvent, render, within } from '@solidjs/testing-library'
 import {
   QueryClient,
   QueryObserver,
@@ -8,16 +8,16 @@ import {
   noop,
   onlineManager,
 } from '@tanstack/query-core'
-import { cleanup, fireEvent, render, within } from '@solidjs/testing-library'
-import { createLocalStorage } from '@solid-primitives/storage'
-import { DevtoolsOfflineProvider } from '../providers/DevtoolsOfflineProvider'
-import { DevtoolsSubscriptionsProvider } from '../providers/DevtoolsSubscriptionsProvider'
-import DevtoolsComponent from '../DevtoolsComponent'
-import { DevtoolsStateProvider } from '../providers/DevtoolsStateProvider'
-import { useDevtoolsState } from '../contexts/DevtoolsStateContext'
-import DevtoolsPanelComponent from '../DevtoolsPanelComponent'
+import { createSignal } from 'solid-js'
+import { afterEach, assert, beforeEach, describe, expect, it, vi } from 'vitest'
 import { Devtools } from '../Devtools'
+import DevtoolsComponent from '../DevtoolsComponent'
+import DevtoolsPanelComponent from '../DevtoolsPanelComponent'
 import { PiPProvider, QueryDevtoolsContext, ThemeContext } from '../contexts'
+import { useDevtoolsState } from '../contexts/DevtoolsStateContext'
+import { DevtoolsOfflineProvider } from '../providers/DevtoolsOfflineProvider'
+import { DevtoolsStateProvider } from '../providers/DevtoolsStateProvider'
+import { DevtoolsSubscriptionsProvider } from '../providers/DevtoolsSubscriptionsProvider'
 import type { QueryDevtoolsProps } from '../contexts'
 
 // `solid-transition-group` internally imports from
@@ -27,18 +27,6 @@ import type { QueryDevtoolsProps } from '../contexts'
 vi.mock(import('solid-transition-group'), () => ({
   TransitionGroup: (props) => props.children,
 }))
-
-// `goober` compiles every `css\`...\`` template literal at mount time
-// (template parsing + class hashing + style serialization), which
-// dominates mount cost and produces no value for label/role-based
-// assertions, so we replace it with a no-op factory.
-vi.mock(import('goober'), () => {
-  let counter = 0
-  const css = Object.assign(() => `tsqd-${++counter}`, {
-    bind: () => css,
-  })
-  return { css, glob: () => {}, setup: () => {} }
-})
 
 describe('Devtools', () => {
   const storage: { [key: string]: string } = {}
@@ -238,6 +226,25 @@ describe('Devtools', () => {
       queryClient.setQueryData(['after-clear'], 'restored')
       viewport.scrollTo({ top: viewport.scrollTop })
       expect(rendered.getByLabelText('Query key ["after-clear"]')).toBeVisible()
+    })
+
+    it('should update the query list once when clearing the query cache', () => {
+      seedQueries()
+      const rendered = renderDevtools({ initialIsOpen: true })
+      const content = getViewport(
+        rendered.container,
+        'queries',
+      ).firstElementChild
+      assert(content)
+      const observer = new MutationObserver(noop)
+      observer.observe(content, { attributeFilter: ['style'] })
+
+      fireEvent.click(rendered.getByLabelText('Clear query cache'))
+
+      const records = observer.takeRecords()
+      observer.disconnect()
+      expect(records).toHaveLength(1)
+      expect(rendered.queryAllByLabelText(/^Query key /)).toHaveLength(0)
     })
 
     it('keeps query clicks aligned after a same-count sort change', () => {

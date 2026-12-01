@@ -1,11 +1,11 @@
-import { addConsumeAwareSignal, addToEnd, fetchSignal } from './utils'
-import type { FetchSignalContext } from './utils'
+import { addConsumeAwareSignal, fetchSignal } from './utils'
 import type {
   OmitKeyof,
   QueryFunction,
   QueryFunctionContext,
   QueryKey,
 } from './types'
+import type { FetchSignalContext } from './utils'
 
 type BaseStreamedQueryParams<TQueryFnData, TQueryKey extends QueryKey> = {
   /** The function that returns an `AsyncIterable` to stream data from. */
@@ -78,7 +78,7 @@ export function streamedQuery<
   streamFn,
   refetchMode = 'reset',
   reducer = (items, chunk) =>
-    addToEnd(items as Array<TQueryFnData>, chunk) as TData,
+    [...(items as Array<TQueryFnData>), chunk] as TData,
   initialValue = [] as TData,
 }: StreamedQueryParams<TQueryFnData, TData, TQueryKey>): QueryFunction<
   TData,

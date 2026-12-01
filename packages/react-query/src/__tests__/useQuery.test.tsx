@@ -1,12 +1,12 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { act, fireEvent, render, renderHook } from '@testing-library/react'
-import * as React from 'react'
-import { ErrorBoundary } from 'react-error-boundary'
 import {
   createKey,
   mockVisibilityState,
   sleep,
 } from '@tanstack/query-test-utils'
+import { act, fireEvent, render, renderHook } from '@testing-library/react'
+import * as React from 'react'
+import { ErrorBoundary } from 'react-error-boundary'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   IsRestoringProvider,
   QueryCache,
@@ -25,13 +25,13 @@ import {
   renderWithClient,
   setActTimeout,
 } from './utils'
+import type { Mock } from 'vitest'
 import type {
   DefinedUseQueryResult,
   Query,
   QueryFunction,
   UseQueryResult,
 } from '..'
-import type { Mock } from 'vitest'
 
 describe('useQuery', () => {
   let queryCache: QueryCache
@@ -7129,5 +7129,65 @@ describe('useQuery', () => {
     expect(rendered.getByText('data: b')).toBeInTheDocument()
 
     expect(queryFn.mock.calls).toStrictEqual([['a'], ['b']])
+  })
+
+  it('should not loop when a query with select and keepPreviousData is disabled', async () => {
+    const key = createKey()
+
+    function Page() {
+      const [id, setId] = React.useState('a')
+      const { data } = useQuery({
+        queryKey: [...key, id],
+        queryFn: () => [id],
+        enabled: id !== '',
+        placeholderData: keepPreviousData,
+        select: (items) => items.find((item) => item === id),
+      })
+
+      return (
+        <button onClick={() => setId('')}>{`picked: ${data ?? 'none'}`}</button>
+      )
+    }
+
+    const rendered = renderWithClient(queryClient, <Page />)
+    await vi.advanceTimersByTimeAsync(0)
+    expect(rendered.getByText('picked: a')).toBeInTheDocument()
+
+    fireEvent.click(rendered.getByRole('button'))
+    await vi.advanceTimersByTimeAsync(0)
+    expect(rendered.getByText('picked: none')).toBeInTheDocument()
+  })
+
+  it('should settle as placeholder data when select maps keepPreviousData to undefined', async () => {
+    const key = createKey()
+    const states: Array<UseQueryResult<string | undefined>> = []
+
+    function Page() {
+      const [id, setId] = React.useState('a')
+      const state = useQuery({
+        queryKey: [...key, id],
+        queryFn: () => [id],
+        enabled: id !== '',
+        placeholderData: keepPreviousData,
+        select: (items) => items.find((item) => item === id),
+      })
+      states.push(state)
+
+      return (
+        <button onClick={() => setId('')}>{`status: ${state.status}`}</button>
+      )
+    }
+
+    const rendered = renderWithClient(queryClient, <Page />)
+    await vi.advanceTimersByTimeAsync(0)
+    expect(rendered.getByText('status: success')).toBeInTheDocument()
+
+    fireEvent.click(rendered.getByRole('button'))
+    await vi.advanceTimersByTimeAsync(0)
+    expect(states.at(-1)).toMatchObject({
+      status: 'success',
+      isPlaceholderData: true,
+      data: undefined,
+    })
   })
 })

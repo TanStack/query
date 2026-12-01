@@ -1,3 +1,7 @@
+import { infiniteQueryBehavior } from './infiniteQueryBehavior'
+import { notifyManager } from './notifyManager'
+import { Removable } from './removable'
+import { CancelledError, canFetch, createRetryer } from './retryer'
 import {
   ensureQueryFn,
   fetchSignal,
@@ -7,12 +11,10 @@ import {
   skipToken,
   timeUntilStale,
 } from './utils'
-import { notifyManager } from './notifyManager'
-import { CancelledError, canFetch, createRetryer } from './retryer'
-import { Removable } from './removable'
-import { infiniteQueryBehavior } from './infiniteQueryBehavior'
 import type { QueryCache } from './queryCache'
 import type { QueryClient } from './queryClient'
+import type { QueryObserver } from './queryObserver'
+import type { Retryer } from './retryer'
 import type {
   CancelOptions,
   DefaultError,
@@ -27,8 +29,6 @@ import type {
   SetDataOptions,
   StaleTime,
 } from './types'
-import type { QueryObserver } from './queryObserver'
-import type { Retryer } from './retryer'
 
 // TYPES
 
@@ -433,15 +433,15 @@ export class Query<
   }
 
   /**
-   * Clears the query's garbage collection timeout and silently cancels any
-   * in-flight fetch. Called by `QueryCache` when the query is removed from
+   * Silently cancels any in-flight fetch, then clears the query's garbage
+   * collection timeout. Called by `QueryCache` when the query is removed from
    * the cache.
    * @see {@link Query#cancel}
    */
   override destroy(): void {
-    super.destroy()
-
     this.cancel({ silent: true })
+    // An abort listener can unsubscribe and schedule GC during cancellation.
+    super.destroy()
   }
 
   /**
@@ -631,7 +631,7 @@ export class Query<
    * @internal
    * @param observer - The observer to remove. When the last observer is removed, the in-flight
    * fetch is cancelled if its abort signal was consumed (otherwise only its retries are stopped),
-   * and garbage collection is scheduled.
+   * and garbage collection is scheduled if the query is still in the cache.
    */
   removeObserver(observer: QueryObserver<any, any, any, any, any>): void {
     const index = this.observers.indexOf(observer)
@@ -653,7 +653,7 @@ export class Query<
           }
         }
 
-        this.scheduleGc()
+        this.#scheduleGcIfCached()
       }
 
       this.#cache.notify({ type: 'observerRemoved', query: this, observer })
@@ -940,13 +940,22 @@ export class Query<
           this.#retryer = undefined
           this.#fetchPromise = undefined
         }
-        // Schedule query gc after fetching
-        this.scheduleGc()
+        this.#scheduleGcIfCached()
       }
     })()
     this.#fetchPromise = fetchPromise
     retryer.start()
     return fetchPromise
+  }
+
+  #scheduleGcIfCached(): void {
+    if (
+      this.#cache.get<TQueryFnData, TError, TData, TQueryKey>(
+        this.queryHash,
+      ) === this
+    ) {
+      this.scheduleGc()
+    }
   }
 
   #dispatch(action: Action<TData, TError>): void {
@@ -976,7 +985,7 @@ export class Query<
             ...fetchState(state.data, this.options),
             fetchMeta: action.meta ?? null,
           }
-        case 'success':
+        case 'success': {
           const newState = {
             ...state,
             ...successState(action.data, action.dataUpdatedAt),
@@ -992,7 +1001,8 @@ export class Query<
           this.#revertState = action.manual ? newState : undefined
 
           return newState
-        case 'error':
+        }
+        case 'error': {
           const error = action.error
           return {
             ...state,
@@ -1007,6 +1017,7 @@ export class Query<
             // note that "no data" always means stale so we can set unconditionally here
             isInvalidated: true,
           }
+        }
         case 'invalidate':
           return {
             ...state,

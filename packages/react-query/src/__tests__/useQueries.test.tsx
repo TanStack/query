@@ -1,8 +1,8 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { createKey, sleep } from '@tanstack/query-test-utils'
 import { fireEvent, render } from '@testing-library/react'
 import * as React from 'react'
 import { ErrorBoundary } from 'react-error-boundary'
-import { createKey, sleep } from '@tanstack/query-test-utils'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { IsRestoringProvider, QueryCache, QueryClient, useQueries } from '..'
 import { renderWithClient } from './utils'
 import type { QueryObserverResult, UseQueryResult } from '..'
@@ -21,6 +21,47 @@ describe('useQueries', () => {
     queryClient.clear()
     vi.useRealTimers()
   })
+
+  it.each([false, true])(
+    'should settle after fetched data reaches an inline selector (throws: %s)',
+    async (throws) => {
+      const queryKey = createKey()
+      const queryFn = () => sleep(10).then(() => 'fetched')
+      let renders = 0
+
+      function Page() {
+        renders++
+        const [{ data, error }] = useQueries({
+          queries: [
+            {
+              queryKey,
+              queryFn,
+              select: (value: string) => {
+                if (throws) throw new Error(value + ' with a select error')
+                return new Set([value])
+              },
+            },
+          ],
+        })
+        return <p>{error?.message ?? (data ? [...data].join() : 'pending')}</p>
+      }
+
+      const rendered = renderWithClient(queryClient, <Page />)
+      expect(rendered.getByText('pending')).toBeInTheDocument()
+      for (let i = 0; i < 3; i++) {
+        await vi.advanceTimersByTimeAsync(5)
+      }
+      expect(
+        rendered.getByText(throws ? 'fetched with a select error' : 'fetched'),
+      ).toBeInTheDocument()
+      const settledRenders = renders
+
+      for (let i = 0; i < 3; i++) {
+        await vi.advanceTimersByTimeAsync(5)
+      }
+      expect(renders).toBe(settledRenders)
+    },
+  )
 
   it('should return the correct states', async () => {
     const key1 = createKey()
@@ -294,6 +335,50 @@ describe('useQueries', () => {
 
     await vi.advanceTimersByTimeAsync(0)
     expect(rendered.getByText('error boundary')).toBeInTheDocument()
+  })
+
+  it("should throw error if in one of queries' queryFn throws and throwOnError is in use while the combined result does not change", async () => {
+    vi.spyOn(console, 'error').mockReturnValue(undefined)
+    const key = createKey()
+
+    function Page() {
+      const data = useQueries({
+        queries: [
+          {
+            queryKey: key,
+            queryFn: () =>
+              sleep(10).then(() =>
+                Promise.reject(new Error('single query error')),
+              ),
+            throwOnError: true,
+            retry: false,
+          },
+        ],
+        combine: (results) => results.map((result) => result.data),
+      })
+
+      return <div>data: {String(data[0])}</div>
+    }
+
+    const rendered = renderWithClient(
+      queryClient,
+      <ErrorBoundary
+        fallbackRender={({ error }) => (
+          <div>
+            <div>error boundary</div>
+            <div>{error.message}</div>
+          </div>
+        )}
+      >
+        <Page />
+      </ErrorBoundary>,
+    )
+
+    expect(rendered.getByText('data: undefined')).toBeInTheDocument()
+
+    await vi.advanceTimersByTimeAsync(11)
+    expect(rendered.getByText('error boundary')).toBeInTheDocument()
+    expect(rendered.getByText('single query error')).toBeInTheDocument()
   })
 
   it('should use provided custom queryClient', async () => {
