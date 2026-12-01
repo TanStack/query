@@ -11337,10 +11337,10 @@ packages:
     peerDependencies:
       solid-js: ^1.9.8
 
-  '@kobalte/utils@0.9.2':
-    resolution: {integrity: sha512-jRVXr+zsVHxzDXRoh+CDeXzvCsFJ6uiHhqqNQ26Cw9ZsZ3D6nqPUBt1gGVtj2ZPmRL3a9Uk1v8D1aJ8/I12Dow==}
+  '@kobalte/utils@0.9.3':
+    resolution: {integrity: sha512-1YVpNSmfdlnMXEumsiKmkdsWDounMQLaY+L7pfMZ+bOGNLV1hSRNQsMJyl6ygARwt/eRgb2OdwtxzkNBHbeMBQ==}
     peerDependencies:
-      solid-js: ^1.8.8
+      solid-js: ^1.9.8
 
   '@konnorr/qr-creator@1.1.0':
     resolution: {integrity: sha512-6Ae3AfG45MOqF9Qde+1YxIxKf/GUsRmcriV7iCb/HaR+Mk1YDFYP3RINDRMI8z8YMWW3BnSthOujX9RoOex/Kw==}
@@ -28145,14 +28145,14 @@ snapshots:
     dependencies:
       '@floating-ui/dom': 1.7.6
       '@internationalized/number': 3.6.5
-      '@kobalte/utils': 0.9.2(solid-js@1.9.20)
+      '@kobalte/utils': 0.9.3(solid-js@1.9.20)
       '@solid-primitives/props': 3.2.3(solid-js@1.9.20)
       '@solid-primitives/resize-observer': 2.2.0(solid-js@1.9.20)
       solid-js: 1.9.20
       solid-presence: 0.2.0(solid-js@1.9.20)
       solid-prevent-scroll: 0.1.11(solid-js@1.9.20)
 
-  '@kobalte/utils@0.9.2(solid-js@1.9.20)':
+  '@kobalte/utils@0.9.3(solid-js@1.9.20)':
     dependencies:
       '@solid-primitives/event-listener': 2.4.6(solid-js@1.9.20)
       '@solid-primitives/keyed': 1.5.3(solid-js@1.9.20)
