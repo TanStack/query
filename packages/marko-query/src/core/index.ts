@@ -26,4 +26,23 @@ export type {
   QueriesOptions,
   QueriesResults,
 } from './queries-types.js'
-export type * from './types.js'
+export type {
+  Accessor,
+  ClientInput,
+  CreateBaseMutationResult,
+  CreateBaseQueryOptions,
+  CreateBaseQueryResult,
+  CreateInfiniteQueryOptions,
+  CreateInfiniteQueryResult,
+  CreateMutateAsyncFunction,
+  CreateMutateFunction,
+  CreateMutationOptions,
+  CreateMutationResult,
+  CreateQueryOptions,
+  CreateQueryResult,
+  DefinedCreateBaseQueryResult,
+  DefinedCreateInfiniteQueryResult,
+  DefinedCreateQueryResult,
+  MutationStateOptions,
+  MutationTypeFromResult,
+} from './types.js'
