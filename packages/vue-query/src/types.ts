@@ -28,14 +28,14 @@ export type MaybeGetter<T> = T | (() => T)
 
 /**
  * A plain value, a `Ref`, or a `ComputedRef`. Accepting this instead of a bare `T` lets a composable take
- * either a reactive or a static value for a given option — see the [Reactivity guide](../../reactivity.md).
+ * either a reactive or a static value for a given option — see the [Reactivity guide](../../../docs/framework/vue/reactivity.md).
  */
 export type MaybeRef<T> = Ref<T> | ComputedRef<T> | T
 
 /**
  * A {@link MaybeRef}, or a reactive getter (`() => T`). Reactive getters are a lighter-weight alternative to
  * `computed` for deriving a value from other reactive state — see the
- * [Reactivity guide](../../reactivity.md#using-derived-state-inside-queries).
+ * [Reactivity guide](../../../docs/framework/vue/reactivity.md#using-derived-state-inside-queries).
  */
 export type MaybeRefOrGetter<T> = MaybeRef<T> | (() => T)
 
