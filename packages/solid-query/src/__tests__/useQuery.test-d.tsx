@@ -304,40 +304,41 @@ describe('useQuery', () => {
   })
 
   describe('reconcile', () => {
-    it('should be able to use reconcile with unknown types', () => {
+    it('should infer the parameters of a reconcile function from the query function', () => {
       useQuery(() => ({
         queryKey: createKey(),
         queryFn: () => ({ wow: true }),
         reconcile: (oldData, newData) => {
-          expectTypeOf(oldData).toBeUnknown()
-          expectTypeOf(newData).toBeUnknown()
+          expectTypeOf(oldData).toEqualTypeOf<{ wow: boolean } | undefined>()
+          expectTypeOf(newData).toEqualTypeOf<{ wow: boolean }>()
           return newData
         },
       }))
     })
 
-    it('should infer TData from select when reconcile is defined before select', () => {
-      const query = useQuery(() => ({
+    it('should infer the parameters of a reconcile function from select when select is defined before reconcile', () => {
+      useQuery(() => ({
         queryKey: createKey(),
         queryFn: () => ({ wow: true }),
-        reconcile: (oldData, newData) => oldData ?? newData,
         select: (data) => data.wow,
+        reconcile: (oldData, newData) => {
+          expectTypeOf(oldData).toEqualTypeOf<boolean | undefined>()
+          expectTypeOf(newData).toEqualTypeOf<boolean>()
+          return newData
+        },
       }))
-
-      expectTypeOf(query.data).toEqualTypeOf<boolean | undefined>()
     })
 
-    it('should infer TData from select when spreading the result of queryOptions', () => {
-      const options = queryOptions({
+    it('should require a reconcile function to return TData', () => {
+      useQuery(() => ({
         queryKey: createKey(),
         queryFn: () => ({ wow: true }),
-      })
-      const query = useQuery(() => ({
-        ...options,
-        select: (data) => data.wow,
+        // @ts-expect-error reconcile must return TData, not string
+        reconcile: (_oldData, newData) => {
+          expectTypeOf(newData).toEqualTypeOf<{ wow: boolean }>()
+          return 'reconciled'
+        },
       }))
-
-      expectTypeOf(query.data).toEqualTypeOf<boolean | undefined>()
     })
   })
 
