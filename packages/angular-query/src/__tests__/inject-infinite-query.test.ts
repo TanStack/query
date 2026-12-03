@@ -19,7 +19,7 @@ describe('injectInfiniteQuery', () => {
   })
 
   it.each(['refetch', 'fetchNextPage', 'fetchPreviousPage'] as const)(
-    'applies current infinite-query options before %s',
+    'should apply current infinite-query options before %s',
     async (method) => {
       vi.useRealTimers()
       const version = signal('old')
@@ -175,7 +175,7 @@ describe('injectInfiniteQuery', () => {
   })
 
   describe('injection context', () => {
-    it('throws NG0203 with descriptive error outside injection context', () => {
+    it('should throw NG0203 with descriptive error outside injection context', () => {
       expect(() => {
         injectInfiniteQuery(() => ({
           queryKey: ['injectionContextError'],

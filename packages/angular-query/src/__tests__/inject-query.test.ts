@@ -439,7 +439,7 @@ describe('injectQuery', () => {
     )
   })
 
-  it('allows cache listeners to read the result while options update', () => {
+  it('should allow cache listeners to read the result while options update', () => {
     const key = signal('one')
     const query = TestBed.runInInjectionContext(() =>
       injectQuery(() => ({
@@ -467,7 +467,7 @@ describe('injectQuery', () => {
     unsubscribe()
   })
 
-  it('allows deferred cache-listener reads during restoration detach and reattach', async () => {
+  it('should allow deferred cache-listener reads during restoration detach and reattach', async () => {
     const isRestoring = signal(false)
     TestBed.resetTestingModule()
     TestBed.configureTestingModule({
@@ -504,7 +504,7 @@ describe('injectQuery', () => {
     unsubscribe()
   })
 
-  it('allows deferred cache-listener reads while an option change creates a query', async () => {
+  it('should allow deferred cache-listener reads while an option change creates a query', async () => {
     const key = signal('old')
     const query = TestBed.runInInjectionContext(() =>
       injectQuery(() => ({
@@ -532,7 +532,7 @@ describe('injectQuery', () => {
     unsubscribe()
   })
 
-  it('keeps the external subscription when non-key options change', () => {
+  it('should keep the external subscription when non-key options change', () => {
     const staleTime = signal(0)
     const query = TestBed.runInInjectionContext(() =>
       injectQuery(() => ({
@@ -1031,7 +1031,7 @@ describe('injectQuery', () => {
   })
 
   it.each(['options-first', 'restoring-first'] as const)(
-    'uses the latest options when leaving restoration in the same turn (%s)',
+    'should use the latest options when leaving restoration in the same turn (%s)',
     async (writeOrder) => {
       const isRestoring = signal(true)
       const key = signal('old')
@@ -1090,7 +1090,7 @@ describe('injectQuery', () => {
     },
   )
 
-  it('allows a cache listener to read the result during restoration-boundary configuration', () => {
+  it('should allow a cache listener to read the result during restoration-boundary configuration', () => {
     const isRestoring = signal(true)
     const key = signal('old')
 
@@ -1140,7 +1140,7 @@ describe('injectQuery', () => {
     unsubscribe()
   })
 
-  it('converges to the current query after an early restoration read', async () => {
+  it('should converge to the current query after an early restoration read', async () => {
     const isRestoring = signal(true)
     const key = signal('old')
     const queriedKeys: Array<string> = []
@@ -1195,7 +1195,7 @@ describe('injectQuery', () => {
     expect(query.data()).toBe('early data')
   })
 
-  it('reads optimistic options before moving the subscription on the next tick', () => {
+  it('should read optimistic options before moving the subscription on the next tick', () => {
     const key = signal('old')
     const oldQueryKey = ['early-options-read', 'old'] as const
     const newQueryKey = ['early-options-read', 'new'] as const
@@ -1231,7 +1231,7 @@ describe('injectQuery', () => {
   })
 
   describe('injection context', () => {
-    it('throws NG0203 with descriptive error outside injection context', () => {
+    it('should throw NG0203 with descriptive error outside injection context', () => {
       expect(() => {
         injectQuery(() => ({
           queryKey: ['injectionContextError'],

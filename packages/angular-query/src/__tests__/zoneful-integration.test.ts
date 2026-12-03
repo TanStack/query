@@ -40,7 +40,7 @@ describe('Zone.js notification integration', () => {
     TestBed.resetTestingModule()
   })
 
-  it('keeps an injectQuery signal current after its subscription commits', () => {
+  it('should keep an injectQuery signal current after its subscription commits', () => {
     const key = ['zoneful-query']
     const query = TestBed.runInInjectionContext(() =>
       injectQuery(() => ({
@@ -56,7 +56,7 @@ describe('Zone.js notification integration', () => {
     expect(query.data()).toBe('updated')
   })
 
-  it('keeps injectQueries current after its subscription commits', () => {
+  it('should keep injectQueries current after its subscription commits', () => {
     const key = ['zoneful-queries']
     const queries = TestBed.runInInjectionContext(() =>
       injectQueries(() => ({
@@ -71,7 +71,7 @@ describe('Zone.js notification integration', () => {
     expect(queries()[0].data()).toBe('updated')
   })
 
-  it('makes committed query notifications visible inside mutation onMutate', async () => {
+  it('should make committed query notifications visible inside mutation onMutate', async () => {
     const key = ['zoneful-optimistic']
     const query = TestBed.runInInjectionContext(() =>
       injectQuery(() => ({
@@ -98,7 +98,7 @@ describe('Zone.js notification integration', () => {
     expect(seenInOnMutate).toStrictEqual(['optimistic'])
   })
 
-  it('uses the latest options when restoration ends in the same Zone.js turn', async () => {
+  it('should use the latest options when restoration ends in the same Zone.js turn', async () => {
     const isRestoring = signal(true)
     const key = signal('old')
     const queriedKeys: Array<string> = []
@@ -139,7 +139,7 @@ describe('Zone.js notification integration', () => {
     ).toBe(1)
   })
 
-  it('completes dependent queries before application stability without manual effect flushing', async () => {
+  it('should complete dependent queries before application stability without manual effect flushing', async () => {
     @Component({ template: '{{ second.data() }}' })
     class Page {
       first = injectQuery(() => ({
@@ -159,7 +159,7 @@ describe('Zone.js notification integration', () => {
     expect(fixture.componentInstance.second.data()).toBe('dependent data')
   })
 
-  it('renders outside-zone query, multi-query and mutation notifications automatically', async () => {
+  it('should render outside-zone query, multi-query and mutation notifications automatically', async () => {
     @Component({
       template:
         '{{ query.data() }} / {{ queries()[0].data() }} / {{ mutation.status() }}',
