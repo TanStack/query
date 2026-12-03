@@ -238,6 +238,10 @@ export function useBaseQuery<
           ownFetchCount = 0
         }
         const run = () => {
+          if (settled) {
+            stopWatch()
+            return
+          }
           // Apply the latest options before resolving `enabled`, so a query callback sees the current query.
           // fix #6133
           observer.setOptions(defaultedOptions.value)
