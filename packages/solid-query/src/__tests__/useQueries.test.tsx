@@ -216,6 +216,52 @@ describe('useQueries', () => {
     queryClient2.clear()
   })
 
+  it('should show the cached data of the new queryClient when queryClient changes', () => {
+    const key = createKey()
+
+    const queryClient1 = new QueryClient()
+    const queryClient2 = new QueryClient()
+    queryClient1.setQueryData(key, 'data1')
+    queryClient2.setQueryData(key, 'data2')
+
+    function Page(props: { client: () => QueryClient }) {
+      const queries = useQueries(
+        () => ({
+          queries: [
+            {
+              queryKey: key,
+              queryFn: () => sleep(10).then(() => 'fetched'),
+              staleTime: Infinity,
+            },
+          ],
+        }),
+        props.client,
+      )
+
+      return (
+        <div>
+          status: {queries[0].status}, data: {String(queries[0].data)}
+        </div>
+      )
+    }
+
+    const [client, setClient] = createSignal(queryClient1)
+
+    const rendered = render(() => <Page client={client} />)
+
+    expect(
+      rendered.getByText('status: success, data: data1'),
+    ).toBeInTheDocument()
+
+    setClient(queryClient2)
+    expect(
+      rendered.getByText('status: success, data: data2'),
+    ).toBeInTheDocument()
+
+    queryClient1.clear()
+    queryClient2.clear()
+  })
+
   it('should not fetch for the duration of the restoring period when isRestoring is true', async () => {
     const key1 = createKey()
     const key2 = createKey()
