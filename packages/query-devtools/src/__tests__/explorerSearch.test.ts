@@ -15,7 +15,7 @@ describe('explorer search', () => {
       label: 'name',
     },
   ])(
-    'searches cross-realm collections: $expression',
+    'should search cross-realm collections: $expression',
     ({ expression, label }) => {
       const value: unknown = runInNewContext(expression)
       expect(searchExplorer(value, 'needle').hasMatch).toBe(true)
@@ -23,7 +23,7 @@ describe('explorer search', () => {
     },
   )
 
-  it('does not read collection tag accessors', () => {
+  it('should not read collection tag accessors', () => {
     const read = vi.fn<() => never>(() => {
       throw new Error('Do not read')
     })
@@ -33,12 +33,12 @@ describe('explorer search', () => {
     expect(read).not.toHaveBeenCalled()
   })
 
-  it('searches ordinary data when a collection tag has no native brand', () => {
+  it('should search ordinary data when a collection tag has no native brand', () => {
     const value = { name: 'needle', [Symbol.toStringTag]: 'Map' }
     expect(searchExplorer(value, 'needle').hasMatch).toBe(true)
   })
 
-  it('finds the native brand behind an overridden collection tag', () => {
+  it('should find the native brand behind an overridden collection tag', () => {
     const value: unknown = runInNewContext(
       "Object.defineProperty(new Map([['name', 'needle']]), Symbol.toStringTag, {value: 'Set'})",
     )
@@ -46,7 +46,7 @@ describe('explorer search', () => {
     expect(searchEntries(value)?.[0]?.label).toBe('name')
   })
 
-  it('treats proxy collections and throwing introspection as opaque', () => {
+  it('should treat proxy collections and throwing introspection as opaque', () => {
     for (const collection of [
       new Map([['name', 'needle']]),
       new Set(['needle']),
@@ -64,7 +64,7 @@ describe('explorer search', () => {
     expect(searchExplorer(value, 'needle').hasMatch).toBe(false)
   })
 
-  it('searches own class data fields without invoking custom code', () => {
+  it('should search own class data fields without invoking custom code', () => {
     const read = vi.fn<() => never>(() => {
       throw new Error('Do not read')
     })
@@ -87,7 +87,7 @@ describe('explorer search', () => {
   it.each([
     { kind: 'Map', value: new Map([['entry', 'needle']]), key: 'entry' },
     { kind: 'Set', value: new Set(['needle']), key: '0' },
-  ])('searches a $kind with a null prototype', ({ value, key }) => {
+  ])('should search a $kind with a null prototype', ({ value, key }) => {
     Object.setPrototypeOf(value, null)
     expect(searchEntries(value)).toStrictEqual([
       { key, label: key, value: 'needle' },
@@ -95,7 +95,7 @@ describe('explorer search', () => {
     expect(searchExplorer(value, 'needle').children.get(key)?.value).toBe(true)
   })
 
-  it('keeps typed arrays and boxed strings opaque', () => {
+  it('should keep typed arrays and boxed strings opaque', () => {
     expect(searchEntries(new Uint8Array(100_000))).toBeUndefined()
     expect(searchEntries(Object('needle'))).toBeUndefined()
     const value: unknown = runInNewContext("new String('needle')")
@@ -111,7 +111,7 @@ describe('explorer search', () => {
     expect(searchEntries(value)).toBeUndefined()
   })
 
-  it('bounds deeply nested searches and keeps nearby matches', () => {
+  it('should bound deeply nested searches and keep nearby matches', () => {
     let value: unknown = 'needle'
     for (let depth = 0; depth < 10_000; depth++) value = { next: value }
     expect(
@@ -123,12 +123,15 @@ describe('explorer search', () => {
   it.each([
     { depth: 500, matches: true },
     { depth: 501, matches: false },
-  ])('bounds matching entries at object depth $depth', ({ depth, matches }) => {
-    let value: unknown = { name: 'needle' }
-    for (let index = 0; index < depth; index++) value = { next: value }
-    expect(searchExplorer(value, 'needle').hasMatch).toBe(matches)
-    expect(createSearchText(value).includes('needle')).toBe(matches)
-  })
+  ])(
+    'should bound matching entries at object depth $depth',
+    ({ depth, matches }) => {
+      let value: unknown = { name: 'needle' }
+      for (let index = 0; index < depth; index++) value = { next: value }
+      expect(searchExplorer(value, 'needle').hasMatch).toBe(matches)
+      expect(createSearchText(value).includes('needle')).toBe(matches)
+    },
+  )
 
   describe('createSearchText', () => {
     const matches = (value: unknown, term: string) =>
@@ -150,11 +153,11 @@ describe('explorer search', () => {
       { value: new Uint8Array([1]), term: '1' },
       { value: { ab: 'cd' }, term: 'bc' },
       { value: ['ab', 'cd'], term: 'bc' },
-    ])('agrees with searchExplorer for $term', ({ value, term }) => {
+    ])('should agree with searchExplorer for $term', ({ value, term }) => {
       expect(matches(value, term)).toBe(searchExplorer(value, term).hasMatch)
     })
 
-    it('handles circular data', () => {
+    it('should handle circular data', () => {
       const value: Record<string, unknown> = { name: 'other' }
       value.self = value
       expect(matches(value, 'needle')).toBe(false)
@@ -162,7 +165,7 @@ describe('explorer search', () => {
       expect(matches(value, 'needle')).toBe(true)
     })
 
-    it('matches accessor labels without evaluating getters', () => {
+    it('should match accessor labels without evaluating getters', () => {
       const read = vi.fn<() => string>(() => 'needle')
       const value = {}
       Object.defineProperty(value, 'getter', { get: read, enumerable: true })
@@ -171,14 +174,14 @@ describe('explorer search', () => {
       expect(read).not.toHaveBeenCalled()
     })
 
-    it('bounds deeply nested searches', () => {
+    it('should bound deeply nested searches', () => {
       let value: unknown = 'needle'
       for (let depth = 0; depth < 10_000; depth++) value = { next: value }
       expect(matches(value, 'needle')).toBe(false)
       expect(matches({ nearby: 'needle', deep: value }, 'needle')).toBe(true)
     })
 
-    it('searches shared data once', () => {
+    it('should search shared data once', () => {
       let value: unknown = { name: 'needle' }
       for (let depth = 0; depth < 40; depth++) {
         value = { left: value, right: value }
@@ -186,7 +189,7 @@ describe('explorer search', () => {
       expect(createSearchText(value).split('needle')).toHaveLength(2)
     })
 
-    it('searches shared data at its shallowest depth', () => {
+    it('should search shared data at its shallowest depth', () => {
       const shared = { name: 'needle' }
       let deep: unknown = shared
       for (let depth = 0; depth < 600; depth++) deep = { next: deep }

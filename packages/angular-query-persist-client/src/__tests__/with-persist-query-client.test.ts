@@ -72,7 +72,7 @@ describe('withPersistQueryClient', () => {
     vi.useRealTimers()
   })
 
-  it('restores cache from persister', async () => {
+  it('should restore cache from persister', async () => {
     const key = createKey()
     const states: Array<{
       status: string
@@ -157,7 +157,7 @@ describe('withPersistQueryClient', () => {
     })
   })
 
-  it('restores cache for injectQueries and keeps it idle while restoring', async () => {
+  it('should restore cache for injectQueries and keep it idle while restoring', async () => {
     const key1 = createKey()
     const key2 = createKey()
     const states: Array<
@@ -692,7 +692,7 @@ describe('withPersistQueryClient', () => {
     onErrorMock.mockRestore()
   })
 
-  it('factory form can inject a token and restores cache', async () => {
+  it('should inject a token and restore cache with the factory form', async () => {
     const key = createKey()
     const holder = { persister: createMockPersister() }
     const HOLDER = new InjectionToken<{ persister: Persister }>(
@@ -745,7 +745,7 @@ describe('withPersistQueryClient', () => {
     expect(rendered.getByText('hydrated')).toBeInTheDocument()
   })
 
-  it('factory callback runs only in browser mode', async () => {
+  it('should run the factory callback only in browser mode', async () => {
     const factory = vi.fn<
       () => { persistOptions: { persister: persistClientCore.Persister } }
     >(() => ({
@@ -778,7 +778,7 @@ describe('withPersistQueryClient', () => {
     expect(rendered.fixture.nativeElement.textContent.trim()).toBe('false')
   })
 
-  it('cleanup subscription runs on injector destroy', async () => {
+  it('should run the cleanup subscription on injector destroy', async () => {
     const key = createKey()
     const queryClient = new QueryClient()
     const persister = createMockPersister()
@@ -818,7 +818,7 @@ describe('withPersistQueryClient', () => {
     expect(cleanup).toHaveBeenCalledTimes(1)
   })
 
-  it('does not subscribe when the injector is destroyed during restore', async () => {
+  it('should not subscribe when the injector is destroyed during restore', async () => {
     const subscribeSpy = vi.spyOn(
       persistClientCore,
       'persistQueryClientSubscribe',
@@ -846,7 +846,7 @@ describe('withPersistQueryClient', () => {
     expect(subscribeSpy).not.toHaveBeenCalled()
   })
 
-  it('keeps restoration state independent when a provider configuration is reused', async () => {
+  it('should keep restoration state independent when a provider configuration is reused', async () => {
     TestBed.configureTestingModule({
       providers: [provideZonelessChangeDetection()],
     })
