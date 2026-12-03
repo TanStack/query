@@ -2541,4 +2541,53 @@ describe("useQueries's in Suspense mode", () => {
 
     consoleErrorMock.mockRestore()
   })
+
+  it('should throw to the error boundary when throwOnError changes to true after a query fails without data', async () => {
+    const consoleErrorMock = vi
+      .spyOn(console, 'error')
+      .mockReturnValue(undefined)
+    const key = createKey()
+
+    function Page() {
+      const [throwOnError, setThrowOnError] = createSignal(false)
+      const queries = useQueries(() => ({
+        queries: [
+          {
+            queryKey: key,
+            queryFn: () =>
+              sleep(10).then(() => Promise.reject(new Error('query error'))),
+            retry: false,
+            throwOnError: throwOnError(),
+          },
+        ],
+      }))
+
+      return (
+        <div>
+          <button onClick={() => setThrowOnError(true)}>throw</button>
+          <div>status: {queries[0].status}</div>
+          <div>data: {String(queries[0].data)}</div>
+        </div>
+      )
+    }
+
+    const rendered = renderWithClient(queryClient, () => (
+      <ErrorBoundary fallback={(error) => <div>error: {error.message}</div>}>
+        <Suspense fallback="loading">
+          <Page />
+        </Suspense>
+      </ErrorBoundary>
+    ))
+
+    expect(rendered.getByText('loading')).toBeInTheDocument()
+    await vi.advanceTimersByTimeAsync(10)
+    expect(rendered.getByText('status: error')).toBeInTheDocument()
+    expect(rendered.getByText('data: undefined')).toBeInTheDocument()
+
+    fireEvent.click(rendered.getByRole('button', { name: 'throw' }))
+    await vi.advanceTimersByTimeAsync(0)
+    expect(rendered.getByText('error: query error')).toBeInTheDocument()
+
+    consoleErrorMock.mockRestore()
+  })
 })

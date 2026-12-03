@@ -476,11 +476,12 @@ export function useQueries<
   })
 
   // Applies the optimistic results right away, and suspends again when a query
-  // starts loading without data, instead of waiting for the observer to notify
+  // starts loading without data or throws an error that `throwOnError` now asks
+  // to throw, instead of waiting for the observer to notify
   const commitOptimisticResult = () => {
     const [results, getCombinedResult] = getOptimisticResult()
     commit(results, getCombinedResult())
-    if (needsSuspend()) {
+    if (needsSuspend() || getThrowableError()) {
       refetch()
     }
   }
