@@ -175,6 +175,24 @@ describe('Devtools', () => {
       return viewport
     }
 
+    async function countStyleChanges(
+      container: HTMLElement,
+      action: () => void,
+    ) {
+      const content = getViewport(container, 'queries').firstElementChild
+      assert(content)
+      const records: Array<MutationRecord> = []
+      const observer = new MutationObserver((mutations) => {
+        records.push(...mutations)
+      })
+      observer.observe(content, { attributeFilter: ['style'] })
+      action()
+      await vi.advanceTimersByTimeAsync(0)
+      records.push(...observer.takeRecords())
+      observer.disconnect()
+      return records.length
+    }
+
     function seedQueries() {
       for (let index = 0; index < 1000; index++) {
         queryClient.setQueryData(
@@ -234,46 +252,22 @@ describe('Devtools', () => {
     it('should update the query list once when clearing the query cache', async () => {
       seedQueries()
       const rendered = renderDevtools({ initialIsOpen: true })
-      const content = getViewport(
-        rendered.container,
-        'queries',
-      ).firstElementChild
-      assert(content)
-      const records: Array<MutationRecord> = []
-      const observer = new MutationObserver((mutations) => {
-        records.push(...mutations)
-      })
-      observer.observe(content, { attributeFilter: ['style'] })
+      const styleChanges = await countStyleChanges(rendered.container, () =>
+        fireEvent.click(rendered.getByLabelText('Clear query cache')),
+      )
 
-      fireEvent.click(rendered.getByLabelText('Clear query cache'))
-      await vi.advanceTimersByTimeAsync(0)
-
-      records.push(...observer.takeRecords())
-      observer.disconnect()
-      expect(records).toHaveLength(1)
+      expect(styleChanges).toBe(1)
       expect(rendered.queryAllByLabelText(/^Query key /)).toHaveLength(0)
     })
 
     it('should update the query list once when the query client clears the cache', async () => {
       seedQueries()
       const rendered = renderDevtools({ initialIsOpen: true })
-      const content = getViewport(
-        rendered.container,
-        'queries',
-      ).firstElementChild
-      assert(content)
-      const records: Array<MutationRecord> = []
-      const observer = new MutationObserver((mutations) => {
-        records.push(...mutations)
-      })
-      observer.observe(content, { attributeFilter: ['style'] })
+      const styleChanges = await countStyleChanges(rendered.container, () =>
+        queryClient.clear(),
+      )
 
-      queryClient.clear()
-      await vi.advanceTimersByTimeAsync(0)
-
-      records.push(...observer.takeRecords())
-      observer.disconnect()
-      expect(records).toHaveLength(1)
+      expect(styleChanges).toBe(1)
       expect(rendered.queryAllByLabelText(/^Query key /)).toHaveLength(0)
     })
 
@@ -283,25 +277,13 @@ describe('Devtools', () => {
         { initialIsOpen: true },
         { 'TanstackQueryDevtools.sort': 'query hash' },
       )
-      const content = getViewport(
-        rendered.container,
-        'queries',
-      ).firstElementChild
-      assert(content)
-      const records: Array<MutationRecord> = []
-      const observer = new MutationObserver((mutations) => {
-        records.push(...mutations)
-      })
-      observer.observe(content, { attributeFilter: ['style'] })
+      const styleChanges = await countStyleChanges(rendered.container, () =>
+        queryClient.removeQueries({
+          predicate: (query) => String(query.queryKey[0]) < 'query-0500',
+        }),
+      )
 
-      queryClient.removeQueries({
-        predicate: (query) => String(query.queryKey[0]) < 'query-0500',
-      })
-      await vi.advanceTimersByTimeAsync(0)
-
-      records.push(...observer.takeRecords())
-      observer.disconnect()
-      expect(records).toHaveLength(1)
+      expect(styleChanges).toBe(1)
       expect(
         rendered.queryByLabelText('Query key ["query-0499"]'),
       ).not.toBeInTheDocument()
