@@ -95,27 +95,34 @@ class SsrApp extends LitElement {
   queryClient?: QueryClient
   private postsQuery?: QueryResultAccessor<Array<Post>, Error>
   private authorQuery?: QueryResultAccessor<User, Error>
+  private authorId?: number
 
   protected override willUpdate(): void {
-    if (this.postsQuery || !this.queryClient) return
+    if (!this.queryClient) return
 
-    const postsQuery = createQueryController(
-      this,
-      postsQueries.list(),
-      this.queryClient,
-    )
-    this.postsQuery = postsQuery
+    if (!this.postsQuery) {
+      this.postsQuery = createQueryController(
+        this,
+        postsQueries.list(),
+        this.queryClient,
+      )
+    }
 
+    const authorId = this.postsQuery().data?.[0]?.userId
+    if (this.authorQuery && authorId === this.authorId) return
+
+    this.authorQuery?.destroy()
+    this.authorId = authorId
     this.authorQuery = createQueryController(
       this,
-      usersQueries.detail(postsQuery().data?.[0]?.userId),
+      usersQueries.detail(authorId),
       this.queryClient,
     )
   }
 }
 ```
 
-This explicit-client pattern is useful for SSR because the client is created by the renderer rather than discovered from a connected DOM provider. Pass options objects rather than option getters to controllers that render on the server: a getter is first read on a host update, which Lit SSR doesn't run, so the server would render the query as pending.
+This explicit-client pattern is useful for SSR because the client is created by the renderer rather than discovered from a connected DOM provider. Pass options objects rather than option getters to controllers that render on the server: a getter is first read on a host update, which Lit SSR doesn't run, so the server would render the query as pending. Since an options object doesn't change after the controller is created, the element recreates the author controller when the first post's author changes, and destroys the previous one.
 
 ## Serialization
 

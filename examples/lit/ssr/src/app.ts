@@ -18,33 +18,41 @@ export class SsrApp extends LitElement {
   private postsQuery?: QueryResultAccessor<Array<Post>, Error>
   private authorQuery?: QueryResultAccessor<User, Error>
   private commentsQuery?: QueryResultAccessor<Array<Comment>, Error>
+  private authorId?: number
 
   protected override willUpdate(): void {
-    if (this.postsQuery || !this.queryClient) return
+    if (!this.queryClient) return
 
-    // This query was prefetched on the server, so its data is already in the
-    // server-rendered markup and is available immediately on the client
-    const postsQuery = createQueryController(
-      this,
-      postsQueries.list(),
-      this.queryClient,
-    )
-    this.postsQuery = postsQuery
+    if (!this.postsQuery) {
+      // This query was prefetched on the server, so its data is already in the
+      // server-rendered markup and is available immediately on the client
+      this.postsQuery = createQueryController(
+        this,
+        postsQueries.list(),
+        this.queryClient,
+      )
+
+      // This query was not prefetched on the server and will not start
+      // fetching until on the client, both patterns are fine to mix
+      this.commentsQuery = createQueryController(
+        this,
+        commentsQueries.list(),
+        this.queryClient,
+      )
+    }
 
     // This query depends on the posts, and was prefetched on the server as well.
     // The posts are already in the cache here, prefetched on the server and
-    // hydrated on the client, so the author's id is known when it's created
+    // hydrated on the client, so the author's id is known when it's created.
+    // It's recreated when the first post's author changes
+    const authorId = this.postsQuery().data?.[0]?.userId
+    if (this.authorQuery && authorId === this.authorId) return
+
+    this.authorQuery?.destroy()
+    this.authorId = authorId
     this.authorQuery = createQueryController(
       this,
-      usersQueries.detail(postsQuery().data?.[0]?.userId),
-      this.queryClient,
-    )
-
-    // This query was not prefetched on the server and will not start
-    // fetching until on the client, both patterns are fine to mix
-    this.commentsQuery = createQueryController(
-      this,
-      commentsQueries.list(),
+      usersQueries.detail(authorId),
       this.queryClient,
     )
   }
