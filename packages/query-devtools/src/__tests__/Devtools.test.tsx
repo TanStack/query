@@ -202,7 +202,7 @@ describe('Devtools', () => {
       }
     }
 
-    it('keeps selected query details updating when its row is offscreen', async () => {
+    it('should keep selected query details updating when its row is offscreen', async () => {
       seedQueries()
       const rendered = renderDevtools(
         { initialIsOpen: true },
@@ -224,7 +224,7 @@ describe('Devtools', () => {
       expect(rendered.getByText('Query Details')).toBeVisible()
     })
 
-    it('filters, clears, and restores queries after distant scrolling', async () => {
+    it('should filter, clear, and restore queries after distant scrolling', async () => {
       seedQueries()
       const rendered = renderDevtools({ initialIsOpen: true })
       const viewport = getViewport(rendered.container, 'queries')
@@ -322,7 +322,7 @@ describe('Devtools', () => {
       ).toHaveLength(0)
     })
 
-    it('keeps query clicks aligned after a same-count sort change', () => {
+    it('should keep query clicks aligned after a same-count sort change', () => {
       seedQueries()
       const rendered = renderDevtools(
         { initialIsOpen: true },
@@ -341,7 +341,7 @@ describe('Devtools', () => {
       ).toBeVisible()
     })
 
-    it('keeps mutation clicks aligned after a same-count sort change', () => {
+    it('should keep mutation clicks aligned after a same-count sort change', () => {
       for (let index = 0; index < 100; index++) {
         queryClient.getMutationCache().build(queryClient, {
           mutationKey: [`reorder-${index}`],
@@ -362,7 +362,7 @@ describe('Devtools', () => {
       ).toHaveTextContent(key)
     })
 
-    it('bounds mutation rows, preserves offscreen details, and filters from a distant offset', async () => {
+    it('should bound mutation rows, preserve offscreen details, and filter from a distant offset', async () => {
       const mutations = Array.from({ length: 2000 }, (_, index) =>
         queryClient.getMutationCache().build(queryClient, {
           mutationKey: [
@@ -1403,7 +1403,7 @@ describe('Devtools', () => {
   })
 
   describe('Data Explorer search', () => {
-    it('searches only query Data and resets search when the selection changes', async () => {
+    it('should search only query Data and reset search when the selection changes', async () => {
       queryClient.setQueryData(['search-first'], {
         nested: { name: 'first needle' },
       })
@@ -1436,7 +1436,7 @@ describe('Devtools', () => {
       expect(dataContainer.querySelector('[data-search-match]')).toBeNull()
     })
 
-    it('searches read-only mutation Data and resets search when the selection changes', async () => {
+    it('should search read-only mutation Data and reset search when the selection changes', async () => {
       const first = queryClient.getMutationCache().build(queryClient, {
         mutationKey: ['search-first'],
         mutationFn: () =>
