@@ -1695,6 +1695,34 @@ describe('Devtools', () => {
         'original',
       )
     })
+
+    it('should keep "Restore Loading" disabled until the restored fetch finishes', async () => {
+      queryClient.setQueryDefaults(['action-restore-loading-disabled'], {
+        queryFn: () =>
+          new Promise<string>((resolve) =>
+            setTimeout(() => resolve('restored'), 10),
+          ),
+      })
+      queryClient.setQueryData(['action-restore-loading-disabled'], 'initial')
+      const rendered = renderDevtools({ initialIsOpen: true })
+      fireEvent.click(
+        rendered.getByLabelText(
+          /Query key \["action-restore-loading-disabled"\]/,
+        ),
+      )
+      fireEvent.click(rendered.getByText('Trigger Loading'))
+      await vi.advanceTimersByTimeAsync(0)
+
+      fireEvent.click(rendered.getByText('Restore Loading'))
+      await vi.advanceTimersByTimeAsync(0)
+      expect(rendered.getByText('Restore Loading')).toBeDisabled()
+
+      await vi.advanceTimersByTimeAsync(10)
+      expect(rendered.getByText('Trigger Loading')).toBeEnabled()
+      expect(
+        queryClient.getQueryData(['action-restore-loading-disabled']),
+      ).toBe('restored')
+    })
   })
 
   describe('mutation details', () => {
