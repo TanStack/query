@@ -29,7 +29,11 @@ describe('createCacheSubscriptionRegistry', () => {
       expect(firstValue()).toBe(0)
       expect(secondValue()).toBe(1)
 
-      registry.notify(() => 2, undefined)
+      registry.notify(
+        () => 2,
+        undefined,
+        (update) => update(),
+      )
       expect(firstValue()).toBe(0)
       expect(secondValue()).toBe(2)
     } finally {
