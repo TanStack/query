@@ -1,6 +1,6 @@
 import { createKey, sleep } from '@tanstack/query-test-utils'
 import { Suspense, createComponent } from 'solid-js'
-import { renderToStringAsync } from 'solid-js/web'
+import { renderToStream, renderToStringAsync } from 'solid-js/web'
 // @vitest-environment node
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
@@ -12,6 +12,7 @@ import {
   useQuery,
 } from '..'
 import type { JSX } from 'solid-js'
+import type { UseQueryResult } from '..'
 
 describe('Server Side Rendering', () => {
   let queryCache: QueryCache
@@ -180,5 +181,63 @@ describe('Server Side Rendering', () => {
     await expect(markup).resolves.toContain(
       'pages: 0, status: success, hasNextPage: true',
     )
+  })
+
+  it('should read the query state of its own request when streams overlap', async () => {
+    const key = createKey()
+    const slowKey = createKey()
+
+    function renderStream(
+      queryFn: () => Promise<string>,
+      slowQueryFn?: () => Promise<string>,
+    ) {
+      const client = new QueryClient()
+      let query: UseQueryResult<string>
+
+      function Page() {
+        query = useQuery(() => ({ queryKey: key, queryFn }))
+        if (slowQueryFn) {
+          useQuery(() => ({ queryKey: slowKey, queryFn: slowQueryFn }))
+        }
+
+        return createComponent(Suspense, {
+          fallback: 'loading',
+          get children() {
+            return `data: ${query.data}, error: ${query.error?.message}`
+          },
+        })
+      }
+
+      const writable = { write: () => {}, end: () => {} }
+
+      return new Promise<string>((resolve) => {
+        renderToStream(
+          () =>
+            createComponent(QueryClientProvider, {
+              client,
+              get children() {
+                return createComponent(Page, {})
+              },
+            }),
+          {
+            onCompleteAll() {
+              resolve(`data: ${query.data}, error: ${query.error?.message}`)
+            },
+          },
+        ).pipe(writable)
+      })
+    }
+
+    const first = renderStream(
+      () => sleep(10).then(() => Promise.reject(new Error('first'))),
+      () => sleep(30).then(() => 'slow'),
+    )
+    const second = renderStream(() =>
+      sleep(20).then(() => Promise.reject(new Error('second'))),
+    )
+    await vi.advanceTimersByTimeAsync(31)
+
+    await expect(first).resolves.toBe('data: undefined, error: first')
+    await expect(second).resolves.toBe('data: undefined, error: second')
   })
 })
