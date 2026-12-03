@@ -175,6 +175,24 @@ describe('Devtools', () => {
       return viewport
     }
 
+    async function countStyleChanges(
+      container: HTMLElement,
+      action: () => void,
+    ) {
+      const content = getViewport(container, 'queries').firstElementChild
+      assert(content)
+      const records: Array<MutationRecord> = []
+      const observer = new MutationObserver((mutations) => {
+        records.push(...mutations)
+      })
+      observer.observe(content, { attributeFilter: ['style'] })
+      action()
+      await vi.advanceTimersByTimeAsync(0)
+      records.push(...observer.takeRecords())
+      observer.disconnect()
+      return records.length
+    }
+
     function seedQueries() {
       for (let index = 0; index < 1000; index++) {
         queryClient.setQueryData(
@@ -184,7 +202,7 @@ describe('Devtools', () => {
       }
     }
 
-    it('keeps selected query details updating when its row is offscreen', () => {
+    it('keeps selected query details updating when its row is offscreen', async () => {
       seedQueries()
       const rendered = renderDevtools(
         { initialIsOpen: true },
@@ -199,13 +217,14 @@ describe('Devtools', () => {
       expect(rendered.getByLabelText('Query key ["query-0999"]')).toBeVisible()
 
       queryClient.setQueryData(['query-0000'], 'updated-selected-data')
+      await vi.advanceTimersByTimeAsync(0)
       expect(rendered.getByDisplayValue('updated-selected-data')).toBeVisible()
       viewport.scrollTo({ top: 0 })
       expect(rendered.getByLabelText('Query key ["query-0000"]')).toBeVisible()
       expect(rendered.getByText('Query Details')).toBeVisible()
     })
 
-    it('filters, clears, and restores queries after distant scrolling', () => {
+    it('filters, clears, and restores queries after distant scrolling', async () => {
       seedQueries()
       const rendered = renderDevtools({ initialIsOpen: true })
       const viewport = getViewport(rendered.container, 'queries')
@@ -222,29 +241,85 @@ describe('Devtools', () => {
       expect(rendered.getAllByLabelText(/^Query key /).length).toBeLessThan(100)
       viewport.scrollTo({ top: viewport.scrollHeight })
       fireEvent.click(rendered.getByLabelText('Clear query cache'))
+      await vi.advanceTimersByTimeAsync(0)
       expect(rendered.queryAllByLabelText(/^Query key /)).toHaveLength(0)
       queryClient.setQueryData(['after-clear'], 'restored')
+      await vi.advanceTimersByTimeAsync(0)
       viewport.scrollTo({ top: viewport.scrollTop })
       expect(rendered.getByLabelText('Query key ["after-clear"]')).toBeVisible()
     })
 
-    it('should update the query list once when clearing the query cache', () => {
+    it('should update the query list once when clearing the query cache', async () => {
       seedQueries()
       const rendered = renderDevtools({ initialIsOpen: true })
-      const content = getViewport(
-        rendered.container,
-        'queries',
-      ).firstElementChild
-      assert(content)
-      const observer = new MutationObserver(noop)
-      observer.observe(content, { attributeFilter: ['style'] })
+      const styleChanges = await countStyleChanges(rendered.container, () =>
+        fireEvent.click(rendered.getByLabelText('Clear query cache')),
+      )
 
-      fireEvent.click(rendered.getByLabelText('Clear query cache'))
-
-      const records = observer.takeRecords()
-      observer.disconnect()
-      expect(records).toHaveLength(1)
+      expect(styleChanges).toBe(1)
       expect(rendered.queryAllByLabelText(/^Query key /)).toHaveLength(0)
+    })
+
+    it('should update the query list once when the query client clears the cache', async () => {
+      seedQueries()
+      const rendered = renderDevtools({ initialIsOpen: true })
+      const styleChanges = await countStyleChanges(rendered.container, () =>
+        queryClient.clear(),
+      )
+
+      expect(styleChanges).toBe(1)
+      expect(rendered.queryAllByLabelText(/^Query key /)).toHaveLength(0)
+    })
+
+    it('should update the query list once when the query client removes queries', async () => {
+      seedQueries()
+      const rendered = renderDevtools(
+        { initialIsOpen: true },
+        { 'TanstackQueryDevtools.sort': 'query hash' },
+      )
+      const styleChanges = await countStyleChanges(rendered.container, () =>
+        queryClient.removeQueries({
+          predicate: (query) => String(query.queryKey[0]) < 'query-0500',
+        }),
+      )
+
+      expect(styleChanges).toBe(1)
+      expect(
+        rendered.queryByLabelText('Query key ["query-0499"]'),
+      ).not.toBeInTheDocument()
+      expect(rendered.getByLabelText('Query key ["query-0500"]')).toBeVisible()
+    })
+
+    it('should read the mutation cache as often for clearing many mutations as for clearing one', async () => {
+      const mutationCache = queryClient.getMutationCache()
+      const buildMutations = (count: number) => {
+        for (let index = 0; index < count; index++) {
+          mutationCache.build(queryClient, {
+            mutationKey: [`mutation-${index}`],
+          })
+        }
+      }
+      const rendered = renderDevtools({ initialIsOpen: true })
+      fireEvent.click(rendered.getByText('Mutations'))
+      const getAll = vi.spyOn(mutationCache, 'getAll')
+
+      buildMutations(1)
+      await vi.advanceTimersByTimeAsync(0)
+      getAll.mockClear()
+      mutationCache.clear()
+      await vi.advanceTimersByTimeAsync(0)
+      const readsForOne = getAll.mock.calls.length
+
+      buildMutations(1000)
+      await vi.advanceTimersByTimeAsync(0)
+      getAll.mockClear()
+      mutationCache.clear()
+      await vi.advanceTimersByTimeAsync(0)
+
+      expect(getAll).toHaveBeenCalledTimes(readsForOne)
+      expect(
+        rendered.queryAllByLabelText(/^Mutation submitted at /),
+      ).toHaveLength(0)
     })
 
     it('keeps query clicks aligned after a same-count sort change', () => {
@@ -399,7 +474,7 @@ describe('Devtools', () => {
             ))
       }
 
-      it('should keep cache notifications and cleanup independent for the same query key', () => {
+      it('should keep cache notifications and cleanup independent for the same query key', async () => {
         const secondClient = new QueryClient()
         queryClient.setQueryData(['shared-key'], 'first-data')
         secondClient.setQueryData(['shared-key'], 'second-data')
@@ -411,6 +486,7 @@ describe('Devtools', () => {
         fireEvent.click(second.getByLabelText('Query key ["shared-key"]'))
 
         secondClient.setQueryData(['shared-key'], 'updated-second')
+        await vi.advanceTimersByTimeAsync(0)
         expect(first.getByDisplayValue('first-data')).toBeInTheDocument()
         expect(
           first.queryByDisplayValue('updated-second'),
@@ -419,6 +495,7 @@ describe('Devtools', () => {
 
         secondRender.unmount()
         queryClient.setQueryData(['shared-key'], 'updated-first')
+        await vi.advanceTimersByTimeAsync(0)
         expect(first.getByDisplayValue('updated-first')).toBeInTheDocument()
         secondClient.clear()
       })
@@ -507,7 +584,7 @@ describe('Devtools', () => {
         )
       })
 
-      it('should switch cache subscriptions when the client changes', () => {
+      it('should switch cache subscriptions when the client changes', async () => {
         const secondClient = new QueryClient()
         queryClient.setQueryData(['switch-key'], 'old-client')
         secondClient.setQueryData(['switch-key'], 'new-client')
@@ -529,9 +606,43 @@ describe('Devtools', () => {
         setClient(secondClient)
         expect(panel.getByDisplayValue('new-client')).toBeInTheDocument()
         secondClient.setQueryData(['switch-key'], 'new-update')
+        await vi.advanceTimersByTimeAsync(0)
         expect(panel.getByDisplayValue('new-update')).toBeInTheDocument()
         queryClient.setQueryData(['switch-key'], 'old-update')
+        await vi.advanceTimersByTimeAsync(0)
         expect(panel.getByDisplayValue('new-update')).toBeInTheDocument()
+        rendered.unmount()
+        secondClient.clear()
+      })
+
+      it('should drop pending query cache updates of the previous client when the client changes', async () => {
+        const secondClient = new QueryClient()
+        queryClient.setQueryData(['switch-key'], 'old-client')
+        secondClient.setQueryData(['switch-key'], 'new-client')
+        const [client, setClient] = createSignal(queryClient)
+        const Component =
+          mode === 'full' ? DevtoolsComponent : DevtoolsPanelComponent
+        const rendered = render(() => (
+          <Component
+            client={client()}
+            onlineManager={onlineManager}
+            queryFlavor="TanStack Query"
+            version="5"
+            initialIsOpen
+          />
+        ))
+        const panel = within(rendered.container)
+        fireEvent.click(panel.getByLabelText('Query key ["switch-key"]'))
+        expect(panel.getByDisplayValue('old-client')).toBeInTheDocument()
+
+        queryClient.setQueryData(['switch-key'], 'pending-old-update')
+        setClient(secondClient)
+        await vi.advanceTimersByTimeAsync(0)
+
+        expect(panel.getByDisplayValue('new-client')).toBeInTheDocument()
+        expect(
+          panel.queryByDisplayValue('pending-old-update'),
+        ).not.toBeInTheDocument()
         rendered.unmount()
         secondClient.clear()
       })
@@ -748,7 +859,7 @@ describe('Devtools', () => {
       ).toBeInTheDocument()
     })
 
-    it('should reflect a newly added query reactively', () => {
+    it('should reflect a newly added query reactively', async () => {
       const rendered = renderDevtools({ initialIsOpen: true })
 
       expect(
@@ -756,6 +867,7 @@ describe('Devtools', () => {
       ).not.toBeInTheDocument()
 
       queryClient.setQueryData(['new'], 'hello')
+      await vi.advanceTimersByTimeAsync(0)
 
       expect(rendered.getByLabelText(/Query key \["new"\]/)).toBeInTheDocument()
     })
@@ -915,12 +1027,13 @@ describe('Devtools', () => {
       ])
     })
 
-    it('should clear all queries when the clear cache button is clicked', () => {
+    it('should clear all queries when the clear cache button is clicked', async () => {
       queryClient.setQueryData(['posts'], [])
       queryClient.setQueryData(['users'], [])
       const rendered = renderDevtools({ initialIsOpen: true })
 
       fireEvent.click(rendered.getByLabelText('Clear query cache'))
+      await vi.advanceTimersByTimeAsync(0)
       expect(
         rendered.queryByLabelText(/Query key \["posts"\]/),
       ).not.toBeInTheDocument()
@@ -1200,12 +1313,13 @@ describe('Devtools', () => {
       expect(rendered.getByLabelText(/Inactive: \d+/)).toBeInTheDocument()
     })
 
-    it('should reflect the inactive count when a query is added without observers', () => {
+    it('should reflect the inactive count when a query is added without observers', async () => {
       const rendered = renderDevtools({ initialIsOpen: true })
 
       expect(rendered.getByLabelText('Inactive: 0')).toBeInTheDocument()
 
       queryClient.setQueryData(['posts'], [{ id: 1 }])
+      await vi.advanceTimersByTimeAsync(0)
 
       expect(rendered.getByLabelText('Inactive: 1')).toBeInTheDocument()
     })
@@ -1289,7 +1403,7 @@ describe('Devtools', () => {
   })
 
   describe('Data Explorer search', () => {
-    it('searches only query Data and resets search when the selection changes', () => {
+    it('searches only query Data and resets search when the selection changes', async () => {
       queryClient.setQueryData(['search-first'], {
         nested: { name: 'first needle' },
       })
@@ -1315,6 +1429,7 @@ describe('Devtools', () => {
       queryClient.setQueryData(['search-first'], {
         nested: { name: 'updated needle' },
       })
+      await vi.advanceTimersByTimeAsync(0)
       expect(data.getByLabelText('name:')).toHaveValue('updated needle')
       fireEvent.click(rendered.getByLabelText('Query key ["search-second"]'))
       expect(rendered.getByLabelText('Search data')).toHaveValue('')
@@ -1464,12 +1579,13 @@ describe('Devtools', () => {
   })
 
   describe('query actions', () => {
-    it('should remove the query when the "Remove" button is clicked', () => {
+    it('should remove the query when the "Remove" button is clicked', async () => {
       queryClient.setQueryData(['action-remove'], [{ id: 1 }])
       const rendered = renderDevtools({ initialIsOpen: true })
 
       fireEvent.click(rendered.getByLabelText(/Query key \["action-remove"\]/))
       fireEvent.click(rendered.getByText('Remove'))
+      await vi.advanceTimersByTimeAsync(0)
       expect(
         rendered.queryByLabelText(/Query key \["action-remove"\]/),
       ).not.toBeInTheDocument()
@@ -1528,7 +1644,7 @@ describe('Devtools', () => {
       expect(queryClient.getQueryState(['action-error'])?.status).toBe('error')
     })
 
-    it('should restore the query status when "Restore Error" is clicked after "Trigger Error"', () => {
+    it('should restore the query status when "Restore Error" is clicked after "Trigger Error"', async () => {
       queryClient.setQueryData(['action-restore-error'], [{ id: 1 }])
       const rendered = renderDevtools({ initialIsOpen: true })
 
@@ -1536,6 +1652,7 @@ describe('Devtools', () => {
         rendered.getByLabelText(/Query key \["action-restore-error"\]/),
       )
       fireEvent.click(rendered.getByText('Trigger Error'))
+      await vi.advanceTimersByTimeAsync(0)
       fireEvent.click(rendered.getByText('Restore Error'))
       expect(queryClient.getQueryState(['action-restore-error'])?.status).toBe(
         'pending',
@@ -1564,6 +1681,7 @@ describe('Devtools', () => {
       // First click puts the query into a pending state with `data: undefined`
       // and stashes the original options in `fetchMeta.__previousQueryOptions`.
       fireEvent.click(rendered.getByText('Trigger Loading'))
+      await vi.advanceTimersByTimeAsync(0)
       expect(
         queryClient.getQueryState(['action-restore-loading'])?.status,
       ).toBe('pending')
@@ -1576,6 +1694,34 @@ describe('Devtools', () => {
       expect(queryClient.getQueryData(['action-restore-loading'])).toBe(
         'original',
       )
+    })
+
+    it('should keep "Restore Loading" disabled until the restored fetch finishes', async () => {
+      queryClient.setQueryDefaults(['action-restore-loading-disabled'], {
+        queryFn: () =>
+          new Promise<string>((resolve) =>
+            setTimeout(() => resolve('restored'), 10),
+          ),
+      })
+      queryClient.setQueryData(['action-restore-loading-disabled'], 'initial')
+      const rendered = renderDevtools({ initialIsOpen: true })
+      fireEvent.click(
+        rendered.getByLabelText(
+          /Query key \["action-restore-loading-disabled"\]/,
+        ),
+      )
+      fireEvent.click(rendered.getByText('Trigger Loading'))
+      await vi.advanceTimersByTimeAsync(0)
+
+      fireEvent.click(rendered.getByText('Restore Loading'))
+      await vi.advanceTimersByTimeAsync(0)
+      expect(rendered.getByText('Restore Loading')).toBeDisabled()
+
+      await vi.advanceTimersByTimeAsync(10)
+      expect(rendered.getByText('Trigger Loading')).toBeEnabled()
+      expect(
+        queryClient.getQueryData(['action-restore-loading-disabled']),
+      ).toBe('restored')
     })
   })
 
