@@ -29,7 +29,7 @@ jobs:
           fetch-depth: 0
           persist-credentials: true # changesets/action pushes version/release changes
       - name: Setup Tools
-        uses: TanStack/config/.github/setup@e4b48f16568324f76f467aa4c2aac2f05db632c3
+        uses: TanStack/config/.github/setup@e3cc8e6ec57318842dd54ffba909c99357530f67 # v1.0.0
       - name: Run Build
         run: pnpm run build:all
       - name: Determine dist-tag
