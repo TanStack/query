@@ -180,7 +180,7 @@ describe('injectQuery', () => {
 
 describe('initialData', () => {
   describe('Config object overload', () => {
-    it('tData should always be defined when initialData is provided as an object', () => {
+    it('should always define TData when initialData is provided as an object', () => {
       const query = injectQuery(() => ({
         queryKey: ['key'],
         queryFn: () => ({ wow: true }),
@@ -192,7 +192,7 @@ describe('initialData', () => {
       expectTypeOf(resource.value).toEqualTypeOf<Signal<{ wow: boolean }>>()
     })
 
-    it('tData should be defined when passed through queryOptions', () => {
+    it('should define TData when passed through queryOptions', () => {
       const options = () =>
         queryOptions({
           queryKey: ['key'],
@@ -236,7 +236,7 @@ describe('initialData', () => {
       expectTypeOf(query.data).toEqualTypeOf<Signal<boolean | undefined>>()
     })
 
-    it('tData should always be defined when initialData is provided as a function which ALWAYS returns the data', () => {
+    it('should always define TData when initialData is provided as a function which ALWAYS returns the data', () => {
       const { data } = injectQuery(() => ({
         queryKey: ['key'],
         queryFn: () => {
@@ -252,7 +252,7 @@ describe('initialData', () => {
       expectTypeOf(data).toEqualTypeOf<Signal<{ wow: boolean }>>()
     })
 
-    it('tData should have undefined in the union when initialData is NOT provided', () => {
+    it('should have undefined in the TData union when initialData is NOT provided', () => {
       const { data } = injectQuery(() => ({
         queryKey: ['key'],
         queryFn: () => {
@@ -265,7 +265,7 @@ describe('initialData', () => {
       expectTypeOf(data).toEqualTypeOf<Signal<{ wow: boolean } | undefined>>()
     })
 
-    it('tData should have undefined in the union when initialData is provided as a function which can return undefined', () => {
+    it('should have undefined in the TData union when initialData is provided as a function which can return undefined', () => {
       const { data } = injectQuery(() => ({
         queryKey: ['key'],
         queryFn: () => {
@@ -279,7 +279,7 @@ describe('initialData', () => {
       expectTypeOf(data).toEqualTypeOf<Signal<{ wow: boolean } | undefined>>()
     })
 
-    it('tData should be narrowed after an isSuccess check when initialData is provided as a function which can return undefined', () => {
+    it('should narrow TData after an isSuccess check when initialData is provided as a function which can return undefined', () => {
       const query = injectQuery(() => ({
         queryKey: ['key'],
         queryFn: () => {
@@ -335,7 +335,7 @@ describe('initialData', () => {
     })
   })
 
-  it('supports reading data from a generic result type', () => {
+  it('should support reading data from a generic result type', () => {
     const readId = <T extends { id: number }>(query: CreateQueryResult<T>) =>
       query.data()?.id
 
@@ -371,7 +371,7 @@ describe('Discriminated union return type', () => {
     query.resource
   })
 
-  it('data should be possibly undefined by default', () => {
+  it('should have possibly undefined data by default', () => {
     const query = injectQuery(() => ({
       queryKey: ['key'],
       queryFn: () => sleep(0).then(() => 'Some data'),
@@ -380,7 +380,7 @@ describe('Discriminated union return type', () => {
     expectTypeOf(query.data).toEqualTypeOf<Signal<string | undefined>>()
   })
 
-  it('data should be defined when query is success', () => {
+  it('should have defined data when query is success', () => {
     const query = injectQuery(() => ({
       queryKey: ['key'],
       queryFn: () => sleep(0).then(() => 'Some data'),
@@ -392,7 +392,7 @@ describe('Discriminated union return type', () => {
     }
   })
 
-  it('error should be null when query is success', () => {
+  it('should have null error when query is success', () => {
     const query = injectQuery(() => ({
       queryKey: ['key'],
       queryFn: () => sleep(0).then(() => 'Some data'),
@@ -403,7 +403,7 @@ describe('Discriminated union return type', () => {
     }
   })
 
-  it('data should be undefined when query is pending', () => {
+  it('should have undefined data when query is pending', () => {
     const query = injectQuery(() => ({
       queryKey: ['key'],
       queryFn: () => sleep(0).then(() => 'Some data'),
@@ -414,7 +414,7 @@ describe('Discriminated union return type', () => {
     }
   })
 
-  it('error should be defined when query is error', () => {
+  it('should have defined error when query is error', () => {
     const query = injectQuery(() => ({
       queryKey: ['key'],
       queryFn: () => sleep(0).then(() => 'Some data'),
@@ -427,7 +427,7 @@ describe('Discriminated union return type', () => {
 })
 
 describe('injectQuery options', () => {
-  it('omits observer error reporting options', () => {
+  it('should omit observer error reporting options', () => {
     expectTypeOf<CreateQueryOptions>().not.toHaveProperty('throwOnError')
   })
 })
