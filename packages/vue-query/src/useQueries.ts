@@ -441,12 +441,16 @@ export function useQueries<
   }
 
   const [initialResults, initialCombinedResult] = getOptimisticResult()
-  const results = shallowRef(initialResults)
+  const results = shallowRef({
+    queries: defaultedQueries.value,
+    results: initialResults,
+  })
   const state = shallowRef(initialCombinedResult)
 
   const updateState = () => {
+    const nextQueries = defaultedQueries.value
     const [nextResults, nextCombinedResult] = getOptimisticResult()
-    results.value = nextResults
+    results.value = { queries: nextQueries, results: nextResults }
     state.value = nextCombinedResult
   }
 
@@ -476,21 +480,21 @@ export function useQueries<
     updateState()
   })
 
-  const getErrorsByQueryHash = (queryResults: typeof initialResults) =>
+  const getErrorsByQueryHash = (snapshot: typeof results.value) =>
     new Map(
-      queryResults.flatMap((result, index) => {
-        const query = defaultedQueries.value[index]
+      snapshot.results.flatMap((result, index) => {
+        const query = snapshot.queries[index]
         return query ? [[query.queryHash, result.error] as const] : []
       }),
     )
 
-  let previousErrors = getErrorsByQueryHash(initialResults)
+  let previousErrors = getErrorsByQueryHash(results.value)
 
   // Handle error boundary
-  watch(results, (queryResults) => {
-    const errors = getErrorsByQueryHash(queryResults)
-    const resultToThrow = queryResults.find((result, index) => {
-      const query = defaultedQueries.value[index]
+  watch(results, (snapshot) => {
+    const errors = getErrorsByQueryHash(snapshot)
+    const resultToThrow = snapshot.results.find((result, index) => {
+      const query = snapshot.queries[index]
       if (!query || !result.isError || result.isFetching) {
         return false
       }

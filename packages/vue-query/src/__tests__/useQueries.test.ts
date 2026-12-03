@@ -8,6 +8,7 @@ import {
   isVue3,
   onScopeDispose,
   ref,
+  watch,
 } from 'vue-demi'
 import { QueryClient } from '../queryClient'
 import { useQueries } from '../useQueries'
@@ -752,6 +753,54 @@ describe('useQueries', () => {
           Error('Some error'),
           expect.any(Promise),
         )
+      },
+    )
+
+    it.runIf(isVue3)(
+      'should check each error with the throwOnError of its own query when the queries reorder before the error watcher runs',
+      async ({ onTestFinished }) => {
+        const key1 = createKey()
+        const key2 = createKey()
+        const query1 = {
+          queryKey: key1,
+          queryFn: () =>
+            sleep(10).then(() => Promise.reject(new Error('Error 1'))),
+          retry: false,
+          throwOnError: false,
+        }
+        const query2 = {
+          queryKey: key2,
+          queryFn: () => sleep(20).then(() => 'Some data'),
+          throwOnError: true,
+        }
+        const queries = [query1, query2]
+        const reversed = ref(false)
+        const result = useQueries({
+          queries: () => (reversed.value ? [...queries].reverse() : queries),
+        })
+        watch(
+          result,
+          (queryResults) => {
+            if (queryResults[0]?.isError) {
+              reversed.value = true
+            }
+          },
+          { flush: 'sync' },
+        )
+
+        const unhandledRejectionFn = vi.fn<NodeJS.UnhandledRejectionListener>()
+        process.on('unhandledRejection', unhandledRejectionFn)
+        onTestFinished(() => {
+          process.off('unhandledRejection', unhandledRejectionFn)
+        })
+
+        await vi.advanceTimersByTimeAsync(10)
+        expect(unhandledRejectionFn).not.toHaveBeenCalled()
+        expect(reversed.value).toBe(true)
+        expect(result.value[1]).toMatchObject({
+          status: 'error',
+          error: Error('Error 1'),
+        })
       },
     )
 
