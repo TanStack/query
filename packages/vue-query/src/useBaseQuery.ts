@@ -230,6 +230,13 @@ export function useBaseQuery<
         let stopWatch = () => {
           // noop
         }
+        let settled = false
+        let ownFetchCount = 0
+        const settle = () => {
+          settled = true
+          suspenseFetchCount -= ownFetchCount
+          ownFetchCount = 0
+        }
         const run = () => {
           // Apply the latest options before resolving `enabled`, so a query callback sees the current query.
           // fix #6133
@@ -246,13 +253,16 @@ export function useBaseQuery<
             if (optimisticResult.isStale) {
               stopWatch()
               suspenseFetchCount += 1
+              ownFetchCount += 1
               observer.fetchOptimistic(defaultedOptions.value).then(
                 (result) => {
-                  suspenseFetchCount -= 1
+                  if (settled) return
+                  settle()
                   resolve(result)
                 },
                 (error: TError) => {
-                  suspenseFetchCount -= 1
+                  if (settled) return
+                  settle()
                   if (
                     shouldThrowError(defaultedOptions.value.throwOnError, [
                       error,
@@ -267,6 +277,7 @@ export function useBaseQuery<
               )
             } else {
               stopWatch()
+              settle()
               resolve(optimisticResult)
             }
           }
