@@ -65,6 +65,10 @@ describe('injectQuery', () => {
     }))
     expectTypeOf(unionTypeAsync.data()).toEqualTypeOf<'a' | 'b' | undefined>()
 
+    // it should error when the query function result does not match with the specified type
+    // @ts-expect-error
+    injectQuery<number>(() => ({ queryKey: key, queryFn: () => 'test' }))
+
     // it should infer the result type from a generic query function
     function queryFn<T = string>(): Promise<T> {
       return Promise.resolve({} as T)
