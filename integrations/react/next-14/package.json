@@ -25,6 +25,12 @@
           "^build",
           "build"
         ]
+      },
+      "build": {
+        "outputs": [
+          "{projectRoot}/.next/types",
+          "{projectRoot}/next-env.d.ts"
+        ]
       }
     }
   }
