@@ -65,7 +65,7 @@ describe('placeholder updates', () => {
     ],
     ['useQuery with a throwing selector', useQuery, () => stable, selectError],
   ] as const)(
-    '%s settles after a parent render',
+    'should settle after a parent render (%s)',
     async (_name, useResult, placeholder, select) => {
       const key = createKey()
       let renders = 0
@@ -98,7 +98,7 @@ describe('placeholder updates', () => {
     },
   )
 
-  it('shows fetched data after the selection of a computed placeholder throws', async () => {
+  it('should show fetched data after the selection of a computed placeholder throws', async () => {
     const queryKey = createKey()
     const placeholderData = () => ({ value: 0 })
     const select = ({ value }: { value: number }) => {
