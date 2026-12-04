@@ -282,30 +282,10 @@ describe('injectQueries', () => {
 
     expect(rendered.getByText('data1: 1, data2: 2')).toBeInTheDocument()
 
-    expect(
-      results.some(
-        (snapshot) =>
-          snapshot.length === 2 &&
-          snapshot[0]?.data === undefined &&
-          snapshot[1]?.data === undefined,
-      ),
-    ).toBe(true)
-    expect(
-      results.some(
-        (snapshot) =>
-          snapshot.length === 2 &&
-          snapshot[0]?.data === 1 &&
-          snapshot[1]?.data === undefined,
-      ),
-    ).toBe(true)
-    expect(
-      results.some(
-        (snapshot) =>
-          snapshot.length === 2 &&
-          snapshot[0]?.data === 1 &&
-          snapshot[1]?.data === 2,
-      ),
-    ).toBe(true)
+    expect(results).toHaveLength(3)
+    expect(results[0]).toMatchObject([{ data: undefined }, { data: undefined }])
+    expect(results[1]).toMatchObject([{ data: 1 }, { data: undefined }])
+    expect(results[2]).toMatchObject([{ data: 1 }, { data: 2 }])
   })
 
   it('should update a result field first read after an earlier update', async () => {
