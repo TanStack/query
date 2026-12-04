@@ -168,23 +168,32 @@ export function useBaseQuery<
       TQueryKey
     >(replayClient, snapshotOptions)
     const snapshotResult = snapshotObserver.getCurrentResult()
-    const staleTime = defaultedOptions.staleTime ?? 0
-    const useLiveStaleness =
-      typeof staleTime === 'number' &&
-      Number.isFinite(staleTime) &&
+    let isStale = snapshotResult.isStale
+    // Preserve live freshness for time-based staleness with the same duration.
+    if (
+      isStale !== optimisticResult.isStale &&
       snapshotResult.isEnabled &&
       optimisticResult.isEnabled &&
       replayQuery.state.data !== undefined &&
       query?.state.data !== undefined &&
       !replayQuery.state.isInvalidated &&
       !query.state.isInvalidated
+    ) {
+      const staleTime = defaultedOptions.staleTime ?? 0
+      const liveStaleTime =
+        typeof staleTime === 'function' ? staleTime(query) : staleTime
+      if (
+        Number.isFinite(liveStaleTime) &&
+        (typeof staleTime !== 'function' ||
+          liveStaleTime === staleTime(replayQuery))
+      ) {
+        isStale = optimisticResult.isStale
+      }
+    }
 
     result = {
       ...snapshotResult,
-      // Replaying an older timestamp can change time-based staleness during hydration.
-      isStale: useLiveStaleness
-        ? optimisticResult.isStale
-        : snapshotResult.isStale,
+      isStale,
       refetch: optimisticResult.refetch,
     }
     if ('fetchNextPage' in optimisticResult) {

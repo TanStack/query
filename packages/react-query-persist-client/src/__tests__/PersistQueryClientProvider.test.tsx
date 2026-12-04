@@ -14,6 +14,7 @@ import type {
 } from '@tanstack/query-persist-client-core'
 import type {
   DefinedUseQueryResult,
+  Query,
   UseQueryResult,
 } from '@tanstack/react-query'
 
@@ -133,14 +134,50 @@ describe('PersistQueryClientProvider', () => {
     })
   })
 
-  it('should preserve live staleness when hydrating restored data', async () => {
+  const hydrationDataUpdatedAt = Date.UTC(2026, 0, 1)
+
+  const hydrationStaleTimes = [
+    { name: 'numeric staleTime', staleTime: 1000 },
+    { name: 'callback staleTime', staleTime: () => 1000 },
+    {
+      name: 'different durations',
+      staleTime: (query: Query<string>) =>
+        query.state.dataUpdatedAt === hydrationDataUpdatedAt ? 2000 : 100,
+      restoredFreshness: 'stale',
+    },
+    {
+      name: 'static server data',
+      staleTime: (query: Query<string>) =>
+        query.state.dataUpdatedAt === hydrationDataUpdatedAt
+          ? ('static' as const)
+          : 100,
+      restoredFreshness: 'stale',
+    },
+    {
+      name: 'static restored data',
+      staleTime: (query: Query<string>) =>
+        query.state.dataUpdatedAt === hydrationDataUpdatedAt
+          ? 100
+          : ('static' as const),
+      serverFreshness: 'stale',
+      invalidatedFreshness: 'fresh',
+    },
+  ]
+
+  it.each(hydrationStaleTimes)('hydrates with $name', async (testCase) => {
+    const {
+      staleTime,
+      serverFreshness = 'fresh',
+      restoredFreshness = 'fresh',
+      invalidatedFreshness = 'stale',
+    } = testCase
     const queryKey = createKey()
     const serverClient = new QueryClient()
     const client = new QueryClient()
     const persistedClient = new QueryClient()
     const persister = createMockPersister()
     const onRecoverableError = vi.fn<(error: unknown) => void>()
-    const updatedAt = Date.now()
+    const updatedAt = hydrationDataUpdatedAt
     serverClient.setQueryData(queryKey, 'data', { updatedAt })
     client.setQueryData(queryKey, 'data', { updatedAt })
     vi.setSystemTime(updatedAt + 100)
@@ -149,7 +186,7 @@ describe('PersistQueryClientProvider', () => {
       const { isStale } = useQuery({
         queryKey,
         queryFn: async () => 'data',
-        staleTime: 1000,
+        staleTime,
         refetchOnMount: false,
       })
 
@@ -186,7 +223,7 @@ describe('PersistQueryClientProvider', () => {
       <App queryClient={serverClient} PageComponent={Page} />,
     )
     const rendered = within(container)
-    const serverElement = rendered.getByText('fresh')
+    const serverElement = rendered.getByText(serverFreshness)
 
     vi.setSystemTime(updatedAt + 500)
     persistedClient.setQueryData(queryKey, 'data')
@@ -213,13 +250,13 @@ describe('PersistQueryClientProvider', () => {
       })
 
       expect(onRecoverableError).not.toHaveBeenCalled()
-      expect(rendered.getByText('fresh')).toBe(serverElement)
+      expect(rendered.getByText(restoredFreshness)).toBe(serverElement)
 
       await act(async () => {
         await client.invalidateQueries({ queryKey, refetchType: 'none' })
         await vi.advanceTimersByTimeAsync(1)
       })
-      expect(rendered.getByText('stale')).toBe(serverElement)
+      expect(rendered.getByText(invalidatedFreshness)).toBe(serverElement)
     } finally {
       await act(() => root?.unmount())
       client.clear()
