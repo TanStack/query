@@ -269,7 +269,14 @@ describe('InjectQueries config object overload', () => {
       queries: [...queries1List, { ...Queries2.get() }],
     }))
 
-    expectTypeOf(result).toBeFunction()
+    expectTypeOf(result).branded.toEqualTypeOf<
+      Signal<
+        [
+          ...Array<CreateQueryResult<number, Error>>,
+          CreateQueryResult<boolean, Error>,
+        ]
+      >
+    >()
   })
 })
 
