@@ -3,7 +3,7 @@ import * as QueryCore from '@tanstack/query-core'
 import { createKey, sleep } from '@tanstack/query-test-utils'
 import { Show, createEffect, createRenderEffect, createSignal } from 'solid-js'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { QueryClient, useIsMutating, useMutation } from '..'
+import { MutationObserver, QueryClient, useIsMutating, useMutation } from '..'
 import { renderWithClient, setActTimeout } from './utils'
 
 describe('useIsMutating', () => {
@@ -298,5 +298,46 @@ describe('useIsMutating', () => {
       'success',
     )
     expect(states).toStrictEqual([0, 1])
+  })
+
+  it('should ignore observer-only mutation cache events', async () => {
+    const key = createKey()
+    const cache = queryClient.getMutationCache()
+    const mutation = cache.build(queryClient, {
+      mutationKey: key,
+      gcTime: Infinity,
+      mutationFn: () => sleep(10).then(() => 'done'),
+    })
+
+    function Page() {
+      const isMutating = useIsMutating(() => ({ mutationKey: key }))
+
+      return <div>mutating: {isMutating()}</div>
+    }
+
+    const rendered = renderWithClient(queryClient, () => <Page />)
+    expect(rendered.getByText('mutating: 0')).toBeInTheDocument()
+
+    const isMutatingSpy = vi.spyOn(queryClient, 'isMutating')
+
+    const observer = new MutationObserver(queryClient, {
+      mutationKey: key,
+      gcTime: Infinity,
+    })
+    mutation.addObserver(observer)
+    observer.setOptions({
+      mutationKey: key,
+      gcTime: Infinity,
+      meta: { updated: true },
+    })
+    mutation.removeObserver(observer)
+
+    expect(isMutatingSpy).not.toHaveBeenCalled()
+
+    const promise = mutation.execute(undefined)
+    expect(rendered.getByText('mutating: 1')).toBeInTheDocument()
+    await vi.advanceTimersByTimeAsync(10)
+    await promise
+    expect(rendered.getByText('mutating: 0')).toBeInTheDocument()
   })
 })

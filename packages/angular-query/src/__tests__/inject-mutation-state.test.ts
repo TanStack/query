@@ -10,6 +10,7 @@ import { sleep } from '@tanstack/query-test-utils'
 import { render } from '@testing-library/angular'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
+  MutationObserver,
   QueryClient,
   injectMutation,
   injectMutationState,
@@ -247,6 +248,49 @@ describe('injectMutationState', () => {
           injectMutationState()
         }).toThrow(/NG0203(.*?)injectMutationState/)
       })
+    })
+
+    it('should ignore observer-only mutation cache events', async () => {
+      const key = ['observer-only']
+      const cache = queryClient.getMutationCache()
+      const mutation = cache.build(queryClient, {
+        mutationKey: key,
+        gcTime: Infinity,
+        mutationFn: () => Promise.resolve('done'),
+      })
+
+      const states = TestBed.runInInjectionContext(() =>
+        injectMutationState(() => ({
+          filters: { mutationKey: key },
+          select: (m) => m.state.status,
+        })),
+      )
+
+      TestBed.flushEffects()
+      expect(states()).toStrictEqual(['idle'])
+
+      const findAllSpy = vi.spyOn(cache, 'findAll')
+
+      const observer = new MutationObserver(queryClient, {
+        mutationKey: key,
+        gcTime: Infinity,
+      })
+      mutation.addObserver(observer)
+      observer.setOptions({
+        mutationKey: key,
+        gcTime: Infinity,
+        meta: { updated: true },
+      })
+      mutation.removeObserver(observer)
+
+      expect(states()).toStrictEqual(['idle'])
+      expect(findAllSpy).not.toHaveBeenCalled()
+
+      await mutation.execute(undefined)
+      expect(states()).toStrictEqual(['success'])
+
+      cache.remove(mutation)
+      expect(states()).toStrictEqual([])
     })
   })
 })

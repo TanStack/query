@@ -2,7 +2,13 @@ import { createKey, sleep } from '@tanstack/query-test-utils'
 import { fireEvent, render } from '@testing-library/preact'
 import { useEffect } from 'preact/hooks'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { QueryClient, useIsMutating, useMutation, useMutationState } from '..'
+import {
+  MutationObserver,
+  QueryClient,
+  useIsMutating,
+  useMutation,
+  useMutationState,
+} from '..'
 import { renderWithClient } from './utils'
 import type { Mutation, MutationCacheNotifyEvent } from '..'
 
@@ -595,5 +601,57 @@ describe('useMutationState', () => {
     await vi.advanceTimersByTimeAsync(150)
     expect(rendered.getByText('data: data1')).toBeInTheDocument()
     expect(rendered.getByText('variables: []')).toBeInTheDocument()
+  })
+
+  it('should ignore observer-only mutation cache events', async () => {
+    const queryClient = new QueryClient()
+    const key = createKey()
+    const cache = queryClient.getMutationCache()
+    const mutation = cache.build(queryClient, {
+      mutationKey: key,
+      gcTime: Infinity,
+      mutationFn: () => Promise.resolve('done'),
+    })
+
+    function Page() {
+      const statuses = useMutationState({
+        filters: { mutationKey: key },
+        select: (m) => m.state.status,
+      })
+
+      return <div>statuses: {JSON.stringify(statuses)}</div>
+    }
+
+    const rendered = renderWithClient(queryClient, <Page />)
+    expect(rendered.getByText('statuses: ["idle"]')).toBeInTheDocument()
+
+    const findAllSpy = vi.spyOn(cache, 'findAll')
+    expect(vi.getTimerCount()).toBe(0)
+
+    const observer = new MutationObserver(queryClient, {
+      mutationKey: key,
+      gcTime: Infinity,
+    })
+    mutation.addObserver(observer)
+    observer.setOptions({
+      mutationKey: key,
+      gcTime: Infinity,
+      meta: { updated: true },
+    })
+    mutation.removeObserver(observer)
+
+    expect(vi.getTimerCount()).toBe(0)
+    await vi.advanceTimersByTimeAsync(0)
+    expect(findAllSpy).not.toHaveBeenCalled()
+
+    const promise = mutation.execute(undefined)
+    await vi.advanceTimersByTimeAsync(0)
+    await promise
+    await vi.advanceTimersByTimeAsync(0)
+    expect(rendered.getByText('statuses: ["success"]')).toBeInTheDocument()
+
+    cache.remove(mutation)
+    await vi.advanceTimersByTimeAsync(0)
+    expect(rendered.getByText('statuses: []')).toBeInTheDocument()
   })
 })

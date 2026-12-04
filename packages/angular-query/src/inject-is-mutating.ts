@@ -38,6 +38,15 @@ export function injectIsMutating(
 
   return injectExternalStore(() => ({
     getSnapshot: () => queryClient.isMutating(filters()),
-    subscribe: (onStoreChange) => cache.subscribe(onStoreChange),
+    subscribe: (onStoreChange) =>
+      cache.subscribe((event) => {
+        if (
+          event.type === 'added' ||
+          event.type === 'removed' ||
+          event.type === 'updated'
+        ) {
+          onStoreChange()
+        }
+      }),
   }))
 }

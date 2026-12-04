@@ -114,9 +114,17 @@ class MutationStateController<TResult> extends BaseController<Array<TResult>> {
       return
     }
 
-    this.unsubscribe = this.queryClient.getMutationCache().subscribe(() => {
-      this.setMutationState(this.computeState())
-    })
+    this.unsubscribe = this.queryClient
+      .getMutationCache()
+      .subscribe((event) => {
+        if (
+          event.type === 'added' ||
+          event.type === 'removed' ||
+          event.type === 'updated'
+        ) {
+          this.setMutationState(this.computeState())
+        }
+      })
   }
 
   private setMutationState(next: Array<TResult>): void {

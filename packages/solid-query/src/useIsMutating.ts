@@ -38,8 +38,14 @@ export function useIsMutating(
   createEffect(() => {
     setMutations(client().isMutating(filters?.()))
 
-    const unsubscribe = mutationCache().subscribe(() => {
-      setMutations(client().isMutating(filters?.()))
+    const unsubscribe = mutationCache().subscribe((event) => {
+      if (
+        event.type === 'added' ||
+        event.type === 'removed' ||
+        event.type === 'updated'
+      ) {
+        setMutations(client().isMutating(filters?.()))
+      }
     })
 
     onCleanup(unsubscribe)

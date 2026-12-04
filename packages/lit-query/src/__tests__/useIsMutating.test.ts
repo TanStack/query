@@ -1,4 +1,4 @@
-import { QueryClient } from '@tanstack/query-core'
+import { MutationObserver, QueryClient } from '@tanstack/query-core'
 import { createKey, sleep } from '@tanstack/query-test-utils'
 import { LitElement, html } from 'lit'
 import {
@@ -460,5 +460,56 @@ describe('useIsMutating', () => {
 
     isMutating.destroy()
     producerMutation.destroy()
+  })
+
+  it('should ignore observer-only mutation cache events', async () => {
+    const key = createKey()
+    const cache = queryClient.getMutationCache()
+    const mutation = cache.build(queryClient, {
+      mutationKey: key,
+      gcTime: Infinity,
+      mutationFn: () => sleep(10).then(() => 'done'),
+    })
+
+    class Host extends LitElement {
+      readonly isMutating = useIsMutating(
+        this,
+        { mutationKey: key },
+        queryClient,
+      )
+    }
+
+    customElements.define(generateElementName(), Host)
+    const host = new Host()
+
+    try {
+      container.append(host)
+      await host.updateComplete
+      expect(host.isMutating()).toBe(0)
+
+      const isMutatingSpy = vi.spyOn(queryClient, 'isMutating')
+
+      const observer = new MutationObserver(queryClient, {
+        mutationKey: key,
+        gcTime: Infinity,
+      })
+      mutation.addObserver(observer)
+      observer.setOptions({
+        mutationKey: key,
+        gcTime: Infinity,
+        meta: { updated: true },
+      })
+      mutation.removeObserver(observer)
+
+      expect(isMutatingSpy).not.toHaveBeenCalled()
+
+      const promise = mutation.execute(undefined)
+      expect(host.isMutating()).toBe(1)
+      await vi.advanceTimersByTimeAsync(10)
+      await promise
+      expect(host.isMutating()).toBe(0)
+    } finally {
+      host.isMutating.destroy()
+    }
   })
 })

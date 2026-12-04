@@ -195,8 +195,18 @@ export function useMutationState<
 
   return React.useSyncExternalStore(
     React.useCallback(
-      (onStoreChange) =>
-        mutationCache.subscribe(notifyManager.batchCalls(onStoreChange)),
+      (onStoreChange) => {
+        const batchedOnStoreChange = notifyManager.batchCalls(onStoreChange)
+        return mutationCache.subscribe((event) => {
+          if (
+            event.type === 'added' ||
+            event.type === 'removed' ||
+            event.type === 'updated'
+          ) {
+            batchedOnStoreChange()
+          }
+        })
+      },
       [mutationCache],
     ),
     getSnapshot,

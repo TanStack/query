@@ -4,6 +4,7 @@ import { createKey, sleep } from '@tanstack/query-test-utils'
 import { render } from '@testing-library/angular'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
+  MutationObserver,
   QueryClient,
   injectIsMutating,
   injectMutation,
@@ -124,5 +125,45 @@ describe('injectIsMutating', () => {
         injectIsMutating()
       }).toThrow(/NG0203(.*?)injectIsMutating/)
     })
+  })
+
+  it('should ignore observer-only mutation cache events', async () => {
+    const key = createKey()
+    const cache = queryClient.getMutationCache()
+    const mutation = cache.build(queryClient, {
+      mutationKey: key,
+      gcTime: Infinity,
+      mutationFn: () => sleep(10).then(() => 'done'),
+    })
+
+    const isMutating = TestBed.runInInjectionContext(() =>
+      injectIsMutating(() => ({ mutationKey: key })),
+    )
+
+    TestBed.flushEffects()
+    expect(isMutating()).toBe(0)
+
+    const isMutatingSpy = vi.spyOn(queryClient, 'isMutating')
+
+    const observer = new MutationObserver(queryClient, {
+      mutationKey: key,
+      gcTime: Infinity,
+    })
+    mutation.addObserver(observer)
+    observer.setOptions({
+      mutationKey: key,
+      gcTime: Infinity,
+      meta: { updated: true },
+    })
+    mutation.removeObserver(observer)
+
+    expect(isMutating()).toBe(0)
+    expect(isMutatingSpy).not.toHaveBeenCalled()
+
+    const promise = mutation.execute(undefined)
+    expect(isMutating()).toBe(1)
+    await vi.advanceTimersByTimeAsync(10)
+    await promise
+    expect(isMutating()).toBe(0)
   })
 })

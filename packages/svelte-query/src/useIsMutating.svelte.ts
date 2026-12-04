@@ -32,6 +32,15 @@ export function useIsMutating(
 
   return new ReactiveValue(
     () => client.isMutating(filters),
-    (update) => cache.subscribe(update),
+    (update) =>
+      cache.subscribe((event) => {
+        if (
+          event.type === 'added' ||
+          event.type === 'removed' ||
+          event.type === 'updated'
+        ) {
+          update()
+        }
+      }),
   )
 }

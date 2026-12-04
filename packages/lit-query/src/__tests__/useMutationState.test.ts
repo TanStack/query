@@ -1,4 +1,4 @@
-import { QueryClient } from '@tanstack/query-core'
+import { MutationObserver, QueryClient } from '@tanstack/query-core'
 import { createKey, sleep } from '@tanstack/query-test-utils'
 import { LitElement, html } from 'lit'
 import {
@@ -610,5 +610,59 @@ describe('useMutationState', () => {
 
     mutationStatuses.destroy()
     producerMutation.destroy()
+  })
+
+  it('should ignore observer-only mutation cache events', async () => {
+    const key = createKey()
+    const cache = queryClient.getMutationCache()
+    const mutation = cache.build(queryClient, {
+      mutationKey: key,
+      gcTime: Infinity,
+      mutationFn: () => Promise.resolve('done'),
+    })
+
+    class Host extends LitElement {
+      readonly mutationStatuses = useMutationState<string>(
+        this,
+        {
+          filters: { mutationKey: key },
+          select: (m) => m.state.status,
+        },
+        queryClient,
+      )
+    }
+
+    customElements.define(generateElementName(), Host)
+    const host = new Host()
+
+    try {
+      container.append(host)
+      await host.updateComplete
+      expect(host.mutationStatuses()).toStrictEqual(['idle'])
+
+      const findAllSpy = vi.spyOn(cache, 'findAll')
+
+      const observer = new MutationObserver(queryClient, {
+        mutationKey: key,
+        gcTime: Infinity,
+      })
+      mutation.addObserver(observer)
+      observer.setOptions({
+        mutationKey: key,
+        gcTime: Infinity,
+        meta: { updated: true },
+      })
+      mutation.removeObserver(observer)
+
+      expect(findAllSpy).not.toHaveBeenCalled()
+
+      await mutation.execute(undefined)
+      expect(host.mutationStatuses()).toStrictEqual(['success'])
+
+      cache.remove(mutation)
+      expect(host.mutationStatuses()).toStrictEqual([])
+    } finally {
+      host.mutationStatuses.destroy()
+    }
   })
 })

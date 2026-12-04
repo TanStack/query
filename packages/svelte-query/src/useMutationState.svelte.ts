@@ -112,13 +112,19 @@ export function useMutationState<
   const result = $state(getResult(mutationCache, options))
 
   $effect(() => {
-    const unsubscribe = mutationCache.subscribe(() => {
-      const nextResult = replaceEqualDeep(
-        result,
-        getResult(mutationCache, options),
-      )
-      if (result !== nextResult) {
-        result.splice(0, result.length, ...nextResult)
+    const unsubscribe = mutationCache.subscribe((event) => {
+      if (
+        event.type === 'added' ||
+        event.type === 'removed' ||
+        event.type === 'updated'
+      ) {
+        const nextResult = replaceEqualDeep(
+          result,
+          getResult(mutationCache, options),
+        )
+        if (result !== nextResult) {
+          result.splice(0, result.length, ...nextResult)
+        }
       }
     })
 

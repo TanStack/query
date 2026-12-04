@@ -131,7 +131,16 @@ export function injectMutationState<
   return injectExternalStore(
     () => ({
       getSnapshot: () => getResult(mutationCache, options()),
-      subscribe: (onStoreChange) => mutationCache.subscribe(onStoreChange),
+      subscribe: (onStoreChange) =>
+        mutationCache.subscribe((event) => {
+          if (
+            event.type === 'added' ||
+            event.type === 'removed' ||
+            event.type === 'updated'
+          ) {
+            onStoreChange()
+          }
+        }),
     }),
     {
       equal: (previous, next) =>

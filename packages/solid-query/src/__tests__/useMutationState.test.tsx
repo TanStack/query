@@ -2,7 +2,12 @@ import { fireEvent } from '@solidjs/testing-library'
 import { createKey, sleep } from '@tanstack/query-test-utils'
 import { createEffect } from 'solid-js'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { QueryClient, useMutation, useMutationState } from '..'
+import {
+  MutationObserver,
+  QueryClient,
+  useMutation,
+  useMutationState,
+} from '..'
 import { renderWithClient } from './utils'
 
 describe('useMutationState', () => {
@@ -109,5 +114,49 @@ describe('useMutationState', () => {
     expect(rendered.getByText('data: data1')).toBeInTheDocument()
 
     expect(variables).toStrictEqual([[], [1], []])
+  })
+
+  it('should ignore observer-only mutation cache events', async () => {
+    const key = createKey()
+    const cache = queryClient.getMutationCache()
+    const mutation = cache.build(queryClient, {
+      mutationKey: key,
+      gcTime: Infinity,
+      mutationFn: () => Promise.resolve('done'),
+    })
+
+    function Page() {
+      const statuses = useMutationState(() => ({
+        filters: { mutationKey: key },
+        select: (m) => m.state.status,
+      }))
+
+      return <div>statuses: {JSON.stringify(statuses())}</div>
+    }
+
+    const rendered = renderWithClient(queryClient, () => <Page />)
+    expect(rendered.getByText('statuses: ["idle"]')).toBeInTheDocument()
+
+    const findAllSpy = vi.spyOn(cache, 'findAll')
+
+    const observer = new MutationObserver(queryClient, {
+      mutationKey: key,
+      gcTime: Infinity,
+    })
+    mutation.addObserver(observer)
+    observer.setOptions({
+      mutationKey: key,
+      gcTime: Infinity,
+      meta: { updated: true },
+    })
+    mutation.removeObserver(observer)
+
+    expect(findAllSpy).not.toHaveBeenCalled()
+
+    await mutation.execute(undefined)
+    expect(rendered.getByText('statuses: ["success"]')).toBeInTheDocument()
+
+    cache.remove(mutation)
+    expect(rendered.getByText('statuses: []')).toBeInTheDocument()
   })
 })

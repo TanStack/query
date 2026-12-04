@@ -95,9 +95,17 @@ class IsMutatingController extends BaseController<number> {
       return
     }
 
-    this.unsubscribe = this.queryClient.getMutationCache().subscribe(() => {
-      this.setResult(this.computeValue())
-    })
+    this.unsubscribe = this.queryClient
+      .getMutationCache()
+      .subscribe((event) => {
+        if (
+          event.type === 'added' ||
+          event.type === 'removed' ||
+          event.type === 'updated'
+        ) {
+          this.setResult(this.computeValue())
+        }
+      })
   }
 
   private computeValue(): number {

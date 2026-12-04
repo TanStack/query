@@ -141,13 +141,19 @@ export function useMutationState<
   )
 
   createEffect(() => {
-    const unsubscribe = mutationCache().subscribe(() => {
-      const nextResult = replaceEqualDeep(
-        result(),
-        getResult(mutationCache(), options()),
-      )
-      if (result() !== nextResult) {
-        setResult(nextResult)
+    const unsubscribe = mutationCache().subscribe((event) => {
+      if (
+        event.type === 'added' ||
+        event.type === 'removed' ||
+        event.type === 'updated'
+      ) {
+        const nextResult = replaceEqualDeep(
+          result(),
+          getResult(mutationCache(), options()),
+        )
+        if (result() !== nextResult) {
+          setResult(nextResult)
+        }
       }
     })
 

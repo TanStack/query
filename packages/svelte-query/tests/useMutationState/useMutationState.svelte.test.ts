@@ -1,6 +1,7 @@
-import { QueryClient } from '@tanstack/query-core'
+import { MutationObserver, QueryClient } from '@tanstack/query-core'
 import { createKey, sleep } from '@tanstack/query-test-utils'
 import { fireEvent, render } from '@testing-library/svelte'
+import { flushSync } from 'svelte'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import Base from './Base.svelte'
 import Select from './Select.svelte'
@@ -187,6 +188,61 @@ describe('useMutationState', () => {
       rendered.getByText('Data: ["pending","pending"]'),
     ).toBeInTheDocument()
     await vi.advanceTimersByTimeAsync(10)
+    expect(rendered.getByText('Data: []')).toBeInTheDocument()
+  })
+
+  it('should ignore observer-only mutation cache events', async () => {
+    const key = createKey()
+    const cache = queryClient.getMutationCache()
+    const mutation = cache.build(queryClient, {
+      mutationKey: key,
+      gcTime: Infinity,
+      mutationFn: () => Promise.resolve('done'),
+    })
+
+    const rendered = render(Base, {
+      props: {
+        queryClient,
+        successMutationOpts: () => ({
+          mutationKey: createKey(),
+          mutationFn: () => Promise.resolve('data'),
+        }),
+        errorMutationOpts: () => ({
+          mutationKey: createKey(),
+          mutationFn: () => Promise.reject(new Error('error')),
+        }),
+        mutationStateOpts: {
+          filters: { mutationKey: key },
+        },
+      },
+    })
+
+    flushSync()
+    expect(rendered.getByText('Data: ["idle"]')).toBeInTheDocument()
+
+    const findAllSpy = vi.spyOn(cache, 'findAll')
+
+    const observer = new MutationObserver(queryClient, {
+      mutationKey: key,
+      gcTime: Infinity,
+    })
+    mutation.addObserver(observer)
+    observer.setOptions({
+      mutationKey: key,
+      gcTime: Infinity,
+      meta: { updated: true },
+    })
+    mutation.removeObserver(observer)
+
+    flushSync()
+    expect(findAllSpy).not.toHaveBeenCalled()
+
+    await mutation.execute(undefined)
+    flushSync()
+    expect(rendered.getByText('Data: ["success"]')).toBeInTheDocument()
+
+    cache.remove(mutation)
+    flushSync()
     expect(rendered.getByText('Data: []')).toBeInTheDocument()
   })
 })

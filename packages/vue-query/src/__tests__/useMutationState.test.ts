@@ -1,6 +1,8 @@
+import { MutationObserver } from '@tanstack/query-core'
 import { createKey, sleep } from '@tanstack/query-test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { ref } from 'vue-demi'
+import { ref, watch } from 'vue-demi'
+import { QueryClient } from '../queryClient'
 import { useMutation } from '../useMutation'
 import { useMutationState } from '../useMutationState'
 import { useQueryClient } from '../useQueryClient'
@@ -75,5 +77,52 @@ describe('useMutationState', () => {
     keyRef.value = key[0]!
     await vi.advanceTimersByTimeAsync(0)
     expect(mutationState.value).toStrictEqual([variables])
+  })
+
+  it('should ignore observer-only mutation cache events', async () => {
+    const queryClient = new QueryClient()
+    const key = createKey()
+    const cache = queryClient.getMutationCache()
+    const mutation = cache.build(queryClient, {
+      mutationKey: key,
+      gcTime: Infinity,
+      mutationFn: () => Promise.resolve('done'),
+    })
+
+    const mutationState = useMutationState(
+      {
+        filters: { mutationKey: key },
+        select: (m) => m.state.status,
+      },
+      queryClient,
+    )
+    const onChange = vi.fn<() => void>()
+    const stopWatch = watch(mutationState, onChange, { flush: 'sync' })
+
+    expect(mutationState.value).toStrictEqual(['idle'])
+
+    const findAllSpy = vi.spyOn(cache, 'findAll')
+
+    const observer = new MutationObserver(queryClient, {
+      mutationKey: key,
+      gcTime: Infinity,
+    })
+    mutation.addObserver(observer)
+    observer.setOptions({
+      mutationKey: key,
+      gcTime: Infinity,
+      meta: { updated: true },
+    })
+    mutation.removeObserver(observer)
+
+    expect(findAllSpy).not.toHaveBeenCalled()
+    expect(onChange).not.toHaveBeenCalled()
+
+    await mutation.execute(undefined)
+    expect(mutationState.value).toStrictEqual(['success'])
+
+    cache.remove(mutation)
+    expect(mutationState.value).toStrictEqual([])
+    stopWatch()
   })
 })
