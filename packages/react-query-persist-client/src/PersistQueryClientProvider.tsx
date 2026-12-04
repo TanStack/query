@@ -3,10 +3,19 @@ import {
   persistQueryClientRestore,
   persistQueryClientSubscribe,
 } from '@tanstack/query-persist-client-core'
-import { IsRestoringProvider, QueryClientProvider } from '@tanstack/react-query'
+import {
+  QueryClient,
+  QueryClientProvider,
+  QueryRestoreSnapshotProvider,
+  hydrate,
+} from '@tanstack/react-query'
 import * as React from 'react'
 import type { PersistQueryClientOptions } from '@tanstack/query-persist-client-core'
-import type { OmitKeyof, QueryClientProviderProps } from '@tanstack/react-query'
+import type {
+  OmitKeyof,
+  QueryClientProviderProps,
+  QueryState,
+} from '@tanstack/react-query'
 
 /**
  * The props of `PersistQueryClientProvider`: the props of `QueryClientProvider`, plus the
@@ -22,7 +31,8 @@ export type PersistQueryClientProviderProps = QueryClientProviderProps & {
  * Provides the `QueryClient` like `QueryClientProvider`, and restores the persisted client first:
  * while restoring, `useIsRestoring` returns `true` and queries wait for the restore to finish
  * before subscribing. Once restored, the client is saved with the persister whenever the cache
- * changes.
+ * changes. If restoration updates a query before React hydrates its Suspense subtree, `useQuery`
+ * reads the pre-restore result during hydration and switches to live cache data afterwards.
  * @param props - The `QueryClientProvider` props, the `persistOptions`, and the `onSuccess` and
  * `onError` callbacks. `onSuccess` is called once restoring finishes, even if nothing was restored
  * (e.g. because the persisted client expired), and `onError` if restoring or `onSuccess` throws.
@@ -38,6 +48,18 @@ export const PersistQueryClientProvider = ({
   const [isRestoring, setIsRestoring] = React.useState(true)
   const optionsRef = React.useRef({ persistOptions, onSuccess, onError })
   const didRestoreRef = React.useRef(false)
+  const snapshot = React.useMemo(
+    () => ({
+      client: props.client,
+      states: new Map<string, QueryState | undefined>(),
+      replayClient: new QueryClient(),
+    }),
+    [props.client],
+  )
+  const restoringContext = React.useMemo(
+    () => ({ ...snapshot, isRestoring }),
+    [snapshot, isRestoring],
+  )
 
   React.useEffect(() => {
     optionsRef.current = { persistOptions, onSuccess, onError }
@@ -50,19 +72,38 @@ export const PersistQueryClientProvider = ({
     }
     if (!didRestoreRef.current) {
       didRestoreRef.current = true
-      persistQueryClientRestore(options)
+      persistQueryClientRestore(options, (client, state, hydrateOptions) => {
+        const cache = client.getQueryCache()
+        const previousStates = new Map<string, QueryState | undefined>()
+        for (const query of state.queries ?? []) {
+          previousStates.set(query.queryHash, cache.get(query.queryHash)?.state)
+        }
+        try {
+          hydrate(client, state, hydrateOptions)
+        } finally {
+          // Keep only entries that the synchronous restore changed.
+          for (const [hash, previous] of previousStates) {
+            if (cache.get(hash)?.state !== previous) {
+              snapshot.states.set(hash, previous)
+            }
+          }
+        }
+      })
         .then(() => optionsRef.current.onSuccess?.())
         .catch(() => optionsRef.current.onError?.())
         .finally(() => {
-          setIsRestoring(false)
+          // An urgent context update can force a delayed Suspense boundary to client-render.
+          React.startTransition(() => setIsRestoring(false))
         })
     }
     return isRestoring ? undefined : persistQueryClientSubscribe(options)
-  }, [props.client, isRestoring])
+  }, [props.client, isRestoring, snapshot])
 
   return (
     <QueryClientProvider {...props}>
-      <IsRestoringProvider value={isRestoring}>{children}</IsRestoringProvider>
+      <QueryRestoreSnapshotProvider value={restoringContext}>
+        {children}
+      </QueryRestoreSnapshotProvider>
     </QueryClientProvider>
   )
 }

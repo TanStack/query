@@ -1,8 +1,10 @@
 import { persistQueryClientSave } from '@tanstack/query-persist-client-core'
 import { createKey, sleep } from '@tanstack/query-test-utils'
 import { QueryClient, noop, useQueries, useQuery } from '@tanstack/react-query'
-import { act, fireEvent, render } from '@testing-library/react'
+import { act, fireEvent, render, within } from '@testing-library/react'
 import * as React from 'react'
+import { hydrateRoot } from 'react-dom/client'
+import { renderToString } from 'react-dom/server'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { PersistQueryClientProvider } from '../PersistQueryClientProvider'
 import type {
@@ -130,6 +132,115 @@ describe('PersistQueryClientProvider', () => {
       data: 'fetched',
     })
   })
+
+  it.each([
+    { serverData: undefined, initialData: undefined, markup: 'loading' },
+    {
+      serverData: 'server data',
+      initialData: undefined,
+      markup: 'server data',
+    },
+    { serverData: undefined, initialData: 'seed', markup: 'seed' },
+  ])(
+    'should preserve $markup until a delayed boundary hydrates',
+    async ({ serverData, initialData, markup }) => {
+      const key = createKey()
+      const serverClient = new QueryClient()
+      const client = new QueryClient()
+      const persistedClient = new QueryClient()
+      const persister = createMockPersister()
+      const queryFn = vi.fn<() => Promise<string>>(() =>
+        Promise.resolve('fetched'),
+      )
+      const onRecoverableError = vi.fn<(error: unknown) => void>()
+
+      const updatedAt = Date.now() - 1
+      serverClient.setQueryData(key, serverData, { updatedAt })
+      client.setQueryData(key, serverData, { updatedAt })
+      persistedClient.setQueryData(key, 'restored')
+      await persistQueryClientSave({ queryClient: persistedClient, persister })
+
+      function Page() {
+        const options = {
+          queryKey: key,
+          queryFn,
+          staleTime: Infinity,
+        }
+        const selected = useQuery({
+          ...options,
+          initialData,
+          select: (value) => () => value,
+        })
+        const shared = useQuery(options)
+
+        return (
+          <div>
+            {selected.data?.() ?? 'loading'} / {shared.data ?? 'loading'}
+          </div>
+        )
+      }
+
+      let resolvePage!: (module: { default: typeof Page }) => void
+      const delayedPage = new Promise<{ default: typeof Page }>((resolve) => {
+        resolvePage = resolve
+      })
+      const LazyPage = React.lazy(() => delayedPage)
+      function App({
+        queryClient,
+        PageComponent,
+      }: {
+        queryClient: QueryClient
+        PageComponent: React.ComponentType
+      }) {
+        return (
+          <PersistQueryClientProvider
+            client={queryClient}
+            persistOptions={{ persister }}
+          >
+            <React.Suspense fallback={<div>suspended</div>}>
+              <PageComponent />
+            </React.Suspense>
+          </PersistQueryClientProvider>
+        )
+      }
+
+      const container = document.createElement('div')
+      container.innerHTML = renderToString(
+        <App queryClient={serverClient} PageComponent={Page} />,
+      )
+      const rendered = within(container)
+      const serverElement = rendered.getByText(`${markup} / ${markup}`)
+
+      let root: ReturnType<typeof hydrateRoot> | undefined
+      try {
+        await act(() => {
+          root = hydrateRoot(
+            container,
+            <App queryClient={client} PageComponent={LazyPage} />,
+            { onRecoverableError },
+          )
+        })
+
+        await act(() => vi.advanceTimersByTimeAsync(10))
+        expect(client.getQueryData(key)).toBe('restored')
+        expect(container.textContent).toBe(`${markup} / ${markup}`)
+
+        await act(async () => {
+          resolvePage({ default: Page })
+          await delayedPage
+        })
+
+        expect(onRecoverableError).not.toHaveBeenCalled()
+        expect(rendered.getByText('restored / restored')).toBe(serverElement)
+        expect(queryFn).not.toHaveBeenCalled()
+      } finally {
+        await act(() => root?.unmount())
+        client.clear()
+        serverClient.clear()
+        persistedClient.clear()
+      }
+    },
+  )
 
   it('should subscribe correctly in StrictMode', async () => {
     const key = createKey()

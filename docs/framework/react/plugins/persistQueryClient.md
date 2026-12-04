@@ -208,6 +208,8 @@ ReactDOM.createRoot(rootElement).render(
 )
 ```
 
+If the cache is restored before a delayed Suspense subtree hydrates, `useQuery` uses the pre-restore result during hydration. After the subtree hydrates, it reads the restored data.
+
 #### Props
 
 `PersistQueryClientProvider` takes the same props as [QueryClientProvider](../reference/functions/QueryClientProvider.md), and additionally:

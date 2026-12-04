@@ -80,4 +80,8 @@ export { useIsMutating, useMutationState } from './useMutationState'
 export { useMutation } from './useMutation'
 export { mutationOptions } from './mutationOptions'
 export { useInfiniteQuery } from './useInfiniteQuery'
-export { useIsRestoring, IsRestoringProvider } from './IsRestoringProvider'
+export {
+  useIsRestoring,
+  IsRestoringProvider,
+  QueryRestoreSnapshotProvider,
+} from './IsRestoringProvider'
