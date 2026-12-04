@@ -1,5 +1,21 @@
-import { Query, QueryClient, hashKey } from '@tanstack/query-core'
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
+import {
+  Query,
+  QueryClient,
+  QueryObserver,
+  defaultScheduler,
+  hashKey,
+  notifyManager,
+} from '@tanstack/query-core'
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest'
 import {
   PERSISTER_KEY_PREFIX,
   experimental_createQueryPersister,
@@ -1038,6 +1054,152 @@ describe('createPersister', () => {
 
       await persister.removeQueries({ queryKey: ['foo'] })
       await expect(storage.entries()).resolves.toHaveLength(0)
+    })
+  })
+
+  describe('with microtask notifyManager scheduler', () => {
+    beforeEach(() => {
+      notifyManager.setScheduler((cb) => queueMicrotask(cb))
+    })
+
+    afterEach(() => {
+      notifyManager.setScheduler(defaultScheduler)
+    })
+
+    it('should persist settled query state after fetch', async () => {
+      const storage = getFreshStorage()
+      const client = new QueryClient()
+      const queryKey = ['foo']
+      const queryHash = hashKey(queryKey)
+      const storageKey = `${PERSISTER_KEY_PREFIX}-${queryHash}`
+      const persister = experimental_createQueryPersister({ storage })
+      const observer = new QueryObserver(client, {
+        queryKey,
+        queryFn: () => Promise.resolve('fresh'),
+        persister: persister.persisterFn,
+      })
+      const unsubscribe = observer.subscribe(() => {})
+
+      try {
+        await vi.advanceTimersByTimeAsync(0)
+
+        expect(client.getQueryData(queryKey)).toBe('fresh')
+        expect(JSON.parse(await storage.getItem(storageKey))).toMatchObject({
+          buster: '',
+          queryHash,
+          queryKey,
+          state: {
+            data: 'fresh',
+            status: 'success',
+            dataUpdatedAt: Date.now(),
+          },
+        })
+      } finally {
+        unsubscribe()
+        client.clear()
+      }
+    })
+
+    it('should preserve restored timestamps after restore', async () => {
+      const storage = getFreshStorage()
+      const client = new QueryClient()
+      const queryKey = ['foo']
+      const queryHash = hashKey(queryKey)
+      const storageKey = `${PERSISTER_KEY_PREFIX}-${queryHash}`
+      const dataUpdatedAt = Date.now() - 10_000
+      const errorUpdatedAt = Date.now() - 20_000
+
+      await storage.setItem(
+        storageKey,
+        JSON.stringify(
+          createPersistedQuery({
+            data: 'cached',
+            dataUpdatedAt,
+            errorUpdatedAt,
+          }),
+        ),
+      )
+
+      const persister = experimental_createQueryPersister({
+        storage,
+        refetchOnRestore: false,
+      })
+      const queryFn = vi.fn<() => Promise<string>>(() =>
+        Promise.resolve('fresh'),
+      )
+      const observer = new QueryObserver(client, {
+        queryKey,
+        queryFn,
+        persister: persister.persisterFn,
+      })
+      const unsubscribe = observer.subscribe(() => {})
+
+      try {
+        await vi.advanceTimersByTimeAsync(0)
+
+        const query = client.getQueryCache().find({ queryKey })!
+        expect(client.getQueryData(queryKey)).toBe('cached')
+        expect(queryFn).not.toHaveBeenCalled()
+        expect(query.state.dataUpdatedAt).toBe(dataUpdatedAt)
+        expect(query.state.errorUpdatedAt).toBe(errorUpdatedAt)
+      } finally {
+        unsubscribe()
+        client.clear()
+      }
+    })
+
+    it('should refetch stale restored query after restore', async () => {
+      const storage = getFreshStorage()
+      const client = new QueryClient()
+      const queryKey = ['foo']
+      const queryHash = hashKey(queryKey)
+      const storageKey = `${PERSISTER_KEY_PREFIX}-${queryHash}`
+      const dataUpdatedAt = Date.now() - 10_000
+
+      await storage.setItem(
+        storageKey,
+        JSON.stringify(
+          createPersistedQuery({
+            data: 'cached',
+            dataUpdatedAt,
+          }),
+        ),
+      )
+
+      const persister = experimental_createQueryPersister({
+        storage,
+        refetchOnRestore: true,
+      })
+      const queryFn = vi.fn<() => Promise<string>>(() =>
+        Promise.resolve('fresh'),
+      )
+
+      const observer = new QueryObserver(client, {
+        queryKey,
+        queryFn,
+        persister: persister.persisterFn,
+        staleTime: 5_000,
+      })
+      const unsubscribe = observer.subscribe(() => {})
+
+      try {
+        await vi.advanceTimersByTimeAsync(1)
+
+        expect(queryFn).toHaveBeenCalledTimes(1)
+        expect(client.getQueryData(queryKey)).toBe('fresh')
+        expect(JSON.parse(await storage.getItem(storageKey))).toMatchObject({
+          buster: '',
+          queryHash,
+          queryKey,
+          state: {
+            data: 'fresh',
+            status: 'success',
+          },
+        })
+      } finally {
+        unsubscribe()
+        client.clear()
+      }
     })
   })
 })
