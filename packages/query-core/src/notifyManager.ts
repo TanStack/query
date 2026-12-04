@@ -19,12 +19,13 @@ type ScheduleFunction = (callback: () => void) => void
 export const defaultScheduler: ScheduleFunction = systemSetTimeoutZero
 
 /**
- * Creates a notify manager, which schedules and batches notifications to subscribers. Query uses a
- * single instance of it, exported as {@link notifyManager}.
+ * Creates a notify manager, which schedules and batches notifications to subscribers. TanStack Query
+ * uses a single instance of it, exported as {@link notifyManager}.
  * @returns A new notify manager.
  */
 export function createNotifyManager() {
   let queue: Array<NotifyCallback> = []
+  let pendingQueue: Array<NotifyCallback> | undefined
   let transactions = 0
   let notifyFn: NotifyFunction = (callback) => {
     callback()
@@ -35,25 +36,47 @@ export function createNotifyManager() {
   let scheduleFn = defaultScheduler
 
   const schedule = (callback: NotifyCallback): void => {
-    if (transactions) {
-      queue.push(callback)
-    } else {
-      scheduleFn(() => {
-        notifyFn(callback)
-      })
+    queue.push(callback)
+    if (!transactions) {
+      flush()
     }
   }
   const flush = (): void => {
+    if (!queue.length) {
+      return
+    }
+    if (pendingQueue) {
+      for (const callback of queue) {
+        pendingQueue.push(callback)
+      }
+      queue.length = 0
+      return
+    }
     const originalQueue = queue
     queue = []
-    if (originalQueue.length) {
+    pendingQueue = originalQueue
+    const clearPending = () => {
+      if (pendingQueue === originalQueue) {
+        pendingQueue = undefined
+      }
+    }
+    try {
       scheduleFn(() => {
+        clearPending()
         batchNotifyFn(() => {
           originalQueue.forEach((callback) => {
             notifyFn(callback)
           })
         })
       })
+    } catch (error) {
+      clearPending()
+      throw error
+    }
+    // Close the same-tick window at the microtask boundary so dropped timers
+    // (for example, fake timers cleared in tests) cannot wedge future flushes.
+    if (pendingQueue === originalQueue) {
+      queueMicrotask(clearPending)
     }
   }
 
@@ -62,6 +85,7 @@ export function createNotifyManager() {
      * Batches all updates scheduled inside the passed callback.
      * This is mainly used internally to optimize query client updating.
      * Batches can be nested; the queue is only flushed once the outermost `batch` call finishes.
+     * Multiple flushes within the same synchronous tick are coalesced into a single scheduled batch.
      * The return value of `callback` is passed through.
      * @param callback - The function to run in the batch.
      * @returns The return value of `callback`.
@@ -95,6 +119,7 @@ export function createNotifyManager() {
     },
     /**
      * Schedules a function to be run on the next batch.
+     * Multiple calls within the same synchronous tick are coalesced into a single scheduled batch.
      * By default, the batch is run with a `setTimeout`, but this can be configured via `setScheduler`.
      */
     schedule,
@@ -142,6 +167,7 @@ export function createNotifyManager() {
      */
     setScheduler: (fn: ScheduleFunction) => {
       scheduleFn = fn
+      pendingQueue = undefined
     },
   } as const
 }
