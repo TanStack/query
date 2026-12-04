@@ -94,6 +94,43 @@ describe('injectInfiniteQuery', () => {
     })
   })
 
+  it('should reject and update signal', async () => {
+    @Component({
+      selector: 'app-test',
+      template: '',
+      changeDetection: ChangeDetectionStrategy.OnPush,
+    })
+    class TestComponent {
+      query = injectInfiniteQuery(() => ({
+        retry: false,
+        queryKey: ['infiniteQueryError'],
+        queryFn: () =>
+          sleep(10).then(() => Promise.reject(new Error('Some error'))),
+        initialPageParam: 0,
+        getNextPageParam: () => 12,
+      }))
+    }
+
+    const fixture = TestBed.createComponent(TestComponent)
+    fixture.detectChanges()
+    const query = fixture.componentInstance.query
+
+    expectSignals(query, {
+      data: undefined,
+      status: 'pending',
+    })
+
+    await vi.advanceTimersByTimeAsync(11)
+
+    expectSignals(query, {
+      data: undefined,
+      status: 'error',
+      error: new Error('Some error'),
+      isError: true,
+      failureCount: 1,
+    })
+  })
+
   it('should keep initialData visible alongside the error when a refetch fails', async () => {
     @Component({
       selector: 'app-test',
