@@ -6,7 +6,7 @@ interface QueryRestoreSnapshot {
   client: QueryClient
   isRestoring: boolean
   states: ReadonlyMap<string, QueryState | undefined>
-  replayClient: QueryClient
+  getReplayClient: () => QueryClient
 }
 
 const IsRestoringContext = React.createContext<boolean | QueryRestoreSnapshot>(

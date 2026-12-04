@@ -28,6 +28,21 @@ export type PersistQueryClientProviderProps = QueryClientProviderProps & {
 }
 
 /**
+ * Creates a restore snapshot with a replay client shared by its hydrating queries.
+ * @param client - The live client being restored.
+ * @returns The query states and a lazy accessor for the replay client.
+ */
+function createRestoreSnapshot(client: QueryClient) {
+  let replayClient: QueryClient | undefined
+
+  return {
+    client,
+    states: new Map<string, QueryState | undefined>(),
+    getReplayClient: () => (replayClient ??= new QueryClient()),
+  }
+}
+
+/**
  * Provides the `QueryClient` like `QueryClientProvider`, and restores the persisted client first:
  * while restoring, `useIsRestoring` returns `true` and queries wait for the restore to finish
  * before subscribing. Once restored, the client is saved with the persister whenever the cache
@@ -49,11 +64,7 @@ export const PersistQueryClientProvider = ({
   const optionsRef = React.useRef({ persistOptions, onSuccess, onError })
   const didRestoreRef = React.useRef(false)
   const snapshot = React.useMemo(
-    () => ({
-      client: props.client,
-      states: new Map<string, QueryState | undefined>(),
-      replayClient: new QueryClient(),
-    }),
+    () => createRestoreSnapshot(props.client),
     [props.client],
   )
   const restoringContext = React.useMemo(

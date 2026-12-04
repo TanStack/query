@@ -147,8 +147,8 @@ export function useBaseQuery<
 
   let result = optimisticResult
   if (subscribedResult === preRestoreSnapshot && restoreSnapshot) {
-    const { replayClient, states } = restoreSnapshot
-    const state = states.get(defaultedOptions.queryHash) as
+    const replayClient = restoreSnapshot.getReplayClient()
+    const state = restoreSnapshot.states.get(defaultedOptions.queryHash) as
       | QueryState<TQueryData, TError>
       | undefined
     const snapshotOptions = {
