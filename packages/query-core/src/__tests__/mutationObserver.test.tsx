@@ -743,4 +743,71 @@ describe('mutationObserver', () => {
 
     unsubscribe()
   })
+
+  it('should update pending mutation options before notifying observerOptionsUpdated', async () => {
+    const mutationFn = (text: string) => sleep(20).then(() => text)
+    const mutationObserver = new MutationObserver(queryClient, {
+      meta: { visible: false },
+      mutationFn,
+    })
+
+    const unsubscribeObserver = mutationObserver.subscribe(() => undefined)
+    const promise = mutationObserver.mutate('input')
+
+    const seenMeta: Array<unknown> = []
+    const unsubscribeCache = queryClient
+      .getMutationCache()
+      .subscribe((event) => {
+        if (event.type === 'observerOptionsUpdated') {
+          seenMeta.push(event.mutation?.options.meta)
+        }
+      })
+
+    mutationObserver.setOptions({
+      meta: { visible: true },
+      mutationFn,
+    })
+
+    expect(seenMeta).toStrictEqual([{ visible: true }])
+
+    await vi.advanceTimersByTimeAsync(20)
+    await promise
+
+    unsubscribeCache()
+    unsubscribeObserver()
+  })
+
+  it('should not overwrite pending mutation options when changing mutation keys', async () => {
+    const key = createKey()
+    const mutationFn = (text: string) => sleep(20).then(() => text)
+    const mutationObserver = new MutationObserver(queryClient, {
+      mutationKey: [...key, '1'],
+      meta: { visible: false },
+      mutationFn,
+    })
+
+    const unsubscribeObserver = mutationObserver.subscribe(() => undefined)
+    const promise = mutationObserver.mutate('input')
+
+    mutationObserver.setOptions({
+      mutationKey: [...key, '2'],
+      meta: { visible: true },
+      mutationFn,
+    })
+
+    expect(mutationObserver.getCurrentResult()).toMatchObject({
+      status: 'idle',
+    })
+    expect(
+      queryClient.getMutationCache().find({ mutationKey: [...key, '1'] }),
+    ).toMatchObject({
+      options: { mutationKey: [...key, '1'], meta: { visible: false } },
+      state: { status: 'pending' },
+    })
+
+    await vi.advanceTimersByTimeAsync(20)
+    await promise
+
+    unsubscribeObserver()
+  })
 })

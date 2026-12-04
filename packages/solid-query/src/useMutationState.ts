@@ -1,4 +1,7 @@
-import { isObserverEvent, replaceEqualDeep } from '@tanstack/query-core'
+import {
+  replaceEqualDeep,
+  shouldNotifyMutationState,
+} from '@tanstack/query-core'
 import { createEffect, createMemo, createSignal, onCleanup } from 'solid-js'
 import { useQueryClientResolver } from './QueryClientProvider'
 import type {
@@ -142,7 +145,7 @@ export function useMutationState<
 
   createEffect(() => {
     const unsubscribe = mutationCache().subscribe((event) => {
-      if (!isObserverEvent(event)) {
+      if (shouldNotifyMutationState(event)) {
         const nextResult = replaceEqualDeep(
           result(),
           getResult(mutationCache(), options()),

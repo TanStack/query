@@ -159,4 +159,49 @@ describe('useMutationState', () => {
     cache.remove(mutation)
     expect(rendered.getByText('statuses: []')).toBeInTheDocument()
   })
+
+  it('should update predicate and meta filters when pending mutation observer options change', async () => {
+    const key = createKey()
+    const mutationFn = () => sleep(10).then(() => 'done')
+
+    function Page() {
+      const visible = useMutationState(() => ({
+        filters: {
+          mutationKey: key,
+          predicate: (m) => m.options.meta?.visible === true,
+        },
+        select: (m) => m.options.meta?.visible,
+      }))
+
+      return <div>visible: {JSON.stringify(visible())}</div>
+    }
+
+    const rendered = renderWithClient(queryClient, () => <Page />)
+    expect(rendered.getByText('visible: []')).toBeInTheDocument()
+
+    const observer = new MutationObserver(queryClient, {
+      mutationKey: key,
+      meta: { visible: false },
+      gcTime: Infinity,
+      mutationFn,
+    })
+    const unsubscribe = observer.subscribe(() => undefined)
+    const promise = observer.mutate(undefined)
+
+    expect(rendered.getByText('visible: []')).toBeInTheDocument()
+
+    observer.setOptions({
+      mutationKey: key,
+      meta: { visible: true },
+      gcTime: Infinity,
+      mutationFn,
+    })
+
+    expect(rendered.getByText('visible: [true]')).toBeInTheDocument()
+
+    await vi.advanceTimersByTimeAsync(10)
+    await promise
+
+    unsubscribe()
+  })
 })

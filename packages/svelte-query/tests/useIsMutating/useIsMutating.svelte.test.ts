@@ -4,6 +4,7 @@ import { fireEvent, render } from '@testing-library/svelte'
 import { flushSync } from 'svelte'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import Base from './Base.svelte'
+import type { Mutation } from '@tanstack/query-core'
 
 describe('useIsMutating', () => {
   let queryClient: QueryClient
@@ -72,5 +73,52 @@ describe('useIsMutating', () => {
     await promise
     flushSync()
     expect(rendered.getByText('isMutating: 0')).toBeInTheDocument()
+  })
+
+  it('should update predicate filter when pending mutation observer options change', async () => {
+    const key = createKey()
+    const mutationFn = () => sleep(10).then(() => 'done')
+
+    const rendered = render(Base, {
+      props: {
+        queryClient,
+        filters: {
+          mutationKey: key,
+          predicate: (m: Mutation) => m.options.meta?.visible === true,
+        },
+      },
+    })
+
+    flushSync()
+    expect(rendered.getByText('isMutating: 0')).toBeInTheDocument()
+
+    const observer = new MutationObserver(queryClient, {
+      mutationKey: key,
+      meta: { visible: false },
+      gcTime: Infinity,
+      mutationFn,
+    })
+    const unsubscribe = observer.subscribe(() => undefined)
+    const promise = observer.mutate(undefined)
+
+    flushSync()
+    expect(rendered.getByText('isMutating: 0')).toBeInTheDocument()
+
+    observer.setOptions({
+      mutationKey: key,
+      meta: { visible: true },
+      gcTime: Infinity,
+      mutationFn,
+    })
+
+    flushSync()
+    expect(rendered.getByText('isMutating: 1')).toBeInTheDocument()
+
+    await vi.advanceTimersByTimeAsync(10)
+    await promise
+    flushSync()
+    expect(rendered.getByText('isMutating: 0')).toBeInTheDocument()
+
+    unsubscribe()
   })
 })

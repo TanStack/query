@@ -245,4 +245,61 @@ describe('useMutationState', () => {
     flushSync()
     expect(rendered.getByText('Data: []')).toBeInTheDocument()
   })
+
+  it('should update predicate and meta filters when pending mutation observer options change', async () => {
+    const key = createKey()
+    const mutationFn = () => sleep(10).then(() => 'done')
+
+    const rendered = render(Base, {
+      props: {
+        queryClient,
+        successMutationOpts: () => ({
+          mutationKey: createKey(),
+          mutationFn: () => Promise.resolve('data'),
+        }),
+        errorMutationOpts: () => ({
+          mutationKey: createKey(),
+          mutationFn: () => Promise.reject(new Error('error')),
+        }),
+        mutationStateOpts: {
+          filters: {
+            mutationKey: key,
+            predicate: (m: Mutation) => m.options.meta?.visible === true,
+          },
+        },
+      },
+    })
+
+    flushSync()
+    expect(rendered.getByText('Data: []')).toBeInTheDocument()
+
+    const observer = new MutationObserver(queryClient, {
+      mutationKey: key,
+      meta: { visible: false },
+      gcTime: Infinity,
+      mutationFn,
+    })
+    const unsubscribe = observer.subscribe(() => undefined)
+    const promise = observer.mutate(undefined)
+
+    flushSync()
+    expect(rendered.getByText('Data: []')).toBeInTheDocument()
+
+    observer.setOptions({
+      mutationKey: key,
+      meta: { visible: true },
+      gcTime: Infinity,
+      mutationFn,
+    })
+
+    flushSync()
+    expect(rendered.getByText('Data: ["pending"]')).toBeInTheDocument()
+
+    await vi.advanceTimersByTimeAsync(10)
+    await promise
+    flushSync()
+    expect(rendered.getByText('Data: ["success"]')).toBeInTheDocument()
+
+    unsubscribe()
+  })
 })

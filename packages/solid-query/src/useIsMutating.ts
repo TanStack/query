@@ -1,4 +1,4 @@
-import { isObserverEvent } from '@tanstack/query-core'
+import { shouldNotifyMutationState } from '@tanstack/query-core'
 import { createEffect, createMemo, createSignal, onCleanup } from 'solid-js'
 import { useQueryClientResolver } from './QueryClientProvider'
 import type { MutationFilters } from '@tanstack/query-core'
@@ -40,7 +40,7 @@ export function useIsMutating(
     setMutations(client().isMutating(filters?.()))
 
     const unsubscribe = mutationCache().subscribe((event) => {
-      if (!isObserverEvent(event)) {
+      if (shouldNotifyMutationState(event)) {
         setMutations(client().isMutating(filters?.()))
       }
     })

@@ -1,8 +1,8 @@
 'use client'
 import {
-  isObserverEvent,
   notifyManager,
   replaceEqualDeep,
+  shouldNotifyMutationState,
 } from '@tanstack/query-core'
 import * as React from 'react'
 import { useQueryClient } from './QueryClientProvider'
@@ -202,7 +202,7 @@ export function useMutationState<
       (onStoreChange) => {
         const batchedOnStoreChange = notifyManager.batchCalls(onStoreChange)
         return mutationCache.subscribe((event) => {
-          if (!isObserverEvent(event)) {
+          if (shouldNotifyMutationState(event)) {
             batchedOnStoreChange()
           }
         })

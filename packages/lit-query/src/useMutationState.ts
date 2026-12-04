@@ -1,4 +1,7 @@
-import { isObserverEvent, replaceEqualDeep } from '@tanstack/query-core'
+import {
+  replaceEqualDeep,
+  shouldNotifyMutationState,
+} from '@tanstack/query-core'
 import { createValueAccessor, readAccessor } from './accessor.js'
 import { BaseController } from './controllers/BaseController.js'
 import type {
@@ -117,7 +120,7 @@ class MutationStateController<TResult> extends BaseController<Array<TResult>> {
     this.unsubscribe = this.queryClient
       .getMutationCache()
       .subscribe((event) => {
-        if (!isObserverEvent(event)) {
+        if (shouldNotifyMutationState(event)) {
           this.setMutationState(this.computeState())
         }
       })

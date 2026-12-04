@@ -767,3 +767,24 @@ export function isObserverEvent(
 ): boolean {
   return event.type.startsWith('observer')
 }
+
+/**
+ * Checks whether a `MutationCache` notification event can affect subscribers
+ * of mutation cache state such as `useMutationState` or `useIsMutating`.
+ *
+ * Returns `true` for non-observer events (`added`, `removed`, `updated`) and
+ * for `observerOptionsUpdated` events on a `pending` mutation (whose options,
+ * such as `meta`, are updated in place).
+ * @internal
+ * @param event - The {@link MutationCacheNotifyEvent} to check.
+ * @returns `true` if mutation state subscribers should be notified.
+ */
+export function shouldNotifyMutationState(
+  event: MutationCacheNotifyEvent,
+): boolean {
+  return (
+    !isObserverEvent(event) ||
+    (event.type === 'observerOptionsUpdated' &&
+      event.mutation?.state.status === 'pending')
+  )
+}

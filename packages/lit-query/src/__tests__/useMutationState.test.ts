@@ -665,4 +665,59 @@ describe('useMutationState', () => {
       host.mutationStatuses.destroy()
     }
   })
+
+  it('should update predicate and meta filters when pending mutation observer options change', async () => {
+    const key = createKey()
+    const mutationFn = () => sleep(10).then(() => 'done')
+
+    class Host extends LitElement {
+      readonly visible = useMutationState<unknown>(
+        this,
+        {
+          filters: {
+            mutationKey: key,
+            predicate: (m) => m.options.meta?.visible === true,
+          },
+          select: (m) => m.options.meta?.visible,
+        },
+        queryClient,
+      )
+    }
+
+    customElements.define(generateElementName(), Host)
+    const host = new Host()
+
+    try {
+      container.append(host)
+      await host.updateComplete
+      expect(host.visible()).toStrictEqual([])
+
+      const observer = new MutationObserver(queryClient, {
+        mutationKey: key,
+        meta: { visible: false },
+        gcTime: Infinity,
+        mutationFn,
+      })
+      const unsubscribe = observer.subscribe(() => undefined)
+      const promise = observer.mutate(undefined)
+
+      expect(host.visible()).toStrictEqual([])
+
+      observer.setOptions({
+        mutationKey: key,
+        meta: { visible: true },
+        gcTime: Infinity,
+        mutationFn,
+      })
+
+      expect(host.visible()).toStrictEqual([true])
+
+      await vi.advanceTimersByTimeAsync(10)
+      await promise
+
+      unsubscribe()
+    } finally {
+      host.visible.destroy()
+    }
+  })
 })

@@ -109,6 +109,17 @@ export class MutationObserver<
       | MutationObserverOptions<TData, TError, TVariables, TOnMutateResult>
       | undefined
     this.options = this.#client.defaultMutationOptions(options)
+
+    const shouldReset = Boolean(
+      prevOptions?.mutationKey &&
+      this.options.mutationKey &&
+      hashKey(prevOptions.mutationKey) !== hashKey(this.options.mutationKey),
+    )
+
+    if (!shouldReset && this.#currentMutation?.state.status === 'pending') {
+      this.#currentMutation.setOptions(this.options)
+    }
+
     if (!shallowEqualObjects(this.options, prevOptions)) {
       this.#client.getMutationCache().notify({
         type: 'observerOptionsUpdated',
@@ -117,14 +128,8 @@ export class MutationObserver<
       })
     }
 
-    if (
-      prevOptions?.mutationKey &&
-      this.options.mutationKey &&
-      hashKey(prevOptions.mutationKey) !== hashKey(this.options.mutationKey)
-    ) {
+    if (shouldReset) {
       this.reset()
-    } else if (this.#currentMutation?.state.status === 'pending') {
-      this.#currentMutation.setOptions(this.options)
     }
   }
 

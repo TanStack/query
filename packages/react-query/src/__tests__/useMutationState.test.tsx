@@ -654,4 +654,76 @@ describe('useMutationState', () => {
     await vi.advanceTimersByTimeAsync(0)
     expect(rendered.getByText('statuses: []')).toBeInTheDocument()
   })
+
+  it('should update predicate and meta filters when pending mutation observer options change', async () => {
+    const queryClient = new QueryClient()
+    const key = createKey()
+    const mutationFn = () => sleep(10).then(() => 'done')
+
+    function Page() {
+      const visible = useMutationState({
+        filters: {
+          mutationKey: key,
+          predicate: (m) => m.options.meta?.visible === true,
+        },
+        select: (m) => m.options.meta?.visible,
+      })
+      const mutating = useIsMutating({
+        mutationKey: key,
+        predicate: (m) => m.options.meta?.visible === true,
+      })
+
+      return (
+        <div>
+          <div>visible: {JSON.stringify(visible)}</div>
+          <div>mutating: {mutating}</div>
+        </div>
+      )
+    }
+
+    const rendered = renderWithClient(queryClient, <Page />)
+    expect(rendered.getByText('visible: []')).toBeInTheDocument()
+    expect(rendered.getByText('mutating: 0')).toBeInTheDocument()
+
+    const observer = new MutationObserver(queryClient, {
+      mutationKey: key,
+      meta: { visible: false },
+      gcTime: Infinity,
+      mutationFn,
+    })
+    const unsubscribe = observer.subscribe(() => undefined)
+    const promise = observer.mutate(undefined)
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(rendered.getByText('visible: []')).toBeInTheDocument()
+    expect(rendered.getByText('mutating: 0')).toBeInTheDocument()
+
+    observer.setOptions({
+      mutationKey: key,
+      meta: { visible: true },
+      gcTime: Infinity,
+      mutationFn,
+    })
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(rendered.getByText('visible: [true]')).toBeInTheDocument()
+    expect(rendered.getByText('mutating: 1')).toBeInTheDocument()
+
+    await vi.advanceTimersByTimeAsync(10)
+    await promise
+    await vi.advanceTimersByTimeAsync(1)
+
+    expect(rendered.getByText('mutating: 0')).toBeInTheDocument()
+
+    expect(vi.getTimerCount()).toBe(0)
+    observer.setOptions({
+      mutationKey: key,
+      meta: { visible: false },
+      gcTime: Infinity,
+      mutationFn,
+    })
+    expect(vi.getTimerCount()).toBe(0)
+
+    unsubscribe()
+  })
 })

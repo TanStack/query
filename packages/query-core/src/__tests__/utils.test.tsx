@@ -1,6 +1,6 @@
 import { createKey } from '@tanstack/query-test-utils'
 import { describe, expect, it, vi } from 'vitest'
-import { QueryClient, isObserverEvent } from '..'
+import { QueryClient, isObserverEvent, shouldNotifyMutationState } from '..'
 import { Mutation } from '../mutation'
 import {
   addConsumeAwareSignal,
@@ -839,6 +839,51 @@ describe('core/utils', () => {
 
       for (const event of cacheEvents) {
         expect(isObserverEvent(event)).toBe(false)
+      }
+    })
+  })
+
+  describe('shouldNotifyMutationState', () => {
+    it('should return `true` for cache membership and state update events', () => {
+      const cacheEvents = [
+        { type: 'added' },
+        { type: 'removed' },
+        { type: 'updated' },
+      ] as Array<MutationCacheNotifyEvent>
+
+      for (const event of cacheEvents) {
+        expect(shouldNotifyMutationState(event)).toBe(true)
+      }
+    })
+
+    it('should return `true` only for `observerOptionsUpdated` on a pending mutation', () => {
+      expect(
+        shouldNotifyMutationState({
+          type: 'observerOptionsUpdated',
+          mutation: { state: { status: 'pending' } },
+        } as MutationCacheNotifyEvent),
+      ).toBe(true)
+
+      const ignoredEvents = [
+        { type: 'observerAdded', mutation: { state: { status: 'pending' } } },
+        { type: 'observerRemoved', mutation: { state: { status: 'pending' } } },
+        { type: 'observerOptionsUpdated', mutation: undefined },
+        {
+          type: 'observerOptionsUpdated',
+          mutation: { state: { status: 'idle' } },
+        },
+        {
+          type: 'observerOptionsUpdated',
+          mutation: { state: { status: 'success' } },
+        },
+        {
+          type: 'observerOptionsUpdated',
+          mutation: { state: { status: 'error' } },
+        },
+      ] as Array<MutationCacheNotifyEvent>
+
+      for (const event of ignoredEvents) {
+        expect(shouldNotifyMutationState(event)).toBe(false)
       }
     })
   })

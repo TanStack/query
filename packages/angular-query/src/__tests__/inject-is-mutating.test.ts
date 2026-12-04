@@ -166,4 +166,45 @@ describe('injectIsMutating', () => {
     await promise
     expect(isMutating()).toBe(0)
   })
+
+  it('should update predicate filter when pending mutation observer options change', async () => {
+    const key = createKey()
+    const mutationFn = () => sleep(10).then(() => 'done')
+
+    const isMutating = TestBed.runInInjectionContext(() =>
+      injectIsMutating(() => ({
+        mutationKey: key,
+        predicate: (m) => m.options.meta?.visible === true,
+      })),
+    )
+
+    TestBed.flushEffects()
+    expect(isMutating()).toBe(0)
+
+    const observer = new MutationObserver(queryClient, {
+      mutationKey: key,
+      meta: { visible: false },
+      gcTime: Infinity,
+      mutationFn,
+    })
+    const unsubscribe = observer.subscribe(() => undefined)
+    const promise = observer.mutate(undefined)
+
+    expect(isMutating()).toBe(0)
+
+    observer.setOptions({
+      mutationKey: key,
+      meta: { visible: true },
+      gcTime: Infinity,
+      mutationFn,
+    })
+
+    expect(isMutating()).toBe(1)
+
+    await vi.advanceTimersByTimeAsync(10)
+    await promise
+    expect(isMutating()).toBe(0)
+
+    unsubscribe()
+  })
 })

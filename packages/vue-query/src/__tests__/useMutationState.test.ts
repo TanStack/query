@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ref, watch } from 'vue-demi'
 import { QueryClient } from '../queryClient'
 import { useMutation } from '../useMutation'
-import { useMutationState } from '../useMutationState'
+import { useIsMutating, useMutationState } from '../useMutationState'
 import { useQueryClient } from '../useQueryClient'
 
 vi.mock(import('../useQueryClient'))
@@ -124,5 +124,57 @@ describe('useMutationState', () => {
     cache.remove(mutation)
     expect(mutationState.value).toStrictEqual([])
     stopWatch()
+  })
+
+  it('should update predicate and meta filters when pending mutation observer options change', async () => {
+    const queryClient = new QueryClient()
+    const key = createKey()
+    const mutationFn = () => sleep(10).then(() => 'done')
+
+    const mutationState = useMutationState(
+      {
+        filters: {
+          mutationKey: key,
+          predicate: (m) => m.options.meta?.visible === true,
+        },
+        select: (m) => m.options.meta?.visible,
+      },
+      queryClient,
+    )
+    const isMutating = useIsMutating(
+      {
+        mutationKey: key,
+        predicate: (m) => m.options.meta?.visible === true,
+      },
+      queryClient,
+    )
+
+    const observer = new MutationObserver(queryClient, {
+      mutationKey: key,
+      meta: { visible: false },
+      gcTime: Infinity,
+      mutationFn,
+    })
+    const unsubscribe = observer.subscribe(() => undefined)
+    const promise = observer.mutate(undefined)
+
+    expect(mutationState.value).toStrictEqual([])
+    expect(isMutating.value).toBe(0)
+
+    observer.setOptions({
+      mutationKey: key,
+      meta: { visible: true },
+      gcTime: Infinity,
+      mutationFn,
+    })
+
+    expect(mutationState.value).toStrictEqual([true])
+    expect(isMutating.value).toBe(1)
+
+    await vi.advanceTimersByTimeAsync(10)
+    await promise
+    expect(isMutating.value).toBe(0)
+
+    unsubscribe()
   })
 })

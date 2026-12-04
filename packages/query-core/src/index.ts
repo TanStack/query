@@ -40,6 +40,7 @@ export {
   noop,
   partialMatchKey,
   replaceEqualDeep,
+  shouldNotifyMutationState,
   shouldThrowError,
   skipToken,
 } from './utils'

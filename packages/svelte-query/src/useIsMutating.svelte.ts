@@ -1,4 +1,4 @@
-import { isObserverEvent } from '@tanstack/query-core'
+import { shouldNotifyMutationState } from '@tanstack/query-core'
 import { ReactiveValue } from './containers.svelte.js'
 import { useQueryClient } from './useQueryClient.js'
 import type { MutationFilters, QueryClient } from '@tanstack/query-core'
@@ -35,7 +35,7 @@ export function useIsMutating(
     () => client.isMutating(filters),
     (update) =>
       cache.subscribe((event) => {
-        if (!isObserverEvent(event)) {
+        if (shouldNotifyMutationState(event)) {
           update()
         }
       }),

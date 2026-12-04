@@ -2,13 +2,14 @@
   import { createKey, sleep } from '@tanstack/query-test-utils'
   import { setQueryClientContext } from '../../src/context.js'
   import { createMutation, useIsMutating } from '../../src/index.js'
-  import type { QueryClient } from '@tanstack/query-core'
+  import type { MutationFilters, QueryClient } from '@tanstack/query-core'
 
   type Props = {
     queryClient: QueryClient
+    filters?: MutationFilters
   }
 
-  let { queryClient }: Props = $props()
+  let { queryClient, filters }: Props = $props()
 
   setQueryClientContext(queryClient)
 
@@ -17,7 +18,7 @@
     mutationFn: () => sleep(10).then(() => 'data'),
   }))
 
-  const isMutating = useIsMutating()
+  const isMutating = useIsMutating(filters)
 </script>
 
 <button onclick={() => mutation.mutate()}>Trigger</button>

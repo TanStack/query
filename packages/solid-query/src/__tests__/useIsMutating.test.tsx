@@ -340,4 +340,47 @@ describe('useIsMutating', () => {
     await promise
     expect(rendered.getByText('mutating: 0')).toBeInTheDocument()
   })
+
+  it('should update predicate filter when pending mutation observer options change', async () => {
+    const key = createKey()
+    const mutationFn = () => sleep(10).then(() => 'done')
+
+    function Page() {
+      const isMutating = useIsMutating(() => ({
+        mutationKey: key,
+        predicate: (m) => m.options.meta?.visible === true,
+      }))
+
+      return <div>mutating: {isMutating()}</div>
+    }
+
+    const rendered = renderWithClient(queryClient, () => <Page />)
+    expect(rendered.getByText('mutating: 0')).toBeInTheDocument()
+
+    const observer = new MutationObserver(queryClient, {
+      mutationKey: key,
+      meta: { visible: false },
+      gcTime: Infinity,
+      mutationFn,
+    })
+    const unsubscribe = observer.subscribe(() => undefined)
+    const promise = observer.mutate(undefined)
+
+    expect(rendered.getByText('mutating: 0')).toBeInTheDocument()
+
+    observer.setOptions({
+      mutationKey: key,
+      meta: { visible: true },
+      gcTime: Infinity,
+      mutationFn,
+    })
+
+    expect(rendered.getByText('mutating: 1')).toBeInTheDocument()
+
+    await vi.advanceTimersByTimeAsync(10)
+    await promise
+    expect(rendered.getByText('mutating: 0')).toBeInTheDocument()
+
+    unsubscribe()
+  })
 })

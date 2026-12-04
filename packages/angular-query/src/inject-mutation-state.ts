@@ -1,5 +1,5 @@
 import { assertInInjectionContext, inject } from '@angular/core'
-import { QueryClient, isObserverEvent } from '@tanstack/query-core'
+import { QueryClient, shouldNotifyMutationState } from '@tanstack/query-core'
 import { injectExternalStore } from './utils/inject-external-store'
 import type { Signal } from '@angular/core'
 import type {
@@ -133,7 +133,7 @@ export function injectMutationState<
       getSnapshot: () => getResult(mutationCache, options()),
       subscribe: (onStoreChange) =>
         mutationCache.subscribe((event) => {
-          if (!isObserverEvent(event)) {
+          if (shouldNotifyMutationState(event)) {
             onStoreChange()
           }
         }),

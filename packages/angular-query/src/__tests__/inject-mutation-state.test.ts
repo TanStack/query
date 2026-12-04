@@ -292,5 +292,48 @@ describe('injectMutationState', () => {
       cache.remove(mutation)
       expect(states()).toStrictEqual([])
     })
+
+    it('should update predicate and meta filters when pending mutation observer options change', async () => {
+      const key = ['pending-meta-update']
+      const mutationFn = () => sleep(10).then(() => 'done')
+
+      const visible = TestBed.runInInjectionContext(() =>
+        injectMutationState(() => ({
+          filters: {
+            mutationKey: key,
+            predicate: (m) => m.options.meta?.visible === true,
+          },
+          select: (m) => m.options.meta?.visible,
+        })),
+      )
+
+      TestBed.flushEffects()
+      expect(visible()).toStrictEqual([])
+
+      const observer = new MutationObserver(queryClient, {
+        mutationKey: key,
+        meta: { visible: false },
+        gcTime: Infinity,
+        mutationFn,
+      })
+      const unsubscribe = observer.subscribe(() => undefined)
+      const promise = observer.mutate(undefined)
+
+      expect(visible()).toStrictEqual([])
+
+      observer.setOptions({
+        mutationKey: key,
+        meta: { visible: true },
+        gcTime: Infinity,
+        mutationFn,
+      })
+
+      expect(visible()).toStrictEqual([true])
+
+      await vi.advanceTimersByTimeAsync(10)
+      await promise
+
+      unsubscribe()
+    })
   })
 })
