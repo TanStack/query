@@ -15,6 +15,8 @@ export type IsFetchingAccessor = ValueAccessor<number> & { destroy: () => void }
 class IsFetchingController extends BaseController<number> {
   private queryClient: QueryClient | undefined
   private unsubscribe: (() => void) | undefined
+  private watchObserver = false
+  private watchObserverResults = false
 
   constructor(
     host: ReactiveControllerHost,
@@ -95,7 +97,27 @@ class IsFetchingController extends BaseController<number> {
       return
     }
 
-    this.unsubscribe = this.queryClient.getQueryCache().subscribe(() => {
+    this.unsubscribe = this.queryClient.getQueryCache().subscribe((event) => {
+      switch (event.type) {
+        case 'observerAdded':
+        case 'observerRemoved':
+        case 'observerOptionsUpdated':
+          if (
+            !this.watchObserver ||
+            event.query.state.fetchStatus !== 'fetching'
+          ) {
+            return
+          }
+          break
+        case 'observerResultsUpdated':
+          if (
+            !this.watchObserverResults ||
+            event.query.state.fetchStatus !== 'fetching'
+          ) {
+            return
+          }
+          break
+      }
       this.setResult(this.computeValue())
     })
   }
@@ -105,7 +127,15 @@ class IsFetchingController extends BaseController<number> {
       return 0
     }
 
-    return this.queryClient.isFetching(readAccessor(this.filters))
+    const filters = readAccessor(this.filters)
+    this.watchObserverResults = Boolean(
+      typeof filters.stale === 'boolean' || filters.predicate,
+    )
+    this.watchObserver =
+      this.watchObserverResults ||
+      Boolean(filters.type && filters.type !== 'all')
+
+    return this.queryClient.isFetching(filters)
   }
 }
 

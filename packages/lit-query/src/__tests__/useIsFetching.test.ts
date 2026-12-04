@@ -1,4 +1,4 @@
-import { QueryClient } from '@tanstack/query-core'
+import { QueryClient, QueryObserver } from '@tanstack/query-core'
 import { createKey, sleep } from '@tanstack/query-test-utils'
 import { LitElement, html } from 'lit'
 import {
@@ -477,5 +477,219 @@ describe('useIsFetching', () => {
     expect(isFetching()).toBe(0)
 
     isFetching.destroy()
+  })
+
+  it('should ignore observer events when filters do not depend on observers', async () => {
+    const key = createKey()
+    const fetchPromise = queryClient.query({
+      queryKey: key,
+      queryFn: () => sleep(100).then(() => 'data'),
+    })
+
+    class Host extends LitElement {
+      readonly isFetching = useIsFetching(this, { queryKey: key }, queryClient)
+    }
+
+    customElements.define(generateElementName(), Host)
+    const host = new Host()
+    container.append(host)
+    await host.updateComplete
+
+    expect(host.isFetching()).toBe(1)
+
+    const isFetchingSpy = vi.spyOn(queryClient, 'isFetching')
+    const observer = new QueryObserver(queryClient, {
+      queryKey: key,
+      enabled: false,
+    })
+    const unsubscribe = observer.subscribe(() => {})
+    observer.setOptions({ queryKey: key, enabled: false, staleTime: 1000 })
+    observer.updateResult()
+    unsubscribe()
+
+    await vi.advanceTimersByTimeAsync(0)
+    expect(isFetchingSpy).toHaveBeenCalledTimes(0)
+
+    await vi.advanceTimersByTimeAsync(100)
+    await fetchPromise
+    expect(host.isFetching()).toBe(0)
+  })
+
+  it('should update on observer events when filtering by type', async () => {
+    const key = createKey()
+    const idleKey = createKey()
+
+    queryClient.setQueryData(idleKey, 'idle')
+    const fetchPromise = queryClient.query({
+      queryKey: key,
+      queryFn: () => sleep(100).then(() => 'data'),
+    })
+
+    let filterType: 'all' | 'active' = 'all'
+
+    class Host extends LitElement {
+      readonly active = useIsFetching(
+        this,
+        { queryKey: key, type: 'active' },
+        queryClient,
+      )
+      readonly inactive = useIsFetching(
+        this,
+        { queryKey: key, type: 'inactive' },
+        queryClient,
+      )
+      readonly dynamic = useIsFetching(
+        this,
+        () => ({ queryKey: key, type: filterType }),
+        queryClient,
+      )
+    }
+
+    customElements.define(generateElementName(), Host)
+    const host = new Host()
+    container.append(host)
+    await host.updateComplete
+
+    expect(host.active()).toBe(0)
+    expect(host.inactive()).toBe(1)
+    expect(host.dynamic()).toBe(1)
+
+    filterType = 'active'
+    host.requestUpdate()
+    await host.updateComplete
+    expect(host.dynamic()).toBe(0)
+
+    const observer = new QueryObserver(queryClient, {
+      queryKey: key,
+      queryFn: () => sleep(100).then(() => 'data'),
+    })
+    const unsubscribe = observer.subscribe(() => {})
+    expect(host.active()).toBe(1)
+    expect(host.inactive()).toBe(0)
+    expect(host.dynamic()).toBe(1)
+
+    observer.setOptions({
+      queryKey: key,
+      queryFn: () => sleep(100).then(() => 'data'),
+      enabled: false,
+    })
+    expect(host.active()).toBe(0)
+    expect(host.inactive()).toBe(1)
+
+    observer.setOptions({
+      queryKey: key,
+      queryFn: () => sleep(100).then(() => 'data'),
+      enabled: true,
+    })
+    await Promise.resolve()
+    await host.updateComplete
+    expect(host.active()).toBe(1)
+    expect(host.inactive()).toBe(0)
+
+    const isFetchingSpy = vi.spyOn(queryClient, 'isFetching')
+    observer.updateResult()
+    const idleObserver = new QueryObserver(queryClient, {
+      queryKey: idleKey,
+      enabled: false,
+    })
+    idleObserver.subscribe(() => {})()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(isFetchingSpy).toHaveBeenCalledTimes(0)
+
+    unsubscribe()
+    expect(host.active()).toBe(0)
+    expect(host.inactive()).toBe(1)
+
+    await vi.advanceTimersByTimeAsync(100)
+    await fetchPromise
+  })
+
+  it('should update on observer events when filtering by stale', async () => {
+    const key = createKey()
+
+    queryClient.setQueryData(key, 'initial')
+    const observer = new QueryObserver(queryClient, {
+      queryKey: key,
+      queryFn: () => sleep(100).then(() => 'updated'),
+      staleTime: 50,
+    })
+    const unsubscribe = observer.subscribe(() => {})
+    const refetchPromise = queryClient.refetchQueries({ queryKey: key })
+
+    class Host extends LitElement {
+      readonly stale = useIsFetching(
+        this,
+        { queryKey: key, stale: true },
+        queryClient,
+      )
+      readonly fresh = useIsFetching(
+        this,
+        { queryKey: key, stale: false },
+        queryClient,
+      )
+    }
+
+    customElements.define(generateElementName(), Host)
+    const host = new Host()
+    container.append(host)
+    await host.updateComplete
+
+    expect(host.stale()).toBe(0)
+    expect(host.fresh()).toBe(1)
+
+    await vi.advanceTimersByTimeAsync(52)
+    expect(host.stale()).toBe(1)
+    expect(host.fresh()).toBe(0)
+
+    observer.setOptions({
+      queryKey: key,
+      queryFn: () => sleep(100).then(() => 'updated'),
+      staleTime: 200,
+    })
+    expect(host.stale()).toBe(0)
+    expect(host.fresh()).toBe(1)
+
+    unsubscribe()
+    await vi.advanceTimersByTimeAsync(50)
+    await refetchPromise
+  })
+
+  it('should update on observer events when filtering by predicate', async () => {
+    const key = createKey()
+    const fetchPromise = queryClient.query({
+      queryKey: key,
+      queryFn: () => sleep(100).then(() => 'data'),
+    })
+
+    class Host extends LitElement {
+      readonly observed = useIsFetching(
+        this,
+        {
+          queryKey: key,
+          predicate: (query) => query.getObserversCount() > 0,
+        },
+        queryClient,
+      )
+    }
+
+    customElements.define(generateElementName(), Host)
+    const host = new Host()
+    container.append(host)
+    await host.updateComplete
+
+    expect(host.observed()).toBe(0)
+
+    const observer = new QueryObserver(queryClient, {
+      queryKey: key,
+      enabled: false,
+    })
+    const unsubscribe = observer.subscribe(() => {})
+    expect(host.observed()).toBe(1)
+
+    unsubscribe()
+    expect(host.observed()).toBe(0)
+
+    await vi.advanceTimersByTimeAsync(100)
+    await fetchPromise
   })
 })

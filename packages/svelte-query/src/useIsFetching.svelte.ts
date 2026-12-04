@@ -46,6 +46,37 @@ export function useIsFetching(
 
   return new ReactiveValue(
     () => client.isFetching(filters),
-    (update) => queryCache.subscribe(update),
+    (update) =>
+      queryCache.subscribe((event) => {
+        switch (event.type) {
+          case 'observerAdded':
+          case 'observerRemoved':
+          case 'observerOptionsUpdated':
+            if (
+              event.query.state.fetchStatus !== 'fetching' ||
+              !(
+                filters &&
+                ((filters.type && filters.type !== 'all') ||
+                  typeof filters.stale === 'boolean' ||
+                  filters.predicate)
+              )
+            ) {
+              return
+            }
+            break
+          case 'observerResultsUpdated':
+            if (
+              event.query.state.fetchStatus !== 'fetching' ||
+              !(
+                filters &&
+                (typeof filters.stale === 'boolean' || filters.predicate)
+              )
+            ) {
+              return
+            }
+            break
+        }
+        update()
+      }),
   )
 }

@@ -35,10 +35,36 @@ export function useIsFetching(
   const [fetches, setFetches] = createSignal(client().isFetching(filters?.()))
 
   createEffect(() => {
-    setFetches(client().isFetching(filters?.()))
+    const currentClient = client()
+    const currentFilters = filters?.()
+    setFetches(currentClient.isFetching(currentFilters))
 
-    const unsubscribe = queryCache().subscribe(() => {
-      setFetches(client().isFetching(filters?.()))
+    const watchObserverResults = Boolean(
+      typeof currentFilters?.stale === 'boolean' || currentFilters?.predicate,
+    )
+    const watchObserver =
+      watchObserverResults ||
+      Boolean(currentFilters?.type && currentFilters.type !== 'all')
+
+    const unsubscribe = queryCache().subscribe((event) => {
+      switch (event.type) {
+        case 'observerAdded':
+        case 'observerRemoved':
+        case 'observerOptionsUpdated':
+          if (!watchObserver || event.query.state.fetchStatus !== 'fetching') {
+            return
+          }
+          break
+        case 'observerResultsUpdated':
+          if (
+            !watchObserverResults ||
+            event.query.state.fetchStatus !== 'fetching'
+          ) {
+            return
+          }
+          break
+      }
+      setFetches(currentClient.isFetching(filters?.()))
     })
 
     onCleanup(unsubscribe)

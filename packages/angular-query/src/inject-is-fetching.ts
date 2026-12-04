@@ -52,8 +52,43 @@ export function injectIsFetching(
   const queryClient = inject(QueryClient)
   const cache = queryClient.getQueryCache()
 
+  let watchObserver = false
+  let watchObserverResults = false
+
   return injectExternalStore(() => ({
-    getSnapshot: () => queryClient.isFetching(filters()),
-    subscribe: (onStoreChange) => cache.subscribe(onStoreChange),
+    getSnapshot: () => {
+      const currentFilters = filters()
+      watchObserverResults = Boolean(
+        typeof currentFilters.stale === 'boolean' || currentFilters.predicate,
+      )
+      watchObserver =
+        watchObserverResults ||
+        Boolean(currentFilters.type && currentFilters.type !== 'all')
+      return queryClient.isFetching(currentFilters)
+    },
+    subscribe: (onStoreChange) =>
+      cache.subscribe((event) => {
+        switch (event.type) {
+          case 'observerAdded':
+          case 'observerRemoved':
+          case 'observerOptionsUpdated':
+            if (
+              !watchObserver ||
+              event.query.state.fetchStatus !== 'fetching'
+            ) {
+              return
+            }
+            break
+          case 'observerResultsUpdated':
+            if (
+              !watchObserverResults ||
+              event.query.state.fetchStatus !== 'fetching'
+            ) {
+              return
+            }
+            break
+        }
+        onStoreChange()
+      }),
   }))
 }

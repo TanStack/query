@@ -68,17 +68,46 @@ export function useIsFetching(
 
   const isFetching = ref()
 
+  let watchObserver = false
+  let watchObserverResults = false
+
   const listener = () => {
-    const resolvedFilters =
+    const resolvedFilters = cloneDeepUnref(
       typeof fetchingFilters === 'function'
         ? fetchingFilters()
-        : fetchingFilters
-    isFetching.value = client.isFetching(cloneDeepUnref(resolvedFilters))
+        : fetchingFilters,
+    )
+    watchObserverResults = Boolean(
+      typeof resolvedFilters.stale === 'boolean' || resolvedFilters.predicate,
+    )
+    watchObserver =
+      watchObserverResults ||
+      Boolean(resolvedFilters.type && resolvedFilters.type !== 'all')
+    isFetching.value = client.isFetching(resolvedFilters)
   }
 
-  const unsubscribe = client.getQueryCache().subscribe(listener)
-
   watchEffect(listener)
+
+  const unsubscribe = client.getQueryCache().subscribe((event) => {
+    switch (event.type) {
+      case 'observerAdded':
+      case 'observerRemoved':
+      case 'observerOptionsUpdated':
+        if (!watchObserver || event.query.state.fetchStatus !== 'fetching') {
+          return
+        }
+        break
+      case 'observerResultsUpdated':
+        if (
+          !watchObserverResults ||
+          event.query.state.fetchStatus !== 'fetching'
+        ) {
+          return
+        }
+        break
+    }
+    listener()
+  })
 
   onScopeDispose(() => {
     unsubscribe()

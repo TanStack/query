@@ -44,11 +44,41 @@ export function useIsFetching(
   const client = useQueryClient(queryClient)
   const queryCache = client.getQueryCache()
 
+  const watchObserverResults = Boolean(
+    typeof filters?.stale === 'boolean' || filters?.predicate,
+  )
+  const watchObserver =
+    watchObserverResults || Boolean(filters?.type && filters.type !== 'all')
+
   return useSyncExternalStore(
     useCallback(
-      (onStoreChange) =>
-        queryCache.subscribe(notifyManager.batchCalls(onStoreChange)),
-      [queryCache],
+      (onStoreChange) => {
+        const notify = notifyManager.batchCalls(onStoreChange)
+        return queryCache.subscribe((event) => {
+          switch (event.type) {
+            case 'observerAdded':
+            case 'observerRemoved':
+            case 'observerOptionsUpdated':
+              if (
+                !watchObserver ||
+                event.query.state.fetchStatus !== 'fetching'
+              ) {
+                return
+              }
+              break
+            case 'observerResultsUpdated':
+              if (
+                !watchObserverResults ||
+                event.query.state.fetchStatus !== 'fetching'
+              ) {
+                return
+              }
+              break
+          }
+          notify()
+        })
+      },
+      [queryCache, watchObserver, watchObserverResults],
     ),
     () => client.isFetching(filters),
   )

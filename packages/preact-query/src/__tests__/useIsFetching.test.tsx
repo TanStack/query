@@ -1,5 +1,6 @@
+import { QueryObserver, notifyManager } from '@tanstack/query-core'
 import { createKey, sleep } from '@tanstack/query-test-utils'
-import { fireEvent, render } from '@testing-library/preact'
+import { act, fireEvent, render } from '@testing-library/preact'
 import { useEffect, useState } from 'preact/hooks'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { QueryCache, QueryClient, useIsFetching, useQuery } from '..'
@@ -244,5 +245,257 @@ describe('useIsFetching', () => {
     await vi.advanceTimersByTimeAsync(11)
     expect(rendered.getByText('isFetching: 0')).toBeInTheDocument()
     expect(onSuccess).toHaveBeenCalledTimes(1)
+  })
+
+  it('should ignore observer events when filters do not depend on observers', async () => {
+    const queryClient = new QueryClient()
+    const key = createKey()
+
+    const fetchPromise = queryClient.query({
+      queryKey: key,
+      queryFn: () => sleep(100).then(() => 'data'),
+    })
+
+    const notifySpy = vi.fn<() => void>()
+    const originalBatchCalls = notifyManager.batchCalls
+    const batchCallsSpy = vi
+      .spyOn(notifyManager, 'batchCalls')
+      .mockImplementation((callback) => {
+        const batched = originalBatchCalls(callback)
+        return (...args) => {
+          notifySpy()
+          return batched(...args)
+        }
+      })
+
+    const subscribeSpy = vi.spyOn(queryClient.getQueryCache(), 'subscribe')
+
+    function Page() {
+      const [tick, setTick] = useState(0)
+      const isFetching = useIsFetching({ queryKey: key })
+
+      return (
+        <div>
+          <div>isFetching: {isFetching}</div>
+          <button onClick={() => setTick((n) => n + 1)}>rerender {tick}</button>
+        </div>
+      )
+    }
+
+    try {
+      const rendered = renderWithClient(queryClient, <Page />)
+
+      expect(rendered.getByText('isFetching: 1')).toBeInTheDocument()
+
+      fireEvent.click(rendered.getByRole('button', { name: /rerender/i }))
+      expect(subscribeSpy).toHaveBeenCalledTimes(1)
+
+      const isFetchingSpy = vi.spyOn(queryClient, 'isFetching')
+      notifySpy.mockClear()
+
+      const observer = new QueryObserver(queryClient, {
+        queryKey: key,
+        enabled: false,
+      })
+      const unsubscribe = observer.subscribe(() => {})
+      observer.setOptions({ queryKey: key, enabled: false, staleTime: 1000 })
+      observer.updateResult()
+      unsubscribe()
+
+      await vi.advanceTimersByTimeAsync(0)
+      expect(notifySpy).toHaveBeenCalledTimes(0)
+      expect(isFetchingSpy).toHaveBeenCalledTimes(0)
+
+      await vi.advanceTimersByTimeAsync(101)
+      await fetchPromise
+      expect(rendered.getByText('isFetching: 0')).toBeInTheDocument()
+    } finally {
+      batchCallsSpy.mockRestore()
+    }
+  })
+
+  it('should update on observer events when filtering by type', async () => {
+    const queryClient = new QueryClient()
+    const key = createKey()
+    const idleKey = createKey()
+
+    queryClient.setQueryData(idleKey, 'idle')
+    const fetchPromise = queryClient.query({
+      queryKey: key,
+      queryFn: () => sleep(100).then(() => 'data'),
+    })
+
+    function Page() {
+      const [filterType, setFilterType] = useState<'all' | 'active'>('all')
+      const active = useIsFetching({ queryKey: key, type: 'active' })
+      const inactive = useIsFetching({ queryKey: key, type: 'inactive' })
+      const dynamic = useIsFetching({ queryKey: key, type: filterType })
+
+      return (
+        <div>
+          <div>active: {active}</div>
+          <div>inactive: {inactive}</div>
+          <div>dynamic: {dynamic}</div>
+          <button onClick={() => setFilterType('active')}>switch</button>
+        </div>
+      )
+    }
+
+    const rendered = renderWithClient(queryClient, <Page />)
+
+    expect(rendered.getByText('active: 0')).toBeInTheDocument()
+    expect(rendered.getByText('inactive: 1')).toBeInTheDocument()
+    expect(rendered.getByText('dynamic: 1')).toBeInTheDocument()
+
+    fireEvent.click(rendered.getByRole('button', { name: /switch/i }))
+    expect(rendered.getByText('dynamic: 0')).toBeInTheDocument()
+
+    const observer = new QueryObserver(queryClient, {
+      queryKey: key,
+      queryFn: () => sleep(100).then(() => 'data'),
+    })
+    let unsubscribe: () => void = () => {}
+    act(() => {
+      unsubscribe = observer.subscribe(() => {})
+    })
+    await vi.advanceTimersByTimeAsync(0)
+    expect(rendered.getByText('active: 1')).toBeInTheDocument()
+    expect(rendered.getByText('inactive: 0')).toBeInTheDocument()
+    expect(rendered.getByText('dynamic: 1')).toBeInTheDocument()
+
+    act(() => {
+      observer.setOptions({
+        queryKey: key,
+        queryFn: () => sleep(100).then(() => 'data'),
+        enabled: false,
+      })
+    })
+    await vi.advanceTimersByTimeAsync(0)
+    expect(rendered.getByText('active: 0')).toBeInTheDocument()
+    expect(rendered.getByText('inactive: 1')).toBeInTheDocument()
+
+    act(() => {
+      observer.setOptions({
+        queryKey: key,
+        queryFn: () => sleep(100).then(() => 'data'),
+        enabled: true,
+      })
+    })
+    await vi.advanceTimersByTimeAsync(0)
+    expect(rendered.getByText('active: 1')).toBeInTheDocument()
+    expect(rendered.getByText('inactive: 0')).toBeInTheDocument()
+
+    const isFetchingSpy = vi.spyOn(queryClient, 'isFetching')
+    observer.updateResult()
+    const idleObserver = new QueryObserver(queryClient, {
+      queryKey: idleKey,
+      enabled: false,
+    })
+    idleObserver.subscribe(() => {})()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(isFetchingSpy).toHaveBeenCalledTimes(0)
+
+    act(() => {
+      unsubscribe()
+    })
+    await vi.advanceTimersByTimeAsync(0)
+    expect(rendered.getByText('active: 0')).toBeInTheDocument()
+    expect(rendered.getByText('inactive: 1')).toBeInTheDocument()
+
+    await vi.advanceTimersByTimeAsync(100)
+    await fetchPromise
+  })
+
+  it('should update on observer events when filtering by stale', async () => {
+    const queryClient = new QueryClient()
+    const key = createKey()
+
+    queryClient.setQueryData(key, 'initial')
+    const observer = new QueryObserver(queryClient, {
+      queryKey: key,
+      queryFn: () => sleep(100).then(() => 'updated'),
+      staleTime: 50,
+    })
+    const unsubscribe = observer.subscribe(() => {})
+    const refetchPromise = queryClient.refetchQueries({ queryKey: key })
+
+    function Page() {
+      const stale = useIsFetching({ queryKey: key, stale: true })
+      const fresh = useIsFetching({ queryKey: key, stale: false })
+
+      return (
+        <div>
+          <div>stale: {stale}</div>
+          <div>fresh: {fresh}</div>
+        </div>
+      )
+    }
+
+    const rendered = renderWithClient(queryClient, <Page />)
+
+    expect(rendered.getByText('stale: 0')).toBeInTheDocument()
+    expect(rendered.getByText('fresh: 1')).toBeInTheDocument()
+
+    await vi.advanceTimersByTimeAsync(52)
+    expect(rendered.getByText('stale: 1')).toBeInTheDocument()
+    expect(rendered.getByText('fresh: 0')).toBeInTheDocument()
+
+    act(() => {
+      observer.setOptions({
+        queryKey: key,
+        queryFn: () => sleep(100).then(() => 'updated'),
+        staleTime: 200,
+      })
+    })
+    await vi.advanceTimersByTimeAsync(0)
+    expect(rendered.getByText('stale: 0')).toBeInTheDocument()
+    expect(rendered.getByText('fresh: 1')).toBeInTheDocument()
+
+    unsubscribe()
+    await vi.advanceTimersByTimeAsync(50)
+    await refetchPromise
+  })
+
+  it('should update on observer events when filtering by predicate', async () => {
+    const queryClient = new QueryClient()
+    const key = createKey()
+
+    const fetchPromise = queryClient.query({
+      queryKey: key,
+      queryFn: () => sleep(100).then(() => 'data'),
+    })
+
+    function Page() {
+      const observed = useIsFetching({
+        queryKey: key,
+        predicate: (query) => query.getObserversCount() > 0,
+      })
+
+      return <div>observed: {observed}</div>
+    }
+
+    const rendered = renderWithClient(queryClient, <Page />)
+
+    expect(rendered.getByText('observed: 0')).toBeInTheDocument()
+
+    const observer = new QueryObserver(queryClient, {
+      queryKey: key,
+      enabled: false,
+    })
+    let unsubscribe: () => void = () => {}
+    act(() => {
+      unsubscribe = observer.subscribe(() => {})
+    })
+    await vi.advanceTimersByTimeAsync(0)
+    expect(rendered.getByText('observed: 1')).toBeInTheDocument()
+
+    act(() => {
+      unsubscribe()
+    })
+    await vi.advanceTimersByTimeAsync(0)
+    expect(rendered.getByText('observed: 0')).toBeInTheDocument()
+
+    await vi.advanceTimersByTimeAsync(100)
+    await fetchPromise
   })
 })
