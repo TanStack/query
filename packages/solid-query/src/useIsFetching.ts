@@ -1,3 +1,7 @@
+import {
+  hasObserverQueryFilters,
+  shouldNotifyIsFetching,
+} from '@tanstack/query-core'
 import { createEffect, createMemo, createSignal, onCleanup } from 'solid-js'
 import { useQueryClientResolver } from './QueryClientProvider'
 import type { QueryFilters } from '@tanstack/query-core'
@@ -35,36 +39,15 @@ export function useIsFetching(
   const [fetches, setFetches] = createSignal(client().isFetching(filters?.()))
 
   createEffect(() => {
-    const currentClient = client()
-    const currentFilters = filters?.()
-    setFetches(currentClient.isFetching(currentFilters))
-
-    const watchObserverResults = Boolean(
-      typeof currentFilters?.stale === 'boolean' || currentFilters?.predicate,
-    )
-    const watchObserver =
-      watchObserverResults ||
-      Boolean(currentFilters?.type && currentFilters.type !== 'all')
+    setFetches(client().isFetching(filters?.()))
 
     const unsubscribe = queryCache().subscribe((event) => {
-      switch (event.type) {
-        case 'observerAdded':
-        case 'observerRemoved':
-        case 'observerOptionsUpdated':
-          if (!watchObserver || event.query.state.fetchStatus !== 'fetching') {
-            return
-          }
-          break
-        case 'observerResultsUpdated':
-          if (
-            !watchObserverResults ||
-            event.query.state.fetchStatus !== 'fetching'
-          ) {
-            return
-          }
-          break
+      const currentFilters = filters?.()
+      if (
+        shouldNotifyIsFetching(event, hasObserverQueryFilters(currentFilters))
+      ) {
+        setFetches(client().isFetching(currentFilters))
       }
-      setFetches(currentClient.isFetching(filters?.()))
     })
 
     onCleanup(unsubscribe)

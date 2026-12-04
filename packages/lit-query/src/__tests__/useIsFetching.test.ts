@@ -587,7 +587,6 @@ describe('useIsFetching', () => {
     expect(host.inactive()).toBe(0)
 
     const isFetchingSpy = vi.spyOn(queryClient, 'isFetching')
-    observer.updateResult()
     const idleObserver = new QueryObserver(queryClient, {
       queryKey: idleKey,
       enabled: false,

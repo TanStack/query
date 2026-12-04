@@ -1,3 +1,7 @@
+import {
+  hasObserverQueryFilters,
+  shouldNotifyIsFetching,
+} from '@tanstack/query-core'
 import { getCurrentScope, onScopeDispose, ref, watchEffect } from 'vue-demi'
 import { useQueryClient } from './useQueryClient'
 import { cloneDeepUnref } from './utils'
@@ -68,45 +72,24 @@ export function useIsFetching(
 
   const isFetching = ref()
 
-  let watchObserver = false
-  let watchObserverResults = false
-
-  const listener = () => {
-    const resolvedFilters = cloneDeepUnref(
+  const resolveFilters = () =>
+    cloneDeepUnref<Omit<QueryFilters, 'fetchStatus'>>(
       typeof fetchingFilters === 'function'
         ? fetchingFilters()
         : fetchingFilters,
     )
-    watchObserverResults = Boolean(
-      typeof resolvedFilters.stale === 'boolean' || resolvedFilters.predicate,
-    )
-    watchObserver =
-      watchObserverResults ||
-      Boolean(resolvedFilters.type && resolvedFilters.type !== 'all')
-    isFetching.value = client.isFetching(resolvedFilters)
-  }
-
-  watchEffect(listener)
 
   const unsubscribe = client.getQueryCache().subscribe((event) => {
-    switch (event.type) {
-      case 'observerAdded':
-      case 'observerRemoved':
-      case 'observerOptionsUpdated':
-        if (!watchObserver || event.query.state.fetchStatus !== 'fetching') {
-          return
-        }
-        break
-      case 'observerResultsUpdated':
-        if (
-          !watchObserverResults ||
-          event.query.state.fetchStatus !== 'fetching'
-        ) {
-          return
-        }
-        break
+    const currentFilters = resolveFilters()
+    if (
+      shouldNotifyIsFetching(event, hasObserverQueryFilters(currentFilters))
+    ) {
+      isFetching.value = client.isFetching(currentFilters)
     }
-    listener()
+  })
+
+  watchEffect(() => {
+    isFetching.value = client.isFetching(resolveFilters())
   })
 
   onScopeDispose(() => {

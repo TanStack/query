@@ -6,6 +6,7 @@ import {
   addConsumeAwareSignal,
   addToArray,
   ensureQueryFn,
+  hasObserverQueryFilters,
   hashKey,
   hashQueryKeyByOptions,
   isPlainArray,
@@ -16,10 +17,11 @@ import {
   partialMatchKey,
   replaceEqualDeep,
   shallowEqualObjects,
+  shouldNotifyIsFetching,
   shouldThrowError,
   skipToken,
 } from '../utils'
-import type { QueryFunctionContext } from '..'
+import type { QueryCacheNotifyEvent, QueryFunctionContext } from '..'
 
 describe('core/utils', () => {
   describe('hashQueryKeyByOptions', () => {
@@ -809,6 +811,71 @@ describe('core/utils', () => {
       expect(context.signal).toBe(controller.signal)
 
       expect(addEventListener).toHaveBeenCalledTimes(1)
+    })
+  })
+
+  describe('hasObserverQueryFilters', () => {
+    it('should return false when filters do not depend on observers', () => {
+      expect(hasObserverQueryFilters()).toBe(false)
+      expect(hasObserverQueryFilters({})).toBe(false)
+      expect(
+        hasObserverQueryFilters({ queryKey: ['posts'], exact: true }),
+      ).toBe(false)
+      expect(hasObserverQueryFilters({ type: 'all' })).toBe(false)
+    })
+
+    it('should return true for active/inactive type, stale, or predicate filters', () => {
+      expect(hasObserverQueryFilters({ type: 'active' })).toBe(true)
+      expect(hasObserverQueryFilters({ type: 'inactive' })).toBe(true)
+      expect(hasObserverQueryFilters({ stale: true })).toBe(true)
+      expect(hasObserverQueryFilters({ stale: false })).toBe(true)
+      expect(hasObserverQueryFilters({ predicate: () => true })).toBe(true)
+    })
+  })
+
+  describe('shouldNotifyIsFetching', () => {
+    const createEvent = (
+      type: QueryCacheNotifyEvent['type'],
+      fetchStatus: 'fetching' | 'idle' | 'paused',
+    ) =>
+      ({
+        type,
+        query: { state: { fetchStatus } },
+      }) as unknown as QueryCacheNotifyEvent
+
+    it('should always notify on non-observer events', () => {
+      for (const type of ['added', 'removed', 'updated'] as const) {
+        expect(shouldNotifyIsFetching(createEvent(type, 'idle'), false)).toBe(
+          true,
+        )
+        expect(
+          shouldNotifyIsFetching(createEvent(type, 'fetching'), false),
+        ).toBe(true)
+      }
+    })
+
+    it('should only notify on observer events when watching observers and query is fetching', () => {
+      const observerTypes = [
+        'observerAdded',
+        'observerRemoved',
+        'observerOptionsUpdated',
+        'observerResultsUpdated',
+      ] as const
+
+      for (const type of observerTypes) {
+        expect(
+          shouldNotifyIsFetching(createEvent(type, 'fetching'), false),
+        ).toBe(false)
+        expect(shouldNotifyIsFetching(createEvent(type, 'idle'), true)).toBe(
+          false,
+        )
+        expect(shouldNotifyIsFetching(createEvent(type, 'paused'), true)).toBe(
+          false,
+        )
+        expect(
+          shouldNotifyIsFetching(createEvent(type, 'fetching'), true),
+        ).toBe(true)
+      }
     })
   })
 })

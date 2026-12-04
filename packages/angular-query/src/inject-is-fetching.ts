@@ -1,5 +1,9 @@
-import { assertInInjectionContext, inject } from '@angular/core'
-import { QueryClient } from '@tanstack/query-core'
+import { assertInInjectionContext, inject, untracked } from '@angular/core'
+import {
+  QueryClient,
+  hasObserverQueryFilters,
+  shouldNotifyIsFetching,
+} from '@tanstack/query-core'
 import { injectExternalStore } from './utils/inject-external-store'
 import type { Signal } from '@angular/core'
 import type { QueryFilters } from '@tanstack/query-core'
@@ -52,43 +56,18 @@ export function injectIsFetching(
   const queryClient = inject(QueryClient)
   const cache = queryClient.getQueryCache()
 
-  let watchObserver = false
-  let watchObserverResults = false
-
   return injectExternalStore(() => ({
-    getSnapshot: () => {
-      const currentFilters = filters()
-      watchObserverResults = Boolean(
-        typeof currentFilters.stale === 'boolean' || currentFilters.predicate,
-      )
-      watchObserver =
-        watchObserverResults ||
-        Boolean(currentFilters.type && currentFilters.type !== 'all')
-      return queryClient.isFetching(currentFilters)
-    },
+    getSnapshot: () => queryClient.isFetching(filters()),
     subscribe: (onStoreChange) =>
       cache.subscribe((event) => {
-        switch (event.type) {
-          case 'observerAdded':
-          case 'observerRemoved':
-          case 'observerOptionsUpdated':
-            if (
-              !watchObserver ||
-              event.query.state.fetchStatus !== 'fetching'
-            ) {
-              return
-            }
-            break
-          case 'observerResultsUpdated':
-            if (
-              !watchObserverResults ||
-              event.query.state.fetchStatus !== 'fetching'
-            ) {
-              return
-            }
-            break
+        if (
+          shouldNotifyIsFetching(
+            event,
+            hasObserverQueryFilters(untracked(filters)),
+          )
+        ) {
+          onStoreChange()
         }
-        onStoreChange()
       }),
   }))
 }

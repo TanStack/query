@@ -1,6 +1,7 @@
 import { timeoutManager } from './timeoutManager'
 import type { Mutation } from './mutation'
 import type { FetchOptions, Query } from './query'
+import type { QueryCacheNotifyEvent } from './queryCache'
 import type {
   DefaultError,
   FetchStatus,
@@ -248,6 +249,40 @@ export function matchQuery(
   }
 
   return true
+}
+
+/**
+ * Checks whether the given query filters depend on query observers (active/inactive status,
+ * staleness, or a custom predicate).
+ * @internal
+ * @param filters - The query filters to inspect.
+ * @returns `true` if observer cache events can affect which queries match `filters`.
+ */
+export function hasObserverQueryFilters(
+  filters?: Omit<QueryFilters, 'fetchStatus'>,
+): boolean {
+  return Boolean(
+    (filters?.type && filters.type !== 'all') ||
+    typeof filters?.stale === 'boolean' ||
+    filters?.predicate,
+  )
+}
+
+/**
+ * Checks whether a `QueryCache` notification event can affect an `isFetching` count.
+ * @internal
+ * @param event - The `QueryCache` notification event.
+ * @param watchObservers - Whether the active filters depend on query observers.
+ * @returns `true` if subscribers tracking `isFetching` should recompute for `event`.
+ */
+export function shouldNotifyIsFetching(
+  event: QueryCacheNotifyEvent,
+  watchObservers: boolean,
+): boolean {
+  return (
+    !event.type.startsWith('observer') ||
+    (watchObservers && event.query.state.fetchStatus === 'fetching')
+  )
 }
 
 /**

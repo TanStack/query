@@ -386,7 +386,6 @@ describe('useIsFetching', () => {
     expect(rendered.getByText('inactive: 0')).toBeInTheDocument()
 
     const isFetchingSpy = vi.spyOn(queryClient, 'isFetching')
-    observer.updateResult()
     const idleObserver = new QueryObserver(queryClient, {
       queryKey: idleKey,
       enabled: false,

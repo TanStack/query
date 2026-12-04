@@ -1,3 +1,7 @@
+import {
+  hasObserverQueryFilters,
+  shouldNotifyIsFetching,
+} from '@tanstack/query-core'
 import { ReactiveValue } from './containers.svelte.js'
 import { useQueryClient } from './useQueryClient.js'
 import type { QueryClient, QueryFilters } from '@tanstack/query-core'
@@ -48,35 +52,9 @@ export function useIsFetching(
     () => client.isFetching(filters),
     (update) =>
       queryCache.subscribe((event) => {
-        switch (event.type) {
-          case 'observerAdded':
-          case 'observerRemoved':
-          case 'observerOptionsUpdated':
-            if (
-              event.query.state.fetchStatus !== 'fetching' ||
-              !(
-                filters &&
-                ((filters.type && filters.type !== 'all') ||
-                  typeof filters.stale === 'boolean' ||
-                  filters.predicate)
-              )
-            ) {
-              return
-            }
-            break
-          case 'observerResultsUpdated':
-            if (
-              event.query.state.fetchStatus !== 'fetching' ||
-              !(
-                filters &&
-                (typeof filters.stale === 'boolean' || filters.predicate)
-              )
-            ) {
-              return
-            }
-            break
+        if (shouldNotifyIsFetching(event, hasObserverQueryFilters(filters))) {
+          update()
         }
-        update()
       }),
   )
 }

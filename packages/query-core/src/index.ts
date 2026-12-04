@@ -31,6 +31,7 @@ export {
   type TimeoutProvider,
 } from './timeoutManager'
 export {
+  hasObserverQueryFilters,
   hashKey,
   isServer,
   keepPreviousData,
@@ -39,6 +40,7 @@ export {
   noop,
   partialMatchKey,
   replaceEqualDeep,
+  shouldNotifyIsFetching,
   shouldThrowError,
   skipToken,
 } from './utils'

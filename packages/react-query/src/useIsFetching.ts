@@ -1,5 +1,9 @@
 'use client'
-import { notifyManager } from '@tanstack/query-core'
+import {
+  hasObserverQueryFilters,
+  notifyManager,
+  shouldNotifyIsFetching,
+} from '@tanstack/query-core'
 import * as React from 'react'
 import { useQueryClient } from './QueryClientProvider'
 import type { QueryClient, QueryFilters } from '@tanstack/query-core'
@@ -43,42 +47,19 @@ export function useIsFetching(
 ): number {
   const client = useQueryClient(queryClient)
   const queryCache = client.getQueryCache()
-
-  const watchObserverResults = Boolean(
-    typeof filters?.stale === 'boolean' || filters?.predicate,
-  )
-  const watchObserver =
-    watchObserverResults || Boolean(filters?.type && filters.type !== 'all')
+  const watchObservers = hasObserverQueryFilters(filters)
 
   return React.useSyncExternalStore(
     React.useCallback(
       (onStoreChange) => {
         const notify = notifyManager.batchCalls(onStoreChange)
         return queryCache.subscribe((event) => {
-          switch (event.type) {
-            case 'observerAdded':
-            case 'observerRemoved':
-            case 'observerOptionsUpdated':
-              if (
-                !watchObserver ||
-                event.query.state.fetchStatus !== 'fetching'
-              ) {
-                return
-              }
-              break
-            case 'observerResultsUpdated':
-              if (
-                !watchObserverResults ||
-                event.query.state.fetchStatus !== 'fetching'
-              ) {
-                return
-              }
-              break
+          if (shouldNotifyIsFetching(event, watchObservers)) {
+            notify()
           }
-          notify()
         })
       },
-      [queryCache, watchObserver, watchObserverResults],
+      [queryCache, watchObservers],
     ),
     () => client.isFetching(filters),
     () => client.isFetching(filters),

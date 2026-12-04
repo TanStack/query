@@ -1,3 +1,7 @@
+import {
+  hasObserverQueryFilters,
+  shouldNotifyIsFetching,
+} from '@tanstack/query-core'
 import { createValueAccessor, readAccessor } from './accessor.js'
 import { BaseController } from './controllers/BaseController.js'
 import type { QueryClient, QueryFilters } from '@tanstack/query-core'
@@ -15,8 +19,6 @@ export type IsFetchingAccessor = ValueAccessor<number> & { destroy: () => void }
 class IsFetchingController extends BaseController<number> {
   private queryClient: QueryClient | undefined
   private unsubscribe: (() => void) | undefined
-  private watchObserver = false
-  private watchObserverResults = false
 
   constructor(
     host: ReactiveControllerHost,
@@ -98,42 +100,21 @@ class IsFetchingController extends BaseController<number> {
     }
 
     this.unsubscribe = this.queryClient.getQueryCache().subscribe((event) => {
-      switch (event.type) {
-        case 'observerAdded':
-        case 'observerRemoved':
-        case 'observerOptionsUpdated':
-          if (
-            !this.watchObserver ||
-            event.query.state.fetchStatus !== 'fetching'
-          ) {
-            return
-          }
-          break
-        case 'observerResultsUpdated':
-          if (
-            !this.watchObserverResults ||
-            event.query.state.fetchStatus !== 'fetching'
-          ) {
-            return
-          }
-          break
+      const currentFilters = readAccessor(this.filters)
+      if (
+        shouldNotifyIsFetching(event, hasObserverQueryFilters(currentFilters))
+      ) {
+        this.setResult(this.computeValue(currentFilters))
       }
-      this.setResult(this.computeValue())
     })
   }
 
-  private computeValue(): number {
+  private computeValue(
+    filters: Omit<QueryFilters, 'fetchStatus'> = readAccessor(this.filters),
+  ): number {
     if (!this.queryClient) {
       return 0
     }
-
-    const filters = readAccessor(this.filters)
-    this.watchObserverResults = Boolean(
-      typeof filters.stale === 'boolean' || filters.predicate,
-    )
-    this.watchObserver =
-      this.watchObserverResults ||
-      Boolean(filters.type && filters.type !== 'all')
 
     return this.queryClient.isFetching(filters)
   }
