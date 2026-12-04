@@ -600,6 +600,35 @@ describe('injectQuery', () => {
     expect(query.status()).toBe('success')
   })
 
+  it('should not fetch while the enabled signal is false, and fetch again once it is truthy', async () => {
+    const key = createKey()
+    const queryFn = vi.fn<() => Promise<string>>(() =>
+      sleep(10).then(() => 'Some data'),
+    )
+    const filter = signal('a')
+
+    const query = TestBed.runInInjectionContext(() =>
+      injectQuery(() => ({
+        queryKey: [...key, filter()],
+        queryFn,
+        enabled: !!filter(),
+      })),
+    )
+
+    await vi.advanceTimersByTimeAsync(10)
+    expect(queryFn).toHaveBeenCalledTimes(1)
+    expect(query.status()).toBe('success')
+
+    filter.set('')
+    await vi.advanceTimersByTimeAsync(10)
+    expect(queryFn).toHaveBeenCalledTimes(1)
+    expect(query.isFetching()).toBe(false)
+
+    filter.set('b')
+    await vi.advanceTimersByTimeAsync(10)
+    expect(queryFn).toHaveBeenCalledTimes(2)
+  })
+
   it('should properly execute dependant queries', async () => {
     const dependentQueryFn = vi.fn<() => Promise<string>>(() =>
       sleep(1000).then(() => 'Some data'),
