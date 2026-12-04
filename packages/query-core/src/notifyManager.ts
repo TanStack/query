@@ -93,11 +93,6 @@ export function createNotifyManager() {
       }
     },
     /**
-     * Schedules a function to be run on the next batch.
-     * By default, the batch runs in a microtask. Use `setScheduler` to change when it runs.
-     */
-    schedule,
-    /**
      * Use this method to set a custom notify function.
      * This can be used to for example wrap notifications with `React.act` while running tests.
      * @param fn - Receives each notification callback and must call it.
