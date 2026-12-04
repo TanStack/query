@@ -287,5 +287,6 @@ describe('queryOptions', () => {
     const data = queryClient.getQueryData(options.queryKey)
 
     expectTypeOf(data).toEqualTypeOf<unknown>()
+    expectTypeOf(options.queryKey[dataTagSymbol]).toEqualTypeOf<unknown>()
   })
 })
