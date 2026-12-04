@@ -1,6 +1,6 @@
 import { createKey } from '@tanstack/query-test-utils'
 import { describe, expect, it, vi } from 'vitest'
-import { QueryClient } from '..'
+import { QueryClient, isObserverEvent } from '..'
 import { Mutation } from '../mutation'
 import {
   addConsumeAwareSignal,
@@ -19,7 +19,11 @@ import {
   shouldThrowError,
   skipToken,
 } from '../utils'
-import type { QueryFunctionContext } from '..'
+import type {
+  MutationCacheNotifyEvent,
+  QueryCacheNotifyEvent,
+  QueryFunctionContext,
+} from '..'
 
 describe('core/utils', () => {
   describe('hashQueryKeyByOptions', () => {
@@ -809,6 +813,33 @@ describe('core/utils', () => {
       expect(context.signal).toBe(controller.signal)
 
       expect(addEventListener).toHaveBeenCalledTimes(1)
+    })
+  })
+
+  describe('isObserverEvent', () => {
+    it('should return `true` for observer cache notification events', () => {
+      const observerEvents = [
+        { type: 'observerAdded' },
+        { type: 'observerRemoved' },
+        { type: 'observerResultsUpdated' },
+        { type: 'observerOptionsUpdated' },
+      ] as Array<QueryCacheNotifyEvent | MutationCacheNotifyEvent>
+
+      for (const event of observerEvents) {
+        expect(isObserverEvent(event)).toBe(true)
+      }
+    })
+
+    it('should return `false` for cache membership and state update events', () => {
+      const cacheEvents = [
+        { type: 'added' },
+        { type: 'removed' },
+        { type: 'updated' },
+      ] as Array<QueryCacheNotifyEvent | MutationCacheNotifyEvent>
+
+      for (const event of cacheEvents) {
+        expect(isObserverEvent(event)).toBe(false)
+      }
     })
   })
 })

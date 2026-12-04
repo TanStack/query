@@ -1,3 +1,4 @@
+import { isObserverEvent } from '@tanstack/query-core'
 import { createValueAccessor, readAccessor } from './accessor.js'
 import { BaseController } from './controllers/BaseController.js'
 import type { MutationFilters, QueryClient } from '@tanstack/query-core'
@@ -98,11 +99,7 @@ class IsMutatingController extends BaseController<number> {
     this.unsubscribe = this.queryClient
       .getMutationCache()
       .subscribe((event) => {
-        if (
-          event.type === 'added' ||
-          event.type === 'removed' ||
-          event.type === 'updated'
-        ) {
+        if (!isObserverEvent(event)) {
           this.setResult(this.computeValue())
         }
       })

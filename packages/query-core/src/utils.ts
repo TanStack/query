@@ -1,6 +1,8 @@
 import { timeoutManager } from './timeoutManager'
 import type { Mutation } from './mutation'
+import type { MutationCacheNotifyEvent } from './mutationCache'
 import type { FetchOptions, Query } from './query'
+import type { QueryCacheNotifyEvent } from './queryCache'
 import type {
   DefaultError,
   FetchStatus,
@@ -752,4 +754,16 @@ export function addConsumeAwareSignal<T extends object>(
   })
 
   return object as T & { signal: AbortSignal }
+}
+
+/**
+ * Checks whether a cache notification event is an observer-only event
+ * (`observerAdded`, `observerRemoved`, `observerResultsUpdated`, or `observerOptionsUpdated`).
+ * @param event - The {@link QueryCacheNotifyEvent} or {@link MutationCacheNotifyEvent} to check.
+ * @returns `true` if `event` is an observer event, `false` otherwise.
+ */
+export function isObserverEvent(
+  event: QueryCacheNotifyEvent | MutationCacheNotifyEvent,
+): boolean {
+  return event.type.startsWith('observer')
 }

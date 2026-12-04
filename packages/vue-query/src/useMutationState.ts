@@ -1,3 +1,4 @@
+import { isObserverEvent } from '@tanstack/query-core'
 import {
   computed,
   getCurrentScope,
@@ -228,11 +229,7 @@ export function useMutationState<
   const mutationCache = (queryClient || useQueryClient()).getMutationCache()
   const state = shallowRef(getResult(mutationCache, resolvedOptions.value))
   const unsubscribe = mutationCache.subscribe((event) => {
-    if (
-      event.type === 'added' ||
-      event.type === 'removed' ||
-      event.type === 'updated'
-    ) {
+    if (!isObserverEvent(event)) {
       state.value = getResult(mutationCache, resolvedOptions.value)
     }
   })

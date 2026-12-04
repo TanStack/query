@@ -32,6 +32,7 @@ export {
 } from './timeoutManager'
 export {
   hashKey,
+  isObserverEvent,
   isServer,
   keepPreviousData,
   matchMutation,
