@@ -42,18 +42,17 @@ export function createNotifyManager() {
     }
   }
   const flush = (): void => {
-    if (!queue.length) {
+    const originalQueue = queue
+    if (!originalQueue.length) {
       return
     }
+    queue = []
     if (pendingQueue) {
-      for (const callback of queue) {
+      for (const callback of originalQueue) {
         pendingQueue.push(callback)
       }
-      queue.length = 0
       return
     }
-    const originalQueue = queue
-    queue = []
     pendingQueue = originalQueue
     const clearPending = () => {
       if (pendingQueue === originalQueue) {
@@ -73,10 +72,13 @@ export function createNotifyManager() {
       clearPending()
       throw error
     }
-    // Close the same-tick window at the microtask boundary so dropped timers
-    // (for example, fake timers cleared in tests) cannot wedge future flushes.
+    // Close the window at the end of this tick even if the task is dropped (e.g. fake
+    // timers cleared). A promise job is used because fake timers (including Jest's
+    // defaults) can fake queueMicrotask, but not native promises. Note: callbacks
+    // scheduled later in the same tick right after timers are dropped still join that
+    // dropped task, bounded to this tick.
     if (pendingQueue === originalQueue) {
-      queueMicrotask(clearPending)
+      void Promise.resolve().then(clearPending)
     }
   }
 
@@ -85,7 +87,7 @@ export function createNotifyManager() {
      * Batches all updates scheduled inside the passed callback.
      * This is mainly used internally to optimize query client updating.
      * Batches can be nested; the queue is only flushed once the outermost `batch` call finishes.
-     * Multiple flushes within the same synchronous tick are coalesced into a single scheduled batch.
+     * Multiple flushes within the same tick are coalesced into a single scheduled batch.
      * The return value of `callback` is passed through.
      * @param callback - The function to run in the batch.
      * @returns The return value of `callback`.
@@ -119,7 +121,7 @@ export function createNotifyManager() {
     },
     /**
      * Schedules a function to be run on the next batch.
-     * Multiple calls within the same synchronous tick are coalesced into a single scheduled batch.
+     * Multiple calls within the same tick are coalesced into a single scheduled batch.
      * By default, the batch is run with a `setTimeout`, but this can be configured via `setScheduler`.
      */
     schedule,
