@@ -1,8 +1,8 @@
 import { createKey, sleep } from '@tanstack/query-test-utils'
 import { assertType, describe, expectTypeOf, it } from 'vitest'
-import { computed, reactive, ref } from 'vue-demi'
+import { computed, reactive, ref, toValue } from 'vue-demi'
 import { queryOptions, skipToken, useQuery } from '..'
-import type { Ref } from 'vue-demi'
+import type { MaybeRefOrGetter, Ref } from 'vue-demi'
 import type { OmitKeyof, UseQueryOptions, UseQueryReturnType } from '..'
 
 describe('useQuery', () => {
@@ -62,6 +62,26 @@ describe('useQuery', () => {
       )
 
       expectTypeOf(query.data).toEqualTypeOf<boolean | undefined>()
+    })
+
+    it('should accept queryOptions spread with a computed queryKey and an enabled override', () => {
+      const fooQueryOptions = (id: MaybeRefOrGetter<string | null>) =>
+        queryOptions({
+          queryKey: computed(() => ['foo', toValue(id)] as const),
+          queryFn: async () => {
+            const value = toValue(id)
+            return value ? { id: value } : null
+          },
+        })
+
+      const { data } = reactive(
+        useQuery({
+          ...fooQueryOptions('1'),
+          enabled: () => true,
+        }),
+      )
+
+      expectTypeOf(data).toEqualTypeOf<{ id: string } | null | undefined>()
     })
 
     it('should always define TData when initialData is provided as a function which ALWAYS returns the data', () => {
