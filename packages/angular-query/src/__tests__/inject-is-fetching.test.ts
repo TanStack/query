@@ -159,9 +159,7 @@ describe('injectIsFetching', () => {
 
   it('should update on observer events when filtering by type', async () => {
     const key = createKey()
-    const idleKey = createKey()
 
-    queryClient.setQueryData(idleKey, 'idle')
     const fetchPromise = queryClient.query({
       queryKey: key,
       queryFn: () => sleep(100).then(() => 'data'),
@@ -229,20 +227,59 @@ describe('injectIsFetching', () => {
     expect(rendered.getByText('active: 1')).toBeInTheDocument()
     expect(rendered.getByText('inactive: 0')).toBeInTheDocument()
 
-    const isFetchingSpy = vi.spyOn(queryClient, 'isFetching')
-    const idleObserver = new QueryObserver(queryClient, {
-      queryKey: idleKey,
-      enabled: false,
-    })
-    idleObserver.subscribe(() => {})()
-    rendered.fixture.detectChanges()
-    expect(isFetchingSpy).toHaveBeenCalledTimes(0)
-
     unsubscribe()
     rendered.fixture.detectChanges()
     expect(rendered.getByText('active: 0')).toBeInTheDocument()
     expect(rendered.getByText('inactive: 1')).toBeInTheDocument()
 
+    await vi.advanceTimersByTimeAsync(100)
+    await fetchPromise
+  })
+
+  it('should update on idle-query observer events for type filters with callback-based enabled', async () => {
+    const key = createKey()
+    const idleKey = createKey()
+
+    queryClient.setQueryData(idleKey, 'idle')
+    const idleQuery = queryClient.getQueryCache().find({ queryKey: idleKey })!
+    const fetchPromise = queryClient.query({
+      queryKey: key,
+      queryFn: () => sleep(100).then(() => 'data'),
+    })
+
+    const fetchingObserver = new QueryObserver(queryClient, {
+      queryKey: key,
+      queryFn: () => sleep(100).then(() => 'data'),
+      enabled: () => idleQuery.getObserversCount() > 0,
+    })
+    const unsubscribeFetching = fetchingObserver.subscribe(() => {})
+
+    @Component({
+      template: `<div>active: {{ active() }}</div>`,
+    })
+    class Page {
+      readonly active = injectIsFetching(() => ({
+        queryKey: key,
+        type: 'active',
+      }))
+    }
+
+    const rendered = await render(Page)
+    expect(rendered.getByText('active: 0')).toBeInTheDocument()
+
+    const idleObserver = new QueryObserver(queryClient, {
+      queryKey: idleKey,
+      enabled: false,
+    })
+    const unsubscribeIdle = idleObserver.subscribe(() => {})
+    rendered.fixture.detectChanges()
+    expect(rendered.getByText('active: 1')).toBeInTheDocument()
+
+    unsubscribeIdle()
+    rendered.fixture.detectChanges()
+    expect(rendered.getByText('active: 0')).toBeInTheDocument()
+
+    unsubscribeFetching()
     await vi.advanceTimersByTimeAsync(100)
     await fetchPromise
   })
@@ -330,6 +367,46 @@ describe('injectIsFetching', () => {
     expect(rendered.getByText('observed: 1')).toBeInTheDocument()
 
     unsubscribe()
+    rendered.fixture.detectChanges()
+    expect(rendered.getByText('observed: 0')).toBeInTheDocument()
+
+    await vi.advanceTimersByTimeAsync(100)
+    await fetchPromise
+  })
+
+  it('should update on idle-query observer events for cross-query predicates', async () => {
+    const key = createKey()
+    const idleKey = createKey()
+
+    queryClient.setQueryData(idleKey, 'idle')
+    const idleQuery = queryClient.getQueryCache().find({ queryKey: idleKey })!
+    const fetchPromise = queryClient.query({
+      queryKey: key,
+      queryFn: () => sleep(100).then(() => 'data'),
+    })
+
+    @Component({
+      template: `<div>observed: {{ observed() }}</div>`,
+    })
+    class Page {
+      readonly observed = injectIsFetching(() => ({
+        queryKey: key,
+        predicate: () => idleQuery.getObserversCount() > 0,
+      }))
+    }
+
+    const rendered = await render(Page)
+    expect(rendered.getByText('observed: 0')).toBeInTheDocument()
+
+    const idleObserver = new QueryObserver(queryClient, {
+      queryKey: idleKey,
+      enabled: false,
+    })
+    const unsubscribeIdle = idleObserver.subscribe(() => {})
+    rendered.fixture.detectChanges()
+    expect(rendered.getByText('observed: 1')).toBeInTheDocument()
+
+    unsubscribeIdle()
     rendered.fixture.detectChanges()
     expect(rendered.getByText('observed: 0')).toBeInTheDocument()
 

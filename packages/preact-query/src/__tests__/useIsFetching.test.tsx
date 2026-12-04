@@ -317,9 +317,7 @@ describe('useIsFetching', () => {
   it('should update on observer events when filtering by type', async () => {
     const queryClient = new QueryClient()
     const key = createKey()
-    const idleKey = createKey()
 
-    queryClient.setQueryData(idleKey, 'idle')
     const fetchPromise = queryClient.query({
       queryKey: key,
       queryFn: () => sleep(100).then(() => 'data'),
@@ -385,15 +383,6 @@ describe('useIsFetching', () => {
     expect(rendered.getByText('active: 1')).toBeInTheDocument()
     expect(rendered.getByText('inactive: 0')).toBeInTheDocument()
 
-    const isFetchingSpy = vi.spyOn(queryClient, 'isFetching')
-    const idleObserver = new QueryObserver(queryClient, {
-      queryKey: idleKey,
-      enabled: false,
-    })
-    idleObserver.subscribe(() => {})()
-    await vi.advanceTimersByTimeAsync(0)
-    expect(isFetchingSpy).toHaveBeenCalledTimes(0)
-
     act(() => {
       unsubscribe()
     })
@@ -401,6 +390,56 @@ describe('useIsFetching', () => {
     expect(rendered.getByText('active: 0')).toBeInTheDocument()
     expect(rendered.getByText('inactive: 1')).toBeInTheDocument()
 
+    await vi.advanceTimersByTimeAsync(100)
+    await fetchPromise
+  })
+
+  it('should update on idle-query observer events for type filters with callback-based enabled', async () => {
+    const queryClient = new QueryClient()
+    const key = createKey()
+    const idleKey = createKey()
+
+    queryClient.setQueryData(idleKey, 'idle')
+    const idleQuery = queryClient.getQueryCache().find({ queryKey: idleKey })!
+    const fetchPromise = queryClient.query({
+      queryKey: key,
+      queryFn: () => sleep(100).then(() => 'data'),
+    })
+
+    const fetchingObserver = new QueryObserver(queryClient, {
+      queryKey: key,
+      queryFn: () => sleep(100).then(() => 'data'),
+      enabled: () => idleQuery.getObserversCount() > 0,
+    })
+    const unsubscribeFetching = fetchingObserver.subscribe(() => {})
+
+    function Page() {
+      const active = useIsFetching({ queryKey: key, type: 'active' })
+
+      return <div>active: {active}</div>
+    }
+
+    const rendered = renderWithClient(queryClient, <Page />)
+    expect(rendered.getByText('active: 0')).toBeInTheDocument()
+
+    const idleObserver = new QueryObserver(queryClient, {
+      queryKey: idleKey,
+      enabled: false,
+    })
+    let unsubscribeIdle: () => void = () => {}
+    act(() => {
+      unsubscribeIdle = idleObserver.subscribe(() => {})
+    })
+    await vi.advanceTimersByTimeAsync(0)
+    expect(rendered.getByText('active: 1')).toBeInTheDocument()
+
+    act(() => {
+      unsubscribeIdle()
+    })
+    await vi.advanceTimersByTimeAsync(0)
+    expect(rendered.getByText('active: 0')).toBeInTheDocument()
+
+    unsubscribeFetching()
     await vi.advanceTimersByTimeAsync(100)
     await fetchPromise
   })
@@ -490,6 +529,51 @@ describe('useIsFetching', () => {
 
     act(() => {
       unsubscribe()
+    })
+    await vi.advanceTimersByTimeAsync(0)
+    expect(rendered.getByText('observed: 0')).toBeInTheDocument()
+
+    await vi.advanceTimersByTimeAsync(100)
+    await fetchPromise
+  })
+
+  it('should update on idle-query observer events for cross-query predicates', async () => {
+    const queryClient = new QueryClient()
+    const key = createKey()
+    const idleKey = createKey()
+
+    queryClient.setQueryData(idleKey, 'idle')
+    const idleQuery = queryClient.getQueryCache().find({ queryKey: idleKey })!
+    const fetchPromise = queryClient.query({
+      queryKey: key,
+      queryFn: () => sleep(100).then(() => 'data'),
+    })
+
+    function Page() {
+      const observed = useIsFetching({
+        queryKey: key,
+        predicate: () => idleQuery.getObserversCount() > 0,
+      })
+
+      return <div>observed: {observed}</div>
+    }
+
+    const rendered = renderWithClient(queryClient, <Page />)
+    expect(rendered.getByText('observed: 0')).toBeInTheDocument()
+
+    const idleObserver = new QueryObserver(queryClient, {
+      queryKey: idleKey,
+      enabled: false,
+    })
+    let unsubscribeIdle: () => void = () => {}
+    act(() => {
+      unsubscribeIdle = idleObserver.subscribe(() => {})
+    })
+    await vi.advanceTimersByTimeAsync(0)
+    expect(rendered.getByText('observed: 1')).toBeInTheDocument()
+
+    act(() => {
+      unsubscribeIdle()
     })
     await vi.advanceTimersByTimeAsync(0)
     expect(rendered.getByText('observed: 0')).toBeInTheDocument()

@@ -854,7 +854,7 @@ describe('core/utils', () => {
       }
     })
 
-    it('should only notify on observer events when watching observers and query is fetching', () => {
+    it('should notify on observer events whenever watching observers, regardless of fetchStatus', () => {
       const observerTypes = [
         'observerAdded',
         'observerRemoved',
@@ -866,11 +866,17 @@ describe('core/utils', () => {
         expect(
           shouldNotifyIsFetching(createEvent(type, 'fetching'), false),
         ).toBe(false)
-        expect(shouldNotifyIsFetching(createEvent(type, 'idle'), true)).toBe(
+        expect(shouldNotifyIsFetching(createEvent(type, 'idle'), false)).toBe(
           false,
         )
-        expect(shouldNotifyIsFetching(createEvent(type, 'paused'), true)).toBe(
+        expect(shouldNotifyIsFetching(createEvent(type, 'paused'), false)).toBe(
           false,
+        )
+        expect(shouldNotifyIsFetching(createEvent(type, 'idle'), true)).toBe(
+          true,
+        )
+        expect(shouldNotifyIsFetching(createEvent(type, 'paused'), true)).toBe(
+          true,
         )
         expect(
           shouldNotifyIsFetching(createEvent(type, 'fetching'), true),

@@ -279,10 +279,7 @@ export function shouldNotifyIsFetching(
   event: QueryCacheNotifyEvent,
   watchObservers: boolean,
 ): boolean {
-  return (
-    !event.type.startsWith('observer') ||
-    (watchObservers && event.query.state.fetchStatus === 'fetching')
-  )
+  return watchObservers || !event.type.startsWith('observer')
 }
 
 /**

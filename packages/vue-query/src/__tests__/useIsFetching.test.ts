@@ -141,9 +141,7 @@ describe('useIsFetching', () => {
   it('should update on observer events when filtering by type', async () => {
     const queryClient = new QueryClient()
     const key = createKey()
-    const idleKey = createKey()
 
-    queryClient.setQueryData(idleKey, 'idle')
     const fetchPromise = queryClient.query({
       queryKey: key,
       queryFn: () => sleep(100).then(() => 'data'),
@@ -193,19 +191,47 @@ describe('useIsFetching', () => {
     expect(active.value).toBe(1)
     expect(inactive.value).toBe(0)
 
-    const isFetchingSpy = vi.spyOn(queryClient, 'isFetching')
-    const idleObserver = new QueryObserver(queryClient, {
-      queryKey: idleKey,
-      enabled: false,
-    })
-    idleObserver.subscribe(() => {})()
-    await vi.advanceTimersByTimeAsync(0)
-    expect(isFetchingSpy).toHaveBeenCalledTimes(0)
-
     unsubscribe()
     expect(active.value).toBe(0)
     expect(inactive.value).toBe(1)
 
+    await vi.advanceTimersByTimeAsync(100)
+    await fetchPromise
+  })
+
+  it('should update on idle-query observer events for type filters with callback-based enabled', async () => {
+    const queryClient = new QueryClient()
+    const key = createKey()
+    const idleKey = createKey()
+
+    queryClient.setQueryData(idleKey, 'idle')
+    const idleQuery = queryClient.getQueryCache().find({ queryKey: idleKey })!
+    const fetchPromise = queryClient.query({
+      queryKey: key,
+      queryFn: () => sleep(100).then(() => 'data'),
+    })
+
+    const fetchingObserver = new QueryObserver(queryClient, {
+      queryKey: key,
+      queryFn: () => sleep(100).then(() => 'data'),
+      enabled: () => idleQuery.getObserversCount() > 0,
+    })
+    const unsubscribeFetching = fetchingObserver.subscribe(() => {})
+
+    const active = useIsFetching({ queryKey: key, type: 'active' }, queryClient)
+    expect(active.value).toBe(0)
+
+    const idleObserver = new QueryObserver(queryClient, {
+      queryKey: idleKey,
+      enabled: false,
+    })
+    const unsubscribeIdle = idleObserver.subscribe(() => {})
+    expect(active.value).toBe(1)
+
+    unsubscribeIdle()
+    expect(active.value).toBe(0)
+
+    unsubscribeFetching()
     await vi.advanceTimersByTimeAsync(100)
     await fetchPromise
   })
@@ -273,6 +299,41 @@ describe('useIsFetching', () => {
     expect(observed.value).toBe(1)
 
     unsubscribe()
+    expect(observed.value).toBe(0)
+
+    await vi.advanceTimersByTimeAsync(100)
+    await fetchPromise
+  })
+
+  it('should update on idle-query observer events for cross-query predicates', async () => {
+    const queryClient = new QueryClient()
+    const key = createKey()
+    const idleKey = createKey()
+
+    queryClient.setQueryData(idleKey, 'idle')
+    const idleQuery = queryClient.getQueryCache().find({ queryKey: idleKey })!
+    const fetchPromise = queryClient.query({
+      queryKey: key,
+      queryFn: () => sleep(100).then(() => 'data'),
+    })
+
+    const observed = useIsFetching(
+      {
+        queryKey: key,
+        predicate: () => idleQuery.getObserversCount() > 0,
+      },
+      queryClient,
+    )
+    expect(observed.value).toBe(0)
+
+    const idleObserver = new QueryObserver(queryClient, {
+      queryKey: idleKey,
+      enabled: false,
+    })
+    const unsubscribeIdle = idleObserver.subscribe(() => {})
+    expect(observed.value).toBe(1)
+
+    unsubscribeIdle()
     expect(observed.value).toBe(0)
 
     await vi.advanceTimersByTimeAsync(100)
