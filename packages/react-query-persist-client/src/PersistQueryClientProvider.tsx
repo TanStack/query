@@ -47,7 +47,8 @@ function createRestoreSnapshot(client: QueryClient) {
  * while restoring, `useIsRestoring` returns `true` and queries wait for the restore to finish
  * before subscribing. Once restored, the client is saved with the persister whenever the cache
  * changes. If restoration updates a query before React hydrates its Suspense subtree, `useQuery`
- * reads the pre-restore result during hydration and switches to live cache data afterwards.
+ * reads its data from the pre-restore state during hydration and from the live query afterwards.
+ * Time-based staleness is evaluated on the client.
  * @param props - The `QueryClientProvider` props, the `persistOptions`, and the `onSuccess` and
  * `onError` callbacks. `onSuccess` is called once restoring finishes, even if nothing was restored
  * (e.g. because the persisted client expired), and `onError` if restoring or `onSuccess` throws.

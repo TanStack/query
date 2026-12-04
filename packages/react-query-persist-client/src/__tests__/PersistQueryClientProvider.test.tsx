@@ -133,6 +133,101 @@ describe('PersistQueryClientProvider', () => {
     })
   })
 
+  it('should preserve live staleness when hydrating restored data', async () => {
+    const queryKey = createKey()
+    const serverClient = new QueryClient()
+    const client = new QueryClient()
+    const persistedClient = new QueryClient()
+    const persister = createMockPersister()
+    const onRecoverableError = vi.fn<(error: unknown) => void>()
+    const updatedAt = Date.now()
+    serverClient.setQueryData(queryKey, 'data', { updatedAt })
+    client.setQueryData(queryKey, 'data', { updatedAt })
+    vi.setSystemTime(updatedAt + 100)
+
+    function Page() {
+      const { isStale } = useQuery({
+        queryKey,
+        queryFn: async () => 'data',
+        staleTime: 1000,
+        refetchOnMount: false,
+      })
+
+      return <div>{isStale ? 'stale' : 'fresh'}</div>
+    }
+
+    let resolvePage!: (module: { default: typeof Page }) => void
+    const delayedPage = new Promise<{ default: typeof Page }>((resolve) => {
+      resolvePage = resolve
+    })
+    const LazyPage = React.lazy(() => delayedPage)
+
+    function App({
+      queryClient,
+      PageComponent,
+    }: {
+      queryClient: QueryClient
+      PageComponent: React.ComponentType
+    }) {
+      return (
+        <PersistQueryClientProvider
+          client={queryClient}
+          persistOptions={{ persister }}
+        >
+          <React.Suspense fallback={<div>suspended</div>}>
+            <PageComponent />
+          </React.Suspense>
+        </PersistQueryClientProvider>
+      )
+    }
+
+    const container = document.createElement('div')
+    container.innerHTML = renderToString(
+      <App queryClient={serverClient} PageComponent={Page} />,
+    )
+    const rendered = within(container)
+    const serverElement = rendered.getByText('fresh')
+
+    vi.setSystemTime(updatedAt + 500)
+    persistedClient.setQueryData(queryKey, 'data')
+    await persistQueryClientSave({ queryClient: persistedClient, persister })
+
+    let root: ReturnType<typeof hydrateRoot> | undefined
+    try {
+      await act(() => {
+        root = hydrateRoot(
+          container,
+          <App queryClient={client} PageComponent={LazyPage} />,
+          { onRecoverableError },
+        )
+      })
+      await act(() => vi.advanceTimersByTimeAsync(10))
+      expect(client.getQueryState(queryKey)?.dataUpdatedAt).toBe(
+        updatedAt + 500,
+      )
+
+      vi.setSystemTime(updatedAt + 1100)
+      await act(async () => {
+        resolvePage({ default: Page })
+        await delayedPage
+      })
+
+      expect(onRecoverableError).not.toHaveBeenCalled()
+      expect(rendered.getByText('fresh')).toBe(serverElement)
+
+      await act(async () => {
+        await client.invalidateQueries({ queryKey, refetchType: 'none' })
+        await vi.advanceTimersByTimeAsync(1)
+      })
+      expect(rendered.getByText('stale')).toBe(serverElement)
+    } finally {
+      await act(() => root?.unmount())
+      client.clear()
+      serverClient.clear()
+      persistedClient.clear()
+    }
+  })
+
   it.each([
     { serverData: undefined, initialData: undefined, markup: 'loading' },
     {
@@ -175,7 +270,8 @@ describe('PersistQueryClientProvider', () => {
 
         return (
           <div>
-            {selected.data?.() ?? 'loading'} / {shared.data ?? 'loading'}
+            {selected.data?.() ?? 'loading'} / {shared.data ?? 'loading'} /{' '}
+            {shared.isStale ? 'stale' : 'fresh'}
           </div>
         )
       }
@@ -209,7 +305,12 @@ describe('PersistQueryClientProvider', () => {
         <App queryClient={serverClient} PageComponent={Page} />,
       )
       const rendered = within(container)
-      const serverElement = rendered.getByText(`${markup} / ${markup}`)
+      const serverFreshness =
+        serverData === undefined && initialData === undefined
+          ? 'stale'
+          : 'fresh'
+      const serverText = `${markup} / ${markup} / ${serverFreshness}`
+      const serverElement = rendered.getByText(serverText)
 
       let root: ReturnType<typeof hydrateRoot> | undefined
       try {
@@ -223,7 +324,7 @@ describe('PersistQueryClientProvider', () => {
 
         await act(() => vi.advanceTimersByTimeAsync(10))
         expect(client.getQueryData(key)).toBe('restored')
-        expect(container.textContent).toBe(`${markup} / ${markup}`)
+        expect(container.textContent).toBe(serverText)
 
         await act(async () => {
           resolvePage({ default: Page })
@@ -231,7 +332,9 @@ describe('PersistQueryClientProvider', () => {
         })
 
         expect(onRecoverableError).not.toHaveBeenCalled()
-        expect(rendered.getByText('restored / restored')).toBe(serverElement)
+        expect(rendered.getByText('restored / restored / fresh')).toBe(
+          serverElement,
+        )
         expect(queryFn).not.toHaveBeenCalled()
       } finally {
         await act(() => root?.unmount())

@@ -157,7 +157,9 @@ export function useBaseQuery<
       gcTime: Infinity,
     }
     // Hooks for the same key need to share initialData as they do during SSR.
-    replayClient.getQueryCache().build(replayClient, snapshotOptions, state)
+    const replayQuery = replayClient
+      .getQueryCache()
+      .build(replayClient, snapshotOptions, state)
     const snapshotObserver = new Observer<
       TQueryFnData,
       TError,
@@ -166,7 +168,25 @@ export function useBaseQuery<
       TQueryKey
     >(replayClient, snapshotOptions)
     const snapshotResult = snapshotObserver.getCurrentResult()
-    result = { ...snapshotResult, refetch: optimisticResult.refetch }
+    const staleTime = defaultedOptions.staleTime ?? 0
+    const useLiveStaleness =
+      typeof staleTime === 'number' &&
+      Number.isFinite(staleTime) &&
+      snapshotResult.isEnabled &&
+      optimisticResult.isEnabled &&
+      replayQuery.state.data !== undefined &&
+      query?.state.data !== undefined &&
+      !replayQuery.state.isInvalidated &&
+      !query.state.isInvalidated
+
+    result = {
+      ...snapshotResult,
+      // Replaying an older timestamp can change time-based staleness during hydration.
+      isStale: useLiveStaleness
+        ? optimisticResult.isStale
+        : snapshotResult.isStale,
+      refetch: optimisticResult.refetch,
+    }
     if ('fetchNextPage' in optimisticResult) {
       const live = optimisticResult as InfiniteQueryObserverResult<
         TData,
