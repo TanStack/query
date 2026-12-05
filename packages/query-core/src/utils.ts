@@ -497,13 +497,41 @@ export function shallowEqualObjects<T extends Record<string, any>>(
   a: T,
   b: T | undefined,
 ): boolean {
-  if (!b || Object.keys(a).length !== Object.keys(b).length) {
+  if (!b) {
+    return false
+  }
+  const keysA = Object.keys(a)
+  const keysB = Object.keys(b)
+  const length = keysA.length
+  if (length !== keysB.length) {
     return false
   }
 
-  for (const key of Object.keys(a)) {
-    if (!Object.hasOwn(b, key) || a[key] !== b[key]) {
-      return false
+  // For a plain object, `for...in` visits only its own keys and is faster.
+  if (Object.getPrototypeOf(a) === Object.prototype) {
+    for (const key in a) {
+      if (a[key] !== b[key]) {
+        return false
+      }
+    }
+  } else {
+    for (let i = 0; i < length; i++) {
+      const key = keysA[i]!
+      if (a[key] !== b[key]) {
+        return false
+      }
+    }
+  }
+
+  // Equal key lists in the same order are the same key set.
+  for (let i = 0; i < length; i++) {
+    if (keysA[i] !== keysB[i]) {
+      for (let j = i; j < length; j++) {
+        if (!Object.hasOwn(b, keysA[j]!)) {
+          return false
+        }
+      }
+      return true
     }
   }
 

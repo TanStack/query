@@ -87,6 +87,57 @@ describe('core/utils', () => {
       ).toBe(false)
       expect(shallowEqualObjects({ a: 1, b: 2 }, { a: 1, c: 2 })).toBe(false)
     })
+
+    it('should return `true` for the same keys in a different order', () => {
+      expect(shallowEqualObjects({ a: 1, b: 2 }, { b: 2, a: 1 })).toBe(true)
+    })
+
+    it('should return `false` when a missing key matches an `undefined` value', () => {
+      expect(
+        shallowEqualObjects<Record<string, unknown>>(
+          { x: undefined },
+          { y: 1 },
+        ),
+      ).toBe(false)
+      expect(
+        shallowEqualObjects<Record<string, unknown>>(
+          { a: undefined, b: 1 },
+          { b: 1, c: undefined },
+        ),
+      ).toBe(false)
+    })
+
+    it('should return `false` when a key matches an inherited property of `b`', () => {
+      expect(
+        shallowEqualObjects<Record<string, unknown>>(
+          { x: 1, constructor: Object },
+          { x: 1, y: 2 },
+        ),
+      ).toBe(false)
+      expect(
+        shallowEqualObjects(
+          { a: 1, b: 1 },
+          Object.create(
+            { a: 1 },
+            {
+              b: { value: 1, enumerable: true },
+              c: { value: 1, enumerable: true },
+            },
+          ),
+        ),
+      ).toBe(false)
+    })
+
+    it('should compare only own properties when `a` has inherited enumerable properties', () => {
+      const a = Object.create(
+        { inherited: 1 },
+        { own: { value: 1, enumerable: true } },
+      )
+
+      expect(shallowEqualObjects(a, { own: 1 })).toBe(true)
+      expect(shallowEqualObjects({ own: 1 }, a)).toBe(true)
+      expect(shallowEqualObjects(a, { own: 2 })).toBe(false)
+    })
   })
 
   describe('isPlainObject', () => {
