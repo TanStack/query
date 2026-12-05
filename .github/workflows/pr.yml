@@ -13,9 +13,35 @@ env:
 permissions: {}
 
 jobs:
+  lint:
+    name: Lint changed packages
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Setup Tools
+        uses: TanStack/config/.github/setup@e4b48f16568324f76f467aa4c2aac2f05db632c3
+      - name: Lint changed packages
+        shell: bash
+        env:
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          projects=$(pnpm --filter "{packages/*}[$PR_BASE_SHA]" list --depth -1 --json | jq -r 'map(.name) | join(",")')
+          if [[ -z "$projects" ]]; then
+            echo "No changed packages to lint."
+            exit 0
+          fi
+          pnpm nx run-many --targets=test:oxlint,test:eslint --projects="$projects" --no-cloud
   test:
     name: Test
     runs-on: ubuntu-latest
+    env:
+      NX_CI_EXECUTION_ENV: packages
     permissions:
       contents: read
       pull-requests: write
@@ -34,7 +60,34 @@ jobs:
         with:
           main-branch-name: main
       - name: Run Checks
-        run: pnpm run test:pr
+        run: pnpm run test:pr --exclude='examples/**,integrations/**'
+      - name: Stop Nx Agents
+        if: ${{ always() }}
+        run: npx nx-cloud stop-all-agents
+  examples-and-integrations:
+    name: Examples and integrations
+    runs-on: ubuntu-latest
+    env:
+      NX_CI_EXECUTION_ENV: examples-and-integrations
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Start Nx Agents
+        run: npx nx-cloud start-ci-run --distribute-on=".nx/workflows/dynamic-changesets.yaml"
+      - name: Setup Tools
+        uses: TanStack/config/.github/setup@e4b48f16568324f76f467aa4c2aac2f05db632c3
+      - name: Get base and head commits for `nx affected`
+        uses: nrwl/nx-set-shas@3e9ad7370203c1e93d109be57f3b72eb0eb511b1 # v4.4.0
+        with:
+          main-branch-name: main
+      - name: Run Checks
+        run: pnpm run test:pr --exclude='*,!examples/**,!integrations/**'
       - name: Stop Nx Agents
         if: ${{ always() }}
         run: npx nx-cloud stop-all-agents
