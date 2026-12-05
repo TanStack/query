@@ -207,6 +207,7 @@ export default defineConfig({
         'vitest/no-large-snapshots': 'error',
         'vitest/no-test-prefixes': 'error',
         'vitest/no-test-return-statement': 'error',
+        'vitest/padding-around-before-each-blocks': 'error',
         'vitest/prefer-called-times': 'error',
         'vitest/prefer-called-with': 'error',
         'vitest/prefer-comparison-matcher': 'error',
@@ -240,7 +241,6 @@ export default defineConfig({
         'vitest-js/padding-around-after-all-blocks': 'error',
         'vitest-js/padding-around-after-each-blocks': 'error',
         'vitest-js/padding-around-before-all-blocks': 'error',
-        'vitest-js/padding-around-before-each-blocks': 'error',
         'vitest-js/padding-around-describe-blocks': 'error',
         'vitest-js/padding-around-test-blocks': 'error',
         'vitest-js/prefer-vi-mocked': 'error',
@@ -251,6 +251,9 @@ export default defineConfig({
       rules: {
         // Type tests narrow results with `if` to check the type of each state
         'vitest-js/no-conditional-in-test': 'off',
+        // Oxlint can skip import-free .test-d files outside __tests__.
+        'vitest/padding-around-before-each-blocks': 'off',
+        'vitest-js/padding-around-before-each-blocks': 'error',
       },
     },
   ],
