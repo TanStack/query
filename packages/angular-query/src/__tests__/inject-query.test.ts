@@ -141,6 +141,8 @@ describe('injectQuery', () => {
   })
 
   it('should reject and update signal', async () => {
+    const error = new Error('Some error')
+
     @Component({
       selector: 'app-test',
       template: '',
@@ -150,8 +152,7 @@ describe('injectQuery', () => {
       query = injectQuery(() => ({
         retry: false,
         queryKey: ['key3'],
-        queryFn: () =>
-          sleep(10).then(() => Promise.reject(new Error('Some error'))),
+        queryFn: () => sleep(10).then(() => Promise.reject(error)),
       }))
     }
 
@@ -162,12 +163,12 @@ describe('injectQuery', () => {
     await vi.advanceTimersByTimeAsync(11)
     expect(query.status()).toBe('error')
     expect(query.data()).toBeUndefined()
-    expect(query.error()).toMatchObject({ message: 'Some error' })
+    expect(query.error()).toBe(error)
     expect(query.isPending()).toBe(false)
     expect(query.isFetching()).toBe(false)
     expect(query.isError()).toBe(true)
     expect(query.failureCount()).toBe(1)
-    expect(query.failureReason()).toMatchObject({ message: 'Some error' })
+    expect(query.failureReason()).toBe(error)
   })
 
   it('should expose the query result as an Angular resource', async () => {
@@ -725,6 +726,7 @@ describe('injectQuery', () => {
         queryKey: ['key10', 'key12'],
       }),
     )
+    expect(query.data()).toBe('Some data')
   })
 
   it('should keep initialData visible alongside the error when a refetch fails', async () => {
