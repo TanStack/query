@@ -401,7 +401,7 @@ describe('mutationObserver', () => {
     await vi.advanceTimersByTimeAsync(0)
     expect(onSuccess).toHaveBeenCalledTimes(1)
     expect(onSuccess).toHaveBeenCalledWith('SUCCESS', 'success', undefined, {
-      client: queryClient,
+      client: expect.toSatisfy((client) => client === queryClient),
       meta: undefined,
       mutationKey: undefined,
     })
@@ -412,7 +412,7 @@ describe('mutationObserver', () => {
       'success',
       undefined,
       {
-        client: queryClient,
+        client: expect.toSatisfy((client) => client === queryClient),
         meta: undefined,
         mutationKey: undefined,
       },
@@ -462,7 +462,7 @@ describe('mutationObserver', () => {
     await vi.advanceTimersByTimeAsync(0)
     expect(onError).toHaveBeenCalledTimes(1)
     expect(onError).toHaveBeenCalledWith(error, 'error', undefined, {
-      client: queryClient,
+      client: expect.toSatisfy((client) => client === queryClient),
       meta: undefined,
       mutationKey: undefined,
     })
@@ -473,7 +473,7 @@ describe('mutationObserver', () => {
       'error',
       undefined,
       {
-        client: queryClient,
+        client: expect.toSatisfy((client) => client === queryClient),
         meta: undefined,
         mutationKey: undefined,
       },

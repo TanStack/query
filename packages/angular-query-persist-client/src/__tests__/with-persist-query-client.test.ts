@@ -257,15 +257,16 @@ describe('withPersistQueryClient', () => {
     expect(rendered.getByText('fetched-1,fetched-2')).toBeInTheDocument()
     expect(rendered.getByText('fetchStatus: idle,idle')).toBeInTheDocument()
 
+    expect(states).toHaveLength(3)
     expect(states[0]).toMatchObject([
       { status: 'pending', fetchStatus: 'idle', data: undefined },
       { status: 'pending', fetchStatus: 'idle', data: undefined },
     ])
-    expect(states).toContainEqual([
+    expect(states[1]).toMatchObject([
       { status: 'success', fetchStatus: 'fetching', data: 'hydrated-1' },
       { status: 'success', fetchStatus: 'fetching', data: 'hydrated-2' },
     ])
-    expect(states[states.length - 1]).toMatchObject([
+    expect(states[2]).toMatchObject([
       { status: 'success', fetchStatus: 'idle', data: 'fetched-1' },
       { status: 'success', fetchStatus: 'idle', data: 'fetched-2' },
     ])

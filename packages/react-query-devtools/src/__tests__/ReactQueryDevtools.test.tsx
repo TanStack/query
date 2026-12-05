@@ -115,7 +115,9 @@ describe('ReactQueryDevtools', () => {
   it('should forward the resolved "QueryClient" via "setClient"', () => {
     render(<ReactQueryDevtools client={queryClient} />)
 
-    expect(setClientMock).toHaveBeenCalledWith(queryClient)
+    expect(setClientMock).toHaveBeenCalledWith(
+      expect.toSatisfy((client) => client === queryClient),
+    )
   })
 
   it('should forward "shadowDOMTarget" to the devtools constructor', () => {

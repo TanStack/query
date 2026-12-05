@@ -275,7 +275,8 @@ describe('injectQueries', () => {
     await vi.advanceTimersByTimeAsync(10)
     rendered.fixture.detectChanges()
 
-    expect(results.some((snapshot) => snapshot[0]?.data === 1)).toBe(true)
+    expect(results).toHaveLength(2)
+    expect(results[1]).toMatchObject([{ data: 1 }, { data: undefined }])
 
     await vi.advanceTimersByTimeAsync(91)
     rendered.fixture.detectChanges()
@@ -832,16 +833,23 @@ describe('injectQueries', () => {
     await rendered.findByText('data: 1,2,4')
     expect(instance.mapped()).toBe('1,2,4')
 
-    const hasSnapshot = (expected: Array<number | undefined>): boolean =>
-      results.some(
-        (snapshot) =>
-          snapshot.length === expected.length &&
-          expected.every((data, index) => snapshot[index]?.data === data),
-      )
-    expect(hasSnapshot([undefined, undefined, undefined])).toBe(true)
-    expect(hasSnapshot([1, undefined, undefined])).toBe(true)
-    expect(hasSnapshot([1, 2, undefined])).toBe(true)
-    expect(hasSnapshot([1, 2, 4])).toBe(true)
+    expect(results).toHaveLength(4)
+    expect(results[0]).toMatchObject([
+      { data: undefined },
+      { data: undefined },
+      { data: undefined },
+    ])
+    expect(results[1]).toMatchObject([
+      { data: 1 },
+      { data: undefined },
+      { data: undefined },
+    ])
+    expect(results[2]).toMatchObject([
+      { data: 1 },
+      { data: 2 },
+      { data: undefined },
+    ])
+    expect(results[3]).toMatchObject([{ data: 1 }, { data: 2 }, { data: 4 }])
 
     queries.set([3, 4])
     rendered.fixture.detectChanges()
