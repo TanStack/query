@@ -6724,6 +6724,10 @@
         {
           "label": "Prefer Query Options",
           "to": "eslint/prefer-query-options"
+        },
+        {
+          "label": "No Unfiltered Cache Subscribe",
+          "to": "eslint/no-unfiltered-cache-subscribe"
         }
       ]
     },
