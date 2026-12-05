@@ -1,5 +1,15 @@
 # @tanstack/query-devtools
 
+## 5.108.5
+
+### Patch Changes
+
+- [#12699](https://github.com/TanStack/query/pull/12699) [`18b1ade`](https://github.com/TanStack/query/commit/18b1aded329058c074cda6b1c1a08aba73fdc914) - fix(query-devtools): wrap query cache clear in 'batch' to update the list once instead of once per removed query
+
+- [#12706](https://github.com/TanStack/query/pull/12706) [`72bd512`](https://github.com/TanStack/query/commit/72bd5125b12707d4d1061ec06c66fb4576f2e08e) - fix(query-devtools): coalesce query and mutation cache events per microtask so 'clear' and 'removeQueries' update the lists once
+- Updated dependencies [[`c7a77c6`](https://github.com/TanStack/query/commit/c7a77c62393d1287326cf2302443094d02805453), [`331f45a`](https://github.com/TanStack/query/commit/331f45a2dedc8d9ba3661e86bacf86cf518facee), [`bee5eb0`](https://github.com/TanStack/query/commit/bee5eb04c355f623b8b66986cf4eace737567249)]:
+  - @tanstack/query-core@5.108.5
+
 ## 5.108.4
 
 ### Patch Changes
