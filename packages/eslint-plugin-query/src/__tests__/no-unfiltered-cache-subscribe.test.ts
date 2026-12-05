@@ -1975,11 +1975,14 @@ describe('no-unfiltered-cache-subscribe', () => {
           name: 'allows exit-only observer-event exclusion branches in if/else, else-if, and switch',
           code: normalizeIndent`
             const cache = queryClient.getQueryCache()
+            const mutationCache = queryClient.getMutationCache()
 
             cache.subscribe((event) => {
               if (
                 event.type === 'observerAdded' ||
-                event.type === 'observerRemoved'
+                event.type === 'observerRemoved' ||
+                event.type === 'observerOptionsUpdated' ||
+                event.type === 'observerResultsUpdated'
               ) {
                 return
               } else {
@@ -1992,11 +1995,25 @@ describe('no-unfiltered-cache-subscribe', () => {
                 drop(event.query)
               } else if (
                 event.type === 'observerAdded' ||
-                event.type === 'observerRemoved'
+                event.type === 'observerRemoved' ||
+                event.type === 'observerOptionsUpdated' ||
+                event.type === 'observerResultsUpdated'
               ) {
                 return
               } else {
                 sync(event.query)
+              }
+            })
+
+            mutationCache.subscribe((event) => {
+              if (
+                event.type === 'observerAdded' ||
+                event.type === 'observerRemoved' ||
+                event.type === 'observerOptionsUpdated'
+              ) {
+                return
+              } else {
+                sync(event.mutation)
               }
             })
 
@@ -2009,7 +2026,12 @@ describe('no-unfiltered-cache-subscribe', () => {
             })
 
             cache.subscribe((event) => {
-              if (event.type === 'observerAdded') {
+              if (
+                event.type === 'observerAdded' ||
+                event.type === 'observerRemoved' ||
+                event.type === 'observerOptionsUpdated' ||
+                event.type === 'observerResultsUpdated'
+              ) {
               } else {
                 sync(event.query)
               }
@@ -2030,11 +2052,37 @@ describe('no-unfiltered-cache-subscribe', () => {
             cache.subscribe((event) => {
               switch (event.type) {
                 case 'observerAdded':
-                case 'observerRemoved': {
+                case 'observerRemoved':
+                case 'observerOptionsUpdated':
+                case 'observerResultsUpdated': {
                   break
                 }
                 default:
                   persist(event.query)
+              }
+            })
+
+            mutationCache.subscribe((event) => {
+              switch (event.type) {
+                case 'observerAdded':
+                case 'observerRemoved':
+                case 'observerOptionsUpdated':
+                  break
+                default:
+                  persist(event.mutation)
+              }
+            })
+
+            cache.subscribe((event) => {
+              switch (event.type) {
+                default:
+                  persist(event.query)
+                  break
+                case 'observerAdded':
+                case 'observerRemoved':
+                case 'observerOptionsUpdated':
+                case 'observerResultsUpdated':
+                  break
               }
             })
 
@@ -2059,6 +2107,343 @@ describe('no-unfiltered-cache-subscribe', () => {
                   persist(event.query)
                 }
               }
+            })
+          `,
+        },
+        {
+          name: 'allows multiple independently guarded effects in fallback, disjunction guards, and explicitly narrowed observer branches',
+          code: normalizeIndent`
+            const cache = queryClient.getQueryCache()
+
+            cache.subscribe((event) => {
+              if (event.type === 'removed') {
+                teardown(event.query)
+              } else {
+                if (event.type === 'updated') reconcile(event.query)
+                if (event.type === 'added') initialize(event.query)
+              }
+            })
+
+            cache.subscribe((event) => {
+              if (event.type === 'removed') {
+                teardown(event.query)
+              } else {
+                const isData =
+                  event.type === 'updated' || event.type === 'added'
+                if (!isData) return
+                reconcile(event.query)
+              }
+            })
+
+            cache.subscribe((event) => {
+              if (event.type !== 'updated' || !enabled) {
+                return
+              } else {
+                reconcile(event.query)
+              }
+            })
+
+            cache.subscribe((event) => {
+              if (event.type !== 'updated' || !enabled) return
+              if (event.type === 'removed') teardown(event.query)
+              else reconcile(event.query)
+            })
+
+            cache.subscribe((event) => {
+              if (
+                event.type === 'observerAdded' ||
+                event.type === 'observerRemoved'
+              ) {
+                if (event.type === 'observerAdded') {
+                  trackAdd(event.observer)
+                } else {
+                  trackRemove(event.observer)
+                }
+              }
+            })
+
+            cache.subscribe((event) => {
+              if (
+                event.type !== 'observerAdded' &&
+                event.type !== 'observerRemoved' &&
+                event.type !== 'observerOptionsUpdated' &&
+                event.type !== 'observerResultsUpdated'
+              ) {
+                if (event.type === 'removed') teardown(event.query)
+                else reconcile(event.query)
+              }
+            })
+
+            cache.subscribe((event) => {
+              if (IGNORED.indexOf(event.type) !== -1) return
+              if (event.type === 'updated') refresh(event.query)
+              else persist(event.query)
+            })
+
+            cache.subscribe((event) => {
+              if (typeof handlers[event.type] !== 'function') return
+              if (event.type === 'updated') refresh(event.query)
+              else persist(event.query)
+            })
+
+            cache.subscribe((event) => {
+              if (shouldSkip(event)) {
+                debug('skip')
+                return
+              }
+              if (event.type === 'updated') refresh(event.query)
+              else persist(event.query)
+            })
+
+            cache.subscribe((event) => {
+              if (IGNORED.has(event.type)) {
+                debug('skip')
+                return
+              }
+              if (event.type === 'updated') refresh(event.query)
+              else persist(event.query)
+            })
+
+            cache.subscribe((event) => {
+              if (typeof handlers[event.type] !== 'function') {
+                debug('no handler')
+                return
+              }
+              if (event.type === 'updated') refresh(event.query)
+              else persist(event.query)
+            })
+
+            cache.subscribe((event) => {
+              const skip = shouldSkip(event)
+              if (skip) {
+                debug('skip')
+                return
+              }
+              if (event.type === 'updated') refresh(event.query)
+              else persist(event.query)
+            })
+
+            cache.subscribe((event) => {
+              if (!IGNORED.has(event.type)) {
+                sync(event.query)
+              }
+            })
+
+            cache.subscribe((event) => {
+              if (!isObserverEvent(event)) {
+                sync(event.query)
+              }
+            })
+
+            cache.subscribe((event) => {
+              {
+                if (event.type !== 'updated') return
+              }
+              if (event.type === 'added') onAdd(event.query)
+              else persist(event.query)
+            })
+
+            cache.subscribe((event) => {
+              try {
+                if (event.type !== 'updated') return
+              } finally {
+              }
+              if (event.type === 'added') onAdd(event.query)
+              else persist(event.query)
+            })
+
+            cache.subscribe((event) => {
+              switch (event.type) {
+                case 'observerAdded':
+                case 'observerRemoved':
+                case 'observerOptionsUpdated':
+                case 'observerResultsUpdated':
+                  return
+              }
+              if (event.type === 'updated') refresh(event.query)
+              else persist(event.query)
+            })
+
+            cache.subscribe((event) => {
+              if (event.type === 'removed') {
+                teardown(event.query)
+              } else {
+                try {
+                  handleCacheEvent(event)
+                } catch (e) {
+                  logError(e)
+                }
+              }
+            })
+
+            queryClient.getMutationCache().subscribe((event) => {
+              if ('observer' in event) return
+              if (event.type === 'updated') refresh(event.mutation)
+              else persist(event.mutation)
+            })
+
+            cache.subscribe((event) => {
+              if (event.type !== 'observerAdded') {
+                return
+              } else {
+                trackObserver(event.query)
+              }
+            })
+
+            cache.subscribe((event) => {
+              if (!event.type.startsWith('observer')) return
+              else countObservers(event.query)
+            })
+
+            cache.subscribe((event) => {
+              if (event.type === 'updated') sync(event.query)
+              else if (event.type !== 'observerAdded') return
+              else trackObserver(event.query)
+            })
+
+            cache.subscribe((event) => {
+              if (event.type === 'updated') {
+                sync(event.query)
+              } else {
+                if (event.type !== 'observerAdded') return
+                trackObserver(event.query)
+              }
+            })
+
+            cache.subscribe((event) => {
+              switch (event.type) {
+                case 'updated':
+                  sync(event.query)
+                  break
+                default:
+                  if (event.type !== 'observerAdded') return
+                  trackObserver(event.query)
+              }
+            })
+
+            queryClient.getMutationCache().subscribe((event) => {
+              if (!('observer' in event)) {
+                sync(event.mutation)
+              } else {
+                countObservers(event.mutation)
+              }
+            })
+
+            cache.subscribe((event) => {
+              switch (event.type) {
+                case 'removed':
+                  drop(event.query)
+                  break
+                default:
+                  if (event.type.startsWith('observer')) return
+                  persist(event.query)
+                  break
+              }
+              if (event.type === 'updated') refresh(event.query)
+              else log(event.query)
+            })
+
+            cache.subscribe((event) => {
+              if (event.type === 'updated') {
+                sync(event.query)
+              } else {
+                if (event.type !== 'observerAdded') return
+                if (enabled) log('enabled')
+                trackObserver(event.query)
+              }
+            })
+
+            cache.subscribe((event) => {
+              if (event.type.startsWith('observer')) {
+                log(event.type)
+              } else {
+                return
+              }
+              if (event.type === 'observerAdded') trackObserver(event.query)
+              else countObservers(event.query)
+            })
+
+            cache.subscribe((event) => {
+              switch (event.type) {
+                case 'removed':
+                  drop(event.query)
+                  return
+                default:
+                  if (!event.type.startsWith('observer')) return
+              }
+              if (event.type === 'observerAdded') trackObserver(event.query)
+              else countObservers(event.query)
+            })
+
+            cache.subscribe((event) => {
+              switch (event.type) {
+                case 'removed':
+                  drop(event.query)
+                  break
+                default:
+                  if (event.type.startsWith('observer')) {
+                    if (event.type === 'observerAdded') log('a')
+                  } else {
+                    return
+                  }
+                  recompute(event.query)
+              }
+            })
+
+            cache.subscribe((event) => {
+              if (event.type === 'updated') {
+                sync(event.query)
+              } else {
+                if (event.type === 'observerAdded') trackAdd(event.query)
+                else if (event.type === 'observerRemoved')
+                  trackRemove(event.query)
+                else return
+                recompute(event.query)
+              }
+            })
+
+            cache.subscribe((event) => {
+              switch (event.type) {
+                case 'removed':
+                  drop(event.query)
+                  return
+                default:
+                  if (event.type.startsWith('observer')) {
+                    log(event.type)
+                    break
+                  }
+                  return
+              }
+              if (event.type === 'observerAdded') trackObserver(event.query)
+              else countObservers(event.query)
+            })
+
+            cache.subscribe((event) => {
+              switch (event.type) {
+                case 'removed':
+                  drop(event.query)
+                  return
+                default:
+                  if (event.type.startsWith('observer')) {
+                    log(event.type)
+                    break
+                  } else {
+                    return
+                  }
+              }
+              if (event.type === 'observerAdded') trackObserver(event.query)
+              else countObservers(event.query)
+            })
+
+            cache.subscribe((event) => {
+              try {
+                if (event.type !== 'observerAdded') return
+                trackAdd(event.query)
+              } catch {
+                return
+              }
+              if (event.type === 'added') onAdd(event.query)
+              else persist(event.query)
             })
           `,
         },
@@ -2250,6 +2635,564 @@ describe('no-unfiltered-cache-subscribe', () => {
             import { useSyncExternalStore as useSub } from 'react'
           `,
           errors: [
+            {
+              messageId: 'missingEventFilter',
+              data: { cacheName: 'QueryCache' },
+            },
+          ],
+        },
+        {
+          name: 'flags catch-all branches after data-only or partial observer early exits',
+          code: normalizeIndent`
+            const cache = queryClient.getQueryCache()
+
+            cache.subscribe((event) => {
+              if (event.type === 'updated') return
+              if (event.type === 'removed') drop(event.query)
+              else reconcile(event.query)
+            })
+
+            cache.subscribe((event) => {
+              if (event.type === 'updated') {
+                return
+              } else {
+                reconcile(event.query)
+              }
+            })
+
+            cache.subscribe((event) => {
+              if (['added', 'updated'].includes(event.type)) return
+              if (event.type === 'removed') drop(event.query)
+              else reconcile(event.query)
+            })
+
+            cache.subscribe((event) => {
+              if (
+                event.type === 'observerAdded' ||
+                event.type === 'observerRemoved'
+              ) {
+                return
+              } else {
+                sync(event.query)
+              }
+            })
+          `,
+          errors: [
+            {
+              messageId: 'missingEventFilter',
+              data: { cacheName: 'QueryCache' },
+            },
+            {
+              messageId: 'missingEventFilter',
+              data: { cacheName: 'QueryCache' },
+            },
+            {
+              messageId: 'missingEventFilter',
+              data: { cacheName: 'QueryCache' },
+            },
+            {
+              messageId: 'missingEventFilter',
+              data: { cacheName: 'QueryCache' },
+            },
+          ],
+        },
+        {
+          name: 'flags fallback with unguarded sibling alongside guarded if or event delegation',
+          code: normalizeIndent`
+            const cache = queryClient.getQueryCache()
+
+            cache.subscribe((event) => {
+              if (event.type === 'removed') {
+                teardown(event.query)
+              } else {
+                if (event.type === 'updated') reconcile(event.query)
+                persist(event.query)
+              }
+            })
+
+            cache.subscribe((event) => {
+              if (event.type === 'removed') {
+                teardown(event.query)
+              } else {
+                handleCacheEvent(event)
+                persist(event.query)
+              }
+            })
+
+            cache.subscribe((event) => {
+              switch (event.type) {
+                case 'removed':
+                  drop(event.query)
+                  break
+                default:
+                  handleCacheEvent(event)
+                  persist(event.query)
+              }
+            })
+          `,
+          errors: [
+            {
+              messageId: 'missingEventFilter',
+              data: { cacheName: 'QueryCache' },
+            },
+            {
+              messageId: 'missingEventFilter',
+              data: { cacheName: 'QueryCache' },
+            },
+            {
+              messageId: 'missingEventFilter',
+              data: { cacheName: 'QueryCache' },
+            },
+          ],
+        },
+        {
+          name: 'flags conjunction guards with unrelated operands and nested catch-alls under non-exclusive type checks',
+          code: normalizeIndent`
+            const cache = queryClient.getQueryCache()
+
+            cache.subscribe((event) => {
+              if (event.type !== 'updated' && enabled) {
+                markSkipped()
+              } else {
+                reconcile(event.query)
+              }
+            })
+
+            cache.subscribe((event) => {
+              if (event.type !== 'updated' && enabled) return
+              if (event.type === 'removed') drop(event.query)
+              else reconcile(event.query)
+            })
+
+            cache.subscribe((event) => {
+              if (event.type.startsWith('observer') && enabled) {
+                return
+              } else {
+                reconcile(event.query)
+              }
+            })
+
+            cache.subscribe((event) => {
+              if (IGNORED_EVENTS.has(event.type) && enabled) {
+                return
+              } else {
+                reconcile(event.query)
+              }
+            })
+
+            cache.subscribe((event) => {
+              if (event.type === 'updated' || enabled) {
+                if (event.type === 'updated') {
+                  refresh(event.query)
+                } else {
+                  reconcile(event.query)
+                }
+              }
+            })
+
+            cache.subscribe((event) => {
+              if (event.type !== 'updated') {
+                if (event.type === 'removed') {
+                  drop(event.query)
+                } else {
+                  reconcile(event.query)
+                }
+              }
+            })
+
+            cache.subscribe((event) => {
+              if (event.type === 'observerAdded' || enabled) {
+                if (event.type === 'observerAdded') {
+                  track(event.observer)
+                } else {
+                  reconcile(event.query)
+                }
+              }
+            })
+          `,
+          errors: [
+            {
+              messageId: 'missingEventFilter',
+              data: { cacheName: 'QueryCache' },
+            },
+            {
+              messageId: 'missingEventFilter',
+              data: { cacheName: 'QueryCache' },
+            },
+            {
+              messageId: 'missingEventFilter',
+              data: { cacheName: 'QueryCache' },
+            },
+            {
+              messageId: 'missingEventFilter',
+              data: { cacheName: 'QueryCache' },
+            },
+            {
+              messageId: 'missingEventFilter',
+              data: { cacheName: 'QueryCache' },
+            },
+            {
+              messageId: 'missingEventFilter',
+              data: { cacheName: 'QueryCache' },
+            },
+            {
+              messageId: 'missingEventFilter',
+              data: { cacheName: 'QueryCache' },
+            },
+          ],
+        },
+        {
+          name: 'flags switch default when only unrelated cases exit, observer cases are incomplete, or observer cases fall through into default',
+          code: normalizeIndent`
+            const cache = queryClient.getQueryCache()
+
+            cache.subscribe((event) => {
+              switch (event.type) {
+                case 'removed':
+                  break
+                default:
+                  persist(event.query)
+              }
+            })
+
+            cache.subscribe((event) => {
+              switch (event.type) {
+                case 'observerAdded':
+                case 'observerRemoved':
+                case 'observerOptionsUpdated':
+                  break
+                default:
+                  persist(event.query)
+              }
+            })
+
+            cache.subscribe((event) => {
+              switch (event.type) {
+                case 'observerAdded':
+                case 'observerRemoved':
+                case 'observerOptionsUpdated':
+                case 'observerResultsUpdated':
+                default:
+                  persist(event.query)
+              }
+            })
+
+            cache.subscribe((event) => {
+              switch (event.type) {
+                case 'observerAdded':
+                case 'observerRemoved':
+                case 'observerOptionsUpdated':
+                case 'observerResultsUpdated':
+                  break
+              }
+              if (event.type === 'updated') refresh(event.query)
+              else persist(event.query)
+            })
+          `,
+          errors: [
+            {
+              messageId: 'missingEventFilter',
+              data: { cacheName: 'QueryCache' },
+            },
+            {
+              messageId: 'missingEventFilter',
+              data: { cacheName: 'QueryCache' },
+            },
+            {
+              messageId: 'missingEventFilter',
+              data: { cacheName: 'QueryCache' },
+            },
+            {
+              messageId: 'missingEventFilter',
+              data: { cacheName: 'QueryCache' },
+            },
+          ],
+        },
+        {
+          name: 'flags unguarded else-if catch-alls and QueryCache observer-in-event guards',
+          code: normalizeIndent`
+            const cache = queryClient.getQueryCache()
+
+            cache.subscribe((event) => {
+              if (event.type === 'updated') refresh(event.query)
+              else if (enabled) persist(event.query)
+            })
+
+            cache.subscribe((event) => {
+              if (event.type === 'added') onAdd(event.query)
+              else if (event.type !== 'removed') persist(event.query)
+            })
+
+            cache.subscribe((event) => {
+              if ('observer' in event) return
+              if (event.type === 'updated') refresh(event.query)
+              else persist(event.query)
+            })
+
+            cache.subscribe((event) => {
+              if ('action' in event) onUpdated(event.query)
+              else persist(event.query)
+            })
+
+            cache.subscribe((event) => {
+              if (event.type !== 'removed') {
+                persist(event.query)
+              }
+            })
+
+            cache.subscribe((event) => {
+              if (event.type !== 'updated') {
+                reconcile(event.query)
+              }
+            })
+
+            cache.subscribe((event) => {
+              if (!IGNORED.has(event.type)) {
+                sync(event.query)
+              }
+              if (event.type === 'updated') refresh(event.query)
+              else persist(event.query)
+            })
+
+            cache.subscribe((event) => {
+              if ('type' in event) {
+                persist(event.query)
+              }
+            })
+
+            cache.subscribe((event) => {
+              if (!event.type.startsWith('observer')) {
+                sync(event.query)
+              }
+              if (event.type === 'updated') refresh(event.query)
+              else persist(event.query)
+            })
+
+            cache.subscribe((event) => {
+              if (!('observer' in event)) {
+                sync(event.query)
+              } else {
+                countObservers(event.query)
+              }
+            })
+
+            cache.subscribe((event) => {
+              switch (event.type) {
+                case 'updated':
+                  sync(event.query)
+                  break
+                default:
+                  if (event.type !== 'observerAdded') return
+                  trackObserver(event.query)
+              }
+              if (event.type === 'added') onAdd(event.query)
+              else persist(event.query)
+            })
+
+            cache.subscribe((event) => {
+              if (event.type === 'updated') {
+                sync(event.query)
+              } else {
+                if (event.type !== 'observerAdded') return
+                trackObserver(event.query)
+              }
+              if (event.type === 'added') onAdd(event.query)
+              else persist(event.query)
+            })
+
+            cache.subscribe((event) => {
+              switch (event.type) {
+                case 'removed':
+                  drop(event.query)
+                  break
+                default:
+                  if (event.type.startsWith('observer')) break
+                  persist(event.query)
+              }
+              if (event.type === 'updated') refresh(event.query)
+              else log(event.query)
+            })
+
+            cache.subscribe((event) => {
+              switch (event.type) {
+                case 'removed':
+                  drop(event.query)
+                  return
+                default:
+                  if (event.type.startsWith('observer')) break
+                  persist(event.query)
+                  break
+              }
+              if (event.type === 'updated') refresh(event.query)
+              else log(event.query)
+            })
+
+            cache.subscribe((event) => {
+              if (enabled) {
+                if (event.type !== 'observerAdded') return
+                trackAdd(event.query)
+              } else {
+                if (event.type !== 'updated') return
+                sync(event.query)
+              }
+              if (event.type === 'added') onAdd(event.query)
+              else persist(event.query)
+            })
+
+            cache.subscribe((event) => {
+              switch (event.type) {
+                case 'removed':
+                  drop(event.query)
+                  return
+                default:
+                  if (event.type.startsWith('observer')) {
+                    log(event.type)
+                    break
+                  } else {
+                    persist(event.query)
+                    break
+                  }
+              }
+              if (event.type === 'updated') refresh(event.query)
+              else log(event.query)
+            })
+
+            cache.subscribe((event) => {
+              switch (event.type) {
+                case 'removed':
+                  drop(event.query)
+                  return
+                default:
+                  if (!event.type.startsWith('observer')) {
+                    persist(event.query)
+                    break
+                  }
+                  log(event.type)
+              }
+              if (event.type === 'updated') refresh(event.query)
+              else log(event.query)
+            })
+
+            cache.subscribe((event) => {
+              switch (event.type) {
+                case 'removed':
+                  drop(event.query)
+                  return
+                default:
+                  if (event.type.startsWith('observer')) {
+                    log(event.type)
+                    break
+                  }
+                  if (enabled) {
+                    persist(event.query)
+                    break
+                  }
+                  return
+              }
+              if (event.type === 'updated') refresh(event.query)
+              else log(event.query)
+            })
+
+            cache.subscribe((event) => {
+              switch (event.type) {
+                case 'updated':
+                  if (enabled) break
+                default:
+                  if (!event.type.startsWith('observer')) return
+              }
+              if (event.type === 'updated') refresh(event.query)
+              else log(event.query)
+            })
+
+            cache.subscribe((event) => {
+              try {
+                if (event.type !== 'observerAdded') return
+                trackAdd(event.query)
+              } catch {
+                if (event.type !== 'updated') return
+                sync(event.query)
+              }
+              if (event.type === 'added') onAdd(event.query)
+              else persist(event.query)
+            })
+          `,
+          errors: [
+            {
+              messageId: 'missingEventFilter',
+              data: { cacheName: 'QueryCache' },
+            },
+            {
+              messageId: 'missingEventFilter',
+              data: { cacheName: 'QueryCache' },
+            },
+            {
+              messageId: 'missingEventFilter',
+              data: { cacheName: 'QueryCache' },
+            },
+            {
+              messageId: 'missingEventFilter',
+              data: { cacheName: 'QueryCache' },
+            },
+            {
+              messageId: 'missingEventFilter',
+              data: { cacheName: 'QueryCache' },
+            },
+            {
+              messageId: 'missingEventFilter',
+              data: { cacheName: 'QueryCache' },
+            },
+            {
+              messageId: 'missingEventFilter',
+              data: { cacheName: 'QueryCache' },
+            },
+            {
+              messageId: 'missingEventFilter',
+              data: { cacheName: 'QueryCache' },
+            },
+            {
+              messageId: 'missingEventFilter',
+              data: { cacheName: 'QueryCache' },
+            },
+            {
+              messageId: 'missingEventFilter',
+              data: { cacheName: 'QueryCache' },
+            },
+            {
+              messageId: 'missingEventFilter',
+              data: { cacheName: 'QueryCache' },
+            },
+            {
+              messageId: 'missingEventFilter',
+              data: { cacheName: 'QueryCache' },
+            },
+            {
+              messageId: 'missingEventFilter',
+              data: { cacheName: 'QueryCache' },
+            },
+            {
+              messageId: 'missingEventFilter',
+              data: { cacheName: 'QueryCache' },
+            },
+            {
+              messageId: 'missingEventFilter',
+              data: { cacheName: 'QueryCache' },
+            },
+            {
+              messageId: 'missingEventFilter',
+              data: { cacheName: 'QueryCache' },
+            },
+            {
+              messageId: 'missingEventFilter',
+              data: { cacheName: 'QueryCache' },
+            },
+            {
+              messageId: 'missingEventFilter',
+              data: { cacheName: 'QueryCache' },
+            },
+            {
+              messageId: 'missingEventFilter',
+              data: { cacheName: 'QueryCache' },
+            },
             {
               messageId: 'missingEventFilter',
               data: { cacheName: 'QueryCache' },

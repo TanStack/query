@@ -28,6 +28,23 @@ const CACHE_GETTERS = new Map<string, CacheKind>([
   ['getMutationCache', 'MutationCache'],
 ])
 const DISCRIMINATING_PROPS = new Set(['type', 'action', 'observer'])
+const DATA_EVENTS = ['added', 'removed', 'updated'] as const
+const OBSERVER_EVENTS: Record<CacheKind, ReadonlyArray<string>> = {
+  QueryCache: [
+    'observerAdded',
+    'observerRemoved',
+    'observerOptionsUpdated',
+    'observerResultsUpdated',
+  ],
+  MutationCache: ['observerAdded', 'observerRemoved', 'observerOptionsUpdated'],
+}
+const REACH_EXCLUDED = 0
+const REACH_EXPLICIT = 1
+const REACH_UNGUARDED = 2
+type Reach =
+  | typeof REACH_EXCLUDED
+  | typeof REACH_EXPLICIT
+  | typeof REACH_UNGUARDED
 const TRANSPARENT_WRAPPERS = new Set<AST_NODE_TYPES>([
   AST_NODE_TYPES.ChainExpression,
   AST_NODE_TYPES.TSAsExpression,
@@ -102,21 +119,40 @@ const isPureExpr = (expr: TSESTree.Node): boolean => {
       isPureExpr(u.object) &&
       (!u.computed || isPureExpr(u.property))) ||
     (u.type === AST_NODE_TYPES.UnaryExpression &&
-      u.operator === 'void' &&
-      isPureExpr(u.argument))
+      u.operator !== 'delete' &&
+      isPureExpr(u.argument)) ||
+    ((u.type === AST_NODE_TYPES.BinaryExpression ||
+      u.type === AST_NODE_TYPES.LogicalExpression) &&
+      isPureExpr(u.left) &&
+      isPureExpr(u.right))
   )
 }
 
-const alwaysExits = (stmt: TSESTree.Statement): boolean =>
+const getStaticStringArray = (
+  node: TSESTree.Node,
+): ReadonlyArray<string> | null => {
+  const u = unwrapExpr(node)
+  if (u.type !== AST_NODE_TYPES.ArrayExpression) return null
+  const values: Array<string> = []
+  for (const el of u.elements) {
+    if (el === null || el.type === AST_NODE_TYPES.SpreadElement) return null
+    const str = ASTUtils.getStringIfConstant(el)
+    if (str === null) return null
+    values.push(str)
+  }
+  return values
+}
+
+const alwaysExits = (stmt: TSESTree.Statement, allowBreak = true): boolean =>
   stmt.type === AST_NODE_TYPES.ReturnStatement ||
   stmt.type === AST_NODE_TYPES.ThrowStatement ||
-  stmt.type === AST_NODE_TYPES.BreakStatement ||
+  (allowBreak && stmt.type === AST_NODE_TYPES.BreakStatement) ||
   (stmt.type === AST_NODE_TYPES.BlockStatement &&
-    stmt.body.some(alwaysExits)) ||
+    stmt.body.some((s) => alwaysExits(s, allowBreak))) ||
   (stmt.type === AST_NODE_TYPES.IfStatement &&
     stmt.alternate !== null &&
-    alwaysExits(stmt.consequent) &&
-    alwaysExits(stmt.alternate))
+    alwaysExits(stmt.consequent, allowBreak) &&
+    alwaysExits(stmt.alternate, allowBreak))
 
 const isExitOnly = (stmt: TSESTree.Statement): boolean =>
   stmt.type === AST_NODE_TYPES.EmptyStatement ||
@@ -501,6 +537,7 @@ export const rule = createRule({
 
     const hasUnguardedCatchAll = (
       fn: FunctionNode,
+      cacheKind: CacheKind,
       eventVars: ReadonlySet<TSESLint.Scope.Variable>,
       typeVars: ReadonlySet<TSESLint.Scope.Variable>,
       body: ReadonlyArray<TSESTree.Statement>,
@@ -537,18 +574,24 @@ export const rule = createRule({
           : null
       }
 
-      const matchesExpr = (
-        root: TSESTree.Node,
-        pred: (n: TSESTree.Node) => boolean,
-        followConst = true,
-      ): boolean => {
-        const seen = followConst ? new Set<TSESTree.Node>() : null
+      const isEventInCheck = (node: TSESTree.Node): boolean => {
+        if (
+          node.type !== AST_NODE_TYPES.BinaryExpression ||
+          node.operator !== 'in' ||
+          !isEventId(node.right)
+        ) {
+          return false
+        }
+        const prop = ASTUtils.getStringIfConstant(node.left)
+        return prop === null || DISCRIMINATING_PROPS.has(prop)
+      }
+
+      const hasTypeRef = (root: TSESTree.Node): boolean => {
+        const seen = new Set<TSESTree.Node>()
         const visit = (node: TSESTree.Node): boolean =>
           hasMatch(node, keys, (n) => {
-            if (pred(n)) return true
-            if (seen === null || n.type !== AST_NODE_TYPES.Identifier) {
-              return false
-            }
+            if (isTypeExpr(n) || isEventInCheck(n)) return true
+            if (n.type !== AST_NODE_TYPES.Identifier) return false
             const init = getLocalInit(n)
             if (init === null || seen.has(init)) return false
             seen.add(init)
@@ -556,9 +599,6 @@ export const rule = createRule({
           })
         return visit(root)
       }
-
-      const hasTypeRef = (root: TSESTree.Node, followConst = false): boolean =>
-        matchesExpr(root, isTypeExpr, followConst)
 
       const delegatesEvent = (root: TSESTree.Node): boolean =>
         eventIds.size > 0 &&
@@ -578,128 +618,362 @@ export const rule = createRule({
               isEventId(n.argument)),
         )
 
-      const isEventGuard = (expr: TSESTree.Node): boolean =>
-        delegatesEvent(expr) ||
-        matchesExpr(
-          expr,
-          (n) =>
-            isTypeExpr(n) ||
-            (n.type === AST_NODE_TYPES.BinaryExpression &&
-              n.operator === 'in' &&
-              isEventId(n.right)),
-        )
-
-      const isNegatedOrObserverCheck = (test: TSESTree.Expression): boolean =>
-        matchesExpr(test, (n) => {
-          if (
-            n.type === AST_NODE_TYPES.BinaryExpression &&
-            (n.operator === '!==' || n.operator === '!=')
-          ) {
-            return hasTypeRef(n.left) || hasTypeRef(n.right)
-          }
-          if (n.type === AST_NODE_TYPES.UnaryExpression && n.operator === '!') {
-            return hasTypeRef(n.argument, true)
-          }
-          if (n.type === AST_NODE_TYPES.CallExpression) {
-            const obj = getMemberObject(unwrapExpr(n.callee), 'startsWith')
-            return (
-              obj !== null &&
-              isTypeExpr(obj) &&
-              n.arguments[0] !== undefined &&
-              ASTUtils.getStringIfConstant(n.arguments[0]) === 'observer'
-            )
-          }
-          return false
-        })
-
-      const isEarlyExitGuard = (stmt: TSESTree.Statement): boolean =>
-        stmt.type === AST_NODE_TYPES.IfStatement &&
-        stmt.alternate === null &&
-        alwaysExits(stmt.consequent) &&
-        isEventGuard(stmt.test) &&
-        (isExitOnly(stmt.consequent) ||
-          isNegatedOrObserverCheck(stmt.test) ||
-          delegatesEvent(stmt.test))
-
-      const isSafeFallback = (
-        stmts: ReadonlyArray<TSESTree.Statement>,
-      ): boolean => {
-        const nonEmpty = stmts.filter(
-          (s) => s.type !== AST_NODE_TYPES.EmptyStatement,
-        )
-        if (nonEmpty[0] !== undefined && isEarlyExitGuard(nonEmpty[0])) {
-          return true
+      const opaqueCache = new Map<TSESTree.Node, boolean>()
+      const isOpaqueGuard = (node: TSESTree.Node): boolean => {
+        let result = opaqueCache.get(node)
+        if (result === undefined) {
+          result = hasTypeRef(node) || delegatesEvent(node)
+          opaqueCache.set(node, result)
         }
-        const only = nonEmpty.length === 1 ? nonEmpty[0]! : null
-        if (
-          only !== null &&
-          ((only.type === AST_NODE_TYPES.IfStatement &&
-            hasTypeRef(only.test, true)) ||
-            (only.type === AST_NODE_TYPES.SwitchStatement &&
-              isTypeExpr(only.discriminant)))
-        ) {
-          return !checkStatements([only])
-        }
-        return stmts.some(delegatesEvent)
+        return result
       }
 
-      const checkStatements = (
-        stmts: ReadonlyArray<TSESTree.Statement>,
-      ): boolean => {
-        for (const stmt of stmts) {
-          if (stmt.type === AST_NODE_TYPES.IfStatement) {
-            if (isEarlyExitGuard(stmt)) return false
+      const observers = OBSERVER_EVENTS[cacheKind]
+      const OTHER = observers.length
+      const emptyState = (): Array<Reach> =>
+        new Array<Reach>(OTHER + 1).fill(REACH_EXCLUDED)
+      const isEmptyState = (state: ReadonlyArray<Reach>): boolean =>
+        state.every((r) => r === REACH_EXCLUDED)
+      const hasUnguardedObserver = (state: ReadonlyArray<Reach>): boolean => {
+        for (let i = 0; i < OTHER; i++) {
+          if (state[i] === REACH_UNGUARDED) return true
+        }
+        return false
+      }
+      const promoteIfMixed = (
+        next: Array<Reach>,
+        incoming: ReadonlyArray<Reach>,
+      ): void => {
+        if (next[OTHER] !== REACH_EXCLUDED && hasUnguardedObserver(incoming)) {
+          for (let i = 0; i < OTHER; i++) {
+            if (next[i] === REACH_EXPLICIT) next[i] = REACH_UNGUARDED
+          }
+        }
+      }
+      const mergeInto = (
+        target: Array<Reach>,
+        source: ReadonlyArray<Reach>,
+      ): void => {
+        for (let i = 0; i < target.length; i++) {
+          if (source[i]! > target[i]!) target[i] = source[i]!
+        }
+      }
 
-            const tests: Array<TSESTree.Expression> = []
-            const branches: Array<TSESTree.Statement> = []
-            let cur: TSESTree.IfStatement | null = stmt
-            let terminalElse: TSESTree.Statement | null = null
-            while (cur !== null) {
-              tests.push(cur.test)
-              branches.push(cur.consequent)
-              if (cur.alternate?.type === AST_NODE_TYPES.IfStatement) {
-                cur = cur.alternate
-              } else {
-                terminalElse = cur.alternate
-                cur = null
-              }
-            }
+      const evalReach = (
+        root: TSESTree.Node,
+        onTrue: boolean,
+        obs: string | null,
+        opaqueFalseReach: Reach,
+      ): Reach => {
+        const memo = [
+          new Map<TSESTree.Node, Reach>(),
+          new Map<TSESTree.Node, Reach>(),
+        ] as const
+        const visiting = new Set<TSESTree.Node>()
 
-            if (tests.some((t) => hasTypeRef(t, true))) {
-              if (
-                terminalElse !== null &&
-                !tests.some(isNegatedOrObserverCheck) &&
-                !branches.some(
-                  (b, i) => isExitOnly(b) && isEventGuard(tests[i]!),
-                ) &&
-                !isExitOrNever(terminalElse) &&
-                !isSafeFallback(getStatements(terminalElse))
-              ) {
-                return true
-              }
-            } else if (!tests.some(isEventGuard)) {
-              const all =
-                terminalElse !== null ? [...branches, terminalElse] : branches
-              if (all.some((b) => checkStatements(getStatements(b)))) {
-                return true
-              }
-            }
-          } else if (
-            stmt.type === AST_NODE_TYPES.SwitchStatement &&
-            isTypeExpr(stmt.discriminant)
+        const opaqueResult = (polarity: boolean): Reach =>
+          obs === null
+            ? REACH_UNGUARDED
+            : polarity
+              ? REACH_EXCLUDED
+              : opaqueFalseReach
+
+        const matchResult = (polarity: boolean, matched: boolean): Reach =>
+          polarity
+            ? matched
+              ? obs === null
+                ? REACH_UNGUARDED
+                : REACH_EXPLICIT
+              : REACH_EXCLUDED
+            : matched
+              ? REACH_EXCLUDED
+              : REACH_UNGUARDED
+
+        const visit = (node: TSESTree.Node, polarity: boolean): Reach => {
+          const u = unwrapExpr(node)
+          if (u.type === AST_NODE_TYPES.Identifier) {
+            if (typeIds.has(u)) return REACH_UNGUARDED
+            const init = getLocalInit(u)
+            if (init === null) return REACH_UNGUARDED
+            const cache = memo[polarity ? 1 : 0]
+            const cached = cache.get(init)
+            if (cached !== undefined) return cached
+            if (visiting.has(init)) return REACH_UNGUARDED
+            visiting.add(init)
+            const result = visit(init, polarity)
+            visiting.delete(init)
+            cache.set(init, result)
+            return result
+          }
+          if (u.type === AST_NODE_TYPES.UnaryExpression && u.operator === '!') {
+            return visit(u.argument, !polarity)
+          }
+          if (
+            u.type === AST_NODE_TYPES.LogicalExpression &&
+            (u.operator === '&&' || u.operator === '||')
           ) {
-            const idx = stmt.cases.findIndex((c) => c.test === null)
-            if (
-              idx === -1 ||
-              stmt.cases.some(
-                (c) =>
-                  c.test !== null &&
-                  c.consequent.every(isExitOnly) &&
-                  c.consequent.some(alwaysExits),
-              )
-            ) {
-              continue
+            const conj = u.operator === '&&' ? polarity : !polarity
+            const left = visit(u.left, polarity)
+            if (conj ? left === REACH_EXCLUDED : left === REACH_UNGUARDED) {
+              return left
             }
+            const right = visit(u.right, polarity)
+            return (
+              conj ? Math.min(left, right) : Math.max(left, right)
+            ) as Reach
+          }
+          if (u.type === AST_NODE_TYPES.BinaryExpression) {
+            if (
+              u.operator === '===' ||
+              u.operator === '==' ||
+              u.operator === '!==' ||
+              u.operator === '!='
+            ) {
+              const other = isTypeExpr(u.left)
+                ? u.right
+                : isTypeExpr(u.right)
+                  ? u.left
+                  : null
+              if (other !== null) {
+                const isEq = u.operator === '===' || u.operator === '=='
+                const wantEq = polarity ? isEq : !isEq
+                const lit = ASTUtils.getStringIfConstant(other)
+                if (obs === null) {
+                  return wantEq && lit !== null && observers.includes(lit)
+                    ? REACH_EXCLUDED
+                    : REACH_UNGUARDED
+                }
+                if (lit === null) {
+                  return wantEq ? REACH_EXCLUDED : REACH_UNGUARDED
+                }
+                return matchResult(wantEq, obs === lit)
+              }
+            } else if (u.operator === 'in' && isEventId(u.right)) {
+              const prop = ASTUtils.getStringIfConstant(u.left)
+              if (prop === 'action') {
+                return obs === null
+                  ? REACH_UNGUARDED
+                  : matchResult(polarity, false)
+              }
+              if (prop === 'observer') {
+                return matchResult(
+                  polarity,
+                  obs !== null && obs !== 'observerResultsUpdated',
+                )
+              }
+              return prop === null ? opaqueResult(polarity) : REACH_UNGUARDED
+            }
+          } else if (u.type === AST_NODE_TYPES.CallExpression) {
+            const callee = unwrapExpr(u.callee)
+            if (callee.type === AST_NODE_TYPES.MemberExpression) {
+              const prop = ASTUtils.getPropertyName(callee)
+              if (
+                isTypeExpr(callee.object) &&
+                (prop === 'startsWith' ||
+                  prop === 'endsWith' ||
+                  prop === 'includes') &&
+                u.arguments[0] !== undefined
+              ) {
+                const arg = ASTUtils.getStringIfConstant(u.arguments[0])
+                if (arg !== null) {
+                  const matches = (value: string): boolean =>
+                    prop === 'startsWith'
+                      ? value.startsWith(arg)
+                      : prop === 'endsWith'
+                        ? value.endsWith(arg)
+                        : value.includes(arg)
+                  if (obs === null) {
+                    return DATA_EVENTS.some((d) => matches(d) === polarity)
+                      ? REACH_UNGUARDED
+                      : REACH_EXCLUDED
+                  }
+                  return matchResult(polarity, matches(obs))
+                }
+              }
+              if (
+                prop === 'includes' &&
+                u.arguments[0] !== undefined &&
+                isTypeExpr(u.arguments[0])
+              ) {
+                const lits = getStaticStringArray(callee.object)
+                if (lits !== null) {
+                  if (obs === null) {
+                    const allExcluded = polarity
+                      ? lits.every((l) => observers.includes(l))
+                      : DATA_EVENTS.every((d) => lits.includes(d))
+                    return allExcluded ? REACH_EXCLUDED : REACH_UNGUARDED
+                  }
+                  return matchResult(polarity, lits.includes(obs))
+                }
+              }
+            }
+          }
+          if (isTypeExpr(u)) return REACH_UNGUARDED
+          return isOpaqueGuard(u) ? opaqueResult(polarity) : REACH_UNGUARDED
+        }
+
+        return visit(root, onTrue)
+      }
+
+      const checkIfChain = (
+        stmt: TSESTree.IfStatement,
+        state: ReadonlyArray<Reach>,
+        strict: boolean,
+        broken: Array<Reach> | null,
+      ): ReadonlyArray<Reach> | null => {
+        let cur: TSESTree.IfStatement | null = stmt
+        let curState = state
+        let hasTypeCheck = false
+        let terminalElse: TSESTree.Statement | null = null
+        const fallthrough = emptyState()
+
+        while (cur !== null && !isEmptyState(curState)) {
+          const test = cur.test
+          const branch = cur.consequent
+          if (!hasTypeCheck && hasTypeRef(test)) hasTypeCheck = true
+          const branchStrict = strict || hasTypeCheck
+
+          const falseOpaqueReach =
+            isExitOnly(branch) || alwaysExits(branch)
+              ? REACH_EXCLUDED
+              : REACH_UNGUARDED
+          const thenState = emptyState()
+          const nextState = emptyState()
+
+          for (let i = 0; i <= OTHER; i++) {
+            const r = curState[i]!
+            if (r === REACH_EXCLUDED) continue
+            const obs = i < OTHER ? observers[i]! : null
+            thenState[i] = Math.min(
+              r,
+              evalReach(test, true, obs, REACH_EXPLICIT),
+            ) as Reach
+            nextState[i] = Math.min(
+              r,
+              evalReach(test, false, obs, falseOpaqueReach),
+            ) as Reach
+          }
+
+          if (!isEmptyState(thenState)) {
+            const afterBranch = checkStatements(
+              getStatements(branch),
+              thenState,
+              branchStrict,
+              broken,
+            )
+            if (afterBranch === null) return null
+            mergeInto(fallthrough, afterBranch)
+          }
+
+          curState = nextState
+          if (cur.alternate?.type === AST_NODE_TYPES.IfStatement) {
+            cur = cur.alternate
+          } else {
+            terminalElse = cur.alternate
+            cur = null
+          }
+        }
+
+        if (terminalElse !== null && !isEmptyState(curState)) {
+          const afterElse = checkStatements(
+            getStatements(terminalElse),
+            curState,
+            strict || hasTypeCheck,
+            broken,
+          )
+          if (afterElse === null) return null
+          mergeInto(fallthrough, afterElse)
+        } else if (terminalElse === null) {
+          mergeInto(fallthrough, curState)
+        }
+
+        promoteIfMixed(fallthrough, state)
+
+        return fallthrough
+      }
+
+      const checkSwitch = (
+        stmt: TSESTree.SwitchStatement,
+        state: ReadonlyArray<Reach>,
+      ): ReadonlyArray<Reach> | null => {
+        const idx = stmt.cases.findIndex((c) => c.test === null)
+        const handledLabels = new Set<string>()
+        const returnedLabels = new Set<string>()
+        const brokenLabels = new Set<string>()
+        let hasDynamicHandledCase = false
+        let groupLabels: Array<string | null> = []
+        let groupHasBreak = false
+
+        const flushGroup = (exitsFunction: boolean): boolean => {
+          let sawDynamic = false
+          for (const label of groupLabels) {
+            if (label === null) sawDynamic = true
+            else {
+              handledLabels.add(label)
+              if (exitsFunction) returnedLabels.add(label)
+            }
+          }
+          groupLabels = []
+          groupHasBreak = false
+          return sawDynamic
+        }
+
+        for (const c of stmt.cases) {
+          if (c.test === null) {
+            if (groupHasBreak) {
+              for (const label of groupLabels) {
+                if (label === null) hasDynamicHandledCase = true
+                else brokenLabels.add(label)
+              }
+            }
+            groupLabels = []
+            groupHasBreak = false
+            continue
+          }
+          groupLabels.push(ASTUtils.getStringIfConstant(c.test))
+          if (
+            !groupHasBreak &&
+            hasMatch(c, keys, (n) => n.type === AST_NODE_TYPES.BreakStatement)
+          ) {
+            groupHasBreak = true
+          }
+          if (c.consequent.some((s) => alwaysExits(s))) {
+            const exitsFunction =
+              !groupHasBreak && c.consequent.some((s) => alwaysExits(s, false))
+            if (flushGroup(exitsFunction)) hasDynamicHandledCase = true
+          }
+        }
+        if (flushGroup(false)) hasDynamicHandledCase = true
+
+        const allDataHandled = DATA_EVENTS.every((d) => handledLabels.has(d))
+        const allDataReturned = DATA_EVENTS.every((d) => returnedLabels.has(d))
+        let hasNonObserverBreakCase = false
+        for (const label of handledLabels) {
+          if (!observers.includes(label) && !returnedLabels.has(label)) {
+            hasNonObserverBreakCase = true
+            break
+          }
+        }
+        if (!hasNonObserverBreakCase) {
+          for (const label of brokenLabels) {
+            if (!observers.includes(label)) {
+              hasNonObserverBreakCase = true
+              break
+            }
+          }
+        }
+
+        let defaultExitState: ReadonlyArray<Reach> | null = null
+        if (idx !== -1 && !hasDynamicHandledCase) {
+          const defaultState = emptyState()
+          for (let i = 0; i < OTHER; i++) {
+            defaultState[i] = handledLabels.has(observers[i]!)
+              ? REACH_EXCLUDED
+              : state[i]!
+          }
+          defaultState[OTHER] = allDataHandled ? REACH_EXCLUDED : state[OTHER]!
+
+          if (!isEmptyState(defaultState)) {
             const fallback: Array<TSESTree.Statement> = []
             for (let i = idx; i < stmt.cases.length; i++) {
               const raw = stmt.cases[i]!.consequent
@@ -709,30 +983,172 @@ export const rule = createRule({
                   ? raw[0].body
                   : raw
               fallback.push(...caseStmts)
-              if (caseStmts.some(alwaysExits)) {
-                break
-              }
+              if (caseStmts.some((s) => alwaysExits(s))) break
             }
-            if (
-              fallback.length > 0 &&
-              !fallback.every(isExitOrNever) &&
-              !isSafeFallback(fallback)
-            ) {
-              return true
-            }
-          } else if (stmt.type === AST_NODE_TYPES.BlockStatement) {
-            if (checkStatements(stmt.body)) return true
-          } else if (stmt.type === AST_NODE_TYPES.TryStatement) {
-            if (checkStatements(stmt.block.body)) return true
+            const broken = emptyState()
+            const afterDefault = checkStatements(
+              fallback,
+              defaultState,
+              true,
+              broken,
+            )
+            if (afterDefault === null) return null
+            mergeInto(broken, afterDefault)
+            defaultExitState = broken
+          } else {
+            defaultExitState = defaultState
           }
         }
-        return false
+
+        const outState = emptyState()
+        for (let i = 0; i < OTHER; i++) {
+          const obs = observers[i]!
+          outState[i] = returnedLabels.has(obs)
+            ? REACH_EXCLUDED
+            : !hasDynamicHandledCase && handledLabels.has(obs)
+              ? state[i]! === REACH_EXCLUDED
+                ? REACH_EXCLUDED
+                : REACH_EXPLICIT
+              : defaultExitState !== null
+                ? brokenLabels.has(obs) && state[i]! !== REACH_EXCLUDED
+                  ? (Math.max(defaultExitState[i]!, REACH_EXPLICIT) as Reach)
+                  : defaultExitState[i]!
+                : state[i]!
+        }
+        outState[OTHER] =
+          hasDynamicHandledCase || hasNonObserverBreakCase
+            ? state[OTHER]!
+            : defaultExitState !== null
+              ? defaultExitState[OTHER]!
+              : allDataReturned
+                ? REACH_EXCLUDED
+                : state[OTHER]!
+
+        promoteIfMixed(outState, state)
+        return outState
       }
 
-      return checkStatements(body)
+      const checkStatements = (
+        stmts: ReadonlyArray<TSESTree.Statement>,
+        initialState: ReadonlyArray<Reach>,
+        strict: boolean,
+        broken: Array<Reach> | null,
+      ): ReadonlyArray<Reach> | null => {
+        let state = initialState
+        for (const stmt of stmts) {
+          if (isEmptyState(state)) return emptyState()
+          if (stmt.type === AST_NODE_TYPES.BlockStatement) {
+            const next = checkStatements(stmt.body, state, strict, broken)
+            if (next === null) return null
+            state = next
+            continue
+          }
+          if (stmt.type === AST_NODE_TYPES.BreakStatement) {
+            if (broken !== null) mergeInto(broken, state)
+            return emptyState()
+          }
+          if (isExitOrNever(stmt)) {
+            if (alwaysExits(stmt)) return emptyState()
+            continue
+          }
+          if (stmt.type === AST_NODE_TYPES.IfStatement) {
+            const next = checkIfChain(stmt, state, strict, broken)
+            if (next === null) return null
+            state = next
+            continue
+          }
+          if (
+            stmt.type === AST_NODE_TYPES.SwitchStatement &&
+            isTypeExpr(stmt.discriminant)
+          ) {
+            const next = checkSwitch(stmt, state)
+            if (next === null) return null
+            state = next
+            continue
+          }
+          if (stmt.type === AST_NODE_TYPES.TryStatement) {
+            const afterTry = checkStatements(
+              stmt.block.body,
+              state,
+              strict,
+              broken,
+            )
+            if (afterTry === null) return null
+            const next = [...afterTry]
+            if (stmt.handler !== null) {
+              const afterCatch = checkStatements(
+                stmt.handler.body.body,
+                state,
+                false,
+                broken,
+              )
+              if (afterCatch === null) return null
+              mergeInto(next, afterCatch)
+            }
+            if (stmt.finalizer !== null) {
+              const afterFinally = checkStatements(
+                stmt.finalizer.body,
+                state,
+                strict,
+                broken,
+              )
+              if (afterFinally === null) return null
+              for (let i = 0; i < next.length; i++) {
+                next[i] = Math.min(next[i]!, afterFinally[i]!) as Reach
+              }
+            }
+            promoteIfMixed(next, state)
+            state = next
+            continue
+          }
+          if (!strict || !hasUnguardedObserver(state)) {
+            if (alwaysExits(stmt)) return emptyState()
+            continue
+          }
+          if (stmt.type === AST_NODE_TYPES.VariableDeclaration) {
+            if (
+              stmt.declarations.every(
+                (d) =>
+                  d.init === null ||
+                  isPureExpr(d.init) ||
+                  delegatesEvent(d.init),
+              )
+            ) {
+              continue
+            }
+            return null
+          }
+          if (
+            stmt.type === AST_NODE_TYPES.ReturnStatement &&
+            delegatesEvent(stmt)
+          ) {
+            return emptyState()
+          }
+          if (
+            stmt.type === AST_NODE_TYPES.ExpressionStatement &&
+            delegatesEvent(stmt)
+          ) {
+            continue
+          }
+          return null
+        }
+        return state
+      }
+
+      return (
+        checkStatements(
+          body,
+          new Array<Reach>(OTHER + 1).fill(REACH_UNGUARDED),
+          false,
+          null,
+        ) === null
+      )
     }
 
-    const isFilteredCallback = (fn: FunctionNode): boolean => {
+    const isFilteredCallback = (
+      fn: FunctionNode,
+      cacheKind: CacheKind,
+    ): boolean => {
       const firstParam = getFirstRuntimeParam(fn)
       if (firstParam === undefined) return usesArguments(fn)
 
@@ -857,7 +1273,7 @@ export const rule = createRule({
       if (!hasFilter) return false
       return !(
         fn.body.type === AST_NODE_TYPES.BlockStatement &&
-        hasUnguardedCatchAll(fn, eventVars, typeVars, fn.body.body)
+        hasUnguardedCatchAll(fn, cacheKind, eventVars, typeVars, fn.body.body)
       )
     }
 
@@ -982,7 +1398,8 @@ export const rule = createRule({
           const messageId: MessageIds | null = isBatchCalls(resolved)
             ? 'batchCallsSubscribe'
             : isSyncStoreListener(resolved) ||
-                (isFunctionNode(resolved) && !isFilteredCallback(resolved))
+                (isFunctionNode(resolved) &&
+                  !isFilteredCallback(resolved, cacheKind))
               ? 'missingEventFilter'
               : null
 
