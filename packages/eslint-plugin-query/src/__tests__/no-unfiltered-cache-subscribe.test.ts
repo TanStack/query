@@ -1115,6 +1115,697 @@ describe('no-unfiltered-cache-subscribe', () => {
     })
   })
 
+  describe('useSyncExternalStore integration', () => {
+    ruleTester.run('no-unfiltered-cache-subscribe', rule, {
+      valid: [
+        {
+          name: 'filters on event.type inside useSyncExternalStore subscribe callback',
+          code: normalizeIndent`
+            import { useCallback, useSyncExternalStore } from 'react'
+
+            function useQueryStatus(queryClient: QueryClient) {
+              const subscribe = useCallback(
+                (onStoreChange: () => void) =>
+                  queryClient.getQueryCache().subscribe((event) => {
+                    if (event.type === 'updated') {
+                      onStoreChange()
+                    }
+                  }),
+                [queryClient],
+              )
+
+              return useSyncExternalStore(subscribe, () => 0)
+            }
+          `,
+        },
+        {
+          name: 'ignores non-cache store tear-off passed to useSyncExternalStore',
+          code: normalizeIndent`
+            import { useSyncExternalStore } from 'react'
+
+            useSyncExternalStore(customStore.subscribe, getSnapshot)
+            useSyncExternalStore(
+              customStore.subscribe.bind(customStore),
+              getSnapshot,
+            )
+          `,
+        },
+        {
+          name: 'allows parameter pass-through in non-useSyncExternalStore wrapper',
+          code: normalizeIndent`
+            function watchCache(
+              queryClient: QueryClient,
+              callback: (event: unknown) => void,
+            ) {
+              return queryClient.getQueryCache().subscribe(callback)
+            }
+          `,
+        },
+        {
+          name: 'allows filtered local handler inside useSyncExternalStore subscribe callback',
+          code: normalizeIndent`
+            import { useSyncExternalStore } from 'react'
+
+            useSyncExternalStore((onStoreChange) => {
+              const handler = (event: { type: string }) => {
+                if (event.type === 'added' || event.type === 'removed') {
+                  onStoreChange()
+                }
+              }
+
+              return queryClient.getQueryCache().subscribe(handler)
+            }, getSnapshot)
+          `,
+        },
+      ],
+      invalid: [
+        {
+          name: 'passes queryCache.subscribe tear-off directly to useSyncExternalStore',
+          code: normalizeIndent`
+            import { useSyncExternalStore } from 'react'
+
+            const queryCache = queryClient.getQueryCache()
+            useSyncExternalStore(queryCache.subscribe, getSnapshot)
+          `,
+          errors: [
+            {
+              messageId: 'missingEventFilter',
+              data: { cacheName: 'QueryCache' },
+            },
+          ],
+        },
+        {
+          name: 'passes getQueryCache().subscribe tear-off directly to useSyncExternalStore',
+          code: normalizeIndent`
+            useSyncExternalStore(
+              queryClient.getQueryCache().subscribe,
+              getSnapshot,
+            )
+          `,
+          errors: [
+            {
+              messageId: 'missingEventFilter',
+              data: { cacheName: 'QueryCache' },
+            },
+          ],
+        },
+        {
+          name: 'passes bound queryCache.subscribe.bind() to useSyncExternalStore',
+          code: normalizeIndent`
+            import { useSyncExternalStore } from 'react'
+
+            const queryCache = queryClient.getQueryCache()
+            useSyncExternalStore(
+              queryCache.subscribe.bind(queryCache),
+              getSnapshot,
+            )
+          `,
+          errors: [
+            {
+              messageId: 'missingEventFilter',
+              data: { cacheName: 'QueryCache' },
+            },
+          ],
+        },
+        {
+          name: 'passes aliased cache subscribe tear-off to React.useSyncExternalStore',
+          code: normalizeIndent`
+            import * as React from 'react'
+
+            const queryCache = queryClient.getQueryCache()
+            const subscribe = queryCache.subscribe
+            React.useSyncExternalStore(subscribe, getSnapshot)
+
+            const mutationCache = queryClient.getMutationCache()
+            const subscribeMutations = mutationCache.subscribe.bind(mutationCache)
+            React.useSyncExternalStore(subscribeMutations, getSnapshot)
+          `,
+          errors: [
+            {
+              messageId: 'missingEventFilter',
+              data: { cacheName: 'QueryCache' },
+            },
+            {
+              messageId: 'missingEventFilter',
+              data: { cacheName: 'MutationCache' },
+            },
+          ],
+        },
+        {
+          name: 'passes new QueryCache().subscribe tear-off to aliased shim useSyncExternalStore',
+          code: normalizeIndent`
+            import { QueryCache } from '@tanstack/react-query'
+            import { useSyncExternalStore as useStore } from 'use-sync-external-store/shim'
+
+            const cache = new QueryCache()
+            useStore(cache.subscribe, getSnapshot)
+          `,
+          errors: [
+            {
+              messageId: 'missingEventFilter',
+              data: { cacheName: 'QueryCache' },
+            },
+          ],
+        },
+        {
+          name: 'passes inline useSyncExternalStore callback parameter straight to getQueryCache().subscribe()',
+          code: normalizeIndent`
+            import { useSyncExternalStore } from 'react'
+
+            useSyncExternalStore(
+              (callback) =>
+                enabled
+                  ? queryClient.getQueryCache().subscribe(callback)
+                  : noop,
+              getSnapshot,
+            )
+          `,
+          errors: [
+            {
+              messageId: 'missingEventFilter',
+              data: { cacheName: 'QueryCache' },
+            },
+          ],
+        },
+        {
+          name: 'passes useCallback-wrapped useSyncExternalStore parameter straight to getQueryCache().subscribe()',
+          code: normalizeIndent`
+            import { useCallback, useSyncExternalStore } from 'react'
+
+            function useCacheValue(queryClient: QueryClient) {
+              const subscribe = useCallback(
+                (onStoreChange: () => void) =>
+                  queryClient.getQueryCache().subscribe(onStoreChange),
+                [queryClient],
+              )
+
+              return useSyncExternalStore(subscribe, getSnapshot)
+            }
+          `,
+          errors: [
+            {
+              messageId: 'missingEventFilter',
+              data: { cacheName: 'QueryCache' },
+            },
+          ],
+        },
+        {
+          name: 'passes local function subscribe parameter straight to MutationCache.subscribe()',
+          code: normalizeIndent`
+            import * as React from 'react'
+
+            function useMutations(queryClient: QueryClient) {
+              const mutationCache = queryClient.getMutationCache()
+
+              function subscribe(onStoreChange: () => void) {
+                return mutationCache.subscribe(onStoreChange)
+              }
+
+              return React.useSyncExternalStore(subscribe, getSnapshot)
+            }
+          `,
+          errors: [
+            {
+              messageId: 'missingEventFilter',
+              data: { cacheName: 'MutationCache' },
+            },
+          ],
+        },
+        {
+          name: 'reports batchCallsSubscribe when useSyncExternalStore wraps parameter in notifyManager.batchCalls()',
+          code: normalizeIndent`
+            import { notifyManager } from '@tanstack/react-query'
+            import { useSyncExternalStore } from 'react'
+
+            useSyncExternalStore(
+              (onStoreChange) =>
+                queryClient
+                  .getQueryCache()
+                  .subscribe(notifyManager.batchCalls(onStoreChange)),
+              getSnapshot,
+            )
+          `,
+          errors: [
+            {
+              messageId: 'batchCallsSubscribe',
+              data: { cacheName: 'QueryCache' },
+            },
+          ],
+        },
+      ],
+    })
+  })
+
+  describe('unguarded catch-all else and default branches on event.type', () => {
+    ruleTester.run('no-unfiltered-cache-subscribe', rule, {
+      valid: [
+        {
+          name: 'allows else branch when if condition negates event.type',
+          code: normalizeIndent`
+            queryClient.getQueryCache().subscribe((event) => {
+              if (event.type !== 'updated') {
+                return
+              } else {
+                doWork(event.query)
+              }
+            })
+          `,
+        },
+        {
+          name: 'allows else branch when if condition negates membership check on event.type',
+          code: normalizeIndent`
+            queryClient.getQueryCache().subscribe((event) => {
+              if (!['added', 'updated', 'removed'].includes(event.type)) {
+                return
+              } else {
+                doWork(event.query)
+              }
+            })
+          `,
+        },
+        {
+          name: 'allows else branch when if condition excludes observer prefix via startsWith',
+          code: normalizeIndent`
+            queryClient.getQueryCache().subscribe((event) => {
+              if (event.type.startsWith('observer')) {
+                return
+              } else {
+                doWork(event.query)
+              }
+            })
+          `,
+        },
+        {
+          name: 'allows exit-only or empty else branch on positive event.type check',
+          code: normalizeIndent`
+            queryClient.getQueryCache().subscribe((event) => {
+              if (event.type === 'updated') {
+                doWork(event.query)
+              } else {
+                return
+              }
+            })
+
+            queryClient.getQueryCache().subscribe((event) => {
+              if (event.type === 'updated') {
+                doWork(event.query)
+              } else {
+              }
+            })
+          `,
+        },
+        {
+          name: 'allows if/else when earlier sibling guards event.type with early return',
+          code: normalizeIndent`
+            queryClient.getQueryCache().subscribe((event) => {
+              if (event.type !== 'updated' && event.type !== 'removed') return
+
+              if (event.type === 'removed') {
+                teardown(event.query)
+              } else {
+                reconcile(event.query)
+              }
+            })
+
+            queryClient.getQueryCache().subscribe((event) => {
+              if (event.type.startsWith('observer')) return
+
+              if (event.type === 'removed') {
+                teardown(event.query)
+              } else {
+                reconcile(event.query)
+              }
+            })
+          `,
+        },
+        {
+          name: 'allows if/else when earlier derived type variable or predicate guards with early return',
+          code: normalizeIndent`
+            queryClient.getQueryCache().subscribe((event) => {
+              const isDataEvent =
+                event.type === 'added' ||
+                event.type === 'updated' ||
+                event.type === 'removed'
+              if (!isDataEvent) return
+
+              if (event.type === 'removed') {
+                teardown(event.query)
+              } else {
+                reconcile(event.query)
+              }
+            })
+
+            queryClient.getQueryCache().subscribe((event) => {
+              if (!isRelevantEvent(event)) return
+
+              if (event.type === 'removed') {
+                teardown(event.query)
+              } else {
+                reconcile(event.query)
+              }
+            })
+          `,
+        },
+        {
+          name: 'allows nested if/else inside a positive event.type guard',
+          code: normalizeIndent`
+            queryClient.getQueryCache().subscribe((event) => {
+              if (event.type === 'added' || event.type === 'updated') {
+                if (event.type === 'added') {
+                  onAdd(event.query)
+                } else {
+                  onUpdate(event.query)
+                }
+              }
+            })
+
+            queryClient.getQueryCache().subscribe((event) => {
+              if (event.type === 'updated') {
+                if (event.action.type === 'success') {
+                  onSuccess(event.query)
+                } else {
+                  onOtherAction(event.query)
+                }
+              }
+            })
+          `,
+        },
+        {
+          name: 'allows else branch that delegates the full event or performs a nested event.type check',
+          code: normalizeIndent`
+            queryClient.getQueryCache().subscribe((event) => {
+              if (event.type === 'removed') {
+                teardown(event.query)
+              } else {
+                handleOtherEvent(event)
+              }
+            })
+
+            queryClient.getQueryCache().subscribe((event) => {
+              if (event.type === 'removed') {
+                teardown(event.query)
+              } else {
+                if (event.type === 'updated') {
+                  reconcile(event.query)
+                }
+              }
+            })
+          `,
+        },
+        {
+          name: 'allows switch on event.type with exit-only or exhaustive never default clause',
+          code: normalizeIndent`
+            queryClient.getQueryCache().subscribe((event) => {
+              switch (event.type) {
+                case 'removed':
+                  teardown(event.query)
+                  break
+                default:
+                  return
+              }
+            })
+
+            queryClient.getQueryCache().subscribe((event) => {
+              switch (event.type) {
+                case 'removed':
+                  teardown(event.query)
+                  break
+                default:
+                  break
+              }
+            })
+
+            queryClient.getQueryCache().subscribe((event) => {
+              switch (event.type) {
+                case 'removed':
+                  teardown(event.query)
+                  break
+                default: {
+                  const _exhaustive: never = event as never
+                  return _exhaustive
+                }
+              }
+            })
+
+            queryClient.getQueryCache().subscribe((event) => {
+              switch (event.type) {
+                case 'removed':
+                  teardown(event.query)
+                  break
+                default:
+                  event satisfies never
+                  break
+              }
+            })
+
+            queryClient.getQueryCache().subscribe((event) => {
+              switch (event.type) {
+                case 'removed':
+                  teardown(event.query)
+                  break
+                default:
+                  assertNever(event.type)
+              }
+            })
+          `,
+        },
+        {
+          name: 'allows switch with side-effect default when preceded by an event.type early return',
+          code: normalizeIndent`
+            queryClient.getQueryCache().subscribe((event) => {
+              if (event.type.startsWith('observer')) return
+
+              switch (event.type) {
+                case 'removed':
+                  teardown(event.query)
+                  break
+                default:
+                  reconcile(event.query)
+                  break
+              }
+            })
+          `,
+        },
+      ],
+      invalid: [
+        {
+          name: 'flags positive event.type check with catch-all else branch',
+          code: normalizeIndent`
+            const cache = queryClient.getQueryCache()
+            cache.subscribe((event) => {
+              if (event.type === 'removed') teardown(event.query)
+              else reconcile(event.query)
+            })
+          `,
+          errors: [
+            {
+              messageId: 'missingEventFilter',
+              data: { cacheName: 'QueryCache' },
+            },
+          ],
+        },
+        {
+          name: 'flags catch-all else branch after query-only guard even with unrelated negation and event.action check',
+          code: normalizeIndent`
+            client.getQueryCache().subscribe((event) => {
+              if (event.query !== query) return
+              if (
+                event.type === 'removed' ||
+                (event.type === 'observerRemoved' && !query.isActive()) ||
+                (event.type === 'updated' && event.action.type === 'error')
+              ) {
+                cancel()
+              } else {
+                schedule()
+              }
+            })
+          `,
+          errors: [
+            {
+              messageId: 'missingEventFilter',
+              data: { cacheName: 'QueryCache' },
+            },
+          ],
+        },
+        {
+          name: 'flags if / else if / else chain on event.type with catch-all else',
+          code: normalizeIndent`
+            queryClient.getQueryCache().subscribe((event) => {
+              if (event.type === 'added') {
+                onAdd(event.query)
+              } else if (event.type === 'removed') {
+                onRemove(event.query)
+              } else {
+                reconcile(event.query)
+              }
+            })
+          `,
+          errors: [
+            {
+              messageId: 'missingEventFilter',
+              data: { cacheName: 'QueryCache' },
+            },
+          ],
+        },
+        {
+          name: 'flags catch-all else when type is destructured in parameter or body',
+          code: normalizeIndent`
+            queryClient.getQueryCache().subscribe(({ type, query }) => {
+              if (type === 'removed') teardown(query)
+              else reconcile(query)
+            })
+
+            queryClient.getMutationCache().subscribe((event) => {
+              const { type } = event
+              if (type === 'removed') teardown(event.mutation)
+              else reconcile(event.mutation)
+            })
+          `,
+          errors: [
+            {
+              messageId: 'missingEventFilter',
+              data: { cacheName: 'QueryCache' },
+            },
+            {
+              messageId: 'missingEventFilter',
+              data: { cacheName: 'MutationCache' },
+            },
+          ],
+        },
+        {
+          name: 'flags catch-all else returning a side-effect call',
+          code: normalizeIndent`
+            queryClient.getQueryCache().subscribe((event) => {
+              if (event.type === 'removed') return teardown(event.query)
+              else return reconcile(event.query)
+            })
+          `,
+          errors: [
+            {
+              messageId: 'missingEventFilter',
+              data: { cacheName: 'QueryCache' },
+            },
+          ],
+        },
+        {
+          name: 'flags catch-all else nested inside a query-only if block',
+          code: normalizeIndent`
+            queryClient.getQueryCache().subscribe((event) => {
+              if (event.query.queryKey[0] === 'todos') {
+                if (event.type === 'removed') {
+                  teardown(event.query)
+                } else {
+                  reconcile(event.query)
+                }
+              }
+            })
+          `,
+          errors: [
+            {
+              messageId: 'missingEventFilter',
+              data: { cacheName: 'QueryCache' },
+            },
+          ],
+        },
+        {
+          name: 'flags catch-all else when inequality check is on event.action.type rather than event.type',
+          code: normalizeIndent`
+            queryClient.getQueryCache().subscribe((event) => {
+              if (event.type === 'updated' && event.action.type !== 'error') {
+                onSuccess(event.query)
+              } else {
+                onOther(event.query)
+              }
+            })
+          `,
+          errors: [
+            {
+              messageId: 'missingEventFilter',
+              data: { cacheName: 'QueryCache' },
+            },
+          ],
+        },
+        {
+          name: 'flags switch on event.type with side-effect default clause',
+          code: normalizeIndent`
+            queryClient.getQueryCache().subscribe((event) => {
+              switch (event.type) {
+                case 'removed':
+                  teardown(event.query)
+                  break
+                default:
+                  reconcile(event.query)
+                  break
+              }
+            })
+
+            queryClient.getMutationCache().subscribe(({ type, mutation }) => {
+              switch (type) {
+                case 'removed':
+                  teardown(mutation)
+                  break
+                default:
+                  reconcile(mutation)
+              }
+            })
+          `,
+          errors: [
+            {
+              messageId: 'missingEventFilter',
+              data: { cacheName: 'QueryCache' },
+            },
+            {
+              messageId: 'missingEventFilter',
+              data: { cacheName: 'MutationCache' },
+            },
+          ],
+        },
+        {
+          name: 'flags catch-all else even after an earlier positive event.type branch with side effects and return',
+          code: normalizeIndent`
+            queryClient.getQueryCache().subscribe((event) => {
+              if (event.type === 'removed') {
+                teardown(event.query)
+                return
+              }
+              if (event.type === 'updated') {
+                reconcile(event.query)
+              } else {
+                fallback(event.query)
+              }
+            })
+          `,
+          errors: [
+            {
+              messageId: 'missingEventFilter',
+              data: { cacheName: 'QueryCache' },
+            },
+          ],
+        },
+        {
+          name: 'flags local named callback with unguarded catch-all else',
+          code: normalizeIndent`
+            function handleEvent(event: { type: string; query: unknown }) {
+              if (event.type === 'removed') {
+                teardown(event.query)
+              } else {
+                reconcile(event.query)
+              }
+            }
+
+            queryClient.getQueryCache().subscribe(handleEvent)
+          `,
+          errors: [
+            {
+              messageId: 'missingEventFilter',
+              data: { cacheName: 'QueryCache' },
+            },
+          ],
+        },
+      ],
+    })
+  })
+
   describe('non-cache subscribe calls', () => {
     ruleTester.run('no-unfiltered-cache-subscribe', rule, {
       valid: [

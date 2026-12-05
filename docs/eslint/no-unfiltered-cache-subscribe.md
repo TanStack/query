@@ -13,7 +13,9 @@ This rule flags `QueryCache.subscribe()` and `MutationCache.subscribe()` calls (
 
 - The callback takes no parameters or does not use its `event` parameter.
 - The callback only reads `event.query` or `event.mutation` without discriminating on `event.type` (or narrowing with `'action' in event` / `'observer' in event`).
+- The callback checks `event.type` with a positive `if` / `else if` condition or `switch (event.type)` that falls through into an unguarded catch-all `else` or `default` branch performing side effects on unhandled observer lifecycle events.
 - `notifyManager.batchCalls(...)` is passed directly to `.subscribe(...)`, which schedules a notification batch on every cache event before any filter can run.
+- `<cache>.subscribe` (or `<cache>.subscribe.bind(...)`) is passed directly as the subscribe argument to `useSyncExternalStore`, or a `useSyncExternalStore` subscribe callback forwards its `onStoreChange` parameter directly to `<cache>.subscribe(onStoreChange)`.
 - A local function reference (including one wrapped in `useCallback`) passed to `.subscribe(...)` does not filter on the cache event.
 
 Examples of **incorrect** code for this rule:
@@ -34,6 +36,31 @@ queryClient.getQueryCache().subscribe((event) => {
     syncTodos(event.query.state.data)
   }
 })
+```
+
+```tsx
+/* eslint "@tanstack/query/no-unfiltered-cache-subscribe": "warn" */
+
+queryClient.getQueryCache().subscribe((event) => {
+  if (event.type === 'removed') {
+    teardown(event.query)
+  } else {
+    // Runs for observerAdded, observerRemoved, observerOptionsUpdated, etc.
+    reconcile(event.query)
+  }
+})
+```
+
+```tsx
+/* eslint "@tanstack/query/no-unfiltered-cache-subscribe": "warn" */
+
+const queryCache = queryClient.getQueryCache()
+useSyncExternalStore(queryCache.subscribe.bind(queryCache), getSnapshot)
+
+useSyncExternalStore(
+  (onStoreChange) => queryClient.getQueryCache().subscribe(onStoreChange),
+  getSnapshot,
+)
 ```
 
 ```tsx
