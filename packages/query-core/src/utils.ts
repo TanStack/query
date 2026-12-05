@@ -562,56 +562,21 @@ export function isPlainArray(value: unknown): value is Array<unknown> {
   return Array.isArray(value) && value.length === Object.keys(value).length
 }
 
-// Copied from: https://github.com/jonschlinkert/is-plain-object
 /**
- * Checks whether a value is a plain object, e.g. created with an object literal or
- * `Object.create(null)`.
- * @param o - The value to check.
- * @returns `true` if `o` is a plain object.
+ * Checks whether a value has the `[object Object]` tag and an immediate
+ * prototype of `Object.prototype` or `null`.
+ * @param value - The value to check.
+ * @returns `true` if the value is a plain object.
  */
-export function isPlainObject(o: any): o is Record<PropertyKey, unknown> {
-  if (!hasObjectPrototype(o)) {
+export function isPlainObject(
+  value: any,
+): value is Record<PropertyKey, unknown> {
+  if (Object.prototype.toString.call(value) !== '[object Object]') {
     return false
   }
 
-  // If has no constructor
-  const objectPrototype = Object.getPrototypeOf(o)
-  const ctor = objectPrototype?.constructor
-  if (ctor === undefined) {
-    return true
-  }
-
-  if (typeof ctor !== 'function') {
-    return false
-  }
-
-  // If has modified prototype
-  const prot = ctor.prototype
-  if (!hasObjectPrototype(prot)) {
-    return false
-  }
-
-  // If constructor does not have an Object-specific method
-  if (!prot.hasOwnProperty('isPrototypeOf')) {
-    return false
-  }
-
-  // Handles Objects created by Object.create(<arbitrary prototype>)
-  if (objectPrototype !== Object.prototype) {
-    return false
-  }
-
-  // Most likely a plain Object
-  return true
-}
-
-/**
- * Checks whether a value's `Object.prototype.toString` tag is `[object Object]`.
- * @param o - The value to check.
- * @returns `true` if the tag is `[object Object]`.
- */
-function hasObjectPrototype(o: any): boolean {
-  return Object.prototype.toString.call(o) === '[object Object]'
+  const prototype = Object.getPrototypeOf(value)
+  return prototype === null || prototype === Object.prototype
 }
 
 /**
