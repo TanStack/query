@@ -16,7 +16,6 @@ import type {
   FetchDirection,
   FetchMeta,
   FetchOptions,
-  QueryBehavior,
   fetchState,
 } from '../query'
 
@@ -105,58 +104,6 @@ describe('query', () => {
     })
   })
 
-  describe('QueryBehavior', () => {
-    it('should type the fetch context given to onFetch', () => {
-      const behavior: QueryBehavior<
-        { value: string },
-        CustomError,
-        { value: string },
-        readonly ['a', 1]
-      > = {
-        onFetch: (context, query) => {
-          expectTypeOf(context).toEqualTypeOf<
-            FetchContext<
-              { value: string },
-              CustomError,
-              { value: string },
-              readonly ['a', 1]
-            >
-          >()
-          expectTypeOf(query).toEqualTypeOf<Query>()
-        },
-      }
-
-      expectTypeOf(behavior.onFetch).returns.toEqualTypeOf<void>()
-    })
-
-    it('should declare onFetch as its only, required member', () => {
-      expectTypeOf<keyof QueryBehavior>().toEqualTypeOf<'onFetch'>()
-      expectTypeOf<QueryBehavior>().toEqualTypeOf<{
-        onFetch: (
-          context: FetchContext<unknown, DefaultError, unknown, QueryKey>,
-          query: Query,
-        ) => void
-      }>()
-    })
-
-    it('should default its type parameters', () => {
-      expectTypeOf<QueryBehavior>().toEqualTypeOf<
-        QueryBehavior<unknown, DefaultError, unknown, QueryKey>
-      >()
-    })
-
-    it('should default its data type to its query fn data type', () => {
-      expectTypeOf<QueryBehavior<{ value: string }>>().toEqualTypeOf<
-        QueryBehavior<
-          { value: string },
-          DefaultError,
-          { value: string },
-          QueryKey
-        >
-      >()
-    })
-  })
-
   describe('FetchContext', () => {
     it('should declare exactly its own keys', () => {
       type TestFetchContext = FetchContext<
@@ -167,17 +114,11 @@ describe('query', () => {
       >
 
       expectTypeOf<keyof TestFetchContext>().toEqualTypeOf<
-        | 'fetchFn'
-        | 'fetchOptions'
-        | 'signal'
-        | 'options'
-        | 'client'
-        | 'queryKey'
-        | 'state'
+        'fetchOptions' | 'signal' | 'options' | 'client' | 'queryKey' | 'state'
       >()
     })
 
-    it('should type its fetchFn, signal and client', () => {
+    it('should type its signal and client', () => {
       type TestFetchContext = FetchContext<
         { value: string },
         CustomError,
@@ -185,9 +126,6 @@ describe('query', () => {
         readonly ['a', 1]
       >
 
-      expectTypeOf<TestFetchContext['fetchFn']>().toEqualTypeOf<
-        () => unknown | Promise<unknown>
-      >()
       expectTypeOf<TestFetchContext['signal']>().toEqualTypeOf<AbortSignal>()
       expectTypeOf<TestFetchContext['client']>().toEqualTypeOf<QueryClient>()
     })
