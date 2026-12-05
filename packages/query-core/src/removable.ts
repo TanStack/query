@@ -34,11 +34,11 @@ export abstract class Removable {
   }
 
   /**
-   * Updates `gcTime`, keeping the longest one seen so far. Without a value, it defaults to 5 minutes.
+   * Sets `gcTime` from the latest options. Without a value, it defaults to 5 minutes.
    * @param newGcTime - The `gcTime` from the latest options, if any.
    */
   protected updateGcTime(newGcTime: number | undefined): void {
-    this.gcTime = Math.max(this.gcTime || 0, newGcTime ?? 5 * 60 * 1000)
+    this.gcTime = newGcTime ?? 5 * 60 * 1000
   }
 
   /**
