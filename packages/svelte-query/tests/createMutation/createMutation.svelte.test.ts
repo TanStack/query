@@ -712,5 +712,6 @@ describe('createMutation', () => {
         mutationKey: undefined,
       },
     )
+    expect(onSuccessMutate.mock.calls[0]?.[3].client).toBe(queryClient)
   })
 })

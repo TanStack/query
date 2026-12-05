@@ -1264,6 +1264,7 @@ describe('injectMutation', () => {
           mutationKey: undefined,
         },
       )
+      expect(onSuccessMutate.mock.calls[0]?.[3].client).toBe(queryClient)
       expect(rendered.getByText('data: Todo 2')).toBeInTheDocument()
     })
   })
