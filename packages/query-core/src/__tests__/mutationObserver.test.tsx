@@ -1,7 +1,11 @@
 import { createKey, sleep } from '@tanstack/query-test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { MutationObserver, QueryClient, noop } from '..'
-import type { MutationFunctionContext, MutationObserverResult } from '..'
+import type {
+  MutationCacheNotifyEvent,
+  MutationFunctionContext,
+  MutationObserverResult,
+} from '..'
 
 describe('mutationObserver', () => {
   let queryClient: QueryClient
@@ -417,7 +421,7 @@ describe('mutationObserver', () => {
     await vi.advanceTimersByTimeAsync(0)
     expect(onSuccess).toHaveBeenCalledTimes(1)
     expect(onSuccess).toHaveBeenCalledWith('SUCCESS', 'success', undefined, {
-      client: queryClient,
+      client: expect.toSatisfy((client) => client === queryClient),
       meta: undefined,
       mutationKey: undefined,
     })
@@ -428,7 +432,7 @@ describe('mutationObserver', () => {
       'success',
       undefined,
       {
-        client: queryClient,
+        client: expect.toSatisfy((client) => client === queryClient),
         meta: undefined,
         mutationKey: undefined,
       },
@@ -478,7 +482,7 @@ describe('mutationObserver', () => {
     await vi.advanceTimersByTimeAsync(0)
     expect(onError).toHaveBeenCalledTimes(1)
     expect(onError).toHaveBeenCalledWith(error, 'error', undefined, {
-      client: queryClient,
+      client: expect.toSatisfy((client) => client === queryClient),
       meta: undefined,
       mutationKey: undefined,
     })
@@ -489,7 +493,7 @@ describe('mutationObserver', () => {
       'error',
       undefined,
       {
-        client: queryClient,
+        client: expect.toSatisfy((client) => client === queryClient),
         meta: undefined,
         mutationKey: undefined,
       },
@@ -633,6 +637,32 @@ describe('mutationObserver', () => {
     )
 
     unsubscribe()
+  })
+
+  it('should not notify cache on construction, and notify when setOptions changes options', () => {
+    const spy = vi.fn<(event: MutationCacheNotifyEvent) => void>()
+    const unsubscribeCache = queryClient.getMutationCache().subscribe(spy)
+
+    const mutationFn = (text: string) => Promise.resolve(text)
+    const mutationObserver = new MutationObserver(queryClient, {
+      mutationFn,
+    })
+
+    expect(spy).not.toHaveBeenCalled()
+
+    mutationObserver.setOptions({
+      mutationFn,
+      meta: { a: 1 },
+    })
+
+    expect(spy).toHaveBeenCalledTimes(1)
+    expect(spy).toHaveBeenCalledWith({
+      type: 'observerOptionsUpdated',
+      mutation: undefined,
+      observer: mutationObserver,
+    })
+
+    unsubscribeCache()
   })
 
   it('should not invoke onSettled with the next mutation options when mutate is called inside onSuccess', async () => {

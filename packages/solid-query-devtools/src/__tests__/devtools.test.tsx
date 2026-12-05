@@ -129,7 +129,9 @@ describe('SolidQueryDevtools', () => {
     const setClient = vi.spyOn(TanstackQueryDevtools.prototype, 'setClient')
     render(() => <SolidQueryDevtools client={queryClient} />)
 
-    expect(setClient).toHaveBeenCalledWith(queryClient)
+    expect(setClient).toHaveBeenCalledWith(
+      expect.toSatisfy((client) => client === queryClient),
+    )
   })
 
   it('should forward a "buttonPosition" change to the devtools instance after mount', () => {

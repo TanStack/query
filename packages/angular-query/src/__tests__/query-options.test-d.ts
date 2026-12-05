@@ -67,7 +67,7 @@ describe('queryOptions', () => {
       initialData: Math.random() > 0.5 ? 'initial string' : undefined,
     })
 
-    expectTypeOf(options.initialData).toExtend<
+    expectTypeOf(options.initialData).toEqualTypeOf<
       InitialDataFunction<string> | string | undefined
     >()
   })
@@ -278,5 +278,6 @@ describe('queryOptions', () => {
     const data = queryClient.getQueryData(options.queryKey)
 
     expectTypeOf(data).toEqualTypeOf<unknown>()
+    expectTypeOf(options.queryKey[dataTagSymbol]).toEqualTypeOf<unknown>()
   })
 })

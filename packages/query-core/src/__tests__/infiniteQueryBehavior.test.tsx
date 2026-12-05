@@ -94,9 +94,9 @@ describe('InfiniteQueryBehavior', () => {
       data: { pages: [1], pageParams: [1] },
     })
 
-    expect(queryFnSpy.mock.calls[0]?.[0]).toMatchObject({
+    expect(queryFnSpy).toHaveBeenNthCalledWith(1, {
       queryKey: key,
-      client: queryClient,
+      client: expect.toSatisfy((client) => client === queryClient),
       pageParam: 1,
       meta: undefined,
       signal: abortSignal,
@@ -106,9 +106,9 @@ describe('InfiniteQueryBehavior', () => {
 
     // Fetch the second page
     await observer.fetchNextPage()
-    expect(queryFnSpy.mock.calls[0]?.[0]).toMatchObject({
+    expect(queryFnSpy).toHaveBeenNthCalledWith(1, {
       queryKey: key,
-      client: queryClient,
+      client: expect.toSatisfy((client) => client === queryClient),
       pageParam: 2,
       meta: undefined,
       signal: abortSignal,
@@ -123,9 +123,9 @@ describe('InfiniteQueryBehavior', () => {
 
     // Fetch the page before the first page
     await observer.fetchPreviousPage()
-    expect(queryFnSpy.mock.calls[0]?.[0]).toMatchObject({
+    expect(queryFnSpy).toHaveBeenNthCalledWith(1, {
       queryKey: key,
-      client: queryClient,
+      client: expect.toSatisfy((client) => client === queryClient),
       pageParam: 0,
       meta: undefined,
       signal: abortSignal,
@@ -141,9 +141,9 @@ describe('InfiniteQueryBehavior', () => {
 
     // Fetch the page before
     await observer.fetchPreviousPage()
-    expect(queryFnSpy.mock.calls[0]?.[0]).toMatchObject({
+    expect(queryFnSpy).toHaveBeenNthCalledWith(1, {
       queryKey: key,
-      client: queryClient,
+      client: expect.toSatisfy((client) => client === queryClient),
       pageParam: -1,
       meta: undefined,
       signal: abortSignal,
@@ -158,9 +158,9 @@ describe('InfiniteQueryBehavior', () => {
 
     // Fetch the page after
     await observer.fetchNextPage()
-    expect(queryFnSpy.mock.calls[0]?.[0]).toMatchObject({
+    expect(queryFnSpy).toHaveBeenNthCalledWith(1, {
       queryKey: key,
-      client: queryClient,
+      client: expect.toSatisfy((client) => client === queryClient),
       pageParam: 1,
       meta: undefined,
       signal: abortSignal,
@@ -179,17 +179,17 @@ describe('InfiniteQueryBehavior', () => {
     // Only 2 pages should refetch
     expect(queryFnSpy).toHaveBeenCalledTimes(2)
 
-    expect(queryFnSpy.mock.calls[0]?.[0]).toMatchObject({
+    expect(queryFnSpy).toHaveBeenNthCalledWith(1, {
       queryKey: key,
-      client: queryClient,
+      client: expect.toSatisfy((client) => client === queryClient),
       pageParam: 0,
       meta: undefined,
       signal: abortSignal,
     })
 
-    expect(queryFnSpy.mock.calls[1]?.[0]).toMatchObject({
+    expect(queryFnSpy).toHaveBeenNthCalledWith(2, {
       queryKey: key,
-      client: queryClient,
+      client: expect.toSatisfy((client) => client === queryClient),
       pageParam: 1,
       meta: undefined,
       signal: abortSignal,
@@ -240,9 +240,9 @@ describe('InfiniteQueryBehavior', () => {
 
     expect(queryFnSpy).toHaveBeenCalledTimes(1)
 
-    expect(queryFnSpy.mock.calls[0]?.[0]).toMatchObject({
+    expect(queryFnSpy).toHaveBeenNthCalledWith(1, {
       queryKey: key,
-      client: queryClient,
+      client: expect.toSatisfy((client) => client === queryClient),
       pageParam: 1,
       meta: undefined,
       signal: abortSignal,
@@ -296,9 +296,9 @@ describe('InfiniteQueryBehavior', () => {
 
     expect(queryFnSpy).toHaveBeenCalledTimes(1)
 
-    expect(queryFnSpy.mock.calls[0]?.[0]).toMatchObject({
+    expect(queryFnSpy).toHaveBeenNthCalledWith(1, {
       queryKey: key,
-      client: queryClient,
+      client: expect.toSatisfy((client) => client === queryClient),
       pageParam: 2,
       meta: undefined,
       signal: abortSignal,

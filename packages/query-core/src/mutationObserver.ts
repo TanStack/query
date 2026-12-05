@@ -109,7 +109,7 @@ export class MutationObserver<
       | MutationObserverOptions<TData, TError, TVariables, TOnMutateResult>
       | undefined
     this.options = defaultMutationOptions(this.#client, options)
-    if (!shallowEqualObjects(this.options, prevOptions)) {
+    if (prevOptions && !shallowEqualObjects(this.options, prevOptions)) {
       this.#client.getMutationCache().notify({
         type: 'observerOptionsUpdated',
         mutation: this.#currentMutation,

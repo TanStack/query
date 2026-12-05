@@ -220,7 +220,9 @@ describe('VueQueryPlugin', () => {
       expect(clientPersisterOnSuccess).not.toHaveBeenCalled()
       await vi.advanceTimersByTimeAsync(10)
       expect(clientPersisterOnSuccess).toHaveBeenCalledTimes(1)
-      expect(clientPersisterOnSuccess).toHaveBeenCalledWith(customClient)
+      expect(clientPersisterOnSuccess).toHaveBeenCalledWith(
+        expect.toSatisfy((client) => client === customClient),
+      )
     })
 
     it('should reset isRestoring and not call clientPersisterOnSuccess when restoring fails', async () => {

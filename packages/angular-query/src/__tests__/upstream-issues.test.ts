@@ -47,7 +47,7 @@ describe('upstream Angular issue reproductions', () => {
     client.clear()
   })
 
-  it('#9910: a template signal read does not prevent whenStable from seeing success', async () => {
+  it('should not prevent whenStable from seeing success when a template reads a signal (#9910)', async () => {
     @Component({ template: '{{ query.isSuccess() }}' })
     class App {
       query = injectQuery(() => ({
@@ -66,7 +66,7 @@ describe('upstream Angular issue reproductions', () => {
     expect(fixture.nativeElement.textContent).toBe('true')
   })
 
-  it('#10046: a class-field data alias is populated after whenStable', async () => {
+  it('should populate a class-field data alias after whenStable (#10046)', async () => {
     @Component({ template: '{{ data() }}' })
     class App {
       query = injectQuery(() => ({
@@ -84,7 +84,7 @@ describe('upstream Angular issue reproductions', () => {
   })
 
   it.each(['TestBed', 'Testing Library'] as const)(
-    '#9981: an isSuccess effect updates component state using %s',
+    'should update component state from an isSuccess effect using %s (#9981)',
     async (runner) => {
       @Component({
         template: '{{ value }}',
@@ -114,7 +114,7 @@ describe('upstream Angular issue reproductions', () => {
     },
   )
 
-  it('#7488: taking a data alias does not read an unset required input', async () => {
+  it('should not read an unset required input when taking a data alias (#7488)', async () => {
     const optionsRead = vi.fn<() => void>()
     @Component({ template: '{{ data() }}' })
     class App {
@@ -137,7 +137,7 @@ describe('upstream Angular issue reproductions', () => {
   })
 
   it.each(['constructor', 'ngOnInit', 'ngAfterContentInit'] as const)(
-    '#9020: mutate immediately exposes pending from %s',
+    'should expose pending from %s immediately after mutate (#9020)',
     async (phase) => {
       let finish!: (value: string) => void
       const request = new Promise<string>((resolve) => {
@@ -171,7 +171,7 @@ describe('upstream Angular issue reproductions', () => {
     },
   )
 
-  it('#11176: whenStable waits for a just-triggered fire-and-forget mutation', async () => {
+  it('should wait in whenStable for a just-triggered fire-and-forget mutation (#11176)', async () => {
     const app = TestBed.inject(ApplicationRef)
     const mutation = TestBed.runInInjectionContext(() =>
       injectMutation(() => ({
@@ -189,7 +189,7 @@ describe('upstream Angular issue reproductions', () => {
   })
 
   it.each([false, true])(
-    '#11176: a newer mutation settling cannot release an older invocation (reset=%s)',
+    'should not let a newer mutation settling release an older invocation (reset=%s) (#11176)',
     async (reset) => {
       let finish!: () => void
       const first = new Promise<void>((resolve) => {
@@ -219,7 +219,7 @@ describe('upstream Angular issue reproductions', () => {
     },
   )
 
-  it('#9735: saving an edit exposes optimistic data in the same turn and render', async () => {
+  it('should expose optimistic data in the same turn and render when saving an edit (#9735)', async () => {
     const snapshots: Array<string | undefined> = []
     @Component({
       template: '@if (!editing()) { <output>{{ query.data() }}</output> }',
@@ -256,7 +256,7 @@ describe('upstream Angular issue reproductions', () => {
     await fixture.whenStable()
   })
 
-  it('#6567: changing to another cached key updates data immediately', () => {
+  it('should update data immediately when changing to another cached key (#6567)', () => {
     client.setQueryData(['6567', 'a'], 'A')
     client.setQueryData(['6567', 'b'], 'B')
     const key = signal('a')
@@ -272,7 +272,7 @@ describe('upstream Angular issue reproductions', () => {
     expect(query.data()).toBe('B')
   })
 
-  it('#6771: enabling a fresh cached query and immediately refetching settles', async () => {
+  it('should settle when enabling a fresh cached query and immediately refetching (#6771)', async () => {
     client.setQueryData(['6771'], 'cached')
     const enabled = signal(false)
     const query = TestBed.runInInjectionContext(() =>
