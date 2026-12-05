@@ -735,6 +735,42 @@ describe('core/utils', () => {
 
       expect(hashKey(withUndefined)).toStrictEqual(hashKey(withoutProperty))
     })
+
+    it('should hash keys with and without objects the same as a sorting replacer', () => {
+      const sortingReplacer = (_: string, val: any) =>
+        val &&
+        typeof val === 'object' &&
+        !Array.isArray(val) &&
+        Object.getPrototypeOf(val) === Object.prototype
+          ? Object.fromEntries(
+              Object.keys(val)
+                .sort()
+                .map((key) => [key, val[key]]),
+            )
+          : val
+      const date = new Date(0)
+      const keys: Array<ReadonlyArray<unknown>> = [
+        [],
+        ['todos', 'list', 1],
+        [Number.NaN, Number.POSITIVE_INFINITY, -0, 1.5],
+        [true, false, null, undefined],
+        [() => 1, Symbol('key')],
+        ['todos', ['nested', 1]],
+        [date],
+        ['todos', { status: 'done', page: 1 }],
+        [{ b: { d: 1, c: 2 }, a: [1, { y: 1, x: 2 }] }],
+        ['todos', 1, null, undefined, ['a'], date, { b: 1, a: 2 }],
+      ]
+
+      for (const key of keys) {
+        expect(hashKey(key)).toBe(JSON.stringify(key, sortingReplacer))
+      }
+    })
+
+    it('should throw for a bigint with and without objects in the key', () => {
+      expect(() => hashKey([1n])).toThrow(TypeError)
+      expect(() => hashKey([1n, { a: 1 }])).toThrow(TypeError)
+    })
   })
 
   describe('isValidTimeout', () => {
