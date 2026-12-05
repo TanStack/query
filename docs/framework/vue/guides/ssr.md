@@ -304,5 +304,3 @@ If you keep a cache across requests, install a custom timeout provider with `tim
 - `defaultOptions.deserializeData?: (data) => any` — transforms (deserializes) data before it's put into the cache.
 
 One caveat with `hydrate`: if a query being hydrated already exists in the cache, it's only overwritten when the incoming data is newer than what's already there — otherwise it's silently skipped.
-
-Alternatively, you can set a smaller `gcTime`.
