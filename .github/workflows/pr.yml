@@ -111,11 +111,15 @@ jobs:
         env:
           COMMIT_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
       - name: Size Limit
+        id: size-limit
         uses: andresz1/size-limit-action@94bc357df29c36c8f8d50ea497c3e225c3c95d1d
         with:
           github_token: ${{ secrets.GITHUB_TOKEN }}
           skip_step: install
           build_script: build:all
+      - name: Restore PR checkout for action cleanup
+        if: ${{ always() && steps.size-limit.outcome != 'skipped' }}
+        run: git checkout --detach --force "$GITHUB_SHA"
   version-preview:
     name: Version Preview
     runs-on: ubuntu-latest
