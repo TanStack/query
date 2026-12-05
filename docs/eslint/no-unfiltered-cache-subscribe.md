@@ -5,7 +5,7 @@ title: Disallow unfiltered QueryCache and MutationCache subscribe callbacks
 
 `QueryCache.subscribe()` and `MutationCache.subscribe()` fire for **every** event on the cache, including noisy observer lifecycle events (`observerAdded`, `observerRemoved`, `observerOptionsUpdated`, and `observerResultsUpdated` on `QueryCache`).
 
-Subscribing without filtering on `event.type`—or passing `notifyManager.batchCalls(...)` directly to `.subscribe()`—causes the subscriber (or notification batch) to run whenever any component mounts, unmounts, or updates observer options, which can lead to excessive work and unnecessary re-renders.
+Subscribing without filtering on `event.type`, or passing `notifyManager.batchCalls(...)` directly to `.subscribe()`, causes the subscriber (or notification batch) to run whenever any component mounts, unmounts, or updates observer options, which can lead to excessive work and unnecessary re-renders.
 
 ## Rule Details
 
@@ -97,6 +97,20 @@ queryClient.getQueryCache().subscribe(({ type, query }) => {
     case 'updated':
       trackQuery(query)
       break
+  }
+})
+```
+
+```tsx
+queryClient.getQueryCache().subscribe(({ type, query }) => {
+  switch (type) {
+    case 'observerAdded':
+    case 'observerRemoved':
+    case 'observerOptionsUpdated':
+    case 'observerResultsUpdated':
+      return
+    default:
+      persistQuery(query)
   }
 })
 ```

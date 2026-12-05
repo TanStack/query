@@ -1802,6 +1802,460 @@ describe('no-unfiltered-cache-subscribe', () => {
             },
           ],
         },
+        {
+          name: 'does not treat non-computed property access matching a local observer-check variable as an event guard',
+          code: normalizeIndent`
+            queryClient.getQueryCache().subscribe((event) => {
+              const isObserver = event.type.startsWith('observer')
+              if (config.isObserver) return
+              if (event.type === 'updated') {
+                reconcile(event.query)
+              } else {
+                fallback(event.query)
+              }
+            })
+          `,
+          errors: [
+            {
+              messageId: 'missingEventFilter',
+              data: { cacheName: 'QueryCache' },
+            },
+          ],
+        },
+        {
+          name: 'flags switch default with empty statement falling through into a side-effecting case',
+          code: normalizeIndent`
+            queryClient.getQueryCache().subscribe((event) => {
+              switch (event.type) {
+                default:
+                  ;
+                case 'updated':
+                  reconcile(event.query)
+                  break
+              }
+            })
+          `,
+          errors: [
+            {
+              messageId: 'missingEventFilter',
+              data: { cacheName: 'QueryCache' },
+            },
+          ],
+        },
+      ],
+    })
+  })
+
+  describe('import scoping and edge cases', () => {
+    ruleTester.run('no-unfiltered-cache-subscribe', rule, {
+      valid: [
+        {
+          name: 'ignores notifyManager and useSyncExternalStore imported from unrelated packages',
+          code: normalizeIndent`
+            import { notifyManager } from 'unrelated-pkg'
+            import { useSyncExternalStore } from 'unrelated-store-lib'
+            import { useCallback as aliasedSyncStore } from 'react'
+
+            const cache = queryClient.getQueryCache()
+            cache.subscribe(notifyManager.batchCalls(handleChange))
+            useSyncExternalStore(cache.subscribe, getSnapshot)
+            aliasedSyncStore(cache.subscribe, getSnapshot)
+          `,
+        },
+        {
+          name: 'allows else branch that begins with an early-return event.type guard',
+          code: normalizeIndent`
+            queryClient.getQueryCache().subscribe((event) => {
+              if (event.type === 'removed') {
+                teardown(event.query)
+              } else {
+                if (event.type !== 'updated') return
+                reconcile(event.query)
+              }
+            })
+          `,
+        },
+        {
+          name: 'allows named function expressions with filtered parameter, destructuring, rest parameter, or arguments',
+          code: normalizeIndent`
+            const cache = queryClient.getQueryCache()
+
+            cache.subscribe(function onEvent(event) {
+              if (event.type !== 'updated') return
+              reconcile(event.query)
+            })
+
+            cache.subscribe(function onDestructured({ type, query }) {
+              if (type === 'updated') {
+                reconcile(query)
+              }
+            })
+
+            cache.subscribe(function onRest(...args) {
+              handleEvent(args[0])
+            })
+
+            cache.subscribe(function onArguments() {
+              if (arguments[0].type === 'updated') {
+                reconcile(arguments[0].query)
+              }
+            })
+          `,
+        },
+        {
+          name: 'allows return assertNever() in switch default and exhaustiveness assertions in terminal else',
+          code: normalizeIndent`
+            const cache = queryClient.getQueryCache()
+
+            cache.subscribe((event) => {
+              switch (event.type) {
+                case 'added':
+                case 'removed':
+                case 'updated':
+                case 'observerAdded':
+                case 'observerRemoved':
+                case 'observerResultsUpdated':
+                case 'observerOptionsUpdated':
+                  return
+                default:
+                  return assertNever(event.type)
+              }
+            })
+
+            cache.subscribe((event) => {
+              switch (event.type) {
+                case 'added':
+                case 'removed':
+                case 'updated':
+                case 'observerAdded':
+                case 'observerRemoved':
+                case 'observerResultsUpdated':
+                case 'observerOptionsUpdated':
+                  syncState()
+                  break
+                default:
+                  assertUnreachable(event.type)
+              }
+            })
+
+            cache.subscribe(({ type }) => {
+              if (
+                type === 'added' ||
+                type === 'removed' ||
+                type === 'updated' ||
+                type === 'observerAdded' ||
+                type === 'observerRemoved' ||
+                type === 'observerResultsUpdated' ||
+                type === 'observerOptionsUpdated'
+              ) {
+                syncState()
+              } else {
+                assertNever(type)
+              }
+            })
+
+            cache.subscribe(({ type }) => {
+              if (
+                type === 'added' ||
+                type === 'removed' ||
+                type === 'updated' ||
+                type === 'observerAdded' ||
+                type === 'observerRemoved' ||
+                type === 'observerResultsUpdated' ||
+                type === 'observerOptionsUpdated'
+              ) {
+                syncState()
+              } else {
+                const _exhaustive: never = type
+              }
+            })
+          `,
+        },
+        {
+          name: 'allows exit-only observer-event exclusion branches in if/else, else-if, and switch',
+          code: normalizeIndent`
+            const cache = queryClient.getQueryCache()
+
+            cache.subscribe((event) => {
+              if (
+                event.type === 'observerAdded' ||
+                event.type === 'observerRemoved'
+              ) {
+                return
+              } else {
+                sync(event.query)
+              }
+            })
+
+            cache.subscribe((event) => {
+              if (event.type === 'removed') {
+                drop(event.query)
+              } else if (
+                event.type === 'observerAdded' ||
+                event.type === 'observerRemoved'
+              ) {
+                return
+              } else {
+                sync(event.query)
+              }
+            })
+
+            cache.subscribe((event) => {
+              if (IGNORED_EVENTS.has(event.type)) {
+                return
+              } else {
+                sync(event.query)
+              }
+            })
+
+            cache.subscribe((event) => {
+              if (event.type === 'observerAdded') {
+              } else {
+                sync(event.query)
+              }
+            })
+
+            cache.subscribe((event) => {
+              switch (event.type) {
+                case 'observerAdded':
+                case 'observerRemoved':
+                case 'observerOptionsUpdated':
+                case 'observerResultsUpdated':
+                  return
+                default:
+                  persist(event.query)
+              }
+            })
+
+            cache.subscribe((event) => {
+              switch (event.type) {
+                case 'observerAdded':
+                case 'observerRemoved': {
+                  break
+                }
+                default:
+                  persist(event.query)
+              }
+            })
+
+            cache.subscribe((event) => {
+              switch (event.type) {
+                case 'removed':
+                  drop(event.query)
+                  break
+                default:
+                  if (event.type !== 'updated') break
+                  persist(event.query)
+              }
+            })
+
+            cache.subscribe((event) => {
+              switch (event.type) {
+                case 'removed':
+                  drop(event.query)
+                  break
+                default: {
+                  if (event.type.startsWith('observer')) break
+                  persist(event.query)
+                }
+              }
+            })
+          `,
+        },
+      ],
+      invalid: [
+        {
+          name: 'still flags side-effecting if/else, non-type early exit, switch empty-statement fallthrough, and unguarded switch break',
+          code: normalizeIndent`
+            const cache = queryClient.getQueryCache()
+
+            cache.subscribe((event) => {
+              if (event.type === 'removed') {
+                teardown(event.query)
+                return
+              } else {
+                reconcile(event.query)
+              }
+            })
+
+            cache.subscribe((event) => {
+              if (!event.query) {
+                return
+              } else if (event.type === 'updated') {
+                onUpdated(event.query)
+              } else {
+                reconcile(event.query)
+              }
+            })
+
+            cache.subscribe((event) => {
+              switch (event.type) {
+                case 'added':
+                  ;
+                default:
+                  reconcile(event.query)
+              }
+            })
+
+            cache.subscribe((event) => {
+              switch (event.type) {
+                case 'removed':
+                  drop(event.query)
+                  break
+                default:
+                  if (event.type === 'updated') {
+                    persist(event.query)
+                    break
+                  }
+                  fallback(event.query)
+              }
+            })
+
+            cache.subscribe((event) => {
+              switch (event.type) {
+                case 'removed':
+                  drop(event.query)
+                  break
+                default:
+                  if (event.query) break
+                  persist(event.query)
+              }
+            })
+          `,
+          errors: [
+            {
+              messageId: 'missingEventFilter',
+              data: { cacheName: 'QueryCache' },
+            },
+            {
+              messageId: 'missingEventFilter',
+              data: { cacheName: 'QueryCache' },
+            },
+            {
+              messageId: 'missingEventFilter',
+              data: { cacheName: 'QueryCache' },
+            },
+            {
+              messageId: 'missingEventFilter',
+              data: { cacheName: 'QueryCache' },
+            },
+            {
+              messageId: 'missingEventFilter',
+              data: { cacheName: 'QueryCache' },
+            },
+          ],
+        },
+        {
+          name: 'flags named function expression subscriber without event.type filter and named useSyncExternalStore wrapper',
+          code: normalizeIndent`
+            import { useSyncExternalStore } from 'react'
+
+            const cache = queryClient.getQueryCache()
+
+            cache.subscribe(function onUnfiltered(event) {
+              reconcile(event.query)
+            })
+
+            useSyncExternalStore(
+              function subscribe(cb) {
+                return cache.subscribe(cb)
+              },
+              getSnapshot,
+            )
+          `,
+          errors: [
+            {
+              messageId: 'missingEventFilter',
+              data: { cacheName: 'QueryCache' },
+            },
+            {
+              messageId: 'missingEventFilter',
+              data: { cacheName: 'QueryCache' },
+            },
+          ],
+        },
+        {
+          name: 'flags unguarded inner else inside outer else even when sibling inner branch delegates event',
+          code: normalizeIndent`
+            queryClient.getQueryCache().subscribe((event) => {
+              if (event.type === 'added') {
+                onAdded(event.query)
+              } else {
+                if (event.type === 'updated') {
+                  handleUpdated(event)
+                } else {
+                  fallback(event.query)
+                }
+              }
+            })
+          `,
+          errors: [
+            {
+              messageId: 'missingEventFilter',
+              data: { cacheName: 'QueryCache' },
+            },
+          ],
+        },
+        {
+          name: 'flags namespace-imported QueryCache and notifyManager.batchCalls',
+          code: normalizeIndent`
+            import * as QueryModule from '@tanstack/react-query'
+
+            const cache = new QueryModule.QueryCache()
+            cache.subscribe(() => {
+              syncState()
+            })
+            cache.subscribe(QueryModule.notifyManager.batchCalls(onChange))
+          `,
+          errors: [
+            {
+              messageId: 'missingEventFilter',
+              data: { cacheName: 'QueryCache' },
+            },
+            {
+              messageId: 'batchCallsSubscribe',
+              data: { cacheName: 'QueryCache' },
+            },
+          ],
+        },
+        {
+          name: 'flags useSyncExternalStore listener passed event argument directly',
+          code: normalizeIndent`
+            import { useSyncExternalStore } from 'react'
+
+            function useCacheValue() {
+              return useSyncExternalStore(
+                (onStoreChange) =>
+                  queryClient.getQueryCache().subscribe((event) => {
+                    onStoreChange(event)
+                  }),
+                getSnapshot,
+              )
+            }
+          `,
+          errors: [
+            {
+              messageId: 'missingEventFilter',
+              data: { cacheName: 'QueryCache' },
+            },
+          ],
+        },
+        {
+          name: 'flags hoisted aliased useSyncExternalStore import declared after its call',
+          code: normalizeIndent`
+            function useCacheValue() {
+              return useSub(queryClient.getQueryCache().subscribe, getSnapshot)
+            }
+
+            import { useSyncExternalStore as useSub } from 'react'
+          `,
+          errors: [
+            {
+              messageId: 'missingEventFilter',
+              data: { cacheName: 'QueryCache' },
+            },
+          ],
+        },
       ],
     })
   })
@@ -1810,7 +2264,7 @@ describe('no-unfiltered-cache-subscribe', () => {
     ruleTester.run('no-unfiltered-cache-subscribe', rule, {
       valid: [
         {
-          name: 'ignores Zustand, RxJS, TanStack Router, observer, and unknown store subscribe calls',
+          name: 'ignores store, observable, router, observer, and unknown subscribe calls',
           code: normalizeIndent`
             store.subscribe(() => {
               syncState()
