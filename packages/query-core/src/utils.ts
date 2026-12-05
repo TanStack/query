@@ -334,16 +334,31 @@ export function hashKeyByOptions<
  * ```
  */
 export function hashKey(queryKey: QueryKey | MutationKey): string {
-  return JSON.stringify(queryKey, (_, val) =>
-    isPlainObject(val)
-      ? Object.keys(val)
-          .sort()
-          .reduce((result, key) => {
-            result[key] = val[key]
-            return result
-          }, {} as any)
-      : val,
-  )
+  // Without objects, the replacer changes nothing, so skip it.
+  // An array is an object here too, so the first level is enough.
+  for (const part of queryKey) {
+    if (typeof part === 'object' && part !== null) {
+      return JSON.stringify(queryKey, sortObjectKeys)
+    }
+  }
+  return JSON.stringify(queryKey)
+}
+
+/**
+ * `JSON.stringify` replacer that sorts the keys of plain objects.
+ * @param _ - The property name, unused.
+ * @param val - The value to serialize.
+ * @returns A copy of a plain object with sorted keys, or the value itself.
+ */
+function sortObjectKeys(_: string, val: unknown): unknown {
+  return isPlainObject(val)
+    ? Object.keys(val)
+        .sort()
+        .reduce((result, key) => {
+          result[key] = val[key]
+          return result
+        }, {} as any)
+    : val
 }
 
 const defaultEqualityFn: EqualityFn = (a, b) => a === b
@@ -497,13 +512,41 @@ export function shallowEqualObjects<T extends Record<string, any>>(
   a: T,
   b: T | undefined,
 ): boolean {
-  if (!b || Object.keys(a).length !== Object.keys(b).length) {
+  if (!b) {
+    return false
+  }
+  const keysA = Object.keys(a)
+  const keysB = Object.keys(b)
+  const length = keysA.length
+  if (length !== keysB.length) {
     return false
   }
 
-  for (const key of Object.keys(a)) {
-    if (!Object.hasOwn(b, key) || a[key] !== b[key]) {
-      return false
+  // For a plain object, `for...in` visits only its own keys and is faster.
+  if (Object.getPrototypeOf(a) === Object.prototype) {
+    for (const key in a) {
+      if (a[key] !== b[key]) {
+        return false
+      }
+    }
+  } else {
+    for (let i = 0; i < length; i++) {
+      const key = keysA[i]!
+      if (a[key] !== b[key]) {
+        return false
+      }
+    }
+  }
+
+  // Equal key lists in the same order are the same key set.
+  for (let i = 0; i < length; i++) {
+    if (keysA[i] !== keysB[i]) {
+      for (let j = i; j < length; j++) {
+        if (!Object.hasOwn(b, keysA[j]!)) {
+          return false
+        }
+      }
+      return true
     }
   }
 
