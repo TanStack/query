@@ -18,7 +18,7 @@ describe('notifyManager', () => {
   it('should notify in a microtask by default', async () => {
     const notifyManagerTest = createNotifyManager()
     const callbackSpy = vi.fn<() => void>()
-    notifyManagerTest.schedule(callbackSpy)
+    notifyManagerTest.batchCalls(callbackSpy)()
     expect(callbackSpy).not.toHaveBeenCalled()
     await Promise.resolve()
     expect(callbackSpy).toHaveBeenCalledWith()
@@ -30,7 +30,7 @@ describe('notifyManager', () => {
     const callbackBatchLevel2Spy = vi
       .fn<() => void>()
       .mockImplementation(() => {
-        notifyManagerTest.schedule(callbackScheduleSpy)
+        notifyManagerTest.batchCalls(callbackScheduleSpy)()
       })
     const callbackBatchLevel1Spy = vi
       .fn<() => void>()
@@ -56,7 +56,7 @@ describe('notifyManager', () => {
     notifyManagerTest.setScheduler(customCallback)
     notifyManagerTest.setNotifyFunction(notifySpy)
 
-    notifyManagerTest.batch(() => notifyManagerTest.schedule(vi.fn))
+    notifyManagerTest.batch(notifyManagerTest.batchCalls(vi.fn))
 
     expect(customCallback).toHaveBeenCalledTimes(1)
     await vi.advanceTimersByTimeAsync(0)
@@ -71,7 +71,7 @@ describe('notifyManager', () => {
 
     try {
       notifyManagerTest.batch(() => {
-        notifyManagerTest.schedule(vi.fn)
+        notifyManagerTest.batchCalls(vi.fn)()
         throw new Error('Foo')
       })
     } catch {}
@@ -89,8 +89,8 @@ describe('notifyManager', () => {
     notifyManagerTest.setBatchNotifyFunction(batchNotifySpy)
 
     notifyManagerTest.batch(() => {
-      notifyManagerTest.schedule(callbackSpy1)
-      notifyManagerTest.schedule(callbackSpy2)
+      notifyManagerTest.batchCalls(callbackSpy1)()
+      notifyManagerTest.batchCalls(callbackSpy2)()
     })
 
     await vi.advanceTimersByTimeAsync(0)
@@ -142,7 +142,7 @@ describe('notifyManager', () => {
     const notifyManagerCallbackSpy = vi.fn<() => void>()
 
     defaultScheduler(defaultSchedulerCallbackSpy)
-    notifyManager.schedule(notifyManagerCallbackSpy)
+    notifyManager.batchCalls(notifyManagerCallbackSpy)()
 
     expect(queueMicrotaskSpy).toHaveBeenCalledTimes(2)
     expect(queueMicrotaskSpy).toHaveBeenNthCalledWith(
