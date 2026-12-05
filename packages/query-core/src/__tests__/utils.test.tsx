@@ -161,7 +161,7 @@ describe('core/utils', () => {
       expect(isPlainObject(undefined)).toBe(false)
     })
 
-    it('should return `true` for object with an undefined constructor', () => {
+    it('should return `true` for an object with a null prototype', () => {
       expect(isPlainObject(Object.create(null))).toBe(true)
     })
 
@@ -186,6 +186,10 @@ describe('core/utils', () => {
       }
 
       expect(isPlainObject(Object.create(Graph))).toBe(false)
+    })
+
+    it('should return `false` for an object that inherits from a null-prototype object', () => {
+      expect(isPlainObject(Object.create(Object.create(null)))).toBe(false)
     })
 
     it('should return `false` for object with custom prototype', () => {
