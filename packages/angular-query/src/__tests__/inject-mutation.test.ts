@@ -1258,7 +1258,11 @@ describe('injectMutation', () => {
         'Todo 2',
         'Todo 2',
         undefined,
-        expect.anything(),
+        {
+          client: expect.toSatisfy((client) => client === queryClient),
+          meta: undefined,
+          mutationKey: undefined,
+        },
       )
       expect(rendered.getByText('data: Todo 2')).toBeInTheDocument()
     })

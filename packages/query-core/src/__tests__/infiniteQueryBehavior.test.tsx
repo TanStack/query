@@ -90,7 +90,7 @@ describe('InfiniteQueryBehavior', () => {
 
     expect(queryFnSpy).toHaveBeenNthCalledWith(1, {
       queryKey: key,
-      client: queryClient,
+      client: expect.toSatisfy((client) => client === queryClient),
       pageParam: 1,
       meta: undefined,
       direction: 'forward',
@@ -103,7 +103,7 @@ describe('InfiniteQueryBehavior', () => {
     await observer.fetchNextPage()
     expect(queryFnSpy).toHaveBeenNthCalledWith(1, {
       queryKey: key,
-      client: queryClient,
+      client: expect.toSatisfy((client) => client === queryClient),
       pageParam: 2,
       direction: 'forward',
       meta: undefined,
@@ -121,7 +121,7 @@ describe('InfiniteQueryBehavior', () => {
     await observer.fetchPreviousPage()
     expect(queryFnSpy).toHaveBeenNthCalledWith(1, {
       queryKey: key,
-      client: queryClient,
+      client: expect.toSatisfy((client) => client === queryClient),
       pageParam: 0,
       direction: 'backward',
       meta: undefined,
@@ -140,7 +140,7 @@ describe('InfiniteQueryBehavior', () => {
     await observer.fetchPreviousPage()
     expect(queryFnSpy).toHaveBeenNthCalledWith(1, {
       queryKey: key,
-      client: queryClient,
+      client: expect.toSatisfy((client) => client === queryClient),
       pageParam: -1,
       meta: undefined,
       direction: 'backward',
@@ -158,7 +158,7 @@ describe('InfiniteQueryBehavior', () => {
     await observer.fetchNextPage()
     expect(queryFnSpy).toHaveBeenNthCalledWith(1, {
       queryKey: key,
-      client: queryClient,
+      client: expect.toSatisfy((client) => client === queryClient),
       pageParam: 1,
       meta: undefined,
       direction: 'forward',
@@ -180,7 +180,7 @@ describe('InfiniteQueryBehavior', () => {
 
     expect(queryFnSpy).toHaveBeenNthCalledWith(1, {
       queryKey: key,
-      client: queryClient,
+      client: expect.toSatisfy((client) => client === queryClient),
       pageParam: 0,
       meta: undefined,
       direction: 'forward',
@@ -189,7 +189,7 @@ describe('InfiniteQueryBehavior', () => {
 
     expect(queryFnSpy).toHaveBeenNthCalledWith(2, {
       queryKey: key,
-      client: queryClient,
+      client: expect.toSatisfy((client) => client === queryClient),
       pageParam: 1,
       meta: undefined,
       direction: 'forward',
@@ -243,7 +243,7 @@ describe('InfiniteQueryBehavior', () => {
 
     expect(queryFnSpy).toHaveBeenNthCalledWith(1, {
       queryKey: key,
-      client: queryClient,
+      client: expect.toSatisfy((client) => client === queryClient),
       pageParam: 1,
       meta: undefined,
       direction: 'forward',
@@ -300,7 +300,7 @@ describe('InfiniteQueryBehavior', () => {
 
     expect(queryFnSpy).toHaveBeenNthCalledWith(1, {
       queryKey: key,
-      client: queryClient,
+      client: expect.toSatisfy((client) => client === queryClient),
       pageParam: 2,
       meta: undefined,
       direction: 'forward',
