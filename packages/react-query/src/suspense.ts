@@ -1,4 +1,4 @@
-import { QueryObserver } from '@tanstack/query-core'
+import { QueryObserver, fetchOptimistic } from '@tanstack/query-core'
 import { use } from 'react'
 import type {
   DefaultError,
@@ -101,6 +101,7 @@ const shouldSuspend = (
  * @param observer - The observer that starts the fetch.
  * @param errorResetBoundary - The nearest query error reset boundary.
  * @param query - The query used to key the promise cache.
+ * @param client - The client that owns the query.
  * @returns A promise that resolves when the fetch settles.
  */
 export function getSuspensePromise(
@@ -108,10 +109,11 @@ export function getSuspensePromise(
   observer: QueryObserver<any, any, any, any, any>,
   errorResetBoundary: QueryErrorResetBoundaryValue,
   query: Query<any, any, any, any>,
+  client: QueryClient,
 ): Promise<void> {
   let entry = suspensePromiseCache.get(query)
   if (!entry || entry.settled) {
-    const fetchPromise = observer.fetchOptimistic(defaultedOptions)
+    const fetchPromise = fetchOptimistic(client, observer, defaultedOptions)
     const settle = () => {
       pending.settled = true
     }
@@ -150,6 +152,7 @@ const useReadSuspenseQuery = (
     observer,
     errorResetBoundary,
     query,
+    client,
   )
   if (suspend) {
     use(promise)
@@ -194,6 +197,7 @@ const useReadSuspenseQueries = (
       queryObserver,
       errorResetBoundary,
       query,
+      client,
     )
 
     return suspend ? promise : undefined

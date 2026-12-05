@@ -67,12 +67,14 @@ describe('Suspense Timer Tests', () => {
       observer,
       errorResetBoundary,
       observer.getCurrentQuery(),
+      queryClient,
     )
     const secondPromise = getSuspensePromise(
       options,
       observer,
       errorResetBoundary,
       observer.getCurrentQuery(),
+      queryClient,
     )
 
     expect(secondPromise).toBe(firstPromise)
@@ -99,6 +101,7 @@ describe('Suspense Timer Tests', () => {
       observer,
       errorResetBoundary,
       observer.getCurrentQuery(),
+      queryClient,
     )
 
     await vi.advanceTimersByTimeAsync(10)
@@ -109,6 +112,7 @@ describe('Suspense Timer Tests', () => {
       observer,
       errorResetBoundary,
       observer.getCurrentQuery(),
+      queryClient,
     )
 
     expect(secondPromise).not.toBe(firstPromise)

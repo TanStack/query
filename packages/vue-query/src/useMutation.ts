@@ -1,4 +1,4 @@
-import { MutationObserver } from '@tanstack/query-core'
+import { MutationObserver, defaultMutationOptions } from '@tanstack/query-core'
 import {
   computed,
   getCurrentScope,
@@ -254,7 +254,7 @@ export function useMutation<
   const client = queryClient || useQueryClient()
   const defaultedOptions = computed(() => {
     const resolvedOptions = typeof options === 'function' ? options() : options
-    return client.defaultMutationOptions(cloneDeepUnref(resolvedOptions))
+    return defaultMutationOptions(client, cloneDeepUnref(resolvedOptions))
   })
   const observer = new MutationObserver(client, defaultedOptions.value)
   const state = defaultedOptions.value.shallow

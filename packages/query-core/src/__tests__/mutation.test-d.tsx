@@ -176,6 +176,8 @@ describe('mutation', () => {
         | 'mutationId'
         | 'setOptions'
         | 'meta'
+        | 'addToScope'
+        | 'removeFromScope'
         | 'addObserver'
         | 'removeObserver'
         | 'continue'

@@ -1,4 +1,4 @@
-import { QueryObserver } from '@tanstack/query-core'
+import { QueryObserver, fetchOptimistic } from '@tanstack/query-core'
 import { use } from 'preact/compat'
 import type {
   DefaultError,
@@ -73,6 +73,7 @@ const shouldFetchInBackground = (result: QueryObserverResult<any, any>) =>
  * @param observer - The observer of the query.
  * @param errorResetBoundary - The value of the nearest `QueryErrorResetBoundary`.
  * @param query - The query used to key the promise cache.
+ * @param client - The client that owns the query.
  * @returns A promise that resolves once the fetch settles. It never rejects.
  */
 export const getSuspensePromise = <
@@ -92,6 +93,7 @@ export const getSuspensePromise = <
   observer: QueryObserver<TQueryFnData, TError, TData, TQueryData, TQueryKey>,
   errorResetBoundary: QueryErrorResetBoundaryValue,
   query: Query<TQueryFnData, TError, TQueryData, TQueryKey>,
+  client: QueryClient,
 ): Promise<void> => {
   const cached = suspensePromises.get(query)
   if (cached) {
@@ -99,7 +101,7 @@ export const getSuspensePromise = <
     return cached.promise
   }
 
-  const fetchPromise = observer.fetchOptimistic(defaultedOptions)
+  const fetchPromise = fetchOptimistic(client, observer, defaultedOptions)
   const settle = () => {
     suspensePromises.delete(query)
   }
@@ -133,6 +135,7 @@ const useReadSuspenseQuery = (
     observer,
     errorResetBoundary,
     query,
+    client,
   )
   if (suspend) use(promise)
 }
@@ -166,6 +169,7 @@ const useReadSuspenseQueries = (
       observer,
       errorResetBoundary,
       observer.getCurrentQuery(),
+      client,
     )
     return suspend ? [promise] : []
   })

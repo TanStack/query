@@ -1,4 +1,4 @@
-import { QueryObserver } from '@tanstack/query-core'
+import { QueryObserver, fetchOptimistic } from '@tanstack/query-core'
 import { createValueAccessor, readAccessor } from './accessor.js'
 import { createMissingQueryClientError } from './context.js'
 import { BaseController } from './controllers/BaseController.js'
@@ -193,7 +193,7 @@ class QueryController<
     const optimistic = reader.getSnapshot()
     reader.commit()
     if (options.enabled !== false && optimistic.isStale) {
-      return this.observer.fetchOptimistic(options)
+      return fetchOptimistic(this.queryClient, this.observer, options)
     }
 
     return optimistic

@@ -4,6 +4,7 @@ import {
   QueryClient,
   QueryObserver,
   defaultQueryFn,
+  fetchOptimistic,
   focusManager,
   keepPreviousData,
   noop,
@@ -1659,7 +1660,7 @@ describe('queryObserver', () => {
       queryFn: () => 'data',
     })
 
-    const result = await observer.fetchOptimistic({
+    const result = await fetchOptimistic(queryClient, observer, {
       queryKey: key,
       queryFn: () => 'data',
     })
@@ -1691,7 +1692,9 @@ describe('queryObserver', () => {
       retry: false,
     })
 
-    await expect(observer.fetchOptimistic(options)).rejects.toBe(error)
+    await expect(fetchOptimistic(queryClient, observer, options)).rejects.toBe(
+      error,
+    )
     expect(queryFn).toHaveBeenCalledTimes(1)
 
     unsubscribe()
@@ -1707,7 +1710,7 @@ describe('queryObserver', () => {
       queryFn,
     })
 
-    const promise = observer.fetchOptimistic({
+    const promise = fetchOptimistic(queryClient, observer, {
       queryKey: key,
       queryFn,
     })
