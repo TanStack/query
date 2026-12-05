@@ -4,6 +4,7 @@ import * as React from 'react'
 import type {
   DefaultedQueryObserverOptions,
   DehydratedState,
+  Query,
   QueryObserver,
   QueryObserverResult,
 } from '@tanstack/query-core'
@@ -71,6 +72,7 @@ export function createDehydratedSnapshot(
  * @param Observer - The observer class of the hook.
  * @param options - The defaulted options of the hook.
  * @param liveResult - The result for the real cache, whose methods the returned result keeps.
+ * @param canUse - Decides whether the hook can render the query as dehydrated.
  * @returns The result, or `undefined` when the hook has to read the real cache.
  */
 export function getDehydratedResult(
@@ -78,13 +80,12 @@ export function getDehydratedResult(
   Observer: typeof QueryObserver,
   options: DefaultedQueryObserverOptions<any, any, any, any, any>,
   liveResult: QueryObserverResult<any, any>,
+  canUse?: (query: Query<any, any, any, any>) => boolean,
 ): QueryObserverResult<any, any> | undefined {
   const client = snapshot(options.queryHash)
   if (
     !client ||
-    // A Suspense hook has waited for data that the dehydrated state may not hold.
-    (options.suspense &&
-      client.getQueryCache().get(options.queryHash)!.state.data === undefined)
+    canUse?.(client.getQueryCache().get(options.queryHash)!) === false
   ) {
     return undefined
   }
