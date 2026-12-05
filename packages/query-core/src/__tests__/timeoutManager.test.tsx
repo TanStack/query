@@ -1,10 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import {
-  TimeoutManager,
-  defaultTimeoutProvider,
-  systemSetTimeoutZero,
-  timeoutManager,
-} from '../timeoutManager'
+import { TimeoutManager, timeoutManager } from '../timeoutManager'
+import { setIsServer } from './utils'
 import type { MockInstance } from 'vitest'
 import type { TimeoutCallback, TimeoutProvider } from '../timeoutManager'
 
@@ -34,6 +30,17 @@ describe('timeoutManager', () => {
 
     beforeEach(() => {
       manager = new TimeoutManager()
+    })
+
+    it('returns no timer handle with the default provider on the server', () => {
+      const reset = setIsServer(true)
+      try {
+        const callback = vi.fn<TimeoutCallback>()
+        expect(manager.setTimeout(callback, 100)).toBeUndefined()
+        expect(manager.setInterval(callback, 100)).toBeUndefined()
+      } finally {
+        reset()
+      }
     })
 
     it('should proxy calls to globalThis setTimeout/clearTimeout by default', () => {
@@ -109,31 +116,6 @@ describe('timeoutManager', () => {
   describe('globalThis timeoutManager instance', () => {
     it('should be an instance of TimeoutManager', () => {
       expect(timeoutManager).toBeInstanceOf(TimeoutManager)
-    })
-  })
-
-  describe('exported functions', () => {
-    let provider: ReturnType<typeof createMockProvider>
-
-    beforeEach(() => {
-      provider = createMockProvider()
-      timeoutManager.setTimeoutProvider(provider)
-    })
-
-    afterEach(() => {
-      timeoutManager.setTimeoutProvider(defaultTimeoutProvider)
-    })
-
-    describe('systemSetTimeoutZero', () => {
-      it('should use globalThis setTimeout with 0 delay', () => {
-        const spy = vi.spyOn(globalThis, 'setTimeout')
-
-        const callback = vi.fn<TimeoutCallback>()
-        systemSetTimeoutZero(callback)
-
-        expect(spy).toHaveBeenCalledWith(callback, 0)
-        clearTimeout(spy.mock.results[0]?.value)
-      })
     })
   })
 })

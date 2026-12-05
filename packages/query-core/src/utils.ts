@@ -1,4 +1,3 @@
-import { timeoutManager } from './timeoutManager'
 import type { Mutation } from './mutation'
 import type { FetchOptions, Query } from './query'
 import type {
@@ -335,16 +334,31 @@ export function hashKeyByOptions<
  * ```
  */
 export function hashKey(queryKey: QueryKey | MutationKey): string {
-  return JSON.stringify(queryKey, (_, val) =>
-    isPlainObject(val)
-      ? Object.keys(val)
-          .sort()
-          .reduce((result, key) => {
-            result[key] = val[key]
-            return result
-          }, {} as any)
-      : val,
-  )
+  // Without objects, the replacer changes nothing, so skip it.
+  // An array is an object here too, so the first level is enough.
+  for (const part of queryKey) {
+    if (typeof part === 'object' && part !== null) {
+      return JSON.stringify(queryKey, sortObjectKeys)
+    }
+  }
+  return JSON.stringify(queryKey)
+}
+
+/**
+ * `JSON.stringify` replacer that sorts the keys of plain objects.
+ * @param _ - The property name, unused.
+ * @param val - The value to serialize.
+ * @returns A copy of a plain object with sorted keys, or the value itself.
+ */
+function sortObjectKeys(_: string, val: unknown): unknown {
+  return isPlainObject(val)
+    ? Object.keys(val)
+        .sort()
+        .reduce((result, key) => {
+          result[key] = val[key]
+          return result
+        }, {} as any)
+    : val
 }
 
 const defaultEqualityFn: EqualityFn = (a, b) => a === b
@@ -498,13 +512,41 @@ export function shallowEqualObjects<T extends Record<string, any>>(
   a: T,
   b: T | undefined,
 ): boolean {
-  if (!b || Object.keys(a).length !== Object.keys(b).length) {
+  if (!b) {
+    return false
+  }
+  const keysA = Object.keys(a)
+  const keysB = Object.keys(b)
+  const length = keysA.length
+  if (length !== keysB.length) {
     return false
   }
 
-  for (const key of Object.keys(a)) {
-    if (!Object.hasOwn(b, key) || a[key] !== b[key]) {
-      return false
+  // For a plain object, `for...in` visits only its own keys and is faster.
+  if (Object.getPrototypeOf(a) === Object.prototype) {
+    for (const key in a) {
+      if (a[key] !== b[key]) {
+        return false
+      }
+    }
+  } else {
+    for (let i = 0; i < length; i++) {
+      const key = keysA[i]!
+      if (a[key] !== b[key]) {
+        return false
+      }
+    }
+  }
+
+  // Equal key lists in the same order are the same key set.
+  for (let i = 0; i < length; i++) {
+    if (keysA[i] !== keysB[i]) {
+      for (let j = i; j < length; j++) {
+        if (!Object.hasOwn(b, keysA[j]!)) {
+          return false
+        }
+      }
+      return true
     }
   }
 
@@ -570,17 +612,6 @@ export function isPlainObject(o: any): o is Record<PropertyKey, unknown> {
  */
 function hasObjectPrototype(o: any): boolean {
   return Object.prototype.toString.call(o) === '[object Object]'
-}
-
-/**
- * Waits for the given time, using the configured {@link timeoutManager}.
- * @param timeout - The time to wait, in milliseconds.
- * @returns A promise that resolves after `timeout` milliseconds.
- */
-export function sleep(timeout: number): Promise<void> {
-  return new Promise((resolve) => {
-    timeoutManager.setTimeout(resolve, timeout)
-  })
 }
 
 /**
@@ -735,36 +766,6 @@ export function ensureQueryFn<
   }
 
   return options.queryFn
-}
-
-/**
- * Resolves a `throwOnError` option to a boolean.
- * If `throwOnError` is a function, it is called with `params` (e.g. the error and, depending on the caller,
- * additional context such as the query or mutation) and its result is returned, allowing the throwing
- * behavior to be decided per error. Otherwise, `throwOnError` itself is coerced to a boolean (`undefined`
- * resolves to `false`).
- * @param throwOnError - The `throwOnError` option: a boolean, a function that decides per error, or
- * `undefined`.
- * @param params - The arguments passed to `throwOnError` if it is a function.
- * @returns Whether the error should be thrown.
- * @example
- * ```ts
- * const throwOnError =
- *   query.state.error && typeof options.throwOnError === 'function'
- *     ? shouldThrowError(options.throwOnError, [query.state.error, query])
- *     : options.throwOnError
- * ```
- */
-export function shouldThrowError<T extends (...args: Array<any>) => boolean>(
-  throwOnError: boolean | T | undefined,
-  params: Parameters<T>,
-): boolean {
-  // Allow throwOnError function to override throwing behavior on a per-error basis
-  if (typeof throwOnError === 'function') {
-    return throwOnError(...params)
-  }
-
-  return !!throwOnError
 }
 
 export const fetchSignal = Symbol()

@@ -738,7 +738,7 @@ describe('queriesObserver', () => {
     expect(newCombined.count).toBe(2)
   })
 
-  it('should skip combine notifications while suspense queries have no data', () => {
+  it('preserves the last combined value while notifying subscribers about missing data', async () => {
     const key = createKey()
     const combine = vi.fn<
       (results: Array<QueryObserverResult>) => Array<unknown>
@@ -749,7 +749,58 @@ describe('queriesObserver', () => {
       queryKey: key,
       queryFn: () => sleep(10).then(() => 'data'),
       staleTime: Infinity,
-      suspense: true,
+    }
+
+    queryClient.setQueryData(key, 'data')
+
+    const observer = new QueriesObserver<Array<unknown>>(queryClient, [query], {
+      combine,
+    })
+
+    const combinedResultReader = observer.createResultReader(
+      [query],
+      { combine },
+      {
+        canCombine: (results) =>
+          results.every((result) => result.data !== undefined),
+      },
+    )
+    const rawResult = combinedResultReader.getSnapshot()
+    const getCombinedResult = combinedResultReader.combineResult
+    const initialCombined = getCombinedResult(rawResult)
+    expect(initialCombined).toStrictEqual(['data'])
+    combinedResultReader.commit()
+    expect(combine).toHaveBeenCalledTimes(1)
+
+    const listener = vi.fn<(results: Array<QueryObserverResult>) => void>()
+    const unsubscribe = observer.subscribe(listener)
+
+    const reset = queryClient.resetQueries({ queryKey: key })
+    expect(listener).toHaveBeenLastCalledWith([
+      expect.objectContaining({ data: undefined }),
+    ])
+    expect(combine).toHaveBeenCalledTimes(1)
+
+    await vi.advanceTimersByTimeAsync(10)
+    await reset
+    expect(getCombinedResult(combinedResultReader.getSnapshot())).toBe(
+      initialCombined,
+    )
+
+    unsubscribe()
+  })
+
+  it('should skip combine notifications after combine readiness is enabled without structural changes', () => {
+    const key = createKey()
+    const combine = vi.fn<
+      (results: Array<QueryObserverResult>) => Array<unknown>
+    >((results: Array<QueryObserverResult>) =>
+      results.map((result) => result.data),
+    )
+    const query = {
+      queryKey: key,
+      queryFn: () => sleep(10).then(() => 'data'),
+      staleTime: Infinity,
     }
 
     queryClient.setQueryData(key, 'data')
@@ -767,6 +818,17 @@ describe('queriesObserver', () => {
     expect(combine).toHaveBeenCalledTimes(1)
 
     const unsubscribe = observer.subscribe(() => undefined)
+
+    observer
+      .createResultReader(
+        [query],
+        { combine },
+        {
+          canCombine: (results) =>
+            results.every((result) => result.data !== undefined),
+        },
+      )
+      .commit()
 
     void queryClient.resetQueries({ queryKey: key })
     expect(combine).toHaveBeenCalledTimes(1)
@@ -774,49 +836,36 @@ describe('queriesObserver', () => {
     unsubscribe()
   })
 
-  it('should skip combine notifications after suspense is enabled without structural changes', () => {
-    const key = createKey()
-    const combine = vi.fn<
-      (results: Array<QueryObserverResult>) => Array<unknown>
-    >((results: Array<QueryObserverResult>) =>
-      results.map((result) => result.data),
-    )
+  it('keeps subscribers quiet when a selector fails and the combined value stays the same', () => {
+    const queryKey = createKey()
+    const error = new Error('select failed')
+    queryClient.setQueryData(queryKey, 'good')
     const query = {
-      queryKey: key,
-      queryFn: () => sleep(10).then(() => 'data'),
-      staleTime: Infinity,
-      suspense: false,
-    }
+      queryKey,
+      queryFn: defaultQueryFn,
+      enabled: false,
+      select: (data: string) => {
+        if (data === 'bad') {
+          throw error
+        }
+        return data
+      },
+    } as const
+    const combine = (results: Array<QueryObserverResult>) => results[0]!.data
+    const observer = new QueriesObserver<unknown>(queryClient, [query])
+    const reader = observer.createResultReader([query], { combine })
+    expect(reader.combineResult(reader.getSnapshot())).toBe('good')
+    reader.commit()
+    const listener = vi.fn<() => void>()
+    const unsubscribe = observer.subscribe(listener)
 
-    queryClient.setQueryData(key, 'data')
+    queryClient.setQueryData(queryKey, 'bad')
 
-    const observer = new QueriesObserver<Array<unknown>>(queryClient, [query], {
-      combine,
+    expect(observer.getCurrentResult()[0]).toMatchObject({
+      data: 'good',
+      error,
     })
-
-    const combinedResultReader = observer.createResultReader([query], {
-      combine,
-    })
-    const rawResult = combinedResultReader.getSnapshot()
-    const getCombinedResult = combinedResultReader.combineResult
-    expect(getCombinedResult(rawResult)).toStrictEqual(['data'])
-    expect(combine).toHaveBeenCalledTimes(1)
-
-    const unsubscribe = observer.subscribe(() => undefined)
-
-    observer.setQueries(
-      [
-        {
-          ...query,
-          suspense: true,
-        },
-      ],
-      { combine },
-    )
-
-    void queryClient.resetQueries({ queryKey: key })
-    expect(combine).toHaveBeenCalledTimes(1)
-
+    expect(listener).not.toHaveBeenCalled()
     unsubscribe()
   })
 

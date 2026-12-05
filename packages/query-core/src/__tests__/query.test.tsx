@@ -90,31 +90,55 @@ describe('query', () => {
     }
   })
 
-  it('should use the longest garbage collection time it has seen', async () => {
+  it('should use the garbage collection time of the options that were applied last', async () => {
     const key = createKey()
-    await queryClient
-      .query({
-        queryKey: key,
-        queryFn: () => 'data',
-        gcTime: 100,
-      })
-      .catch(noop)
-    await queryClient
-      .query({
-        queryKey: key,
-        queryFn: () => 'data',
-        gcTime: 200,
-      })
-      .catch(noop)
-    await queryClient
-      .query({
-        queryKey: key,
-        queryFn: () => 'data',
-        gcTime: 10,
-      })
-      .catch(noop)
-    const query = queryCache.find({ queryKey: key })!
-    expect(query.gcTime).toBe(200)
+
+    await queryClient.query({
+      queryKey: key,
+      queryFn: () => 'data',
+      gcTime: 100,
+    })
+    await queryClient.query({
+      queryKey: key,
+      queryFn: () => 'data',
+      gcTime: 200,
+    })
+    await queryClient.query({
+      queryKey: key,
+      queryFn: () => 'data',
+      gcTime: 10,
+    })
+
+    await vi.advanceTimersByTimeAsync(9)
+    expect(queryCache.find({ queryKey: key })).toBeDefined()
+    await vi.advanceTimersByTimeAsync(1)
+    expect(queryCache.find({ queryKey: key })).toBeUndefined()
+  })
+
+  it('should not keep an infinite garbage collection time when later options set a finite one', async () => {
+    const key = createKey()
+    const firstObserver = new QueryObserver(queryClient, {
+      queryKey: key,
+      queryFn: () => 'data',
+      gcTime: Infinity,
+    })
+    const unsubscribeFirst = firstObserver.subscribe(noop)
+    await vi.advanceTimersByTimeAsync(0)
+    unsubscribeFirst()
+
+    const secondObserver = new QueryObserver(queryClient, {
+      queryKey: key,
+      queryFn: () => 'data',
+      gcTime: 10,
+    })
+    const unsubscribeSecond = secondObserver.subscribe(noop)
+    await vi.advanceTimersByTimeAsync(0)
+    unsubscribeSecond()
+
+    await vi.advanceTimersByTimeAsync(9)
+    expect(queryCache.find({ queryKey: key })).toBeDefined()
+    await vi.advanceTimersByTimeAsync(1)
+    expect(queryCache.find({ queryKey: key })).toBeUndefined()
   })
 
   it('should continue retry after focus regain and resolve all promises', async () => {
@@ -1041,21 +1065,6 @@ describe('query', () => {
     expect(count).toBe(1)
 
     resetIsServer()
-  })
-
-  it('should use an infinite garbage collection time on the server', () => {
-    const resetIsServer = setIsServer(true)
-
-    try {
-      const query = queryCache.build(queryClient, {
-        queryKey: createKey(),
-        queryFn: () => 'data',
-      })
-
-      expect(query.gcTime).toBe(Infinity)
-    } finally {
-      resetIsServer()
-    }
   })
 
   it('should call initialDataUpdatedAt in constructor if defined as a function', async () => {

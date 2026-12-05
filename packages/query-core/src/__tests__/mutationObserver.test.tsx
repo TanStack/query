@@ -1,6 +1,6 @@
 import { createKey, sleep } from '@tanstack/query-test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { MutationObserver, QueryClient } from '..'
+import { MutationObserver, QueryClient, noop } from '..'
 import type { MutationFunctionContext, MutationObserverResult } from '..'
 
 describe('mutationObserver', () => {
@@ -65,6 +65,26 @@ describe('mutationObserver', () => {
 
     unsubscribe()
     await vi.advanceTimersByTimeAsync(10)
+    expect(queryClient.getMutationCache().findAll()).toHaveLength(0)
+  })
+
+  it('should use the gcTime of the options that were applied last to a pending mutation', async () => {
+    const mutationFn = () => sleep(10).then(() => 'data')
+    const observer = new MutationObserver(queryClient, {
+      mutationFn,
+      gcTime: 1000,
+    })
+    const unsubscribe = observer.subscribe(noop)
+
+    const result = observer.mutate()
+    observer.setOptions({ mutationFn, gcTime: 10 })
+    await vi.advanceTimersByTimeAsync(10)
+    await result
+    unsubscribe()
+
+    await vi.advanceTimersByTimeAsync(9)
+    expect(queryClient.getMutationCache().findAll()).toHaveLength(1)
+    await vi.advanceTimersByTimeAsync(1)
     expect(queryClient.getMutationCache().findAll()).toHaveLength(0)
   })
 

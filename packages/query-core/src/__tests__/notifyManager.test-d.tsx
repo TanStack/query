@@ -24,7 +24,6 @@ describe('notifyManager', () => {
     expectTypeOf<keyof ReturnType<typeof createNotifyManager>>().toEqualTypeOf<
       | 'batch'
       | 'batchCalls'
-      | 'schedule'
       | 'setNotifyFunction'
       | 'setBatchNotifyFunction'
       | 'setScheduler'
@@ -124,22 +123,6 @@ describe('notifyManager', () => {
 
       // @ts-expect-error a non-array type does not satisfy Array<unknown>
       localNotifyManager.batchCalls<string>(() => {})
-    })
-  })
-
-  describe('schedule', () => {
-    it('should only accept a callback taking no arguments', () => {
-      const localNotifyManager = createNotifyManager()
-
-      expectTypeOf(localNotifyManager.schedule).parameters.toEqualTypeOf<
-        [callback: () => void]
-      >()
-    })
-
-    it('should return void', () => {
-      const localNotifyManager = createNotifyManager()
-
-      expectTypeOf(localNotifyManager.schedule).returns.toEqualTypeOf<void>()
     })
   })
 

@@ -1,6 +1,10 @@
 import { sleep } from '@tanstack/query-test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { createNotifyManager } from '../notifyManager'
+import {
+  createNotifyManager,
+  defaultScheduler,
+  notifyManager,
+} from '../notifyManager'
 
 describe('notifyManager', () => {
   beforeEach(() => {
@@ -14,7 +18,7 @@ describe('notifyManager', () => {
   it('should notify in a microtask by default', async () => {
     const notifyManagerTest = createNotifyManager()
     const callbackSpy = vi.fn<() => void>()
-    notifyManagerTest.schedule(callbackSpy)
+    notifyManagerTest.batchCalls(callbackSpy)()
     expect(callbackSpy).not.toHaveBeenCalled()
     await Promise.resolve()
     expect(callbackSpy).toHaveBeenCalledWith()
@@ -26,7 +30,7 @@ describe('notifyManager', () => {
     const callbackBatchLevel2Spy = vi
       .fn<() => void>()
       .mockImplementation(() => {
-        notifyManagerTest.schedule(callbackScheduleSpy)
+        notifyManagerTest.batchCalls(callbackScheduleSpy)()
       })
     const callbackBatchLevel1Spy = vi
       .fn<() => void>()
@@ -52,7 +56,7 @@ describe('notifyManager', () => {
     notifyManagerTest.setScheduler(customCallback)
     notifyManagerTest.setNotifyFunction(notifySpy)
 
-    notifyManagerTest.batch(() => notifyManagerTest.schedule(vi.fn))
+    notifyManagerTest.batch(notifyManagerTest.batchCalls(vi.fn))
 
     expect(customCallback).toHaveBeenCalledTimes(1)
     await vi.advanceTimersByTimeAsync(0)
@@ -67,7 +71,7 @@ describe('notifyManager', () => {
 
     try {
       notifyManagerTest.batch(() => {
-        notifyManagerTest.schedule(vi.fn)
+        notifyManagerTest.batchCalls(vi.fn)()
         throw new Error('Foo')
       })
     } catch {}
@@ -85,8 +89,8 @@ describe('notifyManager', () => {
     notifyManagerTest.setBatchNotifyFunction(batchNotifySpy)
 
     notifyManagerTest.batch(() => {
-      notifyManagerTest.schedule(callbackSpy1)
-      notifyManagerTest.schedule(callbackSpy2)
+      notifyManagerTest.batchCalls(callbackSpy1)()
+      notifyManagerTest.batchCalls(callbackSpy2)()
     })
 
     await vi.advanceTimersByTimeAsync(0)
@@ -106,5 +110,51 @@ describe('notifyManager', () => {
     batchedFn(1, 'test')
     await vi.advanceTimersByTimeAsync(0)
     expect(callbackSpy).toHaveBeenCalledWith(1, 'test')
+  })
+
+  it('should allow invoking defaultScheduler as a method without Illegal invocation', async () => {
+    const originalQueueMicrotask = globalThis.queueMicrotask
+    vi.spyOn(globalThis, 'queueMicrotask').mockImplementation(function (
+      this: unknown,
+      callback: () => void,
+    ) {
+      if (this !== undefined && this !== globalThis) {
+        throw new TypeError('Illegal invocation')
+      }
+      originalQueueMicrotask(callback)
+    })
+
+    vi.resetModules()
+    const notifyManagerModule = await import('../notifyManager')
+    const callbackSpy = vi.fn<() => void>()
+
+    notifyManagerModule.defaultScheduler(callbackSpy)
+
+    expect(callbackSpy).not.toHaveBeenCalled()
+    await Promise.resolve()
+    expect(callbackSpy).toHaveBeenCalledTimes(1)
+    expect(callbackSpy).toHaveBeenCalledWith()
+  })
+
+  it('should delegate defaultScheduler and notifyManager to globalThis.queueMicrotask', async () => {
+    const queueMicrotaskSpy = vi.spyOn(globalThis, 'queueMicrotask')
+    const defaultSchedulerCallbackSpy = vi.fn<() => void>()
+    const notifyManagerCallbackSpy = vi.fn<() => void>()
+
+    defaultScheduler(defaultSchedulerCallbackSpy)
+    notifyManager.batchCalls(notifyManagerCallbackSpy)()
+
+    expect(queueMicrotaskSpy).toHaveBeenCalledTimes(2)
+    expect(queueMicrotaskSpy).toHaveBeenNthCalledWith(
+      1,
+      defaultSchedulerCallbackSpy,
+    )
+    expect(queueMicrotaskSpy).toHaveBeenNthCalledWith(2, expect.any(Function))
+
+    await Promise.resolve()
+    expect(defaultSchedulerCallbackSpy).toHaveBeenCalledTimes(1)
+    expect(defaultSchedulerCallbackSpy).toHaveBeenCalledWith()
+    expect(notifyManagerCallbackSpy).toHaveBeenCalledTimes(1)
+    expect(notifyManagerCallbackSpy).toHaveBeenCalledWith()
   })
 })

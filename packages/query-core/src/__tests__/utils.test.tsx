@@ -16,7 +16,6 @@ import {
   partialMatchKey,
   replaceEqualDeep,
   shallowEqualObjects,
-  shouldThrowError,
   skipToken,
 } from '../utils'
 import type { QueryFunctionContext } from '..'
@@ -87,6 +86,57 @@ describe('core/utils', () => {
         shallowEqualObjects({ a: 1, b: undefined }, { a: 1, c: undefined }),
       ).toBe(false)
       expect(shallowEqualObjects({ a: 1, b: 2 }, { a: 1, c: 2 })).toBe(false)
+    })
+
+    it('should return `true` for the same keys in a different order', () => {
+      expect(shallowEqualObjects({ a: 1, b: 2 }, { b: 2, a: 1 })).toBe(true)
+    })
+
+    it('should return `false` when a missing key matches an `undefined` value', () => {
+      expect(
+        shallowEqualObjects<Record<string, unknown>>(
+          { x: undefined },
+          { y: 1 },
+        ),
+      ).toBe(false)
+      expect(
+        shallowEqualObjects<Record<string, unknown>>(
+          { a: undefined, b: 1 },
+          { b: 1, c: undefined },
+        ),
+      ).toBe(false)
+    })
+
+    it('should return `false` when a key matches an inherited property of `b`', () => {
+      expect(
+        shallowEqualObjects<Record<string, unknown>>(
+          { x: 1, constructor: Object },
+          { x: 1, y: 2 },
+        ),
+      ).toBe(false)
+      expect(
+        shallowEqualObjects(
+          { a: 1, b: 1 },
+          Object.create(
+            { a: 1 },
+            {
+              b: { value: 1, enumerable: true },
+              c: { value: 1, enumerable: true },
+            },
+          ),
+        ),
+      ).toBe(false)
+    })
+
+    it('should compare only own properties when `a` has inherited enumerable properties', () => {
+      const a = Object.create(
+        { inherited: 1 },
+        { own: { value: 1, enumerable: true } },
+      )
+
+      expect(shallowEqualObjects(a, { own: 1 })).toBe(true)
+      expect(shallowEqualObjects({ own: 1 }, a)).toBe(true)
+      expect(shallowEqualObjects(a, { own: 2 })).toBe(false)
     })
   })
 
@@ -685,6 +735,54 @@ describe('core/utils', () => {
 
       expect(hashKey(withUndefined)).toStrictEqual(hashKey(withoutProperty))
     })
+
+    it('should hash keys without objects to their JSON string', () => {
+      expect(hashKey([])).toBe('[]')
+      expect(hashKey(['todos', 'list', 1])).toBe('["todos","list",1]')
+      expect(hashKey([-0, 1.5])).toBe('[0,1.5]')
+      expect(hashKey([true, false, null, undefined])).toBe(
+        '[true,false,null,null]',
+      )
+    })
+
+    it('should hash values that JSON cannot represent to `null`', () => {
+      expect(hashKey([Number.NaN, Number.POSITIVE_INFINITY])).toBe(
+        '[null,null]',
+      )
+      expect(hashKey([() => 1, Symbol('key')])).toBe('[null,null]')
+    })
+
+    it('should hash nested arrays and sort the keys of objects inside them', () => {
+      expect(hashKey(['todos', ['nested', 1]])).toBe('["todos",["nested",1]]')
+      expect(hashKey(['todos', [{ status: 'done', page: 1 }]])).toBe(
+        '["todos",[{"page":1,"status":"done"}]]',
+      )
+      expect(hashKey(['todos', [[{ b: 1, a: 2 }]]])).toBe(
+        '["todos",[[{"a":2,"b":1}]]]',
+      )
+    })
+
+    it('should hash keys that mix primitives, dates, arrays, and objects', () => {
+      const date = new Date(0)
+
+      expect(hashKey([date])).toBe('["1970-01-01T00:00:00.000Z"]')
+      expect(hashKey(['todos', { status: 'done', page: 1 }])).toBe(
+        '["todos",{"page":1,"status":"done"}]',
+      )
+      expect(hashKey([{ b: { d: 1, c: 2 }, a: [1, { y: 1, x: 2 }] }])).toBe(
+        '[{"a":[1,{"x":2,"y":1}],"b":{"c":2,"d":1}}]',
+      )
+      expect(
+        hashKey(['todos', 1, null, undefined, ['a'], date, { b: 1, a: 2 }]),
+      ).toBe(
+        '["todos",1,null,null,["a"],"1970-01-01T00:00:00.000Z",{"a":2,"b":1}]',
+      )
+    })
+
+    it('should throw for a bigint with and without objects in the key', () => {
+      expect(() => hashKey([1n])).toThrow(TypeError)
+      expect(() => hashKey([1n, { a: 1 }])).toThrow(TypeError)
+    })
   })
 
   describe('isValidTimeout', () => {
@@ -758,24 +856,6 @@ describe('core/utils', () => {
       await expect(resolved(context)).rejects.toThrow(
         'Missing queryFn: \'["skip"]\'',
       )
-    })
-  })
-
-  describe('shouldThrowError', () => {
-    it('should return the result of executing throwOnError if throwOnError parameter is a function', () => {
-      const throwOnError = (error: Error) => error.message === 'test error'
-      expect(shouldThrowError(throwOnError, [new Error('test error')])).toBe(
-        true,
-      )
-      expect(shouldThrowError(throwOnError, [new Error('other error')])).toBe(
-        false,
-      )
-    })
-
-    it('should return throwOnError parameter itself if throwOnError is not a function', () => {
-      expect(shouldThrowError(true, [new Error('test error')])).toBe(true)
-      expect(shouldThrowError(false, [new Error('test error')])).toBe(false)
-      expect(shouldThrowError(undefined, [new Error('test error')])).toBe(false)
     })
   })
 

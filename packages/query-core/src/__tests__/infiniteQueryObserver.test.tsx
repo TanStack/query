@@ -224,10 +224,8 @@ describe('InfiniteQueryObserver', () => {
       queryFn: () => sleep(10).then(() => 1),
       initialPageParam: 1,
       getNextPageParam: () => 2,
-      throwOnError: true,
       refetchOnReconnect: false,
       queryHash: key.join(''),
-      behavior: undefined,
     }
 
     const result = observer.createResultReader(options).getSnapshot()
