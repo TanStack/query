@@ -1,7 +1,7 @@
 // Had to disable the lint rule because isServer type is defined as false
 // in solid-js/web package. I'll create a GitHub issue with them to see
 // why that happens.
-import { hydrate, notifyManager } from '@tanstack/query-core'
+import { hydrateQueries, notifyManager } from '@tanstack/query-core'
 import {
   createComputed,
   createMemo,
@@ -332,10 +332,10 @@ export function useBaseQuery<
        */
       onHydrated(_k, info) {
         if (info.value && 'hydrationData' in info.value) {
-          hydrate(client(), {
+          hydrateQueries(client(), [
             // @ts-expect-error - hydrationData is not correctly typed internally
-            queries: [{ ...info.value.hydrationData }],
-          })
+            { ...info.value.hydrationData },
+          ])
         }
 
         if (unsubscribe) return

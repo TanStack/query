@@ -2,6 +2,7 @@ import { Mutation } from './mutation'
 import { noop } from './utils'
 import type { MutationState } from './mutation'
 import type { Query, QueryState } from './query'
+import type { QueryCache } from './queryCache'
 import type { QueryClient } from './queryClient'
 import type {
   DefaultError,
@@ -310,9 +311,7 @@ export function hydrate(
   options?: HydrateOptions,
 ): void {
   const queryCache = client.getQueryCache()
-  const deserializeData =
-    options?.defaultOptions?.deserializeData ??
-    client.getDefaultOptions().hydrate?.deserializeData
+  const deserializeData = getDeserializeData(client, options)
 
   dehydratedState.mutations?.forEach(({ state, ...mutationOptions }) => {
     Mutation.build(
@@ -326,7 +325,64 @@ export function hydrate(
     )
   })
 
-  dehydratedState.queries?.forEach(
+  restoreQueries(
+    client,
+    queryCache,
+    dehydratedState.queries,
+    options,
+    deserializeData,
+  )
+}
+
+/**
+ * Restores queries from a dehydrated state into the client's query cache.
+ * @param client - The client whose query cache is restored into.
+ * @param queries - The dehydrated queries, for example `dehydrate(client).queries`.
+ * @param options - Query defaults and the data deserializer. Mutation options do not apply.
+ */
+export function hydrateQueries(
+  client: QueryClient,
+  queries: ReadonlyArray<DehydratedQuery> | undefined,
+  options?: HydrateOptions,
+): void {
+  restoreQueries(
+    client,
+    client.getQueryCache(),
+    queries,
+    options,
+    getDeserializeData(client, options),
+  )
+}
+
+/**
+ * Resolves the query data deserializer.
+ * @param client - The client that holds the fallback deserializer.
+ * @param options - The options for this hydration call.
+ * @returns The deserializer, if configured.
+ */
+function getDeserializeData(client: QueryClient, options?: HydrateOptions) {
+  return (
+    options?.defaultOptions?.deserializeData ??
+    client.getDefaultOptions().hydrate?.deserializeData
+  )
+}
+
+/**
+ * Restores queries with the cache and deserializer selected at the start of hydration.
+ * @param client - The client that owns the query cache.
+ * @param queryCache - The cache to restore into.
+ * @param queries - The dehydrated queries.
+ * @param options - The defaults for restored queries.
+ * @param deserializeData - The function that reverses data serialization, if configured.
+ */
+function restoreQueries(
+  client: QueryClient,
+  queryCache: QueryCache,
+  queries: ReadonlyArray<DehydratedQuery> | undefined,
+  options: HydrateOptions | undefined,
+  deserializeData: TransformerFn | undefined,
+): void {
+  queries?.forEach(
     ({
       queryKey,
       state,
