@@ -436,4 +436,121 @@ describe('query observer result readers', () => {
     })
     unsubscribe()
   })
+
+  it('returns each update of a subscribed observer after commit and keeps its reference', () => {
+    const key = createKey()
+    client.setQueryData(key, 1)
+    const options = client.defaultQueryOptions({
+      queryKey: key,
+      enabled: false,
+    })
+    const observer = new QueryObserver(client, options)
+    const unsubscribe = observer.subscribe(vi.fn())
+    const reader = observer.createResultReader(options)
+    const initial = reader.getSnapshot()
+    reader.commit()
+    expect(reader.getSnapshot()).toBe(initial)
+
+    client.setQueryData(key, 2)
+    const updated = reader.getSnapshot()
+    expect(updated.data).toBe(2)
+    expect(updated).not.toBe(initial)
+    expect(reader.getSnapshot()).toBe(updated)
+    unsubscribe()
+  })
+
+  it('becomes stale after the stale time, with and without listeners', async () => {
+    const key = createKey()
+    client.setQueryData(key, 1)
+    const options = client.defaultQueryOptions({
+      queryKey: key,
+      queryFn: () => 1,
+      staleTime: 1000,
+      refetchOnMount: false,
+    })
+    const subscribed = new QueryObserver(client, options)
+    const unsubscribe = subscribed.subscribe(vi.fn())
+    const committedReader = subscribed.createResultReader(options)
+    committedReader.commit()
+    const unsubscribedReader = new QueryObserver(
+      client,
+      options,
+    ).createResultReader(options)
+
+    expect(committedReader.getSnapshot().isStale).toBe(false)
+    expect(unsubscribedReader.getSnapshot().isStale).toBe(false)
+    await vi.advanceTimersByTimeAsync(1001)
+    expect(committedReader.getSnapshot().isStale).toBe(true)
+    expect(unsubscribedReader.getSnapshot().isStale).toBe(true)
+    unsubscribe()
+  })
+
+  it('returns new data for an observer without listeners', () => {
+    const key = createKey()
+    client.setQueryData(key, 1)
+    const options = client.defaultQueryOptions({
+      queryKey: key,
+      enabled: false,
+    })
+    const reader = new QueryObserver(client, options).createResultReader(
+      options,
+    )
+    expect(reader.getSnapshot().data).toBe(1)
+
+    client.setQueryData(key, 2)
+    expect(reader.getSnapshot().data).toBe(2)
+  })
+
+  it('keeps an older reader correct after a newer reader commits', () => {
+    const keyA = createKey()
+    const keyB = createKey()
+    client.setQueryData(keyA, 'a')
+    client.setQueryData(keyB, 'b')
+    const optionsA = client.defaultQueryOptions({
+      queryKey: keyA,
+      enabled: false,
+    })
+    const optionsB = client.defaultQueryOptions({
+      queryKey: keyB,
+      enabled: false,
+    })
+    const observer = new QueryObserver(client, optionsA)
+    const unsubscribe = observer.subscribe(vi.fn())
+    const readerA = observer.createResultReader(optionsA)
+    readerA.commit()
+    expect(readerA.getSnapshot().data).toBe('a')
+
+    observer.createResultReader(optionsB).commit()
+    client.setQueryData(keyA, 'a2')
+    expect(readerA.getSnapshot().data).toBe('a2')
+    expect(observer.getCurrentResult().data).toBe('b')
+    unsubscribe()
+  })
+
+  it('stays correct after the last listener unsubscribes without selecting again', () => {
+    const key = createKey()
+    client.setQueryData(key, { value: 1 })
+    const select = vi.fn<(data: { value: number }) => number>(
+      (data) => data.value * 10,
+    )
+    const options = client.defaultQueryOptions({
+      queryKey: key,
+      enabled: false,
+      select,
+    })
+    const observer = new QueryObserver(client, options)
+    const unsubscribe = observer.subscribe(vi.fn())
+    const reader = observer.createResultReader(options)
+    reader.commit()
+    client.setQueryData(key, { value: 2 })
+    expect(reader.getSnapshot().data).toBe(20)
+    const selectCalls = select.mock.calls.length
+
+    unsubscribe()
+    expect(reader.getSnapshot().data).toBe(20)
+    expect(select).toHaveBeenCalledTimes(selectCalls)
+
+    client.setQueryData(key, { value: 3 })
+    expect(reader.getSnapshot().data).toBe(30)
+  })
 })

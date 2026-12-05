@@ -1,5 +1,6 @@
 import { focusManager } from './focusManager'
 import { notifyManager } from './notifyManager'
+import { onlineManager } from './onlineManager'
 import { fetchState } from './query'
 import { Subscribable } from './subscribable'
 import { timeoutManager } from './timeoutManager'
@@ -362,10 +363,13 @@ export class QueryObserver<
   /**
    * Creates a result reader that captures the supplied query options.
    * Reads cache the complete result locally and retain its reference while its
-   * fields are unchanged. They do not update this observer's committed result,
-   * options, or selection state. Missing queries are built in the query cache.
-   * Call `commit` after the render commits to apply the options and reuse the
-   * reader's computation. An abandoned reader needs no cleanup.
+   * fields are unchanged. A read computes the result again only when the query,
+   * its state, or the observer state changed, or when the data became stale.
+   * Reads do not update this observer's committed result, options, or selection
+   * state. Missing queries are built in the query cache. Call `commit` after the
+   * render commits to apply the options and reuse the reader's computation.
+   * After `commit`, while the observer has listeners and keeps these options,
+   * reads return the observer's result. An abandoned reader needs no cleanup.
    * @param options - The defaulted options used to read and commit the query result.
    * @returns A reader with local snapshot and computation caches.
    */
@@ -382,11 +386,60 @@ export class QueryObserver<
     const { select, structuralSharing } = readerOptions
     const context = { ...this.#resultContext }
     let result = this.#currentResult
+    let committed = false
+    let adoptedResult: QueryObserverResult<TData, TError> | undefined
+    // The inputs of the last computed result, compared by identity.
+    let lastQuery: unknown
+    let lastState: unknown
+    let lastMounted = false
+    let lastOnline = false
+    let lastOptions: unknown
+    let lastCurrentQuery: unknown
+    let lastCurrentResult: unknown
+    let lastResultContext: unknown
+    let lastPlaceholderQuery: unknown
+    let lastPlaceholderState: unknown
 
     const getSnapshot = () => {
+      const mounted = this.hasListeners()
+
+      // After commit, a subscribed observer computes its result with these
+      // options on every update, so reuse it.
+      if (committed && mounted && this.options === readerOptions) {
+        const observerResult = this.#currentResult
+        if (observerResult !== adoptedResult) {
+          adoptedResult = observerResult
+          if (
+            observerResult !== result &&
+            !shallowEqualObjects(observerResult, result)
+          ) {
+            result = observerResult
+          }
+        }
+        return result
+      }
+
       const query = this.#client
         .getQueryCache()
         .build(this.#client, readerOptions)
+      const online = onlineManager.isOnline()
+      const placeholderQuery = this.#lastQueryWithDefinedData
+      if (
+        query === lastQuery &&
+        query.state === lastState &&
+        mounted === lastMounted &&
+        online === lastOnline &&
+        this.options === lastOptions &&
+        this.#currentQuery === lastCurrentQuery &&
+        this.#currentResult === lastCurrentResult &&
+        this.#resultContext === lastResultContext &&
+        placeholderQuery === lastPlaceholderQuery &&
+        placeholderQuery?.state === lastPlaceholderState &&
+        isStale(query, readerOptions) === result.isStale
+      ) {
+        return result
+      }
+
       const { selection, selected } = this.#resultContext
       const input = query.state.data
 
@@ -412,6 +465,16 @@ export class QueryObserver<
       if (!shallowEqualObjects(nextResult, result)) {
         result = nextResult
       }
+      lastQuery = query
+      lastState = query.state
+      lastMounted = mounted
+      lastOnline = online
+      lastOptions = this.options
+      lastCurrentQuery = this.#currentQuery
+      lastCurrentResult = this.#currentResult
+      lastResultContext = this.#resultContext
+      lastPlaceholderQuery = placeholderQuery
+      lastPlaceholderState = placeholderQuery?.state
       return result
     }
 
@@ -422,6 +485,7 @@ export class QueryObserver<
         getSnapshot()
         this.#resultContext = { ...context }
         this.setOptions(readerOptions)
+        committed = true
       },
     }
   }

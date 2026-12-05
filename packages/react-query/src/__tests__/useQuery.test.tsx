@@ -77,6 +77,38 @@ describe('useQuery', () => {
     expect(queryFn).not.toHaveBeenCalled()
   })
 
+  it('should render once for each cache update', async () => {
+    const key = createKey()
+    queryClient.setQueryData(key, 1)
+    let renders = 0
+
+    function Page() {
+      renders++
+      const { data } = useQuery({
+        queryKey: key,
+        queryFn: () => Promise.resolve(0),
+        staleTime: Infinity,
+      })
+      return <div>data: {data}</div>
+    }
+
+    const rendered = renderWithClient(queryClient, <Page />)
+    rendered.getByText('data: 1')
+    const initialRenders = renders
+
+    await act(async () => {
+      queryClient.setQueryData(key, 2)
+    })
+    rendered.getByText('data: 2')
+    expect(renders).toBe(initialRenders + 1)
+
+    await act(async () => {
+      queryClient.setQueryData(key, 3)
+    })
+    rendered.getByText('data: 3')
+    expect(renders).toBe(initialRenders + 2)
+  })
+
   it('should preserve selected data from the first render of a cached key through commit', () => {
     const key = createKey()
     queryClient.setQueryData([key, 1], { value: 1 })
