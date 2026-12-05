@@ -736,37 +736,47 @@ describe('core/utils', () => {
       expect(hashKey(withUndefined)).toStrictEqual(hashKey(withoutProperty))
     })
 
-    it('should hash keys with and without objects the same as a sorting replacer', () => {
-      const sortingReplacer = (_: string, val: any) =>
-        val &&
-        typeof val === 'object' &&
-        !Array.isArray(val) &&
-        Object.getPrototypeOf(val) === Object.prototype
-          ? Object.fromEntries(
-              Object.keys(val)
-                .sort()
-                .map((key) => [key, val[key]]),
-            )
-          : val
-      const date = new Date(0)
-      const keys: Array<ReadonlyArray<unknown>> = [
-        [],
-        ['todos', 'list', 1],
-        [Number.NaN, Number.POSITIVE_INFINITY, -0, 1.5],
-        [true, false, null, undefined],
-        [() => 1, Symbol('key')],
-        ['todos', ['nested', 1]],
-        ['todos', [{ status: 'done', page: 1 }]],
-        ['todos', [[{ b: 1, a: 2 }]]],
-        [date],
-        ['todos', { status: 'done', page: 1 }],
-        [{ b: { d: 1, c: 2 }, a: [1, { y: 1, x: 2 }] }],
-        ['todos', 1, null, undefined, ['a'], date, { b: 1, a: 2 }],
-      ]
+    it('should hash keys without objects to their JSON string', () => {
+      expect(hashKey([])).toBe('[]')
+      expect(hashKey(['todos', 'list', 1])).toBe('["todos","list",1]')
+      expect(hashKey([-0, 1.5])).toBe('[0,1.5]')
+      expect(hashKey([true, false, null, undefined])).toBe(
+        '[true,false,null,null]',
+      )
+    })
 
-      for (const key of keys) {
-        expect(hashKey(key)).toBe(JSON.stringify(key, sortingReplacer))
-      }
+    it('should hash values that JSON cannot represent to `null`', () => {
+      expect(hashKey([Number.NaN, Number.POSITIVE_INFINITY])).toBe(
+        '[null,null]',
+      )
+      expect(hashKey([() => 1, Symbol('key')])).toBe('[null,null]')
+    })
+
+    it('should hash nested arrays and sort the keys of objects inside them', () => {
+      expect(hashKey(['todos', ['nested', 1]])).toBe('["todos",["nested",1]]')
+      expect(hashKey(['todos', [{ status: 'done', page: 1 }]])).toBe(
+        '["todos",[{"page":1,"status":"done"}]]',
+      )
+      expect(hashKey(['todos', [[{ b: 1, a: 2 }]]])).toBe(
+        '["todos",[[{"a":2,"b":1}]]]',
+      )
+    })
+
+    it('should hash keys that mix primitives, dates, arrays, and objects', () => {
+      const date = new Date(0)
+
+      expect(hashKey([date])).toBe('["1970-01-01T00:00:00.000Z"]')
+      expect(hashKey(['todos', { status: 'done', page: 1 }])).toBe(
+        '["todos",{"page":1,"status":"done"}]',
+      )
+      expect(hashKey([{ b: { d: 1, c: 2 }, a: [1, { y: 1, x: 2 }] }])).toBe(
+        '[{"a":[1,{"x":2,"y":1}],"b":{"c":2,"d":1}}]',
+      )
+      expect(
+        hashKey(['todos', 1, null, undefined, ['a'], date, { b: 1, a: 2 }]),
+      ).toBe(
+        '["todos",1,null,null,["a"],"1970-01-01T00:00:00.000Z",{"a":2,"b":1}]',
+      )
     })
 
     it('should throw for a bigint with and without objects in the key', () => {
