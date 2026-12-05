@@ -110,7 +110,9 @@ describe('SolidQueryDevtoolsPanel', () => {
     )
     render(() => <SolidQueryDevtoolsPanel client={queryClient} />)
 
-    expect(setClient).toHaveBeenCalledWith(queryClient)
+    expect(setClient).toHaveBeenCalledWith(
+      expect.toSatisfy((client) => client === queryClient),
+    )
   })
 
   it('should preserve the default container height when "style" omits "height"', () => {
