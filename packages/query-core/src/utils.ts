@@ -334,16 +334,31 @@ export function hashKeyByOptions<
  * ```
  */
 export function hashKey(queryKey: QueryKey | MutationKey): string {
-  return JSON.stringify(queryKey, (_, val) =>
-    isPlainObject(val)
-      ? Object.keys(val)
-          .sort()
-          .reduce((result, key) => {
-            result[key] = val[key]
-            return result
-          }, {} as any)
-      : val,
-  )
+  // Without objects, the replacer changes nothing, so skip it.
+  // An array is an object here too, so the first level is enough.
+  for (const part of queryKey) {
+    if (typeof part === 'object' && part !== null) {
+      return JSON.stringify(queryKey, sortObjectKeys)
+    }
+  }
+  return JSON.stringify(queryKey)
+}
+
+/**
+ * `JSON.stringify` replacer that sorts the keys of plain objects.
+ * @param _ - The property name, unused.
+ * @param val - The value to serialize.
+ * @returns A copy of a plain object with sorted keys, or the value itself.
+ */
+function sortObjectKeys(_: string, val: unknown): unknown {
+  return isPlainObject(val)
+    ? Object.keys(val)
+        .sort()
+        .reduce((result, key) => {
+          result[key] = val[key]
+          return result
+        }, {} as any)
+    : val
 }
 
 const defaultEqualityFn: EqualityFn = (a, b) => a === b
