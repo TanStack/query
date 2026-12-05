@@ -276,7 +276,7 @@ export class QueryObserver<
    * @param options - The new observer options. They are defaulted with {@link
    * QueryClient#defaultQueryOptions} before being applied.
    * @param canFetch - The fetch predicate for the options update.
-   * @throws {Error} If `enabled` is neither a boolean nor a function.
+   * @throws {Error} In development, if `enabled` is defined and is neither a boolean nor a function.
    * @example
    * ```ts
    * observer.setOptions({ queryKey: ['posts', 1], queryFn: () => fetchPost(1) })
@@ -299,16 +299,17 @@ export class QueryObserver<
 
     this.options = this.#client.defaultQueryOptions(options)
 
-    if (
-      this.options.enabled !== undefined &&
-      typeof this.options.enabled !== 'boolean' &&
-      typeof this.options.enabled !== 'function' &&
-      typeof resolveQueryValue(this.options.enabled, this.#currentQuery) !==
-        'boolean'
-    ) {
-      throw new Error(
-        'Expected enabled to be a boolean or a callback that returns a boolean',
-      )
+    if (process.env.NODE_ENV !== 'production') {
+      const { enabled } = this.options
+      if (
+        enabled !== undefined &&
+        typeof enabled !== 'boolean' &&
+        typeof enabled !== 'function'
+      ) {
+        throw new Error(
+          'Expected enabled to be a boolean or a callback that returns a boolean',
+        )
+      }
     }
 
     this.#updateQuery()
@@ -513,75 +514,6 @@ export class QueryObserver<
     options: RefetchOptions = {},
   ): Promise<QueryObserverResult<TData, TError>> {
     return this.fetch(options)
-  }
-
-  /**
-   * Fetches a query defined by the given options without affecting this
-   * observer's own tracked query or result, and returns a promise that
-   * resolves with the `QueryObserverResult` for that fetch. This is useful
-   * for prefetching data that another observer (e.g. a query about to be
-   * navigated to) will need, ahead of time.
-   * @param options - The observer options of the query to fetch.
-   * @returns A promise that resolves with the result for the fetched query.
-   * @example
-   * ```ts
-   * const result = await observer.fetchOptimistic({
-   *   queryKey: ['posts', 2],
-   *   queryFn: () => fetchPost(2),
-   * })
-   * console.log(result.data)
-   * ```
-   */
-  fetchOptimistic(
-    options: ObserverOptionsInput<
-      TQueryFnData,
-      TError,
-      TData,
-      TQueryData,
-      TQueryKey
-    >,
-  ): Promise<QueryObserverResult<TData, TError>> {
-    const defaultedOptions = this.#client.defaultQueryOptions(options)
-
-    const query = this.#client
-      .getQueryCache()
-      .build(this.#client, defaultedOptions)
-
-    let unsubscribe = () => {}
-    let resolveEarly:
-      | ((result: QueryObserverResult<TData, TError>) => void)
-      | undefined
-
-    const cachePromise = new Promise<QueryObserverResult<TData, TError>>(
-      (resolve) => {
-        resolveEarly = resolve
-        unsubscribe = this.#client.getQueryCache().subscribe((event) => {
-          if (
-            event.type === 'updated' &&
-            event.query.queryHash === query.queryHash &&
-            query.state.data !== undefined
-          ) {
-            unsubscribe()
-            resolve(this.createResult(query, defaultedOptions))
-          }
-        })
-      },
-    )
-
-    return Promise.race([
-      query
-        .fetch(defaultedOptions)
-        .then(() => {
-          const result = this.createResult(query, defaultedOptions)
-          // Resolve the cache wait when the fetch succeeds.
-          resolveEarly?.(result)
-          return result
-        })
-        .finally(() => {
-          unsubscribe()
-        }),
-      cachePromise,
-    ])
   }
 
   /**
@@ -1014,6 +946,60 @@ export class QueryObserver<
       this.#updateTimers()
     }
   }
+}
+
+/**
+ * Fetches a query defined by the given options without affecting the observer's own tracked query
+ * or result, and returns a promise that resolves with the `QueryObserverResult` for that fetch.
+ * The promise also resolves when the query receives data from the cache while the fetch is
+ * pending.
+ * @param client - The `QueryClient` that owns the query.
+ * @param observer - The observer that computes the result.
+ * @param options - The observer options of the query to fetch.
+ * @returns A promise that resolves with the result for the fetched query.
+ */
+export function fetchOptimistic<
+  TQueryFnData,
+  TError,
+  TData,
+  TQueryData,
+  TQueryKey extends QueryKey,
+>(
+  client: QueryClient,
+  observer: QueryObserver<TQueryFnData, TError, TData, TQueryData, TQueryKey>,
+  options: NoInfer<
+    ObserverOptionsInput<TQueryFnData, TError, TData, TQueryData, TQueryKey>
+  >,
+): Promise<QueryObserverResult<TData, TError>> {
+  const defaultedOptions = client.defaultQueryOptions(options)
+  const queryCache = client.getQueryCache()
+  const query = queryCache.build(client, defaultedOptions)
+  const read = () => observer.createResultReader(defaultedOptions).getSnapshot()
+  const cache = Promise.withResolvers<QueryObserverResult<TData, TError>>()
+
+  const unsubscribe = queryCache.subscribe((event) => {
+    if (
+      event.type === 'updated' &&
+      event.query.queryHash === query.queryHash &&
+      query.state.data !== undefined
+    ) {
+      unsubscribe()
+      cache.resolve(read())
+    }
+  })
+
+  return Promise.race([
+    query
+      .fetch(defaultedOptions)
+      .then(() => {
+        const result = read()
+        // Resolve the cache wait when the fetch succeeds.
+        cache.resolve(result)
+        return result
+      })
+      .finally(unsubscribe),
+    cache.promise,
+  ])
 }
 
 /**

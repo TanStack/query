@@ -1,6 +1,6 @@
 import { createKey, sleep } from '@tanstack/query-test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { InfiniteQueryObserver, QueryClient } from '..'
+import { InfiniteQueryObserver, QueryClient, fetchOptimistic } from '..'
 import type {
   DefaultedInfiniteQueryObserverOptions,
   GetNextPageParamFunction,
@@ -266,7 +266,7 @@ describe('InfiniteQueryObserver', () => {
       queryFn: () => sleep(10).then(() => 'recreated-page'),
     })
 
-    const promise = observer.fetchOptimistic(observer.options)
+    const promise = fetchOptimistic(queryClient, observer, observer.options)
     await vi.advanceTimersByTimeAsync(10)
     const result = await promise
 

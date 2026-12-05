@@ -1,3 +1,4 @@
+import { fetchOptimistic } from '@tanstack/query-core'
 import {
   computed,
   getCurrentScope,
@@ -243,9 +244,9 @@ export function useBaseQuery<
             const optimisticResult = reader.getSnapshot()
             if (optimisticResult.isStale) {
               stopWatch()
-              observer
-                .fetchOptimistic(defaultedOptions.value)
-                .then(resolve, (error: TError) => {
+              fetchOptimistic(client, observer, defaultedOptions.value).then(
+                resolve,
+                (error: TError) => {
                   if (
                     shouldThrowError(defaultedOptions.value.throwOnError, [
                       error,
@@ -256,7 +257,8 @@ export function useBaseQuery<
                   } else {
                     resolve(observer.getCurrentResult())
                   }
-                })
+                },
+              )
             } else {
               stopWatch()
               resolve(optimisticResult)

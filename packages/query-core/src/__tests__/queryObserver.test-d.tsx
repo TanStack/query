@@ -7,7 +7,7 @@ import {
   expectTypeOf,
   it,
 } from 'vitest'
-import { QueryClient, QueryObserver, defaultQueryFn } from '..'
+import { QueryClient, QueryObserver, defaultQueryFn, fetchOptimistic } from '..'
 import type {
   DefaultError,
   DefinedQueryObserverResult,
@@ -1690,11 +1690,13 @@ describe('queryObserver', () => {
         queryFn: () => Promise.resolve({ value: 'data' }),
       })
 
-      expectTypeOf(observer.fetchOptimistic).returns.toEqualTypeOf<
+      expectTypeOf(
+        fetchOptimistic(queryClient, observer, observer.options),
+      ).toEqualTypeOf<
         Promise<QueryObserverResult<{ value: string }, DefaultError>>
       >()
 
-      observer.fetchOptimistic({
+      fetchOptimistic(queryClient, observer, {
         queryKey: createKey(),
         // @ts-expect-error the queryFn must return the observed data type
         queryFn: () => 42,
@@ -1708,16 +1710,20 @@ describe('queryObserver', () => {
         },
       )
 
-      expectTypeOf(withCustomError.fetchOptimistic).returns.toEqualTypeOf<
+      expectTypeOf(
+        fetchOptimistic(queryClient, withCustomError, withCustomError.options),
+      ).toEqualTypeOf<
         Promise<QueryObserverResult<{ value: string }, CustomError>>
       >()
 
-      expectTypeOf(observer.fetchOptimistic)
-        .parameter(0)
-        .toHaveProperty('select')
-        .toEqualTypeOf<
-          ((data: { value: string }) => { value: string }) | undefined
-        >()
+      fetchOptimistic(queryClient, observer, {
+        queryKey: createKey(),
+        queryFn: () => ({ value: 'data' }),
+        select: (data) => {
+          expectTypeOf(data).toEqualTypeOf<{ value: string }>()
+          return data
+        },
+      })
     })
   })
 

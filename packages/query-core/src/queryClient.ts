@@ -1063,29 +1063,6 @@ export class QueryClient {
   }
 
   /**
-   * The mutation counterpart of {@link QueryClient#defaultQueryOptions}. Called by framework
-   * adapters (e.g. inside `useMutation`) to merge the client's `defaultOptions.mutations`, then
-   * `queryClient.setMutationDefaults` for the given `mutationKey`, then the caller's options on
-   * top. A no-op if the options are already defaulted (`_defaulted: true`).
-   * @param options - The mutation options passed by the caller.
-   * @returns The defaulted options.
-   */
-  defaultMutationOptions<T extends MutationOptions<any, any, any, any>>(
-    options?: T,
-  ): T {
-    if (options?._defaulted) {
-      return options
-    }
-    return {
-      ...this.#defaultOptions.mutations,
-      ...(options?.mutationKey &&
-        this.getMutationDefaults(options.mutationKey)),
-      ...options,
-      _defaulted: true,
-    } as T
-  }
-
-  /**
    * Clears both the query cache and the mutation cache this client is connected to.
    * This clears their garbage collection timers and cancels in-flight query fetches.
    * Running mutations continue to execute.
