@@ -156,6 +156,9 @@ export const notifyManager = createNotifyManager()
 /**
  * Queues one snapshot notification per subscription until its microtask runs.
  * @internal
+ * @param subscribe - Registers a listener with the cache.
+ * @param onStoreChange - Signals that the subscriber should read the latest snapshot.
+ * @returns A cleanup function that unsubscribes and skips any queued notification.
  */
 export function subscribeToSnapshot(
   subscribe: (listener: () => void) => () => void,
