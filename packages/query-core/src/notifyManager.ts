@@ -146,3 +146,37 @@ export function createNotifyManager() {
  * Handles scheduling and batching callbacks in TanStack Query.
  */
 export const notifyManager = createNotifyManager()
+
+/**
+ * Queues one snapshot notification per subscription until its microtask runs.
+ * @internal
+ * @param subscribe - Registers a listener with the cache.
+ * @param onStoreChange - Signals that the subscriber should read the latest snapshot.
+ * @returns A cleanup function that unsubscribes and skips any queued notification.
+ */
+export function subscribeToSnapshot(
+  subscribe: (listener: () => void) => () => void,
+  onStoreChange: () => void,
+): () => void {
+  let queued = false
+  let active = true
+
+  const unsubscribe = subscribe(() => {
+    if (queued) {
+      return
+    }
+
+    queued = true
+    queueMicrotask(() => {
+      queued = false
+      if (active) {
+        onStoreChange()
+      }
+    })
+  })
+
+  return () => {
+    active = false
+    unsubscribe()
+  }
+}

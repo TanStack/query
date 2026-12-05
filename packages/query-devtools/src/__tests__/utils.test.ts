@@ -62,7 +62,7 @@ describe('Utils tests', () => {
         ),
     },
   ])('$realm object edits', ({ createDate, createData, createAccessor }) => {
-    it('preserves Date values when editing or deleting an own field', () => {
+    it('should preserve Date values when editing or deleting an own field', () => {
       const value = createDate()
       expect(updateNestedDataByPath(value, ['text'], 'edited')).toBe(value)
       expect(deleteNestedDataByPath(value, ['text'])).toBe(value)
@@ -72,7 +72,7 @@ describe('Utils tests', () => {
       )
     })
 
-    it('edits and deletes data fields without reading sibling getters', () => {
+    it('should edit and delete data fields without reading sibling getters', () => {
       const value = createData()
       const edited = updateNestedDataByPath(value, ['nested', 'text'], 'edited')
       expect(edited.nested.text).toBe('edited')
@@ -91,7 +91,7 @@ describe('Utils tests', () => {
       )
     })
 
-    it('does not evaluate accessors on the edited path', () => {
+    it('should not evaluate accessors on the edited path', () => {
       const value = createAccessor()
       expect(updateNestedDataByPath(value, ['unread', 'text'], 'edited')).toBe(
         value,

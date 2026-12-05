@@ -11,5 +11,12 @@
     "limit": "9.99 kB",
     "import": "{ useQuery, QueryClient, QueryClientProvider }",
     "ignore": ["react", "react-dom"]
+  },
+  {
+    "name": "react typical",
+    "path": "packages/react-query/build/index.js",
+    "limit": "10.00 kB",
+    "import": "{ useQuery, useMutation, QueryClient, QueryClientProvider }",
+    "ignore": ["react", "react-dom"]
   }
 ]

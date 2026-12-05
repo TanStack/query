@@ -44,7 +44,7 @@ describe.each([
     vi.clearAllMocks()
   })
 
-  it('switches explicit clients without remounting or requiring a provider', async () => {
+  it('should switch explicit clients without remounting or requiring a provider', async () => {
     const first = new QueryClient()
     const second = new QueryClient()
     const client = shallowRef(first)
@@ -61,7 +61,7 @@ describe.each([
     expect(unmount).not.toHaveBeenCalled()
   })
 
-  it('returns to the initial context client after an override is removed', async () => {
+  it('should return to the initial context client after an override is removed', async () => {
     const contextClient = new QueryClient()
     const override = new QueryClient()
     const client = shallowRef<QueryClient>()

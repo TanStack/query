@@ -249,7 +249,7 @@ describe('queriesObserver', () => {
     })
   })
 
-  it('keeps the current snapshot during an optimistic read for a different query list', () => {
+  it('should keep the current snapshot during an optimistic read for a different query list', () => {
     const first = {
       queryKey: createKey(),
       enabled: false,

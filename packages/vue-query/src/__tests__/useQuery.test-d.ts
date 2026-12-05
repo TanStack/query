@@ -3,7 +3,13 @@ import { assertType, describe, expectTypeOf, it } from 'vitest'
 import { computed, reactive, ref } from 'vue'
 import { defaultQueryFn, queryOptions, skipToken, useQuery } from '..'
 import type { Ref } from 'vue'
-import type { OmitKeyof, UseQueryOptions, UseQueryReturnType } from '..'
+import type {
+  OmitKeyof,
+  QueryObserverResult,
+  RefetchOptions,
+  UseQueryOptions,
+  UseQueryReturnType,
+} from '..'
 
 describe('useQuery', () => {
   describe('Config object overload', () => {
@@ -252,7 +258,11 @@ describe('useQuery', () => {
       >()
       expectTypeOf(state.isPending).toEqualTypeOf<boolean>()
       expectTypeOf(state.data).toEqualTypeOf<string | undefined>()
-      expectTypeOf(state.refetch).toBeFunction()
+      expectTypeOf(state.refetch).toEqualTypeOf<
+        (
+          options?: RefetchOptions,
+        ) => Promise<QueryObserverResult<string, Error>>
+      >()
     })
 
     it('should narrow data to TData when status is success', () => {

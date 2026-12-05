@@ -124,7 +124,7 @@ export const HydrationBoundary = ({
       }
 
       if (newQueries.length > 0) {
-        // oxlint-disable-next-line react-hooks-js/refs -- new queries are hydrated during render on purpose, and 'options' is read through a ref so that a new 'options' object does not rerun this memo
+        // oxlint-disable-next-line react/refs -- new queries are hydrated during render on purpose, and 'options' is read through a ref so that a new 'options' object does not rerun this memo
         hydrate(client, { queries: newQueries }, optionsRef.current)
       }
       return existingQueries.length > 0 ? existingQueries : undefined

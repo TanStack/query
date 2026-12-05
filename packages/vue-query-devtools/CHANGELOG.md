@@ -1,5 +1,13 @@
 # @tanstack/vue-query-devtools
 
+## 6.4.8
+
+### Patch Changes
+
+- Updated dependencies [[`18b1ade`](https://github.com/TanStack/query/commit/18b1aded329058c074cda6b1c1a08aba73fdc914), [`72bd512`](https://github.com/TanStack/query/commit/72bd5125b12707d4d1061ec06c66fb4576f2e08e)]:
+  - @tanstack/query-devtools@5.108.5
+  - @tanstack/vue-query@5.108.5
+
 ## 6.4.7
 
 ### Patch Changes
