@@ -756,6 +756,8 @@ describe('core/utils', () => {
         [true, false, null, undefined],
         [() => 1, Symbol('key')],
         ['todos', ['nested', 1]],
+        ['todos', [{ status: 'done', page: 1 }]],
+        ['todos', [[{ b: 1, a: 2 }]]],
         [date],
         ['todos', { status: 'done', page: 1 }],
         [{ b: { d: 1, c: 2 }, a: [1, { y: 1, x: 2 }] }],

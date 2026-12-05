@@ -335,19 +335,13 @@ export function hashKeyByOptions<
  */
 export function hashKey(queryKey: QueryKey | MutationKey): string {
   // Without objects, the replacer changes nothing, so skip it.
-  if (Array.isArray(queryKey)) {
-    let hasObject = false
-    for (const part of queryKey) {
-      if (typeof part === 'object' && part !== null) {
-        hasObject = true
-        break
-      }
-    }
-    if (!hasObject) {
-      return JSON.stringify(queryKey)
+  // An array is an object here too, so the first level is enough.
+  for (const part of queryKey) {
+    if (typeof part === 'object' && part !== null) {
+      return JSON.stringify(queryKey, sortObjectKeys)
     }
   }
-  return JSON.stringify(queryKey, sortObjectKeys)
+  return JSON.stringify(queryKey)
 }
 
 /**
