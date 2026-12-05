@@ -1235,7 +1235,7 @@ describe('Devtools', () => {
       )
       expect(open).toHaveBeenCalledWith(
         '',
-        'TSQD-Devtools-Panel',
+        'TSQD-Devtools-Panel-http://localhost:3000',
         expect.stringMatching(/^width=\d+,height=\d+,popup$/),
       )
       expect(localStorage.getItem('TanstackQueryDevtools.pip_open')).toBe(
