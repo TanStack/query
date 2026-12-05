@@ -33,10 +33,13 @@ describe('QueryDevtoolsContext', () => {
       </QueryDevtoolsContext.Provider>
     ))
 
-    expect(observed).toStrictEqual([initialClient])
+    expect(observed).toHaveLength(1)
+    expect(observed[0]).toBe(initialClient)
 
     setClient(nextClient)
-    expect(observed).toStrictEqual([initialClient, nextClient])
+    expect(observed).toHaveLength(2)
+    expect(observed[0]).toBe(initialClient)
+    expect(observed[1]).toBe(nextClient)
 
     initialClient.clear()
     nextClient.clear()

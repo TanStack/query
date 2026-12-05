@@ -328,7 +328,7 @@ describe('query', () => {
     expect(args.pageParam).toBeUndefined()
     expect(args.queryKey).toStrictEqual(key)
     expect(args.signal).toBeInstanceOf(AbortSignal)
-    expect(args.client).toStrictEqual(queryClient)
+    expect(args.client).toBe(queryClient)
   })
 
   it('should continue if cancellation is not supported and signal is not consumed', async () => {
