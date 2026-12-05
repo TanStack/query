@@ -65,7 +65,7 @@ describe('queryOptions', () => {
       initialData: Math.random() > 0.5 ? 'initial string' : undefined,
     })
 
-    expectTypeOf(options.initialData).toExtend<
+    expectTypeOf(options.initialData).toEqualTypeOf<
       InitialDataFunction<string> | string | undefined
     >()
   })
