@@ -432,7 +432,7 @@ describe('injectQuery', () => {
     expect(spy).toHaveBeenNthCalledWith(
       2,
       expect.objectContaining({
-        client: queryClient,
+        client: expect.toSatisfy((client) => client === queryClient),
         meta: undefined,
         queryKey: ['key8'],
         signal: expect.anything(),
