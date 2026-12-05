@@ -1,4 +1,4 @@
-import { Mutation, getDefaultState } from './mutation'
+import { Mutation, defaultMutationOptions, getDefaultState } from './mutation'
 import { notifyManager } from './notifyManager'
 import { Subscribable } from './subscribable'
 import { hashKeyByOptions, shallowEqualObjects } from './utils'
@@ -88,7 +88,7 @@ export class MutationObserver<
    * observing. Otherwise, if the currently observed mutation is still
    * `pending`, its options are updated in place as well.
    * @param options - The new mutation observer options. They are defaulted with {@link
-   * QueryClient#defaultMutationOptions} before being applied.
+   * defaultMutationOptions} before being applied.
    * @example
    * ```ts
    * observer.setOptions({
@@ -108,7 +108,7 @@ export class MutationObserver<
     const prevOptions = this.options as
       | MutationObserverOptions<TData, TError, TVariables, TOnMutateResult>
       | undefined
-    this.options = this.#client.defaultMutationOptions(options)
+    this.options = defaultMutationOptions(this.#client, options)
     if (prevOptions && !shallowEqualObjects(this.options, prevOptions)) {
       this.#client.getMutationCache().notify({
         type: 'observerOptionsUpdated',

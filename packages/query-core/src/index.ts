@@ -25,7 +25,7 @@ export { QueriesObserver } from './queriesObserver'
 export { QueryCache } from './queryCache'
 export type { QueryCacheNotifyEvent } from './queryCache'
 export { QueryClient } from './queryClient'
-export { QueryObserver } from './queryObserver'
+export { QueryObserver, fetchOptimistic } from './queryObserver'
 export type { QueryObserverResultReader } from './queryObserver'
 export { CancelledError } from './retryer'
 export {
@@ -62,7 +62,7 @@ export type {
   DehydrateOptions,
   HydrateOptions,
 } from './hydration'
-export { Mutation } from './mutation'
+export { Mutation, defaultMutationOptions } from './mutation'
 export type { MutationState } from './mutation'
 export type { MutationCacheConfig } from './mutationCache'
 export type {

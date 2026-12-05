@@ -1,4 +1,5 @@
 import { assertType, describe, expectTypeOf, it } from 'vitest'
+import { defaultMutationOptions } from '../mutation'
 import { QueryClient } from '../queryClient'
 import { skipToken } from '../utils'
 import type { Mutation } from '../mutation'
@@ -1127,13 +1128,13 @@ describe('queryClient', () => {
 
   describe('defaultMutationOptions', () => {
     it('should accept being called without options', () => {
-      assertType<Parameters<QueryClient['defaultMutationOptions']>>([])
+      assertType<Parameters<typeof defaultMutationOptions>>([new QueryClient()])
     })
 
     it('should return the same type it is given', () => {
       const queryClient = new QueryClient()
       const options: MutationOptions<number, Error, string> = {}
-      const defaulted = queryClient.defaultMutationOptions(options)
+      const defaulted = defaultMutationOptions(queryClient, options)
 
       expectTypeOf(defaulted).toEqualTypeOf<
         MutationOptions<number, Error, string>
@@ -1144,10 +1145,10 @@ describe('queryClient', () => {
       const queryClient = new QueryClient()
 
       expectTypeOf(
-        queryClient.defaultMutationOptions(typedMutationOptions),
+        defaultMutationOptions(queryClient, typedMutationOptions),
       ).toEqualTypeOf<MutationOptions<TypedData, TypedError, void, unknown>>()
       expectTypeOf(
-        queryClient.defaultMutationOptions(untypedMutationOptions),
+        defaultMutationOptions(queryClient, untypedMutationOptions),
       ).toEqualTypeOf<MutationOptions<unknown, DefaultError, void, unknown>>()
     })
   })

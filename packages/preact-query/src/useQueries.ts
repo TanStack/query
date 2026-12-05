@@ -394,13 +394,13 @@ export function useBaseQueries<
       return (
         result.isError &&
         query &&
-        getHasError({
+        getHasError(
           result,
           errorResetBoundary,
-          throwOnError: query.throwOnError,
-          query: client.getQueryCache().get(query.queryHash),
-          suspense: !!suspense,
-        })
+          query.throwOnError,
+          client.getQueryCache().get(query.queryHash),
+          !!suspense,
+        )
       )
     })
 

@@ -148,13 +148,13 @@ export function useBaseQuery<
 
   // Handle error boundary
   if (
-    getHasError({
+    getHasError(
       result,
       errorResetBoundary,
-      throwOnError: defaultedOptions.throwOnError,
+      defaultedOptions.throwOnError,
       query,
-      suspense: !!suspense,
-    })
+      !!suspense,
+    )
   ) {
     throw result.error
   }

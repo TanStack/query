@@ -70,8 +70,11 @@ export const useClearResetErrorBoundary = (
  * Checks whether the query error should be thrown to the nearest error boundary: the query errored
  * and isn't fetching, the boundary hasn't been reset, and either `suspense` is enabled with no data
  * or `throwOnError` says so.
- * @param params - The observer `result`, the `errorResetBoundary`, the `throwOnError` option, the
- * `query`, and the `suspense` option.
+ * @param result - The observer result.
+ * @param errorResetBoundary - The reset state of the error boundary.
+ * @param throwOnError - The rule for throwing query errors.
+ * @param query - The query that produced the result, if present.
+ * @param suspense - Whether Suspense is active.
  * @returns `true` if the error should be thrown.
  */
 export const getHasError = <
@@ -80,19 +83,15 @@ export const getHasError = <
   TQueryFnData,
   TQueryData,
   TQueryKey extends QueryKey,
->({
-  result,
-  errorResetBoundary,
-  throwOnError,
-  query,
-  suspense,
-}: {
-  result: QueryObserverResult<TData, TError>
-  errorResetBoundary: QueryErrorResetBoundaryValue
-  throwOnError?: ThrowOnError<TQueryFnData, TError, TQueryData, TQueryKey>
-  query: Query<TQueryFnData, TError, TQueryData, TQueryKey> | undefined
-  suspense: boolean | undefined
-}) => {
+>(
+  result: QueryObserverResult<TData, TError>,
+  errorResetBoundary: QueryErrorResetBoundaryValue,
+  throwOnError:
+    | ThrowOnError<TQueryFnData, TError, TQueryData, TQueryKey>
+    | undefined,
+  query: Query<TQueryFnData, TError, TQueryData, TQueryKey> | undefined,
+  suspense: boolean | undefined,
+) => {
   return (
     result.isError &&
     !errorResetBoundary.isReset() &&

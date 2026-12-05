@@ -171,7 +171,7 @@ export class Mutation<
           client,
           mutationCache: cache,
           mutationId,
-          options: client.defaultMutationOptions(options),
+          options: defaultMutationOptions(client, options),
           state,
         }),
     )
@@ -190,6 +190,45 @@ export class Mutation<
 
     this.setOptions(config.options)
     this.scheduleGc()
+  }
+
+  /**
+   * Adds this mutation to its scope's queue when it enters the cache.
+   * @internal
+   */
+  addToScope(): void {
+    const scope = this.options.scope?.id
+    if (typeof scope === 'string') {
+      const scopedMutations = this.#mutationCache.scopes.get(scope)
+      if (scopedMutations) {
+        scopedMutations.push(this)
+      } else {
+        this.#mutationCache.scopes.set(scope, [this])
+      }
+    }
+  }
+
+  /**
+   * Removes this mutation from its scope's queue when it leaves the cache.
+   * @internal
+   */
+  removeFromScope(): void {
+    const { scopes } = this.#mutationCache
+    const scope = this.options.scope?.id
+    const scopedMutations = scopes.get(scope)
+    if (scopedMutations) {
+      const index = scopedMutations.indexOf(this)
+      if (index !== -1) {
+        scopedMutations.splice(index, 1)
+        if (!scopedMutations.length) {
+          scopes.delete(scope)
+        }
+      }
+    }
+  }
+
+  #scopedMutations() {
+    return this.#mutationCache.scopes.get(this.options.scope?.id)
   }
 
   /**
@@ -355,7 +394,12 @@ export class Mutation<
       retry: this.options.retry ?? 0,
       retryDelay: this.options.retryDelay,
       networkMode: this.options.networkMode,
-      canRun: () => this.#mutationCache.canRun(this),
+      canRun: () => {
+        const firstPendingMutation = this.#scopedMutations()?.find(
+          (mutation) => mutation.state.status === 'pending',
+        )
+        return !firstPendingMutation || firstPendingMutation === this
+      },
     }))
 
     const restored = this.state.status === 'pending'
@@ -489,7 +533,9 @@ export class Mutation<
       if (this.#retryer === retryer) {
         this.#retryer = undefined
       }
-      this.#mutationCache.runNext(this)
+      void this.#scopedMutations()
+        ?.find((entry) => entry !== this && entry.state.isPaused)
+        ?.continue()
     }
   }
 
@@ -562,6 +608,28 @@ export class Mutation<
       })
     })
   }
+}
+
+/**
+ * Merges the client's default mutation options, the defaults set with `setMutationDefaults` for
+ * the mutation key, and the given options. Does nothing if the options are already defaulted.
+ * @param client - The `QueryClient` that holds the defaults.
+ * @param options - The mutation options passed by the caller.
+ * @returns The defaulted options.
+ */
+export function defaultMutationOptions<
+  T extends MutationOptions<any, any, any, any>,
+>(client: QueryClient, options?: T): T {
+  if (options?._defaulted) {
+    return options
+  }
+  return {
+    ...client.getDefaultOptions().mutations,
+    ...(options?.mutationKey &&
+      client.getMutationDefaults(options.mutationKey)),
+    ...options,
+    _defaulted: true,
+  } as T
 }
 
 /**
