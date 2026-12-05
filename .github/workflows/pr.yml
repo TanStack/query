@@ -66,6 +66,7 @@ jobs:
           github_token: ${{ secrets.GITHUB_TOKEN }}
           skip_step: install
           build_script: build:all
+          script: ./node_modules/.bin/size-limit --json
   version-preview:
     name: Version Preview
     runs-on: ubuntu-latest
