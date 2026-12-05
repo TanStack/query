@@ -192,7 +192,13 @@ export function broadcastQueryClient({
         }
       } else if (type === 'added') {
         if (query) {
-          if (query.state.status === 'pending') {
+          if (
+            query.state.data === undefined &&
+            (query.state.status === 'pending' ||
+              (state.status === 'success' &&
+                state.data !== undefined &&
+                state.dataUpdatedAt > query.state.errorUpdatedAt))
+          ) {
             query.setState(state)
           }
           return
