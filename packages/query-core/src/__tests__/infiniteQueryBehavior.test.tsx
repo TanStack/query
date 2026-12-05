@@ -6,7 +6,7 @@ import {
   QueryClient,
   defaultQueryFn,
 } from '..'
-import { infiniteQueryBehavior } from '../infiniteQueryBehavior'
+import { createInfiniteFetch } from '../infiniteQueryBehavior'
 import type {
   InfiniteData,
   InfiniteQueryObserverResult,
@@ -340,7 +340,7 @@ describe('InfiniteQueryBehavior', () => {
     const key = createKey()
     const abortController = new AbortController()
     const queryFn = vi
-      .fn<QueryFunction<number, QueryKey, number>>()
+      .fn<QueryFunction>()
       .mockImplementation(({ pageParam, signal }) => {
         void signal.aborted
 
@@ -351,7 +351,7 @@ describe('InfiniteQueryBehavior', () => {
         return pageParam
       })
 
-    const behavior = infiniteQueryBehavior<number, Error, number, number>()
+    const query = queryCache.build<unknown>(queryClient, { queryKey: key })
     const context = {
       client: queryClient,
       queryKey: key,
@@ -363,18 +363,18 @@ describe('InfiniteQueryBehavior', () => {
         getNextPageParam: (lastPage: number) => lastPage + 1,
       },
       state: {
+        ...query.state,
         data: {
           pages: [1, 2],
           pageParams: [1, 2],
         },
       },
-      fetchFn: () => Promise.resolve(),
       signal: abortController.signal,
     }
 
-    behavior.onFetch(context as any, {} as any)
+    const fetch = createInfiniteFetch(context, query)
 
-    await expect(context.fetchFn()).rejects.toBe(abortController.signal.reason)
+    await expect(fetch()).rejects.toBe(abortController.signal.reason)
     expect(queryFn).toHaveBeenCalledTimes(1)
   })
 

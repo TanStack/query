@@ -1,4 +1,4 @@
-import { infiniteQueryBehavior } from './infiniteQueryBehavior'
+import { createInfiniteFetch } from './infiniteQueryBehavior'
 import { notifyManager } from './notifyManager'
 import { Removable } from './removable'
 import { CancelledError, canFetch, createRetryer } from './retryer'
@@ -112,8 +112,8 @@ export interface QueryState<TData = unknown, TError = DefaultError> {
 }
 
 /**
- * The context passed to a {@link QueryBehavior}'s `onFetch`, which can replace `fetchFn` to change
- * how the query fetches (e.g. to fetch pages for an infinite query).
+ * The query state and options needed to set up a fetch of infinite query pages.
+ * @internal
  */
 export interface FetchContext<
   TQueryFnData,
@@ -121,10 +121,6 @@ export interface FetchContext<
   TData,
   TQueryKey extends QueryKey = QueryKey,
 > {
-  /**
-   * The function that runs the fetch. By default it calls `queryFn`; `onFetch` can replace it.
-   */
-  fetchFn: () => unknown | Promise<unknown>
   /**
    * The options of this fetch.
    */
@@ -149,24 +145,6 @@ export interface FetchContext<
    * The state of the query when the fetch starts.
    */
   state: QueryState<TData, TError>
-}
-
-/**
- * Customizes how a query fetches, e.g. the behavior that fetches the pages of an infinite query.
- */
-export interface QueryBehavior<
-  TQueryFnData = unknown,
-  TError = DefaultError,
-  TData = TQueryFnData,
-  TQueryKey extends QueryKey = QueryKey,
-> {
-  /**
-   * Called before each fetch of the query, e.g. to replace `fetchFn` in the context.
-   */
-  onFetch: (
-    context: FetchContext<TQueryFnData, TError, TData, TQueryKey>,
-    query: Query,
-  ) => void
 }
 
 /**
@@ -766,7 +744,7 @@ export class Query<
     }
 
     // Create fetch function
-    const fetchFn = () => {
+    let fetchFn: () => unknown = () => {
       const queryFn = ensureQueryFn(this.options, fetchOptions)
 
       const queryFnContext = {
@@ -788,22 +766,22 @@ export class Query<
       return queryFn(queryFnContext)
     }
 
-    // Trigger behavior hook
-    const context = {
-      fetchOptions,
-      options: this.options,
-      queryKey: this.queryKey,
-      client: this.#client,
-      state: this.state,
-      fetchFn,
-    }
-    addSignalProperty(context)
-
+    // Observer notifications can change the options before the retryer is created.
+    const queryOptions = this.options
     if (this.#queryType === 'infinite') {
-      const behavior = infiniteQueryBehavior(
-        (this.options as { pages?: number }).pages,
-      ) as QueryBehavior<TQueryFnData, TError, TData, TQueryKey>
-      behavior.onFetch(context, this as unknown as Query)
+      const context = {
+        fetchOptions,
+        options: queryOptions,
+        queryKey: this.queryKey,
+        client: this.#client,
+        state: this.state,
+      }
+      addSignalProperty(context)
+      fetchFn = createInfiniteFetch(
+        context,
+        this as unknown as Query,
+        (queryOptions as { pages?: number }).pages,
+      )
     }
 
     // Store state in case the current fetch needs to be reverted
@@ -812,9 +790,9 @@ export class Query<
     // Set to fetching state if not already in it
     if (
       this.state.fetchStatus === 'idle' ||
-      this.state.fetchMeta !== context.fetchOptions?.meta
+      this.state.fetchMeta !== fetchOptions?.meta
     ) {
-      this.#dispatch({ type: 'fetch', meta: context.fetchOptions?.meta })
+      this.#dispatch({ type: 'fetch', meta: fetchOptions?.meta })
     }
 
     // Try to fetch the data
@@ -822,7 +800,7 @@ export class Query<
       initialPromise: fetchOptions?.initialPromise as
         | Promise<TData>
         | undefined,
-      fn: context.fetchFn as () => Promise<TData>,
+      fn: fetchFn as () => Promise<TData>,
       onCancel: (error) => {
         if (error instanceof CancelledError && error.revert) {
           this.setState({
@@ -841,9 +819,9 @@ export class Query<
       onContinue: () => {
         this.#dispatch({ type: 'continue' })
       },
-      retry: context.options.retry,
-      retryDelay: context.options.retryDelay,
-      networkMode: context.options.networkMode,
+      retry: queryOptions.retry,
+      retryDelay: queryOptions.retryDelay,
+      networkMode: queryOptions.networkMode,
       canRun: () => true,
     }))
 
