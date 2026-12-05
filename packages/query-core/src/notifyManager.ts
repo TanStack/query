@@ -11,8 +11,11 @@ type ScheduleFunction = (callback: () => void) => void
 /**
  * Default scheduling function used by the notify manager.
  * Schedules the callback in a microtask with `queueMicrotask`.
+ * @param callback - The function to schedule in a microtask.
  */
-export const defaultScheduler: ScheduleFunction = queueMicrotask
+export const defaultScheduler: ScheduleFunction = (callback) => {
+  queueMicrotask(callback)
+}
 
 /**
  * Creates a notify manager, which schedules and batches notifications to subscribers. Query uses a
@@ -89,11 +92,6 @@ export function createNotifyManager() {
         })
       }
     },
-    /**
-     * Schedules a function to be run on the next batch.
-     * By default, the batch runs in a microtask. Use `setScheduler` to change when it runs.
-     */
-    schedule,
     /**
      * Use this method to set a custom notify function.
      * This can be used to for example wrap notifications with `React.act` while running tests.
