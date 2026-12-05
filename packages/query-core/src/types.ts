@@ -397,7 +397,7 @@ export interface QueryOptions<
   /**
    * The time in milliseconds that unused/inactive cache data remains in memory.
    * When a query's cache becomes unused or inactive, that cache data will be garbage collected after this duration.
-   * When different garbage collection times are specified, the longest one will be used.
+   * When different garbage collection times are specified for the same query, the one that was applied last is used.
    * Setting it to `Infinity` will disable garbage collection.
    *
    * Defaults to `5 * 60 * 1000` (5 minutes).

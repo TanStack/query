@@ -75,13 +75,22 @@ describe('Removable', () => {
       expect(removable.gcTime).toBe(1000)
     })
 
-    it('should never decrease an already larger gcTime', () => {
+    it('should replace a larger gcTime with a smaller one', () => {
       const removable = new RemovableTest()
 
       removable.callUpdateGcTime(10 * 60 * 1000)
       removable.callUpdateGcTime(1000)
 
-      expect(removable.gcTime).toBe(10 * 60 * 1000)
+      expect(removable.gcTime).toBe(1000)
+    })
+
+    it('should go back to the default when a later call provides no gcTime', () => {
+      const removable = new RemovableTest()
+
+      removable.callUpdateGcTime(10 * 60 * 1000)
+      removable.callUpdateGcTime(undefined)
+
+      expect(removable.gcTime).toBe(5 * 60 * 1000)
     })
   })
 
