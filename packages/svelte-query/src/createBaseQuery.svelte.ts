@@ -63,19 +63,16 @@ export function createBaseQuery<
   )
 
   /**
-   * Computes the observer's current result for the resolved options, tracking property access unless
-   * `notifyOnChangeProps` is set.
+   * Computes the observer's current result for the resolved options.
    * @returns The current query result.
    */
   function createResult() {
-    const result = observer.getOptimisticResult(resolvedOptions)
-    return !resolvedOptions.notifyOnChangeProps
-      ? observer.trackResult(result)
-      : result
+    return observer.getOptimisticResult(resolvedOptions)
   }
   const [query, update] = createRawRef(
     // svelte-ignore state_referenced_locally - intentional, initial value
     createResult(),
+    { lazy: false },
   )
 
   // The following is convoluted but necessary:
