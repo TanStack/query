@@ -1,0 +1,33 @@
+name: Warm PR pnpm cache
+
+on:
+  push:
+    branches: [main]
+
+concurrency:
+  group: warm-pr-pnpm-cache
+
+permissions:
+  contents: read
+
+jobs:
+  warm:
+    name: Warm pnpm store
+    runs-on: ubuntu-latest
+    cache-mode: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - name: Setup Tools
+        id: setup
+        uses: ./.github/actions/setup-pr-tools
+        with:
+          lookup-only: 'true'
+      - name: Save pnpm store
+        if: steps.setup.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ steps.setup.outputs.store-path }}
+          key: ${{ steps.setup.outputs.cache-key }}
