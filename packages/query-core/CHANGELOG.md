@@ -1,5 +1,15 @@
 # @tanstack/query-core
 
+## 5.108.5
+
+### Patch Changes
+
+- [#12757](https://github.com/TanStack/query/pull/12757) [`c7a77c6`](https://github.com/TanStack/query/commit/c7a77c62393d1287326cf2302443094d02805453) - Coalesce cache notifications for fetching counts and mutation state so each React or Preact subscription reads the latest snapshot once per burst.
+
+- [#12743](https://github.com/TanStack/query/pull/12743) [`331f45a`](https://github.com/TanStack/query/commit/331f45a2dedc8d9ba3661e86bacf86cf518facee) - `MutationObserver` no longer emits `observerOptionsUpdated` during construction.
+
+- [#12598](https://github.com/TanStack/query/pull/12598) [`bee5eb0`](https://github.com/TanStack/query/commit/bee5eb04c355f623b8b66986cf4eace737567249) - fix(query-core/queriesObserver): notify listeners when a query with 'throwOnError' fails even if the combined result does not change
+
 ## 5.108.4
 
 ### Patch Changes
