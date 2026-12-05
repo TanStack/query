@@ -1,5 +1,4 @@
 import { defineConfig } from 'vitest/config'
-
 import packageJson from './package.json'
 
 export default defineConfig({
@@ -20,7 +19,7 @@ export default defineConfig({
     watch: false,
     globals: true,
     coverage: {
-      enabled: true,
+      enabled: !!process.env.CI,
       provider: 'istanbul',
       include: ['src/**/*.{js,ts,cjs,mjs,jsx,tsx}'],
     },

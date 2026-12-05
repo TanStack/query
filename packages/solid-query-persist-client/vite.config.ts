@@ -1,6 +1,5 @@
-import { defineConfig } from 'vitest/config'
 import solid from 'vite-plugin-solid'
-
+import { defineConfig } from 'vitest/config'
 import packageJson from './package.json'
 
 export default defineConfig({
@@ -23,7 +22,7 @@ export default defineConfig({
     environment: 'jsdom',
     setupFiles: ['test-setup.ts'],
     coverage: {
-      enabled: true,
+      enabled: !!process.env.CI,
       provider: 'istanbul',
       include: ['src/**/*'],
       exclude: ['src/__tests__/**'],

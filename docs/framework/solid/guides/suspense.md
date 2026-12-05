@@ -3,7 +3,7 @@ id: suspense
 title: Suspense
 ---
 
-Solid Query can also be used with Solid's [Suspense](https://docs.solidjs.com/reference/components/suspense) API's.
+Solid Query can also be used with Solid's [Suspense](https://v1.solidjs.com/reference/components/suspense) API.
 
 To do that you need to wrap your suspendable component with `Suspense` component provided by Solid
 
@@ -14,7 +14,7 @@ import { Suspense } from 'solid-js'
 </Suspense>
 ```
 
-You can use async `suspense` function that is provided by `solid-query`.
+Then read the query's `data` inside that boundary. The `data` property is a Solid resource, so reading it suspends the component until the query has data.
 
 ```tsx
 import { useQuery } from '@tanstack/solid-query'

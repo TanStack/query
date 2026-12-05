@@ -1,34 +1,23 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  effect,
-  inject,
-  signal,
-  untracked,
-} from '@angular/core'
+import { Component, effect, inject, signal, untracked } from '@angular/core'
 import {
   QueryClient,
   injectQuery,
   keepPreviousData,
-} from '@tanstack/angular-query-experimental'
-import { lastValueFrom } from 'rxjs'
-import { ProjectsService } from '../services/projects.service'
+  noop,
+} from '@tanstack/angular-query'
+import { ProjectsQueries } from '../services/projects/queries'
 
 @Component({
-  changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'example',
   templateUrl: './example.component.html',
 })
 export class ExampleComponent {
   readonly queryClient = inject(QueryClient)
-  readonly projectsService = inject(ProjectsService)
+  readonly #projectsQueries = inject(ProjectsQueries)
   readonly page = signal(0)
 
   readonly query = injectQuery(() => ({
-    queryKey: ['projects', this.page()],
-    queryFn: () => {
-      return lastValueFrom(this.projectsService.getProjects(this.page()))
-    },
+    ...this.#projectsQueries.list(this.page()),
     placeholderData: keepPreviousData,
     staleTime: 5000,
   }))
@@ -40,11 +29,9 @@ export class ExampleComponent {
 
     untracked(() => {
       if (!isPlaceholderData && data?.hasMore) {
-        void this.queryClient.prefetchQuery({
-          queryKey: ['projects', newPage],
-          queryFn: () =>
-            lastValueFrom(this.projectsService.getProjects(newPage)),
-        })
+        void this.queryClient
+          .query(this.#projectsQueries.list(newPage))
+          .catch(noop)
       }
     })
   })

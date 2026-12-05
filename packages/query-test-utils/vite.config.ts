@@ -1,5 +1,4 @@
 import { defineConfig } from 'vitest/config'
-
 import packageJson from './package.json'
 
 export default defineConfig({
@@ -18,7 +17,11 @@ export default defineConfig({
     name: packageJson.name,
     dir: './src',
     watch: false,
-    coverage: { enabled: true, provider: 'istanbul', include: ['src/**/*'] },
+    coverage: {
+      enabled: !!process.env.CI,
+      provider: 'istanbul',
+      include: ['src/**/*'],
+    },
     typecheck: { enabled: true },
     restoreMocks: true,
   },

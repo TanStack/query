@@ -1,6 +1,6 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { render } from '@testing-library/svelte'
 import { QueryClient } from '@tanstack/query-core'
+import { render } from '@testing-library/svelte'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import Base from './Base.svelte'
 
 describe('QueryClientProvider', () => {
@@ -25,9 +25,9 @@ describe('QueryClientProvider', () => {
       },
     })
 
-    await vi.advanceTimersByTimeAsync(11)
+    await vi.advanceTimersByTimeAsync(10)
     expect(rendered.getByText('Data: test')).toBeInTheDocument()
 
-    expect(queryCache.find({ queryKey: ['hello'] })).toBeDefined()
+    expect(queryCache.find({ queryKey: ['hello'] })?.state.data).toBe('test')
   })
 })
