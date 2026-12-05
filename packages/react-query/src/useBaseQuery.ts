@@ -136,6 +136,7 @@ export function useBaseQuery<
         Observer,
         defaultedOptions,
         reader.getSnapshot(),
+        suspense?.canUseDehydrated,
       ) as QueryObserverResult<TData, TError> | undefined,
   )
 

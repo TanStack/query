@@ -162,10 +162,15 @@ const useReadSuspenseQuery = (
 const canFetchOnQueryChange = (query: Query<any, any, any, any>) =>
   query.state.status !== 'error'
 
+// A Suspense hook has waited for data, so it cannot render a dehydrated query that holds none.
+const canUseDehydrated = (query: Query<any, any, any, any>) =>
+  query.state.data !== undefined
+
 /** Supplies Suspense behavior for one query. */
 export const suspenseQueryPolicy = {
   prepare: prepareSuspenseOptions,
   canFetchOnQueryChange,
+  canUseDehydrated,
   readQuery: useReadSuspenseQuery,
 }
 
@@ -215,6 +220,7 @@ const useReadSuspenseQueries = (
 export const suspenseQueriesPolicy = {
   prepare: prepareSuspenseOptions,
   canFetchOnQueryChange,
+  canUseDehydrated,
   readQueries: useReadSuspenseQueries,
   canCombine: (results: Array<SuspenseResult>) =>
     results.every((result) => result.data !== undefined),

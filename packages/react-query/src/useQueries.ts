@@ -489,6 +489,7 @@ export function useBaseQueries<
           QueryObserver,
           defaultedQueries[index]!,
           liveResult,
+          suspense?.canUseDehydrated,
         ),
       )
       return dehydratedResults.some(Boolean)
