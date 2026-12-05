@@ -16,6 +16,8 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.event.number || github.ref }}
   cancel-in-progress: true
 
+cache-mode: read
+
 permissions:
   contents: read
 
@@ -34,6 +36,10 @@ jobs:
         with:
           persist-credentials: false
       - name: Setup Tools
+        if: github.event_name == 'pull_request'
+        uses: ./.github/actions/setup-pr-tools
+      - name: Setup Tools
+        if: github.event_name != 'pull_request'
         uses: TanStack/config/.github/setup@e4b48f16568324f76f467aa4c2aac2f05db632c3
       # Only on pushes: regenerating on every pull request would add large, unrelated diffs.
       - name: Generate reference docs
