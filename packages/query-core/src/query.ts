@@ -365,7 +365,7 @@ export class Query<
    */
   setData(
     newData: TData,
-    options?: SetDataOptions & { manual: boolean },
+    options?: SetDataOptions & { manual?: boolean },
   ): TData {
     const data = replaceData(this.state.data, newData, this.options)
 
@@ -845,7 +845,7 @@ export class Query<
           throw new Error(`${this.queryHash} data is undefined`)
         }
 
-        this.setData(data, { updatedAt: dataUpdatedAt, manual: false })
+        this.setData(data, { updatedAt: dataUpdatedAt })
 
         // Notify cache callback
         this.#cache.config.onSuccess?.(data, this as Query<any, any, any, any>)

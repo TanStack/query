@@ -450,7 +450,7 @@ describe('query', () => {
         .toEqualTypeOf<{ value: string }>()
     })
 
-    it('should require manual on the options it is given', () => {
+    it('should accept options with or without manual', () => {
       const query = queryClient
         .getQueryCache()
         .build<{ value: string }, CustomError>(queryClient, {
@@ -460,13 +460,12 @@ describe('query', () => {
 
       query.setData({ value: 'data' })
       query.setData({ value: 'data' }, { manual: true, updatedAt: 1 })
-      // @ts-expect-error manual is required when options are given
       query.setData({ value: 'data' }, { updatedAt: 1 })
 
       expectTypeOf(query.setData).parameters.toEqualTypeOf<
         [
           newData: { value: string },
-          options?: { updatedAt?: number } & { manual: boolean },
+          options?: { updatedAt?: number } & { manual?: boolean },
         ]
       >()
     })
