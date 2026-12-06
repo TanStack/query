@@ -743,6 +743,11 @@ export class Query<
       })
     }
 
+    let dataUpdatedAt: number | undefined
+    const setDataUpdatedAt = (value: number) => {
+      dataUpdatedAt = value
+    }
+
     // Create fetch function
     let fetchFn: () => unknown = () => {
       const queryFn = ensureQueryFn(this.options, fetchOptions)
@@ -760,6 +765,7 @@ export class Query<
           queryFn,
           queryFnContext,
           this as unknown as Query,
+          setDataUpdatedAt,
         )
       }
 
@@ -781,6 +787,7 @@ export class Query<
         context,
         this as unknown as Query,
         (queryOptions as { pages?: number }).pages,
+        setDataUpdatedAt,
       )
     }
 
@@ -838,7 +845,7 @@ export class Query<
           throw new Error(`${this.queryHash} data is undefined`)
         }
 
-        this.setData(data)
+        this.setData(data, { updatedAt: dataUpdatedAt, manual: false })
 
         // Notify cache callback
         this.#cache.config.onSuccess?.(data, this as Query<any, any, any, any>)
