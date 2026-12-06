@@ -391,11 +391,11 @@ export function partialMatchKey(
     return true
   }
 
-  if (typeof a !== typeof b) {
+  if (typeof a !== 'object' || typeof b !== 'object') {
     return false
   }
 
-  if (isPlainArray(a) && isPlainArray(b)) {
+  if (Array.isArray(a) && Array.isArray(b)) {
     if (b.length > a.length) return false
     for (let i = 0; i < b.length; i++) {
       if (!partialMatchKey(a[i], b[i], equalityFn)) {
