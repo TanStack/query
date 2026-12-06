@@ -738,9 +738,9 @@ export class Query<
       })
     }
 
-    let dataUpdatedAt: number | undefined
+    let updatedAt: number | undefined
     const setDataUpdatedAt = (value: number) => {
-      dataUpdatedAt = value
+      updatedAt = value
     }
 
     // Create fetch function
@@ -840,7 +840,7 @@ export class Query<
           throw new Error(`${this.queryHash} data is undefined`)
         }
 
-        this.setData(data, { updatedAt: dataUpdatedAt })
+        this.setData(data, { updatedAt })
 
         // Notify cache callback
         this.#cache.config.onSuccess?.(data, this as Query<any, any, any, any>)
