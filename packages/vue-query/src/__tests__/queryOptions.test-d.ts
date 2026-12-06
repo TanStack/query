@@ -219,6 +219,23 @@ describe('queryOptions', () => {
     queryClient.setQueryData(tagged, (prev: string | undefined) => prev)
   })
 
+  it('should accept an object literal in setQueryData when the data can be null', () => {
+    type Data = { id: string | null }
+    const key = createKey()
+    const { queryKey } = queryOptions({
+      queryKey: key,
+      queryFn: (): Promise<Data | null> => Promise.resolve(null),
+    })
+    const queryClient = new QueryClient()
+
+    assertType<Data | null | undefined>(
+      queryClient.setQueryData(queryKey, { id: 'x' }),
+    )
+    assertType<Data | null | undefined>(
+      queryClient.setQueryData<Data | null>(ref(key), { id: 'x' }),
+    )
+  })
+
   it('should properly type value when passed to setQueryData', () => {
     const key = createKey()
     const { queryKey: tagged } = queryOptions({
