@@ -140,6 +140,34 @@ describe('createQueries', () => {
   )
 
   it(
+    'should not refetch existing queries when a query is added',
+    withEffectRoot(async () => {
+      const key = createKey()
+      const ids = ref([1])
+      const queryFn = vi.fn((id: number) => sleep(10).then(() => id))
+
+      const result = createQueries(
+        () => ({
+          queries: ids.value.map((id) => ({
+            queryKey: [...key, id],
+            queryFn: () => queryFn(id),
+          })),
+        }),
+        () => queryClient,
+      )
+
+      await vi.advanceTimersByTimeAsync(10)
+      expect(result[0]?.data).toBe(1)
+
+      ids.value = [1, 2]
+      await vi.advanceTimersByTimeAsync(10)
+      expect(result[1]?.data).toBe(2)
+      expect(queryFn).toHaveBeenCalledTimes(2)
+      expect(queryFn).toHaveBeenNthCalledWith(2, 2)
+    }),
+  )
+
+  it(
     'should combine queries',
     withEffectRoot(async () => {
       const key1 = createKey()
