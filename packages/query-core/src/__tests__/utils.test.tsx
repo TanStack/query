@@ -1,3 +1,4 @@
+import { runInNewContext } from 'node:vm'
 import { createKey } from '@tanstack/query-test-utils'
 import { describe, expect, it, vi } from 'vitest'
 import { QueryClient } from '..'
@@ -188,8 +189,18 @@ describe('core/utils', () => {
       expect(isPlainObject(Object.create(Graph))).toBe(false)
     })
 
-    it('should return `false` for an object that inherits from a null-prototype object', () => {
-      expect(isPlainObject(Object.create(Object.create(null)))).toBe(false)
+    it('should return `true` for an object that inherits from a null-prototype object', () => {
+      expect(isPlainObject(Object.create(Object.create(null)))).toBe(true)
+    })
+
+    it('should return `false` for an object with a longer null-prototype chain', () => {
+      expect(
+        isPlainObject(Object.create(Object.create(Object.create(null)))),
+      ).toBe(false)
+    })
+
+    it('should return `true` for a plain object from another realm', () => {
+      expect(isPlainObject(runInNewContext('({ a: 1 })'))).toBe(true)
     })
 
     it('should return `false` for object with custom prototype', () => {
@@ -731,6 +742,18 @@ describe('core/utils', () => {
       const nested2 = [{ b: 2, a: { c: 3, d: 4 } }]
 
       expect(hashKey(nested1)).toStrictEqual(hashKey(nested2))
+    })
+
+    it('should sort the keys of an object that inherits from a null-prototype object', () => {
+      // Routers and query-string parsers return objects with this prototype chain.
+      const params = Object.assign(Object.create(Object.create(null)), {
+        userId: '1',
+        postId: '2',
+      })
+
+      expect(hashKey(['post', params])).toBe(
+        '["post",{"postId":"2","userId":"1"}]',
+      )
     })
 
     it('should hash undefined object properties the same as missing properties', () => {
