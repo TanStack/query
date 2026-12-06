@@ -115,7 +115,9 @@ describe('PreactQueryDevtools', () => {
   it('should forward the resolved "QueryClient" via "setClient"', () => {
     render(<PreactQueryDevtools client={queryClient} />)
 
-    expect(setClientMock).toHaveBeenCalledWith(queryClient)
+    expect(setClientMock).toHaveBeenCalledWith(
+      expect.toSatisfy((client) => client === queryClient),
+    )
   })
 
   it('should forward "shadowDOMTarget" to the devtools constructor', () => {
