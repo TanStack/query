@@ -1,5 +1,12 @@
 # @tanstack/svelte-query
 
+## 6.4.9
+
+### Patch Changes
+
+- Updated dependencies [[`1961863`](https://github.com/TanStack/query/commit/196186315e6df976e4e4b532b9598372faab8f09)]:
+  - @tanstack/query-core@5.108.6
+
 ## 6.4.8
 
 ### Patch Changes
