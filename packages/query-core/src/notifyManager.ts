@@ -148,9 +148,10 @@ export function createNotifyManager() {
 export const notifyManager = createNotifyManager()
 
 /**
- * Queues one snapshot notification per subscription until its microtask runs.
+ * Queues one snapshot notification per subscription until the notify manager flushes, so that
+ * all changes before the flush lead to one snapshot read. It follows `notifyManager.setScheduler`.
  * @internal
- * @param subscribe - Registers a listener with the cache.
+ * @param subscribe - Registers a listener with the cache or observer.
  * @param onStoreChange - Signals that the subscriber should read the latest snapshot.
  * @returns A cleanup function that unsubscribes and skips any queued notification.
  */
@@ -161,18 +162,18 @@ export function subscribeToSnapshot(
   let queued = false
   let active = true
 
-  const unsubscribe = subscribe(() => {
-    if (queued) {
-      return
+  const notify = notifyManager.batchCalls(() => {
+    queued = false
+    if (active) {
+      onStoreChange()
     }
+  })
 
-    queued = true
-    queueMicrotask(() => {
-      queued = false
-      if (active) {
-        onStoreChange()
-      }
-    })
+  const unsubscribe = subscribe(() => {
+    if (!queued) {
+      queued = true
+      notify()
+    }
   })
 
   return () => {
