@@ -369,13 +369,27 @@ export class Query<
   ): TData {
     const data = replaceData(this.state.data, newData, this.options)
 
+    const dataUpdatedAt = options?.updatedAt
+    const manual = options?.manual
+    const patch = {
+      ...successState(data, dataUpdatedAt),
+      dataUpdateCount: this.state.dataUpdateCount + 1,
+      ...(!manual && {
+        fetchStatus: 'idle' as const,
+        fetchFailureCount: 0,
+        fetchFailureReason: null,
+      }),
+    }
     // Set data and mark it as cached
-    this.#dispatch({
-      data,
-      type: 'success',
-      dataUpdatedAt: options?.updatedAt,
-      manual: options?.manual,
-    })
+    this.#dispatch(
+      {
+        data,
+        type: 'success',
+        dataUpdatedAt,
+        manual,
+      },
+      patch,
+    )
 
     return data
   }
@@ -387,7 +401,7 @@ export class Query<
    * @param state - The partial state to merge into the query's state.
    */
   setState(state: Partial<QueryState<TData, TError>>): void {
-    this.#dispatch({ type: 'setState', state })
+    this.#dispatch({ type: 'setState', state }, state)
   }
 
   /**
@@ -661,7 +675,7 @@ export class Query<
    */
   invalidate(): void {
     if (!this.state.isInvalidated) {
-      this.#dispatch({ type: 'invalidate' })
+      this.#dispatch({ type: 'invalidate' }, { isInvalidated: true })
     }
   }
 
@@ -792,7 +806,14 @@ export class Query<
       this.state.fetchStatus === 'idle' ||
       this.state.fetchMeta !== fetchOptions?.meta
     ) {
-      this.#dispatch({ type: 'fetch', meta: fetchOptions?.meta })
+      const meta = fetchOptions?.meta
+      this.#dispatch(
+        { type: 'fetch', meta },
+        {
+          ...fetchState(this.state.data, this.options),
+          fetchMeta: meta ?? null,
+        },
+      )
     }
 
     // Try to fetch the data
@@ -811,13 +832,16 @@ export class Query<
         abortController.abort()
       },
       onFail: (failureCount, error) => {
-        this.#dispatch({ type: 'failed', failureCount, error })
+        this.#dispatch(
+          { type: 'failed', failureCount, error },
+          { fetchFailureCount: failureCount, fetchFailureReason: error },
+        )
       },
       onPause: () => {
-        this.#dispatch({ type: 'pause' })
+        this.#dispatch({ type: 'pause' }, { fetchStatus: 'paused' })
       },
       onContinue: () => {
-        this.#dispatch({ type: 'continue' })
+        this.#dispatch({ type: 'continue' }, { fetchStatus: 'fetching' })
       },
       retry: queryOptions.retry,
       retryDelay: queryOptions.retryDelay,
@@ -867,10 +891,24 @@ export class Query<
             return this.state.data
           }
         }
-        this.#dispatch({
-          type: 'error',
-          error: error as TError,
-        })
+        this.#dispatch(
+          {
+            type: 'error',
+            error: error as TError,
+          },
+          {
+            error: error as TError,
+            errorUpdateCount: this.state.errorUpdateCount + 1,
+            errorUpdatedAt: Date.now(),
+            fetchFailureCount: this.state.fetchFailureCount + 1,
+            fetchFailureReason: error as TError,
+            fetchStatus: 'idle',
+            status: 'error',
+            // flag existing data as invalidated if we get a background error
+            // note that "no data" always means stale so we can set unconditionally here
+            isInvalidated: true,
+          },
+        )
 
         // Notify cache callback
         this.#cache.config.onError?.(
@@ -909,80 +947,17 @@ export class Query<
     }
   }
 
-  #dispatch(action: Action<TData, TError>): void {
-    const reducer = (
-      state: QueryState<TData, TError>,
-    ): QueryState<TData, TError> => {
-      switch (action.type) {
-        case 'failed':
-          return {
-            ...state,
-            fetchFailureCount: action.failureCount,
-            fetchFailureReason: action.error,
-          }
-        case 'pause':
-          return {
-            ...state,
-            fetchStatus: 'paused',
-          }
-        case 'continue':
-          return {
-            ...state,
-            fetchStatus: 'fetching',
-          }
-        case 'fetch':
-          return {
-            ...state,
-            ...fetchState(state.data, this.options),
-            fetchMeta: action.meta ?? null,
-          }
-        case 'success': {
-          const newState = {
-            ...state,
-            ...successState(action.data, action.dataUpdatedAt),
-            dataUpdateCount: state.dataUpdateCount + 1,
-            ...(!action.manual && {
-              fetchStatus: 'idle' as const,
-              fetchFailureCount: 0,
-              fetchFailureReason: null,
-            }),
-          }
-          // If fetching ends successfully, we don't need revertState as a fallback anymore.
-          // For manual updates, capture the state to revert to it in case of a cancellation.
-          this.#revertState = action.manual ? newState : undefined
+  #dispatch(
+    action: Action<TData, TError>,
+    patch: Partial<QueryState<TData, TError>>,
+  ): void {
+    this.state = { ...this.state, ...patch }
 
-          return newState
-        }
-        case 'error': {
-          const error = action.error
-          return {
-            ...state,
-            error,
-            errorUpdateCount: state.errorUpdateCount + 1,
-            errorUpdatedAt: Date.now(),
-            fetchFailureCount: state.fetchFailureCount + 1,
-            fetchFailureReason: error,
-            fetchStatus: 'idle',
-            status: 'error',
-            // flag existing data as invalidated if we get a background error
-            // note that "no data" always means stale so we can set unconditionally here
-            isInvalidated: true,
-          }
-        }
-        case 'invalidate':
-          return {
-            ...state,
-            isInvalidated: true,
-          }
-        case 'setState':
-          return {
-            ...state,
-            ...action.state,
-          }
-      }
+    if (action.type === 'success') {
+      // If fetching ends successfully, we don't need revertState as a fallback anymore.
+      // For manual updates, capture the state to revert to it in case of a cancellation.
+      this.#revertState = action.manual ? this.state : undefined
     }
-
-    this.state = reducer(this.state)
 
     notifyManager.batch(() => {
       // Keep the current iteration stable if an observer unsubscribes
