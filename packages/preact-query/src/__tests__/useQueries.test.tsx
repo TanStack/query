@@ -580,6 +580,37 @@ describe('useQueries', () => {
     expect(rendered.getByText('data: custom client')).toBeInTheDocument()
   })
 
+  it('reads each query a few times when all queries update in one tick', async () => {
+    const keys = Array.from({ length: 20 }, () => createKey())
+    keys.forEach((key, index) => queryClient.setQueryData(key, index))
+    const staleTime = vi.fn<() => number>(() => Infinity)
+
+    function Page() {
+      const results = useQueries({
+        queries: keys.map((key) => ({
+          queryKey: key,
+          queryFn: () => Promise.resolve(0),
+          staleTime,
+        })),
+      })
+
+      return <div>data: {results.map((result) => result.data).join(',')}</div>
+    }
+
+    const rendered = renderWithClient(queryClient, <Page />)
+    await vi.advanceTimersByTimeAsync(0)
+    expect(rendered.getByText(/^data: 0,1,2,/)).toBeInTheDocument()
+
+    staleTime.mockClear()
+    keys.forEach((key, index) => queryClient.setQueryData(key, index + 100))
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(rendered.getByText(/^data: 100,101,102,/)).toBeInTheDocument()
+    // One store notification per updated query reads all results each time,
+    // which grows with the square of the number of queries.
+    expect(staleTime.mock.calls.length).toBeLessThan(keys.length * 20)
+  })
+
   it('should combine queries', async () => {
     const key1 = createKey()
     const key2 = createKey()
