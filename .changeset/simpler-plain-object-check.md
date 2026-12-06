@@ -1,5 +1,5 @@
 ---
-'@tanstack/query-core': major
+'@tanstack/query-core': patch
 ---
 
-Simplify the plain-object check used for query keys and structural sharing. Objects created with `Object.create(null)` still count as plain. Objects that inherit from a custom prototype without a constructor, such as `Object.create(Object.create(null))`, now count as non-plain.
+Simplify the plain-object check used for query keys and structural sharing. The same objects count as plain as before. The check no longer throws a `TypeError` for an object whose constructor has a null-prototype `prototype`.
