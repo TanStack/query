@@ -1,4 +1,9 @@
-import { hashKey, matchQuery, partialMatchKey } from '@tanstack/query-core'
+import {
+  hashKey,
+  matchQuery,
+  noop,
+  partialMatchKey,
+} from '@tanstack/query-core'
 import type {
   Query,
   QueryClient,
@@ -236,7 +241,11 @@ export function experimental_createQueryPersister<TStorageValue = string>({
             'Encountered an error attempting to restore query cache from persisted location.',
           )
         }
-        await storage.removeItem(storageKey)
+        try {
+          await storage.removeItem(storageKey)
+        } catch {
+          // The storage is unusable; fall back to fetching instead of failing the query.
+        }
       }
     }
 
@@ -320,7 +329,7 @@ export function experimental_createQueryPersister<TStorageValue = string>({
             refetchOnRestore === 'always' ||
             (refetchOnRestore === true && query.isStale())
           ) {
-            query.fetch()
+            query.fetch().catch(noop)
           }
         },
       )
@@ -336,7 +345,14 @@ export function experimental_createQueryPersister<TStorageValue = string>({
     if (matchesFilter && storage != null) {
       // Wait for the query to apply the fetched data before persisting its state.
       setTimeout(() => {
-        persistQuery(query)
+        persistQuery(query).catch((err) => {
+          if (process.env.NODE_ENV === 'development') {
+            console.error(err)
+            console.warn(
+              'Encountered an error attempting to persist query to persisted location.',
+            )
+          }
+        })
       }, 0)
     }
 
