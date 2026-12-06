@@ -118,17 +118,21 @@ function isCacheEventType(eventType: NotifyEventType) {
  * If data is expired, busted, empty, or throws, it runs persister.removeClient.
  * @param options - The `queryClient` to restore into, the `persister`, and the `maxAge`, `buster`,
  * and `hydrateOptions` that decide whether and how the persisted data is restored.
+ * @param hydrateClient - Hydrates an accepted cache entry. Defaults to the core `hydrate` function.
  * @returns A promise that resolves once the data is restored or removed. If restoring throws, it
  * attempts to remove the persisted data and then rejects with the restore error, or with the removal
  * error if the removal fails too.
  */
-export async function persistQueryClientRestore({
-  queryClient,
-  persister,
-  maxAge = 24 * 60 * 60 * 1000,
-  buster = '',
-  hydrateOptions,
-}: PersistedQueryClientRestoreOptions) {
+export async function persistQueryClientRestore(
+  {
+    queryClient,
+    persister,
+    maxAge = 24 * 60 * 60 * 1000,
+    buster = '',
+    hydrateOptions,
+  }: PersistedQueryClientRestoreOptions,
+  hydrateClient: typeof hydrate = hydrate,
+) {
   try {
     const persistedClient = await persister.restoreClient()
 
@@ -139,7 +143,11 @@ export async function persistQueryClientRestore({
         if (expired || busted) {
           return persister.removeClient()
         } else {
-          hydrate(queryClient, persistedClient.clientState, hydrateOptions)
+          hydrateClient(
+            queryClient,
+            persistedClient.clientState,
+            hydrateOptions,
+          )
         }
       } else {
         return persister.removeClient()
