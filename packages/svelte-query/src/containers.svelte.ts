@@ -42,11 +42,15 @@ export class ReactiveValue<T> implements Box<T> {
  * function that _can_ (but does not have to be) be used to replace all of the object's top-level keys
  * with the values of the new object, while maintaining the original root object's reference.
  * @param init - The object or array whose top-level keys become the initial fields.
+ * @param options - Options controlling how `update` reads properties from `newValue`.
+ * @param options.lazy - When `true` (default), defers reading property getters until accessed. When `false`, writes values eagerly so `$state.raw` equality skips notifying readers of unchanged keys.
  * @returns A tuple of the reactive object and the `update` function.
  */
 export function createRawRef<T extends {} | Array<unknown>>(
   init: T,
+  options?: { lazy?: boolean },
 ): [T, (newValue: T) => void] {
+  const lazy = options?.lazy ?? true
   const refObj = (Array.isArray(init) ? [] : {}) as T
   const hiddenKeys = new SvelteSet<PropertyKey>()
   // Absent keys have no `$state.raw` field to subscribe to, and `length` is a
@@ -78,7 +82,7 @@ export function createRawRef<T extends {} | Array<unknown>>(
           // If this is a lazy value, we need to call it.
           // We can't do something like typeof state === 'function'
           // because the value could actually be a function that we don't want to call.
-          return state && isBranded(state) ? state() : state
+          return lazy && state && isBranded(state) ? state() : state
         },
         set: (v) => {
           state = v
@@ -140,11 +144,11 @@ export function createRawRef<T extends {} | Array<unknown>>(
     }
     for (const key of newKeys) {
       // @ts-expect-error
-      // This craziness is required because TanStack Query defines getters for all of the keys on the object.
-      // These getters track property access, so if we access all of them here, we'll end up tracking everything.
-      // So we wrap the property access in a special function that we can identify later to lazily access the value.
-      // (See above)
-      out[key] = brand(() => newValue[key])
+      // When `lazy` is true, TanStack Query may define getters that track property access,
+      // so we wrap the read in a branded function to access it lazily on demand.
+      // When `lazy` is false, we assign values directly so `$state.raw` equality avoids
+      // notifying reactive readers whose key's value did not change.
+      out[key] = lazy ? brand(() => newValue[key]) : newValue[key]
     }
     if (keysAdded || keysToRemove.length > 0) {
       keyVersion++
