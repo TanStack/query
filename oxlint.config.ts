@@ -251,6 +251,9 @@ export default defineConfig({
       rules: {
         // Type tests narrow results with `if` to check the type of each state
         'vitest-js/no-conditional-in-test': 'off',
+        // Oxlint can skip import-free .test-d files outside __tests__.
+        'vitest/padding-around-before-each-blocks': 'off',
+        'vitest-js/padding-around-before-each-blocks': 'error',
       },
     },
   ],
