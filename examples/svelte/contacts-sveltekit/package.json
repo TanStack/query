@@ -9,6 +9,18 @@
     "test:eslint": "svelte-kit sync && eslint ./src",
     "test:types": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json"
   },
+  "nx": {
+    "targets": {
+      "test:types": {
+        "dependsOn": [
+          "^compile",
+          "^build",
+          "build",
+          "test:eslint"
+        ]
+      }
+    }
+  },
   "dependencies": {
     "@tanstack/svelte-pacer": "^0.2.0",
     "@tanstack/svelte-query": "^6.4.9",

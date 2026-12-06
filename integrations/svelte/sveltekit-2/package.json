@@ -6,6 +6,17 @@
     "build": "vite build",
     "test:types": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json"
   },
+  "nx": {
+    "targets": {
+      "test:types": {
+        "dependsOn": [
+          "^compile",
+          "^build",
+          "build"
+        ]
+      }
+    }
+  },
   "devDependencies": {
     "@sveltejs/adapter-auto": "^7.0.1",
     "@sveltejs/kit": "^2.70.3",
