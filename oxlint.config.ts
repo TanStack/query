@@ -160,7 +160,8 @@ export default defineConfig({
         'jsdoc-js/no-bad-blocks': 'error',
         'jsdoc-js/no-blank-block-descriptions': 'error',
         'jsdoc/no-blank-blocks': 'error',
-        'jsdoc/no-defaults': 'error',
+        // Native `no-defaults` doesn't report `@default` values yet
+        'jsdoc-js/no-defaults': 'error',
         'jsdoc-js/no-multi-asterisks': 'error',
         'jsdoc-js/no-types': 'error',
         'jsdoc-js/reject-any-type': 'error',
