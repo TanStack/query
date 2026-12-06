@@ -60,13 +60,21 @@ jobs:
         run: echo "COMMIT_SHA=${COMMIT_SHA}" >> "$GITHUB_ENV"
         env:
           COMMIT_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
-      - name: Size Limit
-        uses: andresz1/size-limit-action@94bc357df29c36c8f8d50ea497c3e225c3c95d1d
+      # Run the pinned bundle with the project's Node until andresz1/size-limit-action#129 is resolved.
+      - name: Checkout Size Limit action
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
-          github_token: ${{ secrets.GITHUB_TOKEN }}
-          skip_step: install
-          build_script: build:all
-          script: ./node_modules/.bin/size-limit --json
+          repository: andresz1/size-limit-action
+          ref: 94bc357df29c36c8f8d50ea497c3e225c3c95d1d # v1.8.0
+          path: .github/size-limit-action
+          persist-credentials: false
+      - name: Size Limit
+        run: node .github/size-limit-action/dist/index.js
+        env:
+          INPUT_GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          INPUT_SKIP_STEP: install
+          INPUT_BUILD_SCRIPT: build:all
+          INPUT_SCRIPT: ./node_modules/.bin/size-limit --json
   version-preview:
     name: Version Preview
     runs-on: ubuntu-latest
