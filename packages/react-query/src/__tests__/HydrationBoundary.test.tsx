@@ -2,6 +2,7 @@ import * as coreModule from '@tanstack/query-core'
 import { sleep } from '@tanstack/query-test-utils'
 import { render } from '@testing-library/react'
 import * as React from 'react'
+import { renderToString } from 'react-dom/server'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   HydrationBoundary,
@@ -10,6 +11,7 @@ import {
   dehydrate,
   noop,
   useQuery,
+  useSuspenseQuery,
 } from '..'
 import type { hydrate } from '@tanstack/query-core'
 
@@ -449,6 +451,120 @@ describe('React hydration', () => {
     await vi.advanceTimersByTimeAsync(11)
     expect(queryFn).toHaveBeenCalledTimes(0)
     expect(rendered.getByText('["stringCached"]')).toBeInTheDocument()
+
+    queryClient.clear()
+  })
+
+  it('should refetch on the client cache when refetch is called from a mount effect while hydrating', async () => {
+    const queryFn = vi.fn<() => Promise<Array<string>>>(() =>
+      sleep(10).then(() => ['string']),
+    )
+    const dehydratedState = JSON.parse(stringifiedState)
+
+    function Page() {
+      const { data, refetch } = useQuery({
+        queryKey: ['string'],
+        queryFn,
+        staleTime: Infinity,
+      })
+      React.useEffect(() => {
+        void refetch()
+      }, [refetch])
+      return <div>{JSON.stringify(data)}</div>
+    }
+
+    function App({ queryClient }: { queryClient: QueryClient }) {
+      return (
+        <QueryClientProvider client={queryClient}>
+          <HydrationBoundary state={dehydratedState}>
+            <Page />
+          </HydrationBoundary>
+        </QueryClientProvider>
+      )
+    }
+
+    const container = document.createElement('div')
+    document.body.appendChild(container)
+    container.innerHTML = renderToString(
+      <App queryClient={new QueryClient()} />,
+    )
+    expect(queryFn).toHaveBeenCalledTimes(0)
+
+    const queryClient = new QueryClient()
+    const rendered = render(<App queryClient={queryClient} />, {
+      container,
+      hydrate: true,
+    })
+
+    expect(rendered.getByText('["stringCached"]')).toBeInTheDocument()
+    expect(queryFn).toHaveBeenCalledTimes(1)
+    expect(queryClient.isFetching({ queryKey: ['string'] })).toBe(1)
+    await vi.advanceTimersByTimeAsync(11)
+    expect(rendered.getByText('["string"]')).toBeInTheDocument()
+    expect(queryClient.getQueryData(['string'])).toStrictEqual(['string'])
+
+    queryClient.clear()
+  })
+
+  it('should render the streamed data with useSuspenseQuery when the query was pending at dehydration', async () => {
+    const prefetchClient = new QueryClient()
+    void prefetchClient
+      .query({
+        queryKey: ['streamed'],
+        queryFn: () => sleep(10).then(() => ['streamed']),
+      })
+      .catch(noop)
+    const dehydratedState = dehydrate(prefetchClient, {
+      shouldDehydrateQuery: () => true,
+    })
+    await vi.advanceTimersByTimeAsync(10)
+    // The promise has settled by the time the state is read, as a streamed promise can have.
+    dehydratedState.queries[0]!.promise = {
+      then: (onFulfilled) => Promise.resolve(onFulfilled?.(['streamed'])),
+    } as Promise<unknown>
+    prefetchClient.clear()
+
+    const renders: Array<unknown> = []
+
+    function Page() {
+      const { data } = useSuspenseQuery({
+        queryKey: ['streamed'],
+        queryFn: () => sleep(10).then(() => ['fetched']),
+        staleTime: Infinity,
+      })
+      renders.push(data)
+      return <div>{JSON.stringify(data)}</div>
+    }
+
+    function App({ queryClient }: { queryClient: QueryClient }) {
+      return (
+        <QueryClientProvider client={queryClient}>
+          <HydrationBoundary state={dehydratedState}>
+            <React.Suspense fallback="loading">
+              <Page />
+            </React.Suspense>
+          </HydrationBoundary>
+        </QueryClientProvider>
+      )
+    }
+
+    const container = document.createElement('div')
+    document.body.appendChild(container)
+    container.innerHTML = renderToString(
+      <App queryClient={new QueryClient()} />,
+    )
+    expect(container.textContent).toBe('["streamed"]')
+
+    renders.length = 0
+    const queryClient = new QueryClient()
+    const rendered = render(<App queryClient={queryClient} />, {
+      container,
+      hydrate: true,
+    })
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(renders[0]).toStrictEqual(['streamed'])
+    expect(rendered.getByText('["streamed"]')).toBeInTheDocument()
 
     queryClient.clear()
   })
