@@ -2,20 +2,8 @@ import { fileURLToPath } from 'node:url'
 import { tanstackConfig } from '@tanstack/oxlint-config'
 import pluginVitest from '@vitest/eslint-plugin'
 import pluginJestDom from 'eslint-plugin-jest-dom'
-import pluginJsdoc from 'eslint-plugin-jsdoc'
 import pluginTestingLibrary from 'eslint-plugin-testing-library'
 import { defineConfig } from 'oxlint'
-
-/**
- * Oxlint ships a native `jsdoc` plugin that only covers part of
- * 'eslint-plugin-jsdoc', so the original plugin is loaded as a JS plugin
- * under the `jsdoc-js` alias and its recommended rules are renamed to match.
- */
-const jsdocRecommendedRules = Object.fromEntries(
-  Object.entries(
-    pluginJsdoc.configs['flat/recommended-typescript-error'].rules ?? {},
-  ).map(([name, value]) => [name.replace(/^jsdoc\//, 'jsdoc-js/'), value]),
-)
 
 export default defineConfig({
   extends: [tanstackConfig],
@@ -128,9 +116,12 @@ export default defineConfig({
         '**/*.test-d.{ts,tsx}',
       ],
       plugins: ['jsdoc'],
+      // The native `jsdoc` plugin only covers part of 'eslint-plugin-jsdoc', so
+      // the rest runs as a JS plugin under the `jsdoc-js` alias
       jsPlugins: [{ name: 'jsdoc-js', specifier: 'eslint-plugin-jsdoc' }],
       rules: {
-        ...jsdocRecommendedRules,
+        // Includes every rule enabled by 'eslint-plugin-jsdoc'
+        // `flat/recommended-typescript-error`; recheck it on upgrades
         'jsdoc-js/check-tag-names': [
           'error',
           { definedTags: ['defaultValue'] },
@@ -154,21 +145,51 @@ export default defineConfig({
           },
         ],
         'jsdoc-js/require-param': ['error', { checkDestructured: false }],
+        'jsdoc/check-access': 'error',
+        'jsdoc-js/check-alignment': 'error',
+        'jsdoc-js/check-property-names': 'error',
         'jsdoc-js/check-template-names': 'error',
+        'jsdoc-js/check-types': 'error',
+        'jsdoc-js/check-values': 'error',
+        'jsdoc-js/empty-tags': 'error',
+        'jsdoc-js/escape-inline-tags': 'error',
+        'jsdoc/implements-on-classes': 'error',
         'jsdoc-js/informative-docs': 'error',
         'jsdoc-js/match-description': 'error',
+        'jsdoc-js/multiline-blocks': 'error',
         'jsdoc-js/no-bad-blocks': 'error',
         'jsdoc-js/no-blank-block-descriptions': 'error',
         'jsdoc/no-blank-blocks': 'error',
+        'jsdoc/no-defaults': 'error',
+        'jsdoc-js/no-multi-asterisks': 'error',
+        'jsdoc-js/no-types': 'error',
+        'jsdoc-js/reject-any-type': 'error',
+        'jsdoc-js/reject-function-type': 'error',
         'jsdoc-js/require-asterisk-prefix': 'error',
         'jsdoc-js/require-description': 'error',
         'jsdoc-js/require-hyphen-before-param-description': 'error',
         'jsdoc-js/require-next-description': 'error',
+        'jsdoc-js/require-next-type': 'error',
+        'jsdoc/require-param-description': 'error',
+        'jsdoc/require-param-name': 'error',
+        'jsdoc/require-property': 'error',
+        'jsdoc/require-property-description': 'error',
+        'jsdoc/require-property-name': 'error',
+        'jsdoc-js/require-returns': 'error',
+        'jsdoc-js/require-returns-check': 'error',
+        'jsdoc/require-returns-description': 'error',
         'jsdoc/require-template-description': 'error',
         'jsdoc-js/require-throws': 'error',
         'jsdoc/require-throws-description': 'error',
+        'jsdoc/require-throws-type': 'error',
+        'jsdoc-js/require-yields': 'error',
+        'jsdoc-js/require-yields-check': 'error',
         'jsdoc/require-yields-description': 'error',
+        'jsdoc/require-yields-type': 'error',
         'jsdoc-js/sort-tags': 'error',
+        'jsdoc-js/tag-lines': 'error',
+        'jsdoc-js/ts-no-empty-object-type': 'error',
+        'jsdoc-js/valid-types': 'error',
       },
     },
     {
