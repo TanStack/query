@@ -199,7 +199,7 @@ describe('query', () => {
       >().toEqualTypeOf<{
         data: { value: string } | undefined
         type: 'success'
-        dataUpdatedAt?: number
+        updatedAt?: number
         manual?: boolean
       }>()
     })

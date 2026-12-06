@@ -197,7 +197,7 @@ interface FetchAction {
 interface SuccessAction<TData> {
   data: TData | undefined
   type: 'success'
-  dataUpdatedAt?: number
+  updatedAt?: number
   manual?: boolean
 }
 
@@ -370,12 +370,7 @@ export class Query<
     const data = replaceData(this.state.data, newData, this.options)
 
     // Set data and mark it as cached
-    this.#dispatch({
-      data,
-      type: 'success',
-      dataUpdatedAt: options.updatedAt,
-      manual: options.manual,
-    })
+    this.#dispatch({ ...options, data, type: 'success' })
 
     return data
   }
@@ -946,7 +941,7 @@ export class Query<
         case 'success': {
           const newState = {
             ...state,
-            ...successState(action.data, action.dataUpdatedAt),
+            ...successState(action.data, action.updatedAt),
             dataUpdateCount: state.dataUpdateCount + 1,
             ...(!action.manual && {
               fetchStatus: 'idle' as const,
