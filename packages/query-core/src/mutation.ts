@@ -367,7 +367,7 @@ export class Mutation<
    */
   async execute(variables: TVariables): Promise<TData> {
     const onContinue = () => {
-      this.#dispatch({ type: 'continue' }, { isPaused: false })
+      this.#dispatch({ type: 'continue' })
     }
 
     const mutationFnContext = {
@@ -385,13 +385,10 @@ export class Mutation<
         return this.options.mutationFn(variables, mutationFnContext)
       },
       onFail: (failureCount, error) => {
-        this.#dispatch(
-          { type: 'failed', failureCount, error },
-          { failureCount, failureReason: error },
-        )
+        this.#dispatch({ type: 'failed', failureCount, error })
       },
       onPause: () => {
-        this.#dispatch({ type: 'pause' }, { isPaused: true })
+        this.#dispatch({ type: 'pause' })
       },
       onContinue,
       retry: this.options.retry ?? 0,
@@ -407,24 +404,13 @@ export class Mutation<
 
     const restored = this.state.status === 'pending'
     const isPaused = !retryer.canStart()
-    const pending = (context?: TOnMutateResult) => ({
-      context,
-      data: undefined,
-      failureCount: 0,
-      failureReason: null,
-      error: null,
-      isPaused,
-      status: 'pending' as const,
-      variables,
-      submittedAt: Date.now(),
-    })
 
     try {
       if (restored) {
         // Dispatch continue action to unpause restored mutation
         onContinue()
       } else {
-        this.#dispatch({ type: 'pending', variables, isPaused }, pending())
+        this.#dispatch({ type: 'pending', variables, isPaused })
         // Notify cache callback
         if (this.#mutationCache.config.onMutate) {
           await this.#mutationCache.config.onMutate(
@@ -438,15 +424,12 @@ export class Mutation<
           mutationFnContext,
         )
         if (context !== this.state.context) {
-          this.#dispatch(
-            {
-              type: 'pending',
-              context,
-              variables,
-              isPaused,
-            },
-            pending(context),
-          )
+          this.#dispatch({
+            type: 'pending',
+            context,
+            variables,
+            isPaused,
+          })
         }
       }
       // Unpause a mutation that became able to start while onMutate was running
@@ -489,17 +472,7 @@ export class Mutation<
         mutationFnContext,
       )
 
-      this.#dispatch(
-        { type: 'success', data },
-        {
-          data,
-          failureCount: 0,
-          failureReason: null,
-          error: null,
-          status: 'success',
-          isPaused: false,
-        },
-      )
+      this.#dispatch({ type: 'success', data })
       return data
     } catch (error) {
       try {
@@ -552,17 +525,7 @@ export class Mutation<
         void Promise.reject(e)
       }
 
-      this.#dispatch(
-        { type: 'error', error: error as TError },
-        {
-          data: undefined,
-          error: error as TError,
-          failureCount: this.state.failureCount + 1,
-          failureReason: error as TError,
-          isPaused: false,
-          status: 'error',
-        },
-      )
+      this.#dispatch({ type: 'error', error: error as TError })
       throw error
     } finally {
       // The settled retryer's promise would otherwise pin this mutation's
@@ -576,10 +539,57 @@ export class Mutation<
     }
   }
 
-  #dispatch(
-    action: Action<TData, TError, TVariables, TOnMutateResult>,
-    patch: Partial<MutationState<TData, TError, TVariables, TOnMutateResult>>,
-  ): void {
+  #dispatch(action: Action<TData, TError, TVariables, TOnMutateResult>): void {
+    const reducer = (
+      state: MutationState<TData, TError, TVariables, TOnMutateResult>,
+    ): Partial<MutationState<TData, TError, TVariables, TOnMutateResult>> => {
+      switch (action.type) {
+        case 'failed':
+          return {
+            failureCount: action.failureCount,
+            failureReason: action.error,
+          }
+        case 'pause':
+          return {
+            isPaused: true,
+          }
+        case 'continue':
+          return {
+            isPaused: false,
+          }
+        case 'pending':
+          return {
+            context: action.context,
+            data: undefined,
+            failureCount: 0,
+            failureReason: null,
+            error: null,
+            isPaused: action.isPaused,
+            status: 'pending',
+            variables: action.variables,
+            submittedAt: Date.now(),
+          }
+        case 'success':
+          return {
+            data: action.data,
+            failureCount: 0,
+            failureReason: null,
+            error: null,
+            status: 'success',
+            isPaused: false,
+          }
+        case 'error':
+          return {
+            data: undefined,
+            error: action.error,
+            failureCount: state.failureCount + 1,
+            failureReason: action.error,
+            isPaused: false,
+            status: 'error',
+          }
+      }
+    }
+    const patch = reducer(this.state)
     this.state = { ...this.state, ...patch }
 
     notifyManager.batch(() => {

@@ -2,4 +2,4 @@
 '@tanstack/query-core': patch
 ---
 
-Apply query and mutation state changes where their actions are created. Cache events retain the same actions.
+Merge query and mutation state once per action. The reducers still define which fields each action changes.
