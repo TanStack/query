@@ -675,11 +675,14 @@ describe('queryObserver', () => {
         new QueryObserver(queryClient, {
           queryKey: createKey(),
           queryFn: () => Promise.resolve({ value: 'data' }),
-          persister: (persistedQueryFn, _context, query) => {
+          persister: (persistedQueryFn, _context, query, setDataUpdatedAt) => {
             expectTypeOf(persistedQueryFn).returns.toEqualTypeOf<
               { value: string } | Promise<{ value: string }>
             >()
             expectTypeOf(query).toEqualTypeOf<Query>()
+            expectTypeOf(setDataUpdatedAt).toEqualTypeOf<
+              (dataUpdatedAt: number) => void
+            >()
 
             return { value: 'data' }
           },

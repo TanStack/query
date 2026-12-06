@@ -1,4 +1,12 @@
-import { Query, QueryClient, hashKey } from '@tanstack/query-core'
+import {
+  Query,
+  QueryClient,
+  QueryObserver,
+  hashKey,
+  noop,
+  notifyManager,
+} from '@tanstack/query-core'
+import { sleep } from '@tanstack/query-test-utils'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import {
   PERSISTER_KEY_PREFIX,
@@ -8,6 +16,7 @@ import type {
   QueryFunction,
   QueryFunctionContext,
   QueryKey,
+  QueryObserverResult,
   QueryState,
 } from '@tanstack/query-core'
 import type {
@@ -122,7 +131,7 @@ describe('createPersister', () => {
       storage: undefined,
     })
 
-    await persister.persisterFn(queryFn, context, query)
+    await persister.persisterFn(queryFn, context, query, noop)
     expect(queryFn).toHaveBeenCalledExactlyOnceWith(context)
   })
 
@@ -132,7 +141,7 @@ describe('createPersister', () => {
       storage,
     })
 
-    await persister.persisterFn(queryFn, context, query)
+    await persister.persisterFn(queryFn, context, query, noop)
     expect(queryFn).toHaveBeenCalledExactlyOnceWith(context)
   })
 
@@ -176,7 +185,7 @@ describe('createPersister', () => {
     })
     query.state.data = 'baz'
 
-    await persister.persisterFn(queryFn, context, query)
+    await persister.persisterFn(queryFn, context, query, noop)
     expect(queryFn).toHaveBeenCalledExactlyOnceWith(context)
   })
 
@@ -191,7 +200,7 @@ describe('createPersister', () => {
 
     await storage.setItem(storageKey, '{invalid[item')
 
-    await persister.persisterFn(queryFn, context, query)
+    await persister.persisterFn(queryFn, context, query, noop)
     await expect(storage.getItem(storageKey)).resolves.toBeUndefined()
 
     expect(queryFn).toHaveBeenCalledExactlyOnceWith(context)
@@ -211,7 +220,7 @@ describe('createPersister', () => {
       JSON.stringify(createPersistedQuery({ dataUpdatedAt: undefined })),
     )
 
-    await persister.persisterFn(queryFn, context, query)
+    await persister.persisterFn(queryFn, context, query, noop)
     await expect(storage.getItem(storageKey)).resolves.toBeUndefined()
 
     expect(queryFn).toHaveBeenCalledExactlyOnceWith(context)
@@ -232,7 +241,7 @@ describe('createPersister', () => {
       JSON.stringify(createPersistedQuery({ dataUpdatedAt: Date.now() - 200 })),
     )
 
-    await persister.persisterFn(queryFn, context, query)
+    await persister.persisterFn(queryFn, context, query, noop)
     await expect(storage.getItem(storageKey)).resolves.toBeUndefined()
 
     expect(queryFn).toHaveBeenCalledExactlyOnceWith(context)
@@ -255,7 +264,7 @@ describe('createPersister', () => {
       }),
     )
 
-    await persister.persisterFn(queryFn, context, query)
+    await persister.persisterFn(queryFn, context, query, noop)
     await expect(storage.getItem(storageKey)).resolves.toBeUndefined()
 
     expect(queryFn).toHaveBeenCalledExactlyOnceWith(context)
@@ -263,102 +272,123 @@ describe('createPersister', () => {
 
   it('should restore item from the storage and set proper `updatedAt` values', async () => {
     const storage = getFreshStorage()
-    const { context, persister, query, queryFn, storageKey } = setupPersister(
+    const { client, persister, queryKey, storageKey } = setupPersister(
       ['foo'],
       {
         storage,
       },
     )
+    const queryFn = vi.fn<() => string>()
 
-    const dataUpdatedAt = Date.now()
+    const dataUpdatedAt = Date.now() - 1000
+    const errorUpdatedAt = Date.now() - 2000
 
     await storage.setItem(
       storageKey,
-      JSON.stringify(createPersistedQuery({ dataUpdatedAt, data: '' })),
+      JSON.stringify(
+        createPersistedQuery({ dataUpdatedAt, errorUpdatedAt, data: '' }),
+      ),
     )
 
-    await persister.persisterFn(queryFn, context, query)
-    query.state.data = 'data0'
-    vi.spyOn(query, 'fetch').mockResolvedValue(undefined)
+    await expect(
+      client.query<string>({
+        queryKey,
+        queryFn,
+        persister: persister.persisterFn,
+      }),
+    ).resolves.toBe('')
 
-    expect(query.state.dataUpdatedAt).toBe(0)
-    await vi.advanceTimersByTimeAsync(0)
     expect(queryFn).toHaveBeenCalledTimes(0)
-    expect(query.fetch).toHaveBeenCalledTimes(0)
-    expect(query.state.dataUpdatedAt).toStrictEqual(dataUpdatedAt)
+    expect(client.getQueryState(queryKey)).toMatchObject({
+      data: '',
+      dataUpdatedAt,
+      errorUpdatedAt,
+      fetchStatus: 'idle',
+    })
   })
 
   it('should restore item from the storage and refetch when `stale`', async () => {
     const storage = getFreshStorage()
-    const { context, persister, query, queryFn, storageKey } = setupPersister(
+    const { client, persister, queryFn, queryKey, storageKey } = setupPersister(
       ['foo'],
       {
         storage,
       },
     )
+    queryFn.mockResolvedValue('fresh')
 
     await storage.setItem(
       storageKey,
       JSON.stringify(createPersistedQuery({ data: '' })),
     )
 
-    await persister.persisterFn(queryFn, context, query)
-    query.state.isInvalidated = true
-    vi.spyOn(query, 'fetch').mockResolvedValue(undefined)
+    const observer = new QueryObserver(client, {
+      queryKey,
+      queryFn,
+      persister: persister.persisterFn,
+    })
+    const unsubscribe = observer.subscribe(noop)
 
     await vi.advanceTimersByTimeAsync(0)
-    expect(queryFn).toHaveBeenCalledTimes(0)
-    expect(query.fetch).toHaveBeenCalledTimes(1)
+    expect(queryFn).toHaveBeenCalledTimes(1)
+    unsubscribe()
   })
 
   it('should restore item from the storage and refetch when `refetchOnRestore` is set to `always`', async () => {
     const storage = getFreshStorage()
-    const { context, persister, query, queryFn, storageKey } = setupPersister(
+    const { client, persister, queryFn, queryKey, storageKey } = setupPersister(
       ['foo'],
       {
         storage,
         refetchOnRestore: 'always',
       },
     )
-
-    await storage.setItem(
-      storageKey,
-      JSON.stringify(
-        createPersistedQuery({ dataUpdatedAt: Date.now() + 1000, data: '' }),
-      ),
-    )
-
-    await persister.persisterFn(queryFn, context, query)
-    query.state.isInvalidated = true
-    vi.spyOn(query, 'fetch').mockResolvedValue(undefined)
-
-    await vi.advanceTimersByTimeAsync(0)
-    expect(queryFn).toHaveBeenCalledTimes(0)
-    expect(query.fetch).toHaveBeenCalledTimes(1)
-  })
-
-  it('should restore item from the storage and NOT refetch when `refetchOnRestore` is set to false', async () => {
-    const storage = getFreshStorage()
-    const { context, persister, query, queryFn, storageKey } = setupPersister(
-      ['foo'],
-      {
-        storage,
-        refetchOnRestore: false,
-      },
-    )
+    queryFn.mockResolvedValue('fresh')
 
     await storage.setItem(
       storageKey,
       JSON.stringify(createPersistedQuery({ data: '' })),
     )
 
-    await persister.persisterFn(queryFn, context, query)
-    query.state.isInvalidated = true
-    vi.spyOn(query, 'fetch').mockResolvedValue(undefined)
+    const observer = new QueryObserver(client, {
+      queryKey,
+      queryFn,
+      staleTime: Infinity,
+      persister: persister.persisterFn,
+    })
+    const unsubscribe = observer.subscribe(noop)
+
+    await vi.advanceTimersByTimeAsync(0)
+    expect(queryFn).toHaveBeenCalledTimes(1)
+    unsubscribe()
+  })
+
+  it('should restore item from the storage and NOT refetch when `refetchOnRestore` is set to false', async () => {
+    const storage = getFreshStorage()
+    const { client, persister, queryFn, queryKey, storageKey } = setupPersister(
+      ['foo'],
+      {
+        storage,
+        refetchOnRestore: false,
+      },
+    )
+    queryFn.mockResolvedValue('fresh')
+
+    await storage.setItem(
+      storageKey,
+      JSON.stringify(createPersistedQuery({ data: '' })),
+    )
+
+    const observer = new QueryObserver(client, {
+      queryKey,
+      queryFn,
+      persister: persister.persisterFn,
+    })
+    const unsubscribe = observer.subscribe(noop)
 
     await vi.advanceTimersByTimeAsync(0)
     expect(queryFn).toHaveBeenCalledTimes(0)
-    expect(query.fetch).toHaveBeenCalledTimes(0)
+    unsubscribe()
   })
 
   it('should store item after successful fetch', async () => {
@@ -375,8 +405,8 @@ describe('createPersister', () => {
       storage,
     })
 
-    await persister.persisterFn(queryFn, context, query)
-    query.setData('baz')
+    await persister.persisterFn(queryFn, context, query, noop)
+    query.setData('baz', {})
     await vi.advanceTimersByTimeAsync(0)
     expect(queryFn).toHaveBeenCalledExactlyOnceWith(context)
 
@@ -411,7 +441,7 @@ describe('createPersister', () => {
       JSON.stringify(createPersistedQuery({ dataUpdatedAt })),
     )
 
-    await persister.persisterFn(queryFn, context, query)
+    await persister.persisterFn(queryFn, context, query, noop)
     vi.spyOn(query, 'fetch').mockResolvedValue(undefined)
 
     await vi.advanceTimersByTimeAsync(0)
@@ -421,7 +451,7 @@ describe('createPersister', () => {
 
   it('should restore item from the storage with async deserializer', async () => {
     const storage = getFreshStorage()
-    const { context, persister, query, queryFn, storageKey } = setupPersister(
+    const { client, persister, queryFn, queryKey, storageKey } = setupPersister(
       ['foo'],
       {
         storage,
@@ -429,19 +459,23 @@ describe('createPersister', () => {
           new Promise((resolve) => resolve(JSON.parse(cachedString))),
       },
     )
+    queryFn.mockResolvedValue('fresh')
 
     await storage.setItem(
       storageKey,
       JSON.stringify(createPersistedQuery({ data: '' })),
     )
 
-    await persister.persisterFn(queryFn, context, query)
-    query.state.isInvalidated = true
-    vi.spyOn(query, 'fetch').mockResolvedValue(undefined)
+    const observer = new QueryObserver(client, {
+      queryKey,
+      queryFn,
+      persister: persister.persisterFn,
+    })
+    const unsubscribe = observer.subscribe(noop)
 
     await vi.advanceTimersByTimeAsync(0)
-    expect(queryFn).toHaveBeenCalledTimes(0)
-    expect(query.fetch).toHaveBeenCalledTimes(1)
+    expect(queryFn).toHaveBeenCalledTimes(1)
+    unsubscribe()
   })
 
   it('should store item after successful fetch with async serializer', async () => {
@@ -460,8 +494,8 @@ describe('createPersister', () => {
         new Promise((resolve) => resolve(JSON.stringify(persistedQuery))),
     })
 
-    await persister.persisterFn(queryFn, context, query)
-    query.setData('baz')
+    await persister.persisterFn(queryFn, context, query, noop)
+    query.setData('baz', {})
     await vi.advanceTimersByTimeAsync(0)
     expect(queryFn).toHaveBeenCalledExactlyOnceWith(context)
 
@@ -475,6 +509,94 @@ describe('createPersister', () => {
     })
   })
 
+  it.each([
+    ['stale', 10 * 60 * 1000],
+    ['fresh', 5 * 1000],
+  ])(
+    'should notify every listener of %s restored data with its persisted `dataUpdatedAt`',
+    async (_, age) => {
+      const storage = getFreshStorage()
+      const { client, persister, queryKey, storageKey } = setupPersister(
+        ['foo'],
+        { storage },
+      )
+      const dataUpdatedAt = Date.now() - age
+      await storage.setItem(
+        storageKey,
+        JSON.stringify(createPersistedQuery({ dataUpdatedAt })),
+      )
+      const restoredTimestamps: Array<number> = []
+      const unsubscribeCache = client.getQueryCache().subscribe(({ query }) => {
+        if (query.state.data === 'cached') {
+          restoredTimestamps.push(query.state.dataUpdatedAt)
+        }
+      })
+      const observer = new QueryObserver(client, {
+        queryKey,
+        queryFn: () => sleep(10).then(() => 'fresh'),
+        staleTime: 60 * 1000,
+        persister: persister.persisterFn,
+      })
+      const unsubscribe = observer.subscribe((result) => {
+        if (result.data === 'cached') {
+          restoredTimestamps.push(result.dataUpdatedAt)
+        }
+      })
+
+      await vi.advanceTimersByTimeAsync(20)
+
+      expect(restoredTimestamps.length).toBeGreaterThan(0)
+      expect(new Set(restoredTimestamps)).toStrictEqual(
+        new Set([dataUpdatedAt]),
+      )
+      unsubscribe()
+      unsubscribeCache()
+    },
+  )
+
+  it('should start the refetch of stale restored data before batched listeners are notified', async () => {
+    const storage = getFreshStorage()
+    const { client, persister, queryKey, storageKey } = setupPersister(
+      ['foo'],
+      { storage },
+    )
+    const dataUpdatedAt = Date.now() - 10 * 60 * 1000
+    await storage.setItem(
+      storageKey,
+      JSON.stringify(createPersistedQuery({ dataUpdatedAt })),
+    )
+    const observer = new QueryObserver(client, {
+      queryKey,
+      queryFn: () => sleep(10).then(() => 'fresh'),
+      staleTime: 60 * 1000,
+      persister: persister.persisterFn,
+    })
+    const results: Array<QueryObserverResult> = []
+    const unsubscribe = observer.subscribe(
+      notifyManager.batchCalls(() => {
+        // Like `useSyncExternalStore`, skip a result that did not change
+        const result = observer.getCurrentResult()
+        if (result.data !== undefined && result !== results.at(-1)) {
+          results.push(result)
+        }
+      }),
+    )
+
+    await vi.advanceTimersByTimeAsync(20)
+
+    expect(
+      results.map(({ data, fetchStatus, isStale }) => ({
+        data,
+        fetchStatus,
+        isStale,
+      })),
+    ).toStrictEqual([
+      { data: 'cached', fetchStatus: 'fetching', isStale: true },
+      { data: 'fresh', fetchStatus: 'idle', isStale: false },
+    ])
+    unsubscribe()
+  })
+
   describe('persistQuery', () => {
     it('should properly persist basic query', async () => {
       const storage = getFreshStorage()
@@ -483,7 +605,7 @@ describe('createPersister', () => {
           storage,
         })
 
-      query.setData('baz')
+      query.setData('baz', {})
       await persister.persistQuery(query)
       expect(JSON.parse(await storage.getItem(storageKey))).toMatchObject({
         buster: '',
@@ -505,7 +627,7 @@ describe('createPersister', () => {
         serialize: serializeMock,
       })
 
-      query.setData('baz')
+      query.setData('baz', {})
       await persister.persistQuery(query)
       expect(serializeMock).toHaveBeenCalledTimes(0)
     })

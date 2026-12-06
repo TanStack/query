@@ -197,7 +197,7 @@ interface FetchAction {
 interface SuccessAction<TData> {
   data: TData | undefined
   type: 'success'
-  dataUpdatedAt?: number
+  updatedAt?: number
   manual?: boolean
 }
 
@@ -365,17 +365,12 @@ export class Query<
    */
   setData(
     newData: TData,
-    options?: SetDataOptions & { manual: boolean },
+    options: SetDataOptions & { manual?: boolean },
   ): TData {
     const data = replaceData(this.state.data, newData, this.options)
 
     // Set data and mark it as cached
-    this.#dispatch({
-      data,
-      type: 'success',
-      dataUpdatedAt: options?.updatedAt,
-      manual: options?.manual,
-    })
+    this.#dispatch({ ...options, data, type: 'success' })
 
     return data
   }
@@ -743,6 +738,11 @@ export class Query<
       })
     }
 
+    let updatedAt: number | undefined
+    const setDataUpdatedAt = (value: number) => {
+      updatedAt = value
+    }
+
     // Create fetch function
     let fetchFn: () => unknown = () => {
       const queryFn = ensureQueryFn(this.options, fetchOptions)
@@ -760,6 +760,7 @@ export class Query<
           queryFn,
           queryFnContext,
           this as unknown as Query,
+          setDataUpdatedAt,
         )
       }
 
@@ -781,6 +782,7 @@ export class Query<
         context,
         this as unknown as Query,
         (queryOptions as { pages?: number }).pages,
+        setDataUpdatedAt,
       )
     }
 
@@ -838,7 +840,7 @@ export class Query<
           throw new Error(`${this.queryHash} data is undefined`)
         }
 
-        this.setData(data)
+        this.setData(data, { updatedAt })
 
         // Notify cache callback
         this.#cache.config.onSuccess?.(data, this as Query<any, any, any, any>)
@@ -939,7 +941,7 @@ export class Query<
         case 'success': {
           const newState = {
             ...state,
-            ...successState(action.data, action.dataUpdatedAt),
+            ...successState(action.data, action.updatedAt),
             dataUpdateCount: state.dataUpdateCount + 1,
             ...(!action.manual && {
               fetchStatus: 'idle' as const,

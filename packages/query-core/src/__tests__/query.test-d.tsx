@@ -199,7 +199,7 @@ describe('query', () => {
       >().toEqualTypeOf<{
         data: { value: string } | undefined
         type: 'success'
-        dataUpdatedAt?: number
+        updatedAt?: number
         manual?: boolean
       }>()
     })
@@ -450,7 +450,7 @@ describe('query', () => {
         .toEqualTypeOf<{ value: string }>()
     })
 
-    it('should require manual on the options it is given', () => {
+    it('should require options but not manual', () => {
       const query = queryClient
         .getQueryCache()
         .build<{ value: string }, CustomError>(queryClient, {
@@ -458,15 +458,16 @@ describe('query', () => {
           queryFn: () => Promise.resolve({ value: 'data' }),
         })
 
+      // @ts-expect-error options are required
       query.setData({ value: 'data' })
+      query.setData({ value: 'data' }, {})
       query.setData({ value: 'data' }, { manual: true, updatedAt: 1 })
-      // @ts-expect-error manual is required when options are given
       query.setData({ value: 'data' }, { updatedAt: 1 })
 
       expectTypeOf(query.setData).parameters.toEqualTypeOf<
         [
           newData: { value: string },
-          options?: { updatedAt?: number } & { manual: boolean },
+          options: { updatedAt?: number } & { manual?: boolean },
         ]
       >()
     })
@@ -480,7 +481,7 @@ describe('query', () => {
         })
 
       // @ts-expect-error the data must be the query data type
-      query.setData('data')
+      query.setData('data', {})
 
       expectTypeOf(query.setData).parameter(0).toEqualTypeOf<{
         value: string

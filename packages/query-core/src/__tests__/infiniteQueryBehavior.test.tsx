@@ -5,6 +5,7 @@ import {
   InfiniteQueryObserver,
   QueryClient,
   defaultQueryFn,
+  noop,
 } from '..'
 import { createInfiniteFetch } from '../infiniteQueryBehavior'
 import type {
@@ -372,7 +373,7 @@ describe('InfiniteQueryBehavior', () => {
       signal: abortController.signal,
     }
 
-    const fetch = createInfiniteFetch(context, query)
+    const fetch = createInfiniteFetch(context, query, undefined, noop)
 
     await expect(fetch()).rejects.toBe(abortController.signal.reason)
     expect(queryFn).toHaveBeenCalledTimes(1)
@@ -553,6 +554,40 @@ describe('InfiniteQueryBehavior', () => {
     const unsubscribe = observer.subscribe(() => {})
     await vi.advanceTimersByTimeAsync(0)
     expect(persisterSpy).toHaveBeenCalledTimes(1)
+
+    unsubscribe()
+  })
+
+  it('should apply the pages of a persister with the `dataUpdatedAt` it sets', async () => {
+    const key = createKey()
+    const dataUpdatedAt = Date.now() - 1000
+
+    const restore = async (
+      fn: () => Promise<unknown>,
+      _context: unknown,
+      _query: unknown,
+      setDataUpdatedAt: (dataUpdatedAt: number) => void,
+    ) => {
+      setDataUpdatedAt(dataUpdatedAt)
+      return await fn()
+    }
+    // oxlint-disable-next-line vitest/require-mock-type-parameters -- the persister receives an argument-less fetch function at runtime, which 'QueryPersister' cannot express
+    const persister = vi.fn().mockImplementation(restore)
+
+    const observer = new InfiniteQueryObserver(queryClient, {
+      queryKey: key,
+      queryFn: ({ pageParam }) => sleep(0).then(() => pageParam),
+      getNextPageParam: (lastPage) => lastPage + 1,
+      initialPageParam: 1,
+      persister,
+    })
+
+    const unsubscribe = observer.subscribe(() => {})
+    await vi.advanceTimersByTimeAsync(0)
+    expect(observer.getCurrentResult()).toMatchObject({
+      data: { pages: [1], pageParams: [1] },
+      dataUpdatedAt,
+    })
 
     unsubscribe()
   })
