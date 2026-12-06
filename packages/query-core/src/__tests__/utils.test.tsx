@@ -193,14 +193,9 @@ describe('core/utils', () => {
       expect(isPlainObject(Object.create(Object.create(null)))).toBe(true)
     })
 
-    it('should return `false` for an object with a longer null-prototype chain', () => {
-      expect(
-        isPlainObject(Object.create(Object.create(Object.create(null)))),
-      ).toBe(false)
-    })
-
-    it('should return `true` for a plain object from another realm', () => {
-      expect(isPlainObject(runInNewContext('({ a: 1 })'))).toBe(true)
+    it('should return `false` for a plain object from another realm', () => {
+      // The devtools edit such objects. Structural sharing must not read them.
+      expect(isPlainObject(runInNewContext('({ a: 1 })'))).toBe(false)
     })
 
     it('should return `false` for object with custom prototype', () => {

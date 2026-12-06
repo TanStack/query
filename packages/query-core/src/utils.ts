@@ -564,7 +564,7 @@ export function isPlainArray(value: unknown): value is Array<unknown> {
 
 /**
  * Checks whether a value has the `[object Object]` tag and a prototype of
- * `null`, `Object.prototype`, or an object whose own prototype is `null`.
+ * `null`, `Object.prototype`, or an object without a `constructor`.
  * @param value - The value to check.
  * @returns `true` if the value is a plain object.
  */
@@ -576,12 +576,12 @@ export function isPlainObject(
   }
 
   const prototype = Object.getPrototypeOf(value)
-  // `Object.prototype` would pass the last check as well. The direct
-  // comparison saves the second `Object.getPrototypeOf` call in the common case.
+  // Routers and query-string parsers return objects whose prototype is a
+  // null-prototype object. Such a prototype has no `constructor`.
   return (
     prototype === null ||
     prototype === Object.prototype ||
-    Object.getPrototypeOf(prototype) === null
+    prototype.constructor === undefined
   )
 }
 
