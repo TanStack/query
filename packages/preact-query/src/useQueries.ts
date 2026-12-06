@@ -424,8 +424,19 @@ export function useBaseQueries<
   const results = useSyncExternalStore(
     useCallback(
       (onStoreChange) => {
+        // Queries that update before the batch flushes share one notification.
+        let queued = false
+        const notify = notifyManager.batchCalls(() => {
+          queued = false
+          onStoreChange()
+        })
         const unsubscribe = shouldSubscribe
-          ? observer.subscribe(notifyManager.batchCalls(onStoreChange))
+          ? observer.subscribe(() => {
+              if (!queued) {
+                queued = true
+                notify()
+              }
+            })
           : noop
 
         // Include cache updates that occurred before subscription.
