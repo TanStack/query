@@ -365,7 +365,7 @@ export class Query<
    */
   setData(
     newData: TData,
-    options?: SetDataOptions & { manual?: boolean },
+    options: SetDataOptions & { manual?: boolean },
   ): TData {
     const data = replaceData(this.state.data, newData, this.options)
 
@@ -373,8 +373,8 @@ export class Query<
     this.#dispatch({
       data,
       type: 'success',
-      dataUpdatedAt: options?.updatedAt,
-      manual: options?.manual,
+      dataUpdatedAt: options.updatedAt,
+      manual: options.manual,
     })
 
     return data

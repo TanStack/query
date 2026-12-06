@@ -406,7 +406,7 @@ describe('createPersister', () => {
     })
 
     await persister.persisterFn(queryFn, context, query, noop)
-    query.setData('baz')
+    query.setData('baz', {})
     await vi.advanceTimersByTimeAsync(0)
     expect(queryFn).toHaveBeenCalledExactlyOnceWith(context)
 
@@ -495,7 +495,7 @@ describe('createPersister', () => {
     })
 
     await persister.persisterFn(queryFn, context, query, noop)
-    query.setData('baz')
+    query.setData('baz', {})
     await vi.advanceTimersByTimeAsync(0)
     expect(queryFn).toHaveBeenCalledExactlyOnceWith(context)
 
@@ -605,7 +605,7 @@ describe('createPersister', () => {
           storage,
         })
 
-      query.setData('baz')
+      query.setData('baz', {})
       await persister.persistQuery(query)
       expect(JSON.parse(await storage.getItem(storageKey))).toMatchObject({
         buster: '',
@@ -627,7 +627,7 @@ describe('createPersister', () => {
         serialize: serializeMock,
       })
 
-      query.setData('baz')
+      query.setData('baz', {})
       await persister.persistQuery(query)
       expect(serializeMock).toHaveBeenCalledTimes(0)
     })
