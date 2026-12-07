@@ -247,6 +247,12 @@ export default defineConfig({
       },
     },
     {
+      files: ['**/*.oracle.test.ts'],
+      rules: {
+        'vitest/require-hook': 'off',
+      },
+    },
+    {
       files: ['**/*.test-d.ts*'],
       rules: {
         // Type tests narrow results with `if` to check the type of each state

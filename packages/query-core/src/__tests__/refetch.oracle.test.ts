@@ -15,7 +15,6 @@ function pendingResponse(data: string) {
   return { promise, finish }
 }
 
-// oxlint-disable-next-line vitest/require-hook -- oracleProperty registers Vitest tests.
 oracleProperty({
   id: 'query.refetch-replacement',
   law: {
