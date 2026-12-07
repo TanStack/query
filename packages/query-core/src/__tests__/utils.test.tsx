@@ -262,6 +262,15 @@ describe('core/utils', () => {
       expect(partialMatchKey(a, b)).toBe(false)
     })
 
+    it('should match arrays with extra properties by index, like hashKey', () => {
+      const a = ['todos', Object.assign([1, 2], { input: 'x' })]
+      const b = ['todos', [1, 2]]
+
+      expect(hashKey(a)).toBe(hashKey(b))
+      expect(partialMatchKey(a, b)).toBe(true)
+      expect(partialMatchKey(a, ['todos', [1, 3]])).toBe(false)
+    })
+
     it('should return `true` if array a includes array b', () => {
       const a = [1, 2, 3]
       const b = [1, 2]

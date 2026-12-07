@@ -1,5 +1,9 @@
 'use client'
-import { QueriesObserver, noop, notifyManager } from '@tanstack/query-core'
+import {
+  QueriesObserver,
+  noop,
+  subscribeToSnapshot,
+} from '@tanstack/query-core'
 import * as React from 'react'
 import { useIsRestoring } from './IsRestoringProvider'
 import { useQueryClient } from './QueryClientProvider'
@@ -477,7 +481,10 @@ export function useBaseQueries<
     React.useCallback(
       (onStoreChange) => {
         const unsubscribe = shouldSubscribe
-          ? observer.subscribe(notifyManager.batchCalls(onStoreChange))
+          ? subscribeToSnapshot(
+              (listener) => observer.subscribe(listener),
+              onStoreChange,
+            )
           : noop
 
         // Include cache updates that occurred before subscription.
