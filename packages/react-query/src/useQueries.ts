@@ -479,13 +479,15 @@ export function useBaseQueries<
   }, [reader])
 
   const getServerSnapshot = useGetServerSnapshot(
+    client,
     defaultedQueries.map((query) => query.queryHash).join(),
     reader.getSnapshot,
-    (snapshot) => {
+    (snapshot, hookClient) => {
       const liveResults = reader.getSnapshot()
       const dehydratedResults = liveResults.map((liveResult, index) =>
         getDehydratedResult(
           snapshot,
+          hookClient,
           QueryObserver,
           defaultedQueries[index]!,
           liveResult,

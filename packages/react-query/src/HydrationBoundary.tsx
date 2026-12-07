@@ -145,6 +145,7 @@ export const HydrationBoundary = ({
   const snapshot = React.useMemo(
     () =>
       createDehydratedSnapshot(
+        client,
         state,
         // oxlint-disable-next-line react-hooks-js/refs -- 'options' is read through a ref when a hook asks for its server snapshot, so that a new 'options' object does not give every hook below a new context value
         () =>

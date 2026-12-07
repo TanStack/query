@@ -128,11 +128,13 @@ export function useBaseQuery<
   }, [reader])
 
   const getServerSnapshot = useGetServerSnapshot(
+    client,
     defaultedOptions.queryHash,
     reader.getSnapshot,
-    (snapshot) =>
+    (snapshot, hookClient) =>
       getDehydratedResult(
         snapshot,
+        hookClient,
         Observer,
         defaultedOptions,
         reader.getSnapshot(),

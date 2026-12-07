@@ -10,6 +10,7 @@ import {
   QueryClientProvider,
   dehydrate,
   noop,
+  useQueries,
   useQuery,
   useSuspenseQuery,
 } from '..'
@@ -621,5 +622,88 @@ describe('React hydration', () => {
     expect(rendered.getByText('["streamed"]')).toBeInTheDocument()
 
     queryClient.clear()
+  })
+
+  it('should render the cache of an explicit client that the boundary does not hydrate on the server', () => {
+    const dehydratedState = JSON.parse(stringifiedState)
+    const boundaryClient = new QueryClient()
+    const otherClient = new QueryClient()
+    otherClient.setQueryData(['string'], ['otherClient'])
+
+    function Page() {
+      const { data } = useQuery(
+        {
+          queryKey: ['string'],
+          queryFn: () => sleep(10).then(() => ['fetched']),
+          staleTime: Infinity,
+        },
+        otherClient,
+      )
+      const [{ data: queriesData }] = useQueries(
+        {
+          queries: [
+            {
+              queryKey: ['string'],
+              queryFn: () => sleep(10).then(() => ['fetched']),
+              staleTime: Infinity,
+            },
+          ],
+        },
+        otherClient,
+      )
+      return (
+        <div>
+          {JSON.stringify(data)} {JSON.stringify(queriesData)}
+        </div>
+      )
+    }
+
+    const html = renderToString(
+      <QueryClientProvider client={boundaryClient}>
+        <HydrationBoundary state={dehydratedState}>
+          <Page />
+        </HydrationBoundary>
+      </QueryClientProvider>,
+    )
+    const container = document.createElement('div')
+    container.innerHTML = html
+
+    expect(container.textContent).toBe('["otherClient"] ["otherClient"]')
+
+    boundaryClient.clear()
+    otherClient.clear()
+  })
+
+  it('should render the cache of a nested provider client that the boundary does not hydrate on the server', () => {
+    const dehydratedState = JSON.parse(stringifiedState)
+    const boundaryClient = new QueryClient()
+    const otherClient = new QueryClient()
+    otherClient.setQueryData(['string'], ['otherClient'])
+
+    function Page() {
+      const { data } = useQuery({
+        queryKey: ['string'],
+        queryFn: () => sleep(10).then(() => ['fetched']),
+        staleTime: Infinity,
+      })
+      return <div>{JSON.stringify(data)}</div>
+    }
+
+    const html = renderToString(
+      <QueryClientProvider client={boundaryClient}>
+        <HydrationBoundary state={dehydratedState}>
+          <QueryClientProvider client={otherClient}>
+            <Page />
+          </QueryClientProvider>
+        </HydrationBoundary>
+      </QueryClientProvider>,
+    )
+    const container = document.createElement('div')
+    container.innerHTML = html
+
+    expect(container.textContent).toBe('["otherClient"]')
+
+    boundaryClient.clear()
+    otherClient.clear()
   })
 })
