@@ -18,6 +18,7 @@ import type { FetchSignalContext } from './utils'
  * @param context - The query state, fetch options, and cancellation signal.
  * @param query - The query passed to the persister, if configured.
  * @param pages - The number of pages to fetch from the start. Defaults to the cached page count.
+ * @param setDataUpdatedAt - Passed to the persister, if configured.
  * @returns The function that fetches the pages.
  */
 export function createInfiniteFetch<
@@ -28,7 +29,8 @@ export function createInfiniteFetch<
 >(
   context: FetchContext<TQueryFnData, TError, TData, TQueryKey>,
   query: Query,
-  pages?: number,
+  pages: number | undefined,
+  setDataUpdatedAt: (dataUpdatedAt: number) => void,
 ): () => unknown {
   const options = context.options as InfiniteQueryPageParamsOptions<unknown>
   const direction = context.fetchOptions?.meta?.fetchMore?.direction
@@ -121,6 +123,7 @@ export function createInfiniteFetch<
           signal: context.signal,
         },
         query,
+        setDataUpdatedAt,
       )
     }
   }

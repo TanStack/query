@@ -214,7 +214,16 @@ export type QueryBooleanOption<
   | boolean
   | ((query: Query<TQueryFnData, TError, TData, TQueryKey>) => boolean)
 
-/** @inline */
+/**
+ * Fetches the data of a query in place of its `queryFn`, for example by restoring it from storage
+ * or by calling `queryFn` and saving the result.
+ *
+ * The query records the returned data with the current time as its `dataUpdatedAt`. To record
+ * restored data with the time it was originally fetched, call `setDataUpdatedAt` with that time
+ * before returning the data. The query then applies the data and the timestamp in one update, so
+ * no listener sees the restored data with the current time.
+ * @inline
+ */
 export type QueryPersister<
   T = unknown,
   TQueryKey extends QueryKey = QueryKey,
@@ -224,11 +233,13 @@ export type QueryPersister<
       queryFn: QueryFunction<T, TQueryKey, never>,
       context: QueryFunctionContext<TQueryKey>,
       query: Query,
+      setDataUpdatedAt: (dataUpdatedAt: number) => void,
     ) => T | Promise<T>
   : (
       queryFn: QueryFunction<T, TQueryKey, TPageParam>,
       context: QueryFunctionContext<TQueryKey>,
       query: Query,
+      setDataUpdatedAt: (dataUpdatedAt: number) => void,
     ) => T | Promise<T>
 
 /**
