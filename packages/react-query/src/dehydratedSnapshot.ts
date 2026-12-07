@@ -80,7 +80,8 @@ export function createDehydratedSnapshot(
  * @param hookClient - The `QueryClient` of the hook.
  * @param Observer - The observer class of the hook.
  * @param options - The defaulted options of the hook.
- * @param liveResult - The result for the real cache, whose methods the returned result keeps.
+ * @param liveResult - The result for the real cache, whose observer methods (`refetch`, and
+ *   `fetchNextPage` and `fetchPreviousPage` for infinite queries) the returned result keeps.
  * @param canUse - Decides whether the hook can render the query as dehydrated.
  * @returns The result, or `undefined` when the hook has to read the real cache.
  */
@@ -103,9 +104,10 @@ export function getDehydratedResult(
   const result: Record<string, unknown> = {
     ...new Observer(client, options).getCurrentResult(),
   }
-  // Methods such as `refetch` must act on the real cache.
-  for (const key in result) {
-    if (typeof result[key] === 'function') {
+  // The observer methods must act on the real cache. Other fields can hold functions too, such as
+  // `data` from a selector that returns one, and have to stay as dehydrated.
+  for (const key of ['refetch', 'fetchNextPage', 'fetchPreviousPage']) {
+    if (key in result) {
       result[key] = (liveResult as unknown as Record<string, unknown>)[key]
     }
   }

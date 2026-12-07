@@ -624,6 +624,53 @@ describe('React hydration', () => {
     queryClient.clear()
   })
 
+  it('should hydrate data that a selector turns into a function while the client query is pending', async () => {
+    const dehydratedState = JSON.parse(stringifiedState)
+
+    function Page() {
+      const { data, isSuccess } = useQuery({
+        queryKey: ['string'],
+        queryFn: () => sleep(10).then(() => ['fetched']),
+        select: (value) => () => value,
+        staleTime: Infinity,
+      })
+      return <div>{isSuccess ? JSON.stringify(data()) : 'pending'}</div>
+    }
+
+    function App({ queryClient }: { queryClient: QueryClient }) {
+      return (
+        <QueryClientProvider client={queryClient}>
+          <HydrationBoundary state={dehydratedState}>
+            <Page />
+          </HydrationBoundary>
+        </QueryClientProvider>
+      )
+    }
+
+    const container = document.createElement('div')
+    document.body.appendChild(container)
+    container.innerHTML = renderToString(
+      <App queryClient={new QueryClient()} />,
+    )
+    expect(container.textContent).toBe('["stringCached"]')
+
+    // The client cache already holds the query without data, so the boundary hydrates it in an effect.
+    const queryClient = new QueryClient()
+    queryClient.getQueryCache().build(queryClient, { queryKey: ['string'] })
+    const onRecoverableError = vi.fn<(error: unknown) => void>()
+    const rendered = render(<App queryClient={queryClient} />, {
+      container,
+      hydrate: true,
+      onRecoverableError,
+    })
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(onRecoverableError).not.toHaveBeenCalled()
+    expect(rendered.getByText('["stringCached"]')).toBeInTheDocument()
+
+    queryClient.clear()
+  })
+
   it('should render the cache of an explicit client that the boundary does not hydrate on the server', () => {
     const dehydratedState = JSON.parse(stringifiedState)
     const boundaryClient = new QueryClient()
