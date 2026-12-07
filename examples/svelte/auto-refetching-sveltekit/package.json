@@ -13,9 +13,7 @@
     "targets": {
       "test:types": {
         "dependsOn": [
-          "^compile",
-          "^build",
-          "build",
+          "...",
           "test:eslint"
         ]
       }
