@@ -213,6 +213,10 @@ export function matchQuery(
     stale,
   } = filters
 
+  if (fetchStatus && fetchStatus !== query.state.fetchStatus) {
+    return false
+  }
+
   if (queryKey) {
     if (exact) {
       if (query.queryHash !== hashKeyByOptions(queryKey, keyConfig)) {
@@ -236,10 +240,6 @@ export function matchQuery(
   }
 
   if (typeof stale === 'boolean' && query.isStale() !== stale) {
-    return false
-  }
-
-  if (fetchStatus && fetchStatus !== query.state.fetchStatus) {
     return false
   }
 
@@ -273,6 +273,11 @@ export function matchMutation(
   keyConfig?: CacheKeyConfig<MutationKey>,
 ): boolean {
   const { exact, status, predicate, mutationKey } = filters
+
+  if (status && mutation.state.status !== status) {
+    return false
+  }
+
   if (mutationKey) {
     if (!mutation.options.mutationKey) {
       return false
@@ -293,10 +298,6 @@ export function matchMutation(
     ) {
       return false
     }
-  }
-
-  if (status && mutation.state.status !== status) {
-    return false
   }
 
   if (predicate && !predicate(mutation)) {
