@@ -506,6 +506,60 @@ describe('React hydration', () => {
     queryClient.clear()
   })
 
+  it('should hydrate with the data of an outer boundary when the inner boundary does not hold the query', async () => {
+    const outerState = JSON.parse(stringifiedState)
+    const prefetchClient = new QueryClient()
+    prefetchClient.setQueryData(['other'], 'other')
+    const innerState = JSON.parse(JSON.stringify(dehydrate(prefetchClient)))
+    prefetchClient.clear()
+
+    function Page() {
+      const { data } = useQuery({
+        queryKey: ['string'],
+        queryFn: () => sleep(10).then(() => ['fetched']),
+        staleTime: Infinity,
+      })
+      return <div>{JSON.stringify(data)}</div>
+    }
+
+    function App({ queryClient }: { queryClient: QueryClient }) {
+      return (
+        <QueryClientProvider client={queryClient}>
+          <HydrationBoundary state={outerState}>
+            <HydrationBoundary state={innerState}>
+              <Page />
+            </HydrationBoundary>
+          </HydrationBoundary>
+        </QueryClientProvider>
+      )
+    }
+
+    const container = document.createElement('div')
+    document.body.appendChild(container)
+    container.innerHTML = renderToString(
+      <App queryClient={new QueryClient()} />,
+    )
+    expect(container.textContent).toBe('["stringCached"]')
+
+    // The client cache already holds newer data than the server rendered.
+    const queryClient = new QueryClient()
+    queryClient.setQueryData(['string'], ['newer'], {
+      updatedAt: Date.now() + 1000,
+    })
+    const onRecoverableError = vi.fn<(error: unknown) => void>()
+    const rendered = render(<App queryClient={queryClient} />, {
+      container,
+      hydrate: true,
+      onRecoverableError,
+    })
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(onRecoverableError).not.toHaveBeenCalled()
+    expect(rendered.getByText('["newer"]')).toBeInTheDocument()
+
+    queryClient.clear()
+  })
+
   it('should render the streamed data with useSuspenseQuery when the query was pending at dehydration', async () => {
     const prefetchClient = new QueryClient()
     void prefetchClient
