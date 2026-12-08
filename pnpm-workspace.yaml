@@ -6,26 +6,6 @@ minimumReleaseAge: 1440
 minimumReleaseAgeExcludePrune: true
 minimumReleaseAgeExclude:
   - 'solid-js@1.9.20' # Adds setTrustedTypesPolicy, which the devtools use.
-  - 'oxlint@1.97.0'
-  - '@oxlint/binding-android-arm-eabi@1.97.0'
-  - '@oxlint/binding-android-arm64@1.97.0'
-  - '@oxlint/binding-darwin-arm64@1.97.0'
-  - '@oxlint/binding-darwin-x64@1.97.0'
-  - '@oxlint/binding-freebsd-x64@1.97.0'
-  - '@oxlint/binding-linux-arm-gnueabihf@1.97.0'
-  - '@oxlint/binding-linux-arm-musleabihf@1.97.0'
-  - '@oxlint/binding-linux-arm64-gnu@1.97.0'
-  - '@oxlint/binding-linux-arm64-musl@1.97.0'
-  - '@oxlint/binding-linux-ppc64-gnu@1.97.0'
-  - '@oxlint/binding-linux-riscv64-gnu@1.97.0'
-  - '@oxlint/binding-linux-riscv64-musl@1.97.0'
-  - '@oxlint/binding-linux-s390x-gnu@1.97.0'
-  - '@oxlint/binding-linux-x64-gnu@1.97.0'
-  - '@oxlint/binding-linux-x64-musl@1.97.0'
-  - '@oxlint/binding-openharmony-arm64@1.97.0'
-  - '@oxlint/binding-win32-arm64-msvc@1.97.0'
-  - '@oxlint/binding-win32-ia32-msvc@1.97.0'
-  - '@oxlint/binding-win32-x64-msvc@1.97.0'
 linkWorkspacePackages: true
 preferWorkspacePackages: true
 blockExoticSubdeps: true
