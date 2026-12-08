@@ -1,5 +1,13 @@
 # @tanstack/solid-query-devtools
 
+## 5.108.7
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @tanstack/query-devtools@5.108.7
+  - @tanstack/solid-query@5.108.7
+
 ## 5.108.6
 
 ### Patch Changes

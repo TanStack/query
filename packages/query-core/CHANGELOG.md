@@ -1,5 +1,11 @@
 # @tanstack/query-core
 
+## 5.108.7
+
+### Patch Changes
+
+- [#12787](https://github.com/TanStack/query/pull/12787) [`ff9d9f9`](https://github.com/TanStack/query/commit/ff9d9f96dd6b5ea2605d26b087a55d602823f003) - `useIsFetching`, `useIsMutating` and `useMutationState` schedule their coalesced notification with `notifyManager` again, so they follow `notifyManager.setScheduler` and re-render in the same batch as `useQuery` and `useMutation`. Since 5.108.5, they re-rendered in a microtask before the other hooks, so an optimistic item read with `useMutationState` could disappear one render before the query data that replaces it.
+
 ## 5.108.6
 
 ### Patch Changes
