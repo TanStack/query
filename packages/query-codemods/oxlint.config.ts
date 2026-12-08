@@ -20,6 +20,12 @@ export default defineConfig({
       },
     },
     {
+      files: ['src/**/__tests__/*.test.cjs'],
+      rules: {
+        'vitest/no-focused-tests': 'error',
+      },
+    },
+    {
       files: ['src/**/__testfixtures__/**'],
       rules: {
         // Codemod fixtures intentionally preserve historical QueryClient syntax.
