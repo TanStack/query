@@ -1,3 +1,4 @@
+import { runInNewContext } from 'node:vm'
 import { createKey } from '@tanstack/query-test-utils'
 import { describe, expect, it, vi } from 'vitest'
 import { QueryClient, getMutationCache } from '..'
@@ -88,6 +89,57 @@ describe('core/utils', () => {
       ).toBe(false)
       expect(shallowEqualObjects({ a: 1, b: 2 }, { a: 1, c: 2 })).toBe(false)
     })
+
+    it('should return `true` for the same keys in a different order', () => {
+      expect(shallowEqualObjects({ a: 1, b: 2 }, { b: 2, a: 1 })).toBe(true)
+    })
+
+    it('should return `false` when a missing key matches an `undefined` value', () => {
+      expect(
+        shallowEqualObjects<Record<string, unknown>>(
+          { x: undefined },
+          { y: 1 },
+        ),
+      ).toBe(false)
+      expect(
+        shallowEqualObjects<Record<string, unknown>>(
+          { a: undefined, b: 1 },
+          { b: 1, c: undefined },
+        ),
+      ).toBe(false)
+    })
+
+    it('should return `false` when a key matches an inherited property of `b`', () => {
+      expect(
+        shallowEqualObjects<Record<string, unknown>>(
+          { x: 1, constructor: Object },
+          { x: 1, y: 2 },
+        ),
+      ).toBe(false)
+      expect(
+        shallowEqualObjects(
+          { a: 1, b: 1 },
+          Object.create(
+            { a: 1 },
+            {
+              b: { value: 1, enumerable: true },
+              c: { value: 1, enumerable: true },
+            },
+          ),
+        ),
+      ).toBe(false)
+    })
+
+    it('should compare only own properties when `a` has inherited enumerable properties', () => {
+      const a = Object.create(
+        { inherited: 1 },
+        { own: { value: 1, enumerable: true } },
+      )
+
+      expect(shallowEqualObjects(a, { own: 1 })).toBe(true)
+      expect(shallowEqualObjects({ own: 1 }, a)).toBe(true)
+      expect(shallowEqualObjects(a, { own: 2 })).toBe(false)
+    })
   })
 
   describe('isPlainObject', () => {
@@ -111,7 +163,7 @@ describe('core/utils', () => {
       expect(isPlainObject(undefined)).toBe(false)
     })
 
-    it('should return `true` for object with an undefined constructor', () => {
+    it('should return `true` for an object with a null prototype', () => {
       expect(isPlainObject(Object.create(null))).toBe(true)
     })
 
@@ -136,6 +188,15 @@ describe('core/utils', () => {
       }
 
       expect(isPlainObject(Object.create(Graph))).toBe(false)
+    })
+
+    it('should return `true` for an object that inherits from a null-prototype object', () => {
+      expect(isPlainObject(Object.create(Object.create(null)))).toBe(true)
+    })
+
+    it('should return `false` for a plain object from another realm', () => {
+      // The devtools edit such objects. Structural sharing must not read them.
+      expect(isPlainObject(runInNewContext('({ a: 1 })'))).toBe(false)
     })
 
     it('should return `false` for object with custom prototype', () => {
@@ -200,6 +261,15 @@ describe('core/utils', () => {
       const a = [{ a: { b: 'b' }, c: 'c', d: [] }]
       const b = [{ a: { b: 'b' }, c: 'c', d: [{ d: 'd ' }] }]
       expect(partialMatchKey(a, b)).toBe(false)
+    })
+
+    it('should match arrays with extra properties by index, like hashKey', () => {
+      const a = ['todos', Object.assign([1, 2], { input: 'x' })]
+      const b = ['todos', [1, 2]]
+
+      expect(hashKey(a)).toBe(hashKey(b))
+      expect(partialMatchKey(a, b)).toBe(true)
+      expect(partialMatchKey(a, ['todos', [1, 3]])).toBe(false)
     })
 
     it('should return `true` if array a includes array b', () => {
@@ -679,11 +749,71 @@ describe('core/utils', () => {
       expect(hashKey(nested1)).toStrictEqual(hashKey(nested2))
     })
 
+    it('should sort the keys of an object that inherits from a null-prototype object', () => {
+      // Routers and query-string parsers return objects with this prototype chain.
+      const params = Object.assign(Object.create(Object.create(null)), {
+        userId: '1',
+        postId: '2',
+      })
+
+      expect(hashKey(['post', params])).toBe(
+        '["post",{"postId":"2","userId":"1"}]',
+      )
+    })
+
     it('should hash undefined object properties the same as missing properties', () => {
       const withUndefined = ['todos', { filters: undefined }]
       const withoutProperty = ['todos', {}]
 
       expect(hashKey(withUndefined)).toStrictEqual(hashKey(withoutProperty))
+    })
+
+    it('should hash keys without objects to their JSON string', () => {
+      expect(hashKey([])).toBe('[]')
+      expect(hashKey(['todos', 'list', 1])).toBe('["todos","list",1]')
+      expect(hashKey([-0, 1.5])).toBe('[0,1.5]')
+      expect(hashKey([true, false, null, undefined])).toBe(
+        '[true,false,null,null]',
+      )
+    })
+
+    it('should hash values that JSON cannot represent to `null`', () => {
+      expect(hashKey([Number.NaN, Number.POSITIVE_INFINITY])).toBe(
+        '[null,null]',
+      )
+      expect(hashKey([() => 1, Symbol('key')])).toBe('[null,null]')
+    })
+
+    it('should hash nested arrays and sort the keys of objects inside them', () => {
+      expect(hashKey(['todos', ['nested', 1]])).toBe('["todos",["nested",1]]')
+      expect(hashKey(['todos', [{ status: 'done', page: 1 }]])).toBe(
+        '["todos",[{"page":1,"status":"done"}]]',
+      )
+      expect(hashKey(['todos', [[{ b: 1, a: 2 }]]])).toBe(
+        '["todos",[[{"a":2,"b":1}]]]',
+      )
+    })
+
+    it('should hash keys that mix primitives, dates, arrays, and objects', () => {
+      const date = new Date(0)
+
+      expect(hashKey([date])).toBe('["1970-01-01T00:00:00.000Z"]')
+      expect(hashKey(['todos', { status: 'done', page: 1 }])).toBe(
+        '["todos",{"page":1,"status":"done"}]',
+      )
+      expect(hashKey([{ b: { d: 1, c: 2 }, a: [1, { y: 1, x: 2 }] }])).toBe(
+        '[{"a":[1,{"x":2,"y":1}],"b":{"c":2,"d":1}}]',
+      )
+      expect(
+        hashKey(['todos', 1, null, undefined, ['a'], date, { b: 1, a: 2 }]),
+      ).toBe(
+        '["todos",1,null,null,["a"],"1970-01-01T00:00:00.000Z",{"a":2,"b":1}]',
+      )
+    })
+
+    it('should throw for a bigint with and without objects in the key', () => {
+      expect(() => hashKey([1n])).toThrow(TypeError)
+      expect(() => hashKey([1n, { a: 1 }])).toThrow(TypeError)
     })
   })
 

@@ -1,5 +1,6 @@
 import type {
   DefaultedQueryObserverOptions,
+  Query,
   QueryClient,
   QueryErrorBoundaryPolicy,
   QueryObserver,
@@ -25,6 +26,8 @@ export type QueryBoundaryPolicy = QueryErrorBoundaryPolicy<
 export interface QueryRenderPolicy<TSuspense extends boolean = boolean> {
   /** Whether the observer uses Suspense defaults. */
   readonly suspense: TSuspense
+  /** Controls automatic fetches when the reader switches queries. */
+  canFetchOnQueryChange?: (query: Query<any, any, any, any>) => boolean
   /** Adjusts the observer options before reading its snapshot. */
   prepare?: (options: Options) => void
   /** An optional policy for throwing errors during render. */

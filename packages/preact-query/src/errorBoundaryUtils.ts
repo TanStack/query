@@ -1,12 +1,8 @@
 import { shouldThrowError } from '@tanstack/query-core'
-import type {
-  DefaultedQueryObserverOptions,
-  Query,
-  QueryObserverResult,
-} from '@tanstack/query-core'
+import type { Query, QueryObserverResult } from '@tanstack/query-core'
 import type { QueryErrorResetBoundaryValue } from './QueryErrorResetBoundary'
+import type { DefaultedQueryOptions as Options } from './types'
 
-type Options = DefaultedQueryObserverOptions<any, any, any, any, any>
 type CachedQuery = Query<any, any, any, any>
 
 /**
@@ -20,6 +16,7 @@ export function prepareErrorBoundary(
   boundary: QueryErrorResetBoundaryValue,
   query: CachedQuery | undefined,
 ) {
+  if (options.notifyOnChangeProps === 'none') options.throwOnError = false
   const rule =
     typeof options.throwOnError === 'object'
       ? options.throwOnError[1]

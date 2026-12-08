@@ -1,8 +1,4 @@
-import {
-  MutationObserver,
-  defaultMutationOptions,
-  shouldThrowError,
-} from '@tanstack/query-core'
+import { MutationObserver, defaultMutationOptions } from '@tanstack/query-core'
 import {
   computed,
   getCurrentScope,
@@ -15,7 +11,7 @@ import {
   watch,
 } from 'vue'
 import { useQueryClient } from './useQueryClient'
-import { cloneDeepUnref, updateState } from './utils'
+import { cloneDeepUnref, shouldThrowError, updateState } from './utils'
 import type {
   DefaultError,
   DistributiveOmit,

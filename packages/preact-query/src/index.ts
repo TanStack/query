@@ -82,3 +82,14 @@ export { useIsMutating, useMutationState } from './useMutationState'
 export { useMutation } from './useMutation'
 export { mutationOptions } from './mutationOptions'
 export { useIsRestoring, IsRestoringProvider } from './IsRestoringProvider'
+
+export {
+  QueryClient,
+  getDefaultOptions,
+  setDefaultOptions,
+  getQueryDefaults,
+  setQueryDefaults,
+  getMutationDefaults,
+  setMutationDefaults,
+} from './QueryClient'
+export type { QueryClientConfig, DefaultOptions } from './QueryClient'

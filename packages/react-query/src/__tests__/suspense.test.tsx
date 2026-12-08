@@ -65,7 +65,6 @@ describe('Suspense Timer Tests', () => {
     const options = defaultQueryOptions(queryClient, {
       queryKey: key,
       queryFn: () => sleep(10).then(() => 'data'),
-      suspense: true,
     })
     const observer = new QueryObserver(queryClient, options)
     const errorResetBoundary = {
@@ -100,7 +99,6 @@ describe('Suspense Timer Tests', () => {
     const options = defaultQueryOptions(queryClient, {
       queryKey: key,
       queryFn: () => sleep(10).then(() => 'data'),
-      suspense: true,
     })
     const observer = new QueryObserver(queryClient, options)
     const errorResetBoundary = {

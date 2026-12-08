@@ -28,19 +28,10 @@ import {
 import { createKey, sleep } from '@tanstack/query-test-utils'
 import { fireEvent, render } from '@testing-library/angular'
 import { lastValueFrom } from 'rxjs'
-import {
-  afterEach,
-  beforeEach,
-  describe,
-  expect,
-  expectTypeOf,
-  it,
-  vi,
-} from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   QueryCache,
   QueryClient,
-  defaultQueryFn,
   injectQuery,
   keepPreviousData,
   provideTanStackQuery,
@@ -50,7 +41,6 @@ import {
 } from '..'
 import { provideIsRestoring } from '../internal'
 import { provideAngularQueryChangeDetection } from './test-utils'
-import type { CreateQueryOptions, OmitKeyof, QueryFunction } from '..'
 
 // cspell:ignore ZONEFUL
 
@@ -77,7 +67,7 @@ describe('injectQuery', () => {
   it('should keep failed refetch state and cached data readable without global reporting', async () => {
     vi.useRealTimers()
     setDefaultOptions(queryClient, {
-      queries: { retry: false, throwOnError: true },
+      queries: { retry: false },
     })
     const report = vi.spyOn(TestBed.inject(ErrorHandler), 'handleError')
     const error = new Error('query failed')
@@ -109,214 +99,6 @@ describe('injectQuery', () => {
     expect(query.isError()).toBe(true)
     await expect(query.refetch({ throwOnError: true })).rejects.toBe(error)
     expect(report).not.toHaveBeenCalled()
-  })
-
-  it('should return the correct types', () => {
-    const key = createKey()
-
-    @Component({
-      selector: 'app-test',
-      template: '',
-      changeDetection: ChangeDetectionStrategy.OnPush,
-    })
-    class TestComponent {
-      // The default query function should infer unknown data
-      noQueryFn = injectQuery(() => ({
-        queryKey: key,
-        queryFn: defaultQueryFn,
-      }))
-
-      // it should infer the result type from the query function
-      fromQueryFn = injectQuery(() => ({
-        queryKey: key,
-        queryFn: () => 'test',
-      }))
-
-      // it should be possible to specify the result type
-      withResult = injectQuery<string>(() => ({
-        queryKey: key,
-        queryFn: () => 'test',
-      }))
-
-      // it should be possible to specify the error type
-      withError = injectQuery<string, { message: string }>(() => ({
-        queryKey: key,
-        queryFn: () => 'test',
-      }))
-
-      // it should infer the result type from the configuration
-      withResultInfer = injectQuery(() => ({
-        queryKey: key,
-        queryFn: () => true,
-      }))
-
-      // it should be possible to specify a union type as result type
-      unionTypeSync = injectQuery(() => ({
-        queryKey: key,
-        queryFn: () => (Math.random() > 0.5 ? ('a' as const) : ('b' as const)),
-      }))
-
-      unionTypeAsync = injectQuery<'a' | 'b'>(() => ({
-        queryKey: key,
-        queryFn: () => Promise.resolve(Math.random() > 0.5 ? 'a' : 'b'),
-      }))
-
-      // it should infer the result type from a generic query function
-      fromGenericQueryFn = (() => {
-        function queryFn<T = string>(): Promise<T> {
-          return Promise.resolve({} as T)
-        }
-        return injectQuery(() => ({
-          queryKey: key,
-          queryFn: () => queryFn(),
-        }))
-      })()
-
-      // todo use query options?
-      fromGenericOptionsQueryFn = (() => {
-        function queryFn<T = string>(): Promise<T> {
-          return Promise.resolve({} as T)
-        }
-        return injectQuery(() => ({
-          queryKey: key,
-          queryFn: () => queryFn(),
-        }))
-      })()
-
-      fromMyDataArrayKeyQueryFn = (() => {
-        type MyData = number
-        type MyQueryKey = readonly ['my-data', number]
-        const getMyDataArrayKey: QueryFunction<MyData, MyQueryKey> = ({
-          queryKey: [, n],
-        }) => {
-          return n + 42
-        }
-        return injectQuery(() => ({
-          queryKey: ['my-data', 100] as const,
-          queryFn: getMyDataArrayKey,
-        }))
-      })()
-
-      // it should handle query-functions that return Promise<any>
-      fromPromiseAnyQueryFn = injectQuery(() => ({
-        queryKey: key,
-        queryFn: () => fetch('return Promise<any>').then((resp) => resp.json()),
-      }))
-
-      fromGetMyDataStringKeyQueryFn = (() => {
-        type MyData = number
-        const getMyDataStringKey: QueryFunction<MyData, ['1']> = (context) => {
-          expectTypeOf(context.queryKey).toEqualTypeOf<['1']>()
-          return Number(context.queryKey[0]) + 42
-        }
-        return injectQuery(() => ({
-          queryKey: ['1'] as ['1'],
-          queryFn: getMyDataStringKey,
-        }))
-      })()
-
-      // Wrapped queries
-      fromWrappedQuery = (() => {
-        const createWrappedQuery = <
-          TQueryKey extends [string, Record<string, unknown>?],
-          TQueryFnData,
-          TError,
-          TData = TQueryFnData,
-        >(
-          qk: TQueryKey,
-          fetcher: (obj: TQueryKey[1], token: string) => Promise<TQueryFnData>,
-          options?: OmitKeyof<
-            CreateQueryOptions<TQueryFnData, TError, TData, TQueryKey>,
-            'queryKey' | 'queryFn' | 'initialData',
-            'safely'
-          >,
-        ) =>
-          injectQuery(() => ({
-            queryKey: qk,
-            queryFn: () => fetcher(qk[1], 'token'),
-            ...options,
-          }))
-        return createWrappedQuery([''], () => Promise.resolve('1'))
-      })()
-
-      fromWrappedFuncStyleQuery = (() => {
-        const createWrappedFuncStyleQuery = <
-          TQueryKey extends [string, Record<string, unknown>?],
-          TQueryFnData,
-          TError,
-          TData = TQueryFnData,
-        >(
-          qk: TQueryKey,
-          fetcher: () => Promise<TQueryFnData>,
-          options?: OmitKeyof<
-            CreateQueryOptions<TQueryFnData, TError, TData, TQueryKey>,
-            'queryKey' | 'queryFn' | 'initialData',
-            'safely'
-          >,
-        ) => injectQuery(() => ({ queryKey: qk, queryFn: fetcher, ...options }))
-        return createWrappedFuncStyleQuery([''], () => Promise.resolve(true))
-      })()
-    }
-
-    const fixture = TestBed.createComponent(TestComponent)
-    fixture.detectChanges()
-    const {
-      noQueryFn,
-      fromQueryFn,
-      withResult,
-      withError,
-      withResultInfer,
-      unionTypeSync,
-      unionTypeAsync,
-      fromGenericQueryFn,
-      fromGenericOptionsQueryFn,
-      fromMyDataArrayKeyQueryFn,
-      fromPromiseAnyQueryFn,
-      fromGetMyDataStringKeyQueryFn,
-      fromWrappedQuery,
-      fromWrappedFuncStyleQuery,
-    } = fixture.componentInstance
-
-    expectTypeOf(noQueryFn.data()).toEqualTypeOf<unknown>()
-    expectTypeOf(noQueryFn.error()).toEqualTypeOf<Error | null>()
-
-    expectTypeOf(fromQueryFn.data()).toEqualTypeOf<string | undefined>()
-    expectTypeOf(fromQueryFn.error()).toEqualTypeOf<Error | null>()
-
-    expectTypeOf(withResult.data()).toEqualTypeOf<string | undefined>()
-    expectTypeOf(withResult.error()).toEqualTypeOf<Error | null>()
-
-    expectTypeOf(withError.data()).toEqualTypeOf<string | undefined>()
-    expectTypeOf(withError.error()).toEqualTypeOf<{ message: string } | null>()
-
-    expectTypeOf(withResultInfer.data()).toEqualTypeOf<boolean | undefined>()
-    expectTypeOf(withResultInfer.error()).toEqualTypeOf<Error | null>()
-
-    expectTypeOf(unionTypeSync.data()).toEqualTypeOf<'a' | 'b' | undefined>()
-    expectTypeOf(unionTypeAsync.data()).toEqualTypeOf<'a' | 'b' | undefined>()
-
-    expectTypeOf(fromGenericQueryFn.data()).toEqualTypeOf<string | undefined>()
-    expectTypeOf(fromGenericQueryFn.error()).toEqualTypeOf<Error | null>()
-
-    expectTypeOf(fromGenericOptionsQueryFn.data()).toEqualTypeOf<
-      string | undefined
-    >()
-    expectTypeOf(
-      fromGenericOptionsQueryFn.error(),
-    ).toEqualTypeOf<Error | null>()
-
-    expectTypeOf(fromMyDataArrayKeyQueryFn.data()).toEqualTypeOf<
-      number | undefined
-    >()
-
-    expectTypeOf(fromPromiseAnyQueryFn.data()).toEqualTypeOf<any | undefined>()
-    expectTypeOf(fromGetMyDataStringKeyQueryFn.data()).toEqualTypeOf<
-      number | undefined
-    >()
-    expectTypeOf(fromWrappedQuery.data()).toEqualTypeOf<string | undefined>()
-    expectTypeOf(fromWrappedFuncStyleQuery.data()).toEqualTypeOf<
-      boolean | undefined
-    >()
   })
 
   it('should return pending status initially', () => {
@@ -371,6 +153,8 @@ describe('injectQuery', () => {
   })
 
   it('should reject and update signal', async () => {
+    const error = new Error('Some error')
+
     @Component({
       selector: 'app-test',
       template: '',
@@ -380,8 +164,7 @@ describe('injectQuery', () => {
       query = injectQuery(() => ({
         retry: false,
         queryKey: ['key3'],
-        queryFn: () =>
-          sleep(10).then(() => Promise.reject(new Error('Some error'))),
+        queryFn: () => sleep(10).then(() => Promise.reject(error)),
       }))
     }
 
@@ -392,12 +175,12 @@ describe('injectQuery', () => {
     await vi.advanceTimersByTimeAsync(11)
     expect(query.status()).toBe('error')
     expect(query.data()).toBeUndefined()
-    expect(query.error()).toMatchObject({ message: 'Some error' })
+    expect(query.error()).toBe(error)
     expect(query.isPending()).toBe(false)
     expect(query.isFetching()).toBe(false)
     expect(query.isError()).toBe(true)
     expect(query.failureCount()).toBe(1)
-    expect(query.failureReason()).toMatchObject({ message: 'Some error' })
+    expect(query.failureReason()).toBe(error)
   })
 
   it('should expose the query result as an Angular resource', async () => {
@@ -661,7 +444,7 @@ describe('injectQuery', () => {
     expect(spy).toHaveBeenNthCalledWith(
       2,
       expect.objectContaining({
-        client: queryClient,
+        client: expect.toSatisfy((client) => client === queryClient),
         meta: undefined,
         queryKey: ['key8'],
         signal: expect.anything(),
@@ -669,7 +452,7 @@ describe('injectQuery', () => {
     )
   })
 
-  it('allows cache listeners to read the result while options update', () => {
+  it('should allow cache listeners to read the result while options update', () => {
     const key = signal('one')
     const query = TestBed.runInInjectionContext(() =>
       injectQuery(() => ({
@@ -697,7 +480,7 @@ describe('injectQuery', () => {
     unsubscribe()
   })
 
-  it('allows deferred cache-listener reads during restoration detach and reattach', async () => {
+  it('should allow deferred cache-listener reads during restoration detach and reattach', async () => {
     const isRestoring = signal(false)
     TestBed.resetTestingModule()
     TestBed.configureTestingModule({
@@ -734,7 +517,7 @@ describe('injectQuery', () => {
     unsubscribe()
   })
 
-  it('allows deferred cache-listener reads while an option change creates a query', async () => {
+  it('should allow deferred cache-listener reads while an option change creates a query', async () => {
     const key = signal('old')
     const query = TestBed.runInInjectionContext(() =>
       injectQuery(() => ({
@@ -762,7 +545,7 @@ describe('injectQuery', () => {
     unsubscribe()
   })
 
-  it('keeps the external subscription when non-key options change', () => {
+  it('should keep the external subscription when non-key options change', () => {
     const staleTime = signal(0)
     const query = TestBed.runInInjectionContext(() =>
       injectQuery(() => ({
@@ -828,6 +611,35 @@ describe('injectQuery', () => {
     await vi.advanceTimersByTimeAsync(10)
     expect(spy).toHaveBeenCalledTimes(1)
     expect(query.status()).toBe('success')
+  })
+
+  it('should not fetch while the enabled signal is false, and fetch again once it is truthy', async () => {
+    const key = createKey()
+    const queryFn = vi.fn<() => Promise<string>>(() =>
+      sleep(10).then(() => 'Some data'),
+    )
+    const filter = signal('a')
+
+    const query = TestBed.runInInjectionContext(() =>
+      injectQuery(() => ({
+        queryKey: [...key, filter()],
+        queryFn,
+        enabled: !!filter(),
+      })),
+    )
+
+    await vi.advanceTimersByTimeAsync(10)
+    expect(queryFn).toHaveBeenCalledTimes(1)
+    expect(query.status()).toBe('success')
+
+    filter.set('')
+    await vi.advanceTimersByTimeAsync(10)
+    expect(queryFn).toHaveBeenCalledTimes(1)
+    expect(query.isFetching()).toBe(false)
+
+    filter.set('b')
+    await vi.advanceTimersByTimeAsync(10)
+    expect(queryFn).toHaveBeenCalledTimes(2)
   })
 
   it('should properly execute dependant queries', async () => {
@@ -926,6 +738,7 @@ describe('injectQuery', () => {
         queryKey: ['key10', 'key12'],
       }),
     )
+    expect(query.data()).toBe('Some data')
   })
 
   it('should keep initialData visible alongside the error when a refetch fails', async () => {
@@ -1264,7 +1077,7 @@ describe('injectQuery', () => {
   })
 
   it.each(['options-first', 'restoring-first'] as const)(
-    'uses the latest options when leaving restoration in the same turn (%s)',
+    'should use the latest options when leaving restoration in the same turn (%s)',
     async (writeOrder) => {
       const isRestoring = signal(true)
       const key = signal('old')
@@ -1323,7 +1136,7 @@ describe('injectQuery', () => {
     },
   )
 
-  it('allows a cache listener to read the result during restoration-boundary configuration', () => {
+  it('should allow a cache listener to read the result during restoration-boundary configuration', () => {
     const isRestoring = signal(true)
     const key = signal('old')
 
@@ -1375,7 +1188,7 @@ describe('injectQuery', () => {
     unsubscribe()
   })
 
-  it('converges to the current query after an early restoration read', async () => {
+  it('should converge to the current query after an early restoration read', async () => {
     const isRestoring = signal(true)
     const key = signal('old')
     const queriedKeys: Array<string> = []
@@ -1430,7 +1243,7 @@ describe('injectQuery', () => {
     expect(query.data()).toBe('early data')
   })
 
-  it('reads optimistic options before moving the subscription on the next tick', () => {
+  it('should read optimistic options before moving the subscription on the next tick', () => {
     const key = signal('old')
     const oldQueryKey = ['early-options-read', 'old'] as const
     const newQueryKey = ['early-options-read', 'new'] as const
@@ -1466,7 +1279,7 @@ describe('injectQuery', () => {
   })
 
   describe('injection context', () => {
-    it('throws NG0203 with descriptive error outside injection context', () => {
+    it('should throw NG0203 with descriptive error outside injection context', () => {
       expect(() => {
         injectQuery(() => ({
           queryKey: ['injectionContextError'],

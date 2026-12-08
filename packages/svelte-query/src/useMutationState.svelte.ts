@@ -133,7 +133,6 @@ export function useMutationState<
       )
       if (result.current !== nextResult) {
         result = nextResult
-        //notifyManager.schedule(onStoreChange)
       }
     })
   }) */

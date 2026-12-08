@@ -6,6 +6,7 @@ import {
   QueryObserver,
   clearQueryClient,
   defaultQueryOptions,
+  query as fetchQueryData,
   findCachedQuery,
   getQueryCache,
   isFetchingNextPage,
@@ -163,6 +164,40 @@ describe('query observer result readers', () => {
     })
     expect(success).not.toBe(snapshot)
     expect(reader.getSnapshot()).toBe(success)
+    unsubscribe()
+  })
+
+  it('honors the fetch policy when reading and committing a switch to a failed query', async () => {
+    const error = new Error('fetch failed')
+    const queryFn = vi.fn<() => Promise<string>>().mockRejectedValue(error)
+    const failedOptions = defaultQueryOptions(client, {
+      queryKey: createKey(),
+      queryFn,
+      retry: false,
+      _optimisticResults: 'optimistic',
+    })
+    await expect(fetchQueryData(client, failedOptions)).rejects.toBe(error)
+
+    const observer = new QueryObserver(client, {
+      queryKey: createKey(),
+      queryFn,
+      initialData: 'data',
+      staleTime: Infinity,
+    })
+    const unsubscribe = observer.subscribe(vi.fn<() => void>())
+    const reader = observer.createResultReader(
+      failedOptions,
+      (query) => query.state.status !== 'error',
+    )
+
+    expect(reader.getSnapshot()).toMatchObject({ error, fetchStatus: 'idle' })
+    reader.commit()
+    expect(observer.getCurrentResult()).toMatchObject({
+      error,
+      fetchStatus: 'idle',
+    })
+    expect(queryFn).toHaveBeenCalledTimes(1)
+
     unsubscribe()
   })
 
@@ -457,7 +492,6 @@ describe('query observer result readers', () => {
     > = {
       queryKey: key,
       queryHash: JSON.stringify(key),
-      throwOnError: false,
       refetchOnReconnect: true,
       queryFn: ({ pageParam }) => sleep(10).then(() => pageParam),
       _optimisticResults: 'optimistic' as const,

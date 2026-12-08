@@ -11,7 +11,7 @@ import type { InfiniteData } from '@tanstack/query-core'
 import type { CreateInfiniteQueryOptions, CreateInfiniteQueryResult } from '..'
 
 describe('injectInfiniteQuery', () => {
-  it('supports reading data from a generic result type', () => {
+  it('should support reading data from a generic result type', () => {
     const readPages = <T extends InfiniteData<{ id: number }>>(
       query: CreateInfiniteQueryResult<T>,
     ) => query.data()?.pages
@@ -74,7 +74,7 @@ describe('injectInfiniteQuery', () => {
   })
 
   describe('Discriminated union return type', () => {
-    it('data should be possibly undefined by default', () => {
+    it('should have possibly undefined data by default', () => {
       const query = injectInfiniteQuery(() => ({
         queryKey: ['infiniteQuery'],
         queryFn: ({ pageParam }) =>
@@ -88,7 +88,7 @@ describe('injectInfiniteQuery', () => {
       >()
     })
 
-    it('data should be defined when query is success', () => {
+    it('should have defined data when query is success', () => {
       const query = injectInfiniteQuery(() => ({
         queryKey: ['infiniteQuery'],
         queryFn: ({ pageParam }) =>
@@ -107,7 +107,7 @@ describe('injectInfiniteQuery', () => {
       }
     })
 
-    it('error should be null when query is success', () => {
+    it('should have null error when query is success', () => {
       const query = injectInfiniteQuery(() => ({
         queryKey: ['infiniteQuery'],
         queryFn: ({ pageParam }) =>
@@ -121,7 +121,7 @@ describe('injectInfiniteQuery', () => {
       }
     })
 
-    it('data should be undefined when query is pending', () => {
+    it('should have undefined data when query is pending', () => {
       const query = injectInfiniteQuery(() => ({
         queryKey: ['infiniteQuery'],
         queryFn: ({ pageParam }) =>
@@ -135,7 +135,7 @@ describe('injectInfiniteQuery', () => {
       }
     })
 
-    it('error should be defined when query is error', () => {
+    it('should have defined error when query is error', () => {
       const query = injectInfiniteQuery(() => ({
         queryKey: ['infiniteQuery'],
         queryFn: ({ pageParam }) =>
@@ -187,7 +187,7 @@ describe('injectInfiniteQuery', () => {
 })
 
 describe('injectInfiniteQuery options', () => {
-  it('omits observer error reporting options', () => {
+  it('should omit observer error reporting options', () => {
     expectTypeOf<CreateInfiniteQueryOptions>().not.toHaveProperty(
       'throwOnError',
     )

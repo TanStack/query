@@ -2,6 +2,7 @@ import {
   QueryClient as QC,
   cancelQueries as coreCancelQueries,
   countFetchingQueries as coreCountFetchingQueries,
+  getDefaultOptions as coreGetDefaultOptions,
   getMutationDefaults as coreGetMutationDefaults,
   getQueriesData as coreGetQueriesData,
   getQueryData as coreGetQueryData,
@@ -25,7 +26,6 @@ import { cloneDeepUnref } from './utils'
 import type {
   CancelOptions,
   DefaultError,
-  DefaultOptions,
   InferDataFromTag,
   InferErrorFromTag,
   InfiniteData,
@@ -34,7 +34,6 @@ import type {
   InvalidateQueryFilters,
   MutationFilters,
   MutationKey,
-  MutationObserverOptions,
   QueryExecuteOptions,
   QueryFilters,
   QueryKey,
@@ -49,9 +48,11 @@ import type {
 import type { Ref } from 'vue'
 import type { UseQueryOptions } from './queryOptions'
 import type {
+  DefaultOptions,
   MaybeRef,
   MaybeRefDeep,
   MaybeRefOrGetter,
+  MutationOptions,
   NoUnknown,
   QueryClientConfig,
 } from './types'
@@ -620,6 +621,10 @@ export function infiniteQuery<
   return coreInfiniteQuery(client, cloneDeepUnref(options))
 }
 
+/** Returns the global defaults, including Vue query and error handler options. */
+export const getDefaultOptions: (client: QueryClient) => DefaultOptions =
+  coreGetDefaultOptions
+
 /**
  * Replaces the client's global defaults with the unwrapped options.
  * @param client - The client that owns the cache and configuration.
@@ -668,7 +673,8 @@ export function setQueryDefaults<
 export function getQueryDefaults(
   client: QueryClient,
   queryKey: MaybeRefDeep<QueryKey>,
-): ReturnType<typeof coreGetQueryDefaults> {
+): ReturnType<typeof coreGetQueryDefaults> &
+  Pick<NonNullable<DefaultOptions<any>['queries']>, 'throwOnError'> {
   return coreGetQueryDefaults(client, cloneDeepUnref(queryKey))
 }
 
@@ -687,7 +693,7 @@ export function setMutationDefaults<
   client: QueryClient,
   mutationKey: MaybeRefDeep<MutationKey>,
   options: MaybeRefDeep<
-    MutationObserverOptions<TData, TError, TVariables, TOnMutateResult>
+    MutationOptions<TData, TError, TVariables, TOnMutateResult>
   >,
 ): void {
   coreSetMutationDefaults(
@@ -706,6 +712,6 @@ export function setMutationDefaults<
 export function getMutationDefaults(
   client: QueryClient,
   mutationKey: MaybeRefDeep<MutationKey>,
-): MutationObserverOptions<any, any, any, any> {
+): MutationOptions<any, any, any, any> {
   return coreGetMutationDefaults(client, cloneDeepUnref(mutationKey))
 }

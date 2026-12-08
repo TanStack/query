@@ -71,7 +71,7 @@ describe('mutation', () => {
     await vi.advanceTimersByTimeAsync(0)
     expect(fn).toHaveBeenCalledTimes(1)
     expect(fn).toHaveBeenCalledWith('vars', {
-      client: queryClient,
+      client: expect.toSatisfy((client) => client === queryClient),
       meta: undefined,
       mutationKey: key,
     })
@@ -345,12 +345,12 @@ describe('mutation', () => {
 
     expect(onMutate).not.toHaveBeenCalled()
     expect(onSuccess).toHaveBeenCalledWith('todo', 'todo', 'todo', {
-      client: queryClient,
+      client: expect.toSatisfy((client) => client === queryClient),
       meta: undefined,
       mutationKey: key,
     })
     expect(onSettled).toHaveBeenCalledWith('todo', null, 'todo', 'todo', {
-      client: queryClient,
+      client: expect.toSatisfy((client) => client === queryClient),
       meta: undefined,
       mutationKey: key,
     })

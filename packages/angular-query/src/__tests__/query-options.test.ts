@@ -12,7 +12,7 @@ describe('queryOptions', () => {
     expect(queryOptions(object)).toBe(object)
   })
 
-  it('keeps notifyOnChangeProps adapter-owned', () => {
+  it('should keep notifyOnChangeProps adapter-owned', () => {
     const options: CreateQueryOptions = {
       queryKey: ['key'],
       // @ts-expect-error Angular Query always subscribes to every result change.

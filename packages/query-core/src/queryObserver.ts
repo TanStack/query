@@ -1,4 +1,3 @@
-import { isServer as isServerEnvironment } from './environmentManager'
 import { notifyManager } from './notifyManager'
 import { defaultQueryOptions, getQueryCache } from './queryClient'
 import { fetchState } from './queryState'
@@ -37,6 +36,14 @@ export type ProjectionFailure<TError> = {
   /** Timestamp of the failed computation. */
   errorUpdatedAt: number
 }
+
+/**
+ * Controls automatic fetches when the observed query changes.
+ * @internal
+ */
+export type CanFetchOnQueryChange = (
+  query: Query<any, any, any, any>,
+) => boolean
 
 interface ObserverFetchOptions extends FetchOptions {
   throwOnError?: boolean
@@ -283,7 +290,8 @@ export class QueryObserver<
    * refetch-interval timers as needed.
    * @param options - The new observer options. They are defaulted with {@link
    * defaultQueryOptions} before being applied.
-   * @throws {Error} If `enabled` is neither a boolean nor a function.
+   * @param canFetch - The fetch predicate for the options update.
+   * @throws {Error} In development, if `enabled` is neither a boolean nor a function.
    * @example
    * ```ts
    * observer.setOptions({ queryKey: ['posts', 1], queryFn: () => fetchPost(1) })
@@ -299,21 +307,24 @@ export class QueryObserver<
       TQueryData,
       TQueryKey
     >,
+    canFetch?: CanFetchOnQueryChange,
   ): void {
     const prevOptions = this.options
     const prevQuery = this.#currentQuery
 
     this.options = defaultQueryOptions(this.#client, options)
 
-    const { enabled } = this.options
-    if (
-      enabled !== undefined &&
-      typeof enabled !== 'boolean' &&
-      typeof enabled !== 'function'
-    ) {
-      throw new Error(
-        'Expected enabled to be a boolean or a callback that returns a boolean',
-      )
+    if (process.env.NODE_ENV !== 'production') {
+      const { enabled } = this.options
+      if (
+        enabled !== undefined &&
+        typeof enabled !== 'boolean' &&
+        typeof enabled !== 'function'
+      ) {
+        throw new Error(
+          'Expected enabled to be a boolean or a callback that returns a boolean',
+        )
+      }
     }
 
     this.#updateQuery()
@@ -340,6 +351,7 @@ export class QueryObserver<
         prevQuery,
         this.options,
         prevOptions,
+        canFetch,
       )
     ) {
       this.#executeFetch()
@@ -371,6 +383,7 @@ export class QueryObserver<
    * Call `commit` after the render commits to apply the options and reuse the
    * reader's computation. An abandoned reader needs no cleanup.
    * @param options - The defaulted options used to read and commit the query result.
+   * @param canFetch - The fetch predicate for this read and commit.
    * @returns A reader with local snapshot and computation caches.
    */
   createResultReader(
@@ -381,6 +394,7 @@ export class QueryObserver<
       TQueryData,
       TQueryKey
     >,
+    canFetch?: CanFetchOnQueryChange,
   ): QueryObserverResultReader<QueryObserverResult<TData, TError>> {
     const readerOptions = { ...options }
     const context = { ...this.#resultContext }
@@ -396,6 +410,7 @@ export class QueryObserver<
         readerOptions,
         context,
         result,
+        canFetch,
       )
       if (!shallowEqualObjects(nextResult, result)) {
         result = nextResult
@@ -409,7 +424,7 @@ export class QueryObserver<
         // Reuse selections computed since the last read.
         getSnapshot()
         this.#resultContext = { ...context }
-        this.setOptions(readerOptions)
+        this.setOptions(readerOptions, canFetch)
       },
     }
   }
@@ -535,7 +550,6 @@ export class QueryObserver<
 
     if (
       this.#currentResult.isStale ||
-      isServerEnvironment() ||
       resolveQueryValue(this.options.enabled, this.#currentQuery) === false ||
       !isValidTimeout(staleTime)
     ) {
@@ -590,6 +604,7 @@ export class QueryObserver<
    * @param options - The observer options to compute the result with.
    * @param context - The selection and placeholder state reused between computations.
    * @param prevResult - The previous result used for structural sharing.
+   * @param canFetch - The fetch predicate for this read.
    * @returns The computed result.
    */
   createResult(
@@ -605,6 +620,7 @@ export class QueryObserver<
     prevResult = this.#currentResult as
       | QueryObserverResult<TData, TError>
       | undefined,
+    canFetch?: CanFetchOnQueryChange,
   ): QueryObserverResult<TData, TError> {
     const prevQuery = this.#currentQuery
     const prevOptions = this.options
@@ -617,7 +633,13 @@ export class QueryObserver<
     const fetchOptimistically =
       options._optimisticResults &&
       (this.hasListeners()
-        ? shouldFetchOptionally(query, prevQuery, options, prevOptions)
+        ? shouldFetchOptionally(
+            query,
+            prevQuery,
+            options,
+            prevOptions,
+            canFetch,
+          )
         : shouldFetchOnMount(query, options))
     const newState = fetchOptimistically
       ? { ...state, ...fetchState(state.data, query.options) }
@@ -685,11 +707,11 @@ export class QueryObserver<
 
     this.#currentResult = nextResult
 
-    const { notifyOnChangeProps, throwOnError } = this.options
+    const { notifyOnChangeProps } = this.options
     let notifyListeners =
       !prevResult ||
       notifyOnChangeProps === 'all' ||
-      (!!throwOnError && nextResult.error !== prevResult.error)
+      (notifyOnChangeProps !== 'none' && nextResult.error !== prevResult.error)
     if (prevResult && !notifyListeners && notifyOnChangeProps !== 'none') {
       notifyListeners = !this.#trackedProps.size
       for (const key of this.#trackedProps) {
@@ -802,19 +824,21 @@ function shouldFetchOn(
  * @param prevQuery - The query observed with the previous options.
  * @param options - The new observer options.
  * @param prevOptions - The previous observer options.
- * @returns `true` if the query changed or was disabled before, it isn't a suspense query in an
- * error state, and it is stale.
+ * @param canFetch - The fetch predicate for this transition.
+ * @returns `true` if the query changed or was disabled before, retries on this transition
+ * are allowed, and the query is stale.
  */
 function shouldFetchOptionally(
   query: Query<any, any, any, any>,
   prevQuery: Query<any, any, any, any>,
   options: QueryObserverOptionsBase<any, any, any, any, any>,
   prevOptions: QueryObserverOptionsBase<any, any, any, any, any>,
+  canFetch?: CanFetchOnQueryChange,
 ): boolean {
   return (
     (query !== prevQuery ||
       resolveQueryValue(prevOptions.enabled, query) === false) &&
-    (!options.suspense || query.state.status !== 'error') &&
+    canFetch?.(query) !== false &&
     isStale(query, options)
   )
 }

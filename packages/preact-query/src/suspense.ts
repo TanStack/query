@@ -48,43 +48,28 @@ export const defaultThrowOnError = <
 export const ensureSuspenseTimers = (
   defaultedOptions: DefaultedQueryObserverOptions<any, any, any, any, any>,
 ) => {
-  if (defaultedOptions.suspense) {
-    // Handle staleTime to ensure minimum 1000ms in Suspense mode
-    // This prevents unnecessary refetching when components remount after suspending
-    const MIN_SUSPENSE_TIME_MS = 1000
+  // Handle staleTime to ensure minimum 1000ms in Suspense mode
+  // This prevents unnecessary refetching when components remount after suspending
+  const MIN_SUSPENSE_TIME_MS = 1000
 
-    const clamp = (value: number | 'static' | undefined) =>
-      value === 'static'
-        ? value
-        : Math.max(value ?? MIN_SUSPENSE_TIME_MS, MIN_SUSPENSE_TIME_MS)
+  const clamp = (value: number | 'static' | undefined) =>
+    value === 'static'
+      ? value
+      : Math.max(value ?? MIN_SUSPENSE_TIME_MS, MIN_SUSPENSE_TIME_MS)
 
-    const originalStaleTime = defaultedOptions.staleTime
-    defaultedOptions.staleTime =
-      typeof originalStaleTime === 'function'
-        ? (...args) => clamp(originalStaleTime(...args))
-        : clamp(originalStaleTime)
+  const originalStaleTime = defaultedOptions.staleTime
+  defaultedOptions.staleTime =
+    typeof originalStaleTime === 'function'
+      ? (...args) => clamp(originalStaleTime(...args))
+      : clamp(originalStaleTime)
 
-    if (typeof defaultedOptions.gcTime === 'number') {
-      defaultedOptions.gcTime = Math.max(
-        defaultedOptions.gcTime,
-        MIN_SUSPENSE_TIME_MS,
-      )
-    }
+  if (typeof defaultedOptions.gcTime === 'number') {
+    defaultedOptions.gcTime = Math.max(
+      defaultedOptions.gcTime,
+      MIN_SUSPENSE_TIME_MS,
+    )
   }
 }
-
-/**
- * Checks whether a query should suspend: `suspense` is enabled and the result is still `pending`.
- * @param defaultedOptions - The defaulted query options, if any.
- * @param result - The current result of the observer.
- * @returns `true` if the component should suspend.
- */
-export const shouldSuspend = (
-  defaultedOptions:
-    | DefaultedQueryObserverOptions<any, any, any, any, any>
-    | undefined,
-  result: QueryObserverResult<any, any>,
-) => defaultedOptions?.suspense && isPending(result)
 
 const shouldFetchInBackground = (result: QueryObserverResult<any, any>) =>
   isFetching(result) && result.isPlaceholderData
@@ -147,10 +132,8 @@ const useReadSuspenseQuery = (
   client: QueryClient,
   errorResetBoundary: QueryErrorResetBoundaryValue,
 ) => {
-  if (!defaultedOptions.suspense) return
-
   const result = reader.getSnapshot()
-  const suspend = shouldSuspend(defaultedOptions, result)
+  const suspend = isPending(result)
   if (!suspend && !shouldFetchInBackground(result)) return
 
   const query = getQueryCache(client).build(client, defaultedOptions)
@@ -164,11 +147,15 @@ const useReadSuspenseQuery = (
   if (suspend) use(promise)
 }
 
+const canFetchOnQueryChange = (query: Query<any, any, any, any>) =>
+  query.state.status !== 'error'
+
 /** Supplies Suspense behavior for one query. */
 export const suspenseQueryPolicy = {
   suspense: true as const,
   errorBoundary: throwOnError,
   prepare: ensureSuspenseTimers,
+  canFetchOnQueryChange,
   readQuery: useReadSuspenseQuery,
 }
 
@@ -180,9 +167,9 @@ const useReadSuspenseQueries = (
 ) => {
   const suspensePromises = reader.getSnapshot().flatMap((result, index) => {
     const options = defaultedQueries[index]
-    if (!options?.suspense) return []
+    if (!options) return []
 
-    const suspend = shouldSuspend(options, result)
+    const suspend = isPending(result)
     if (!suspend && !shouldFetchInBackground(result)) return []
 
     const observer = new QueryObserver(client, options)
@@ -205,5 +192,8 @@ const useReadSuspenseQueries = (
 /** Supplies Suspense behavior for parallel queries. */
 export const suspenseQueriesPolicy = {
   prepare: ensureSuspenseTimers,
+  canFetchOnQueryChange,
   readQueries: useReadSuspenseQueries,
+  canCombine: (results: Array<SuspenseResult>) =>
+    results.every((result) => result.data !== undefined),
 }

@@ -1,4 +1,3 @@
-import { isServer } from './environmentManager'
 import { focusManager } from './focusManager'
 import { timeoutManager } from './timeoutManager'
 import { isValidTimeout, resolveQueryValue } from './utils'
@@ -74,7 +73,6 @@ function updatePolling<TQueryFnData, TError, TData, TQueryKey extends QueryKey>(
   if (!observer.hasListeners()) return
 
   if (
-    isServer() ||
     !isValidTimeout(delay) ||
     delay === 0 ||
     resolveQueryValue(observer.options.enabled, query) === false
@@ -95,6 +93,7 @@ function updatePolling<TQueryFnData, TError, TData, TQueryKey extends QueryKey>(
     }
   }, delay)
 
+  if (id === undefined) return
   return { query, delay, stop: () => timeoutManager.clearInterval(id) }
 }
 

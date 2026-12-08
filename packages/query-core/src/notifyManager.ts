@@ -11,8 +11,11 @@ const batchNotify = Symbol()
 /**
  * Default scheduling function used by the notify manager.
  * Schedules the callback in a microtask with `queueMicrotask`.
+ * @param callback - The function to schedule in a microtask.
  */
-export const defaultScheduler: ScheduleFunction = queueMicrotask
+export const defaultScheduler: ScheduleFunction = (callback) => {
+  queueMicrotask(callback)
+}
 
 /**
  * Creates a notify manager, which schedules and batches notifications to subscribers. Query uses a
@@ -87,11 +90,6 @@ export function createNotifyManager() {
       }
     },
     /**
-     * Schedules a function to be run on the next batch.
-     * By default, the batch runs in a microtask. Use `setScheduler` to change when it runs.
-     */
-    schedule,
-    /**
      * Use this method to set a custom notify function.
      * This can be used to for example wrap notifications with `React.act` while running tests.
      * @param fn - Receives each notification callback and must call it.
@@ -142,3 +140,38 @@ export function setBatchNotifyFunction(
  * Handles scheduling and batching callbacks in TanStack Query.
  */
 export const notifyManager = createNotifyManager()
+
+/**
+ * Queues one snapshot notification per subscription until the notify manager flushes, so that
+ * all changes before the flush lead to one snapshot read. It follows `notifyManager.setScheduler`.
+ * @internal
+ * @param subscribe - Registers a listener with the cache or observer.
+ * @param onStoreChange - Signals that the subscriber should read the latest snapshot.
+ * @returns A cleanup function that unsubscribes and skips any queued notification.
+ */
+export function subscribeToSnapshot(
+  subscribe: (listener: () => void) => () => void,
+  onStoreChange: () => void,
+): () => void {
+  let queued = false
+  let active = true
+
+  const notify = notifyManager.batchCalls(() => {
+    queued = false
+    if (active) {
+      onStoreChange()
+    }
+  })
+
+  const unsubscribe = subscribe(() => {
+    if (!queued) {
+      queued = true
+      notify()
+    }
+  })
+
+  return () => {
+    active = false
+    unsubscribe()
+  }
+}

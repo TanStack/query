@@ -13,11 +13,13 @@ import type { FetchSignalContext } from './utils'
  * failed page. A new fetch starts with the most recently cached pages.
  * @param context - The fetch in progress, including its options and cached pages.
  * @param query - The query supplied to a custom persister.
+ * @param setDataUpdatedAt - Passes the restored timestamp to the query.
  * @returns A fetcher that resumes pagination at the failed page on retry.
  */
 export function prepareInfiniteFetch<TQueryFnData, TError, TData, TPageParam>(
-  context: Omit<FetchContext<TQueryFnData, TError, TData>, 'fetchFn'>,
+  context: FetchContext<TQueryFnData, TError, TData>,
   query: Query,
+  setDataUpdatedAt: (dataUpdatedAt: number) => void,
 ) {
   const { client, queryKey, state, fetchOptions } = context
   const options = context.options as typeof context.options &
@@ -83,6 +85,7 @@ export function prepareInfiniteFetch<TQueryFnData, TError, TData, TPageParam>(
           signal: context.signal,
         },
         query,
+        setDataUpdatedAt,
       )
     }
   }

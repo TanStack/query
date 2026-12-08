@@ -5,7 +5,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   QueryCache,
   QueryClient,
+  getQueryCache,
   queryOptions,
+  setQueryData,
   useIsFetching,
   useQuery,
 } from '..'
@@ -19,6 +21,27 @@ describe('useIsFetching', () => {
 
   afterEach(() => {
     vi.useRealTimers()
+  })
+
+  it('should read the fetching count once for a burst of cache events', async () => {
+    const queryClient = new QueryClient()
+    const key = createKey()
+    setQueryData(queryClient, key, -1)
+    const readCache = vi.spyOn(getQueryCache(queryClient), 'getAll')
+
+    function Indicator() {
+      return <div>{useIsFetching()}</div>
+    }
+
+    renderWithClient(queryClient, <Indicator />)
+    readCache.mockClear()
+
+    for (let index = 0; index < 47; index++) {
+      setQueryData(queryClient, key, index)
+    }
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(readCache).toHaveBeenCalledTimes(1)
   })
 
   // See https://github.com/tannerlinsley/react-query/issues/105

@@ -288,6 +288,7 @@ describe('useSuspenseQueries', () => {
     await vi.advanceTimersByTimeAsync(30)
     expect(rendered.getByText('data')).toBeInTheDocument()
 
+    expect(spy).toHaveBeenCalledTimes(1)
     expect(spy).toHaveBeenCalledWith([
       expect.objectContaining({ data: { value: 10 } }),
       expect.objectContaining({ data: { value: 20 } }),

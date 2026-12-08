@@ -1,5 +1,4 @@
 import { isQueryActive, isQueryStale } from './queryPredicates'
-import { timeoutManager } from './timeoutManager'
 import type { Mutation } from './mutation'
 import type { FetchOptions, Query } from './query'
 import type {
@@ -209,6 +208,10 @@ export function matchQuery(
     stale,
   } = filters
 
+  if (fetchStatus && fetchStatus !== query.state.fetchStatus) {
+    return false
+  }
+
   if (queryKey) {
     if (exact) {
       if (query.queryHash !== hashKeyByOptions(queryKey, keyConfig)) {
@@ -226,10 +229,6 @@ export function matchQuery(
   }
 
   if (typeof stale === 'boolean' && isQueryStale(query) !== stale) {
-    return false
-  }
-
-  if (fetchStatus && fetchStatus !== query.state.fetchStatus) {
     return false
   }
 
@@ -259,6 +258,11 @@ export function matchMutation(
   keyConfig?: CacheKeyConfig<MutationKey>,
 ): boolean {
   const { exact, status, predicate, mutationKey } = filters
+
+  if (status && mutation.state.status !== status) {
+    return false
+  }
+
   if (mutationKey) {
     if (!mutation.options.mutationKey) {
       return false
@@ -279,10 +283,6 @@ export function matchMutation(
     ) {
       return false
     }
-  }
-
-  if (status && mutation.state.status !== status) {
-    return false
   }
 
   return !predicate || !!predicate(mutation)
@@ -316,16 +316,31 @@ export function hashKeyByOptions<
  * ```
  */
 export function hashKey(queryKey: QueryKey | MutationKey): string {
-  return JSON.stringify(queryKey, (_, val) =>
-    isPlainObject(val)
-      ? Object.keys(val)
-          .sort()
-          .reduce((result, key) => {
-            result[key] = val[key]
-            return result
-          }, {} as any)
-      : val,
-  )
+  // Without objects, the replacer changes nothing, so skip it.
+  // An array is an object here too, so the first level is enough.
+  for (const part of queryKey) {
+    if (typeof part === 'object' && part !== null) {
+      return JSON.stringify(queryKey, sortObjectKeys)
+    }
+  }
+  return JSON.stringify(queryKey)
+}
+
+/**
+ * `JSON.stringify` replacer that sorts the keys of plain objects.
+ * @param _ - The property name, unused.
+ * @param val - The value to serialize.
+ * @returns A copy of a plain object with sorted keys, or the value itself.
+ */
+function sortObjectKeys(_: string, val: unknown): unknown {
+  return isPlainObject(val)
+    ? Object.keys(val)
+        .sort()
+        .reduce((result, key) => {
+          result[key] = val[key]
+          return result
+        }, {} as any)
+    : val
 }
 
 const defaultEqualityFn: EqualityFn = (a, b) => a === b
@@ -357,8 +372,11 @@ export function partialMatchKey(
     return true
   }
 
-  if (typeof a !== 'object' || typeof b !== 'object') return false
-  if (isPlainArray(a) && isPlainArray(b)) {
+  if (typeof a !== 'object' || typeof b !== 'object') {
+    return false
+  }
+
+  if (Array.isArray(a) && Array.isArray(b)) {
     if (b.length > a.length) return false
     for (let i = 0; i < b.length; i++) {
       if (!partialMatchKey(a[i], b[i], equalityFn)) return false
@@ -469,15 +487,41 @@ export function shallowEqualObjects<T extends Record<string, any>>(
   a: T,
   b: T | undefined,
 ): boolean {
-  if (!b) return false
-  const keys = Object.keys(a)
-  if (keys.length !== Object.keys(b).length) {
+  if (!b) {
+    return false
+  }
+  const keysA = Object.keys(a)
+  const keysB = Object.keys(b)
+  const length = keysA.length
+  if (length !== keysB.length) {
     return false
   }
 
-  for (const key of keys) {
-    if (!Object.hasOwn(b, key) || a[key] !== b[key]) {
-      return false
+  // For a plain object, `for...in` visits only its own keys and is faster.
+  if (Object.getPrototypeOf(a) === Object.prototype) {
+    for (const key in a) {
+      if (a[key] !== b[key]) {
+        return false
+      }
+    }
+  } else {
+    for (let i = 0; i < length; i++) {
+      const key = keysA[i]!
+      if (a[key] !== b[key]) {
+        return false
+      }
+    }
+  }
+
+  // Equal key lists in the same order are the same key set.
+  for (let i = 0; i < length; i++) {
+    if (keysA[i] !== keysB[i]) {
+      for (let j = i; j < length; j++) {
+        if (!Object.hasOwn(b, keysA[j]!)) {
+          return false
+        }
+      }
+      return true
     }
   }
 
@@ -493,31 +537,27 @@ export function isPlainArray(value: unknown): value is Array<unknown> {
   return Array.isArray(value) && value.length === Object.keys(value).length
 }
 
-// Copied from: https://github.com/jonschlinkert/is-plain-object
 /**
- * Checks whether a value is a plain object, e.g. created with an object literal or
- * `Object.create(null)`.
- * @param o - The value to check.
- * @returns `true` if `o` is a plain object.
+ * Checks whether a value has the `[object Object]` tag and a prototype of
+ * `null`, `Object.prototype`, or an object without a `constructor`.
+ * @param value - The value to check.
+ * @returns `true` if the value is a plain object.
  */
-export function isPlainObject(o: any): o is Record<PropertyKey, unknown> {
-  if (Object.prototype.toString.call(o) !== '[object Object]') {
+export function isPlainObject(
+  value: any,
+): value is Record<PropertyKey, unknown> {
+  if (Object.prototype.toString.call(value) !== '[object Object]') {
     return false
   }
 
-  const prototype = Object.getPrototypeOf(o)
-  return prototype === Object.prototype || prototype?.constructor === undefined
-}
-
-/**
- * Waits for the given time, using the configured {@link timeoutManager}.
- * @param timeout - The time to wait, in milliseconds.
- * @returns A promise that resolves after `timeout` milliseconds.
- */
-export function sleep(timeout: number): Promise<void> {
-  return new Promise((resolve) => {
-    timeoutManager.setTimeout(resolve, timeout)
-  })
+  const prototype = Object.getPrototypeOf(value)
+  // Routers and query-string parsers return objects whose prototype is a
+  // null-prototype object. Such a prototype has no `constructor`.
+  return (
+    prototype === null ||
+    prototype === Object.prototype ||
+    prototype.constructor === undefined
+  )
 }
 
 /**

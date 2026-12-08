@@ -40,6 +40,7 @@ export {
   defaultScheduler,
   notifyManager,
   setBatchNotifyFunction,
+  subscribeToSnapshot,
 } from './notifyManager'
 export { onlineManager } from './onlineManager'
 export type { OnlineManager } from './onlineManager'

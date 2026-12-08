@@ -9,11 +9,9 @@ import type {
   QueriesObserverOptions,
   QueriesPlaceholderDataFunction,
   QueryClient,
-  QueryErrorBoundaryOption,
   QueryFunction,
   QueryKey,
   Select,
-  ThrowOnError,
   placeholderData,
 } from '@tanstack/query-core'
 import type {
@@ -71,9 +69,10 @@ type GetCreateQueryOptionsForCreateQueries<T> =
                       | QueryFunction<infer TQueryFnData, infer TQueryKey>
                       | SkipTokenForCreateQueries
                     select?: Select<any, infer TData>
-                    throwOnError?:
-                      | ThrowOnError<any, infer TError, any, any>
-                      | QueryErrorBoundaryOption<any, infer TError, any, any>
+                    retry?:
+                      | boolean
+                      | number
+                      | ((failureCount: number, error: infer TError) => boolean)
                   }
                 ? CreateQueryOptionsForCreateQueries<
                     TQueryFnData,
@@ -122,9 +121,10 @@ type GetCreateQueryResult<T> =
                       | QueryFunction<infer TQueryFnData, any>
                       | SkipTokenForCreateQueries
                     select?: Select<any, infer TData>
-                    throwOnError?:
-                      | ThrowOnError<any, infer TError, any, any>
-                      | QueryErrorBoundaryOption<any, infer TError, any, any>
+                    retry?:
+                      | boolean
+                      | number
+                      | ((failureCount: number, error: infer TError) => boolean)
                   }
                 ? GetDefinedOrUndefinedQueryResult<
                     T,

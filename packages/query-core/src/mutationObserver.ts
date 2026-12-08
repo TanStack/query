@@ -110,7 +110,7 @@ export class MutationObserver<
       | undefined
     this.options = defaultMutationOptions(this.#client, options)
     const mutationCache = getMutationCache(this.#client)
-    if (!shallowEqualObjects(this.options, prevOptions)) {
+    if (prevOptions && !shallowEqualObjects(this.options, prevOptions)) {
       mutationCache.notify({
         type: 'observerOptionsUpdated',
         mutation: this.#currentMutation,

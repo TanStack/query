@@ -7,7 +7,7 @@ import type { Resource, Signal } from '@angular/core'
 import type { CreateQueryOptions, CreateQueryResult, OmitKeyof } from '..'
 
 describe('InjectQueries config object overload', () => {
-  it('keeps optional initial data in service queryOptions results undefined-capable', () => {
+  it('should keep optional initial data in service queryOptions results undefined-capable', () => {
     const service = {
       options: () => queryOptions({ queryKey: ['service'], queryFn: () => 1 }),
     }
@@ -27,7 +27,7 @@ describe('InjectQueries config object overload', () => {
     }
   })
 
-  it('supports status helpers on heterogeneous dynamic results and tuple indices', () => {
+  it('should support status helpers on heterogeneous dynamic results and tuple indices', () => {
     const numberOptions = () =>
       queryOptions({ queryKey: ['number'], queryFn: () => 1 })
     const stringOptions = () =>
@@ -57,7 +57,7 @@ describe('InjectQueries config object overload', () => {
     expectTypeOf(succeeded()).toEqualTypeOf<boolean>()
   })
 
-  it('infers tagged custom errors in parallel queries and combine', () => {
+  it('should infer tagged custom errors in parallel queries and combine', () => {
     class CustomError extends Error {
       detail = 'detail'
     }
@@ -75,7 +75,7 @@ describe('InjectQueries config object overload', () => {
     expectTypeOf(combined()).toEqualTypeOf<CustomError | null>()
   })
 
-  it('preserves custom errors from annotated options without a query-key tag', () => {
+  it('should preserve custom errors from annotated options without a query-key tag', () => {
     class CustomError extends Error {
       detail = 'detail'
     }
@@ -111,7 +111,7 @@ describe('InjectQueries config object overload', () => {
     queryResults()[0].resource
   })
 
-  it('tData should always be defined when initialData is provided as an object', () => {
+  it('should always define TData when initialData is provided as an object', () => {
     const query1 = {
       queryKey: ['key1'],
       queryFn: () => {
@@ -148,7 +148,7 @@ describe('InjectQueries config object overload', () => {
     expectTypeOf(query3Data).toEqualTypeOf<string | undefined>()
   })
 
-  it('tData should be defined when passed through queryOptions', () => {
+  it('should define TData when passed through queryOptions', () => {
     const options = queryOptions({
       queryKey: ['key'],
       queryFn: () => {
@@ -188,7 +188,7 @@ describe('InjectQueries config object overload', () => {
     expectTypeOf(query2Data).toEqualTypeOf<boolean | undefined>()
   })
 
-  it('tData should have undefined in the union when initialData is provided as a function which can return undefined', () => {
+  it('should have undefined in the TData union when initialData is provided as a function which can return undefined', () => {
     const queryResults = injectQueries(() => ({
       queries: [
         {
@@ -233,7 +233,7 @@ describe('InjectQueries config object overload', () => {
     })
   })
 
-  it('tData should have correct type when conditional skipToken is passed', () => {
+  it('should have correct TData type when conditional skipToken is passed', () => {
     const queryResults = injectQueries(() => ({
       queries: [
         {
@@ -270,7 +270,14 @@ describe('InjectQueries config object overload', () => {
       queries: [...queries1List, { ...Queries2.get() }],
     }))
 
-    expectTypeOf(result).toBeFunction()
+    expectTypeOf(result).branded.toEqualTypeOf<
+      Signal<
+        [
+          ...Array<CreateQueryResult<number, Error>>,
+          CreateQueryResult<boolean, Error>,
+        ]
+      >
+    >()
   })
 })
 

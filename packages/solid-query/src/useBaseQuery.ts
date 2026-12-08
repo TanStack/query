@@ -5,7 +5,6 @@ import {
   isFetching,
   isLoading,
   notifyManager,
-  shouldThrowError,
 } from '@tanstack/query-core'
 // Had to disable the lint rule because isServer type is defined as false
 // in solid-js/web package. I'll create a GitHub issue with them to see
@@ -22,7 +21,9 @@ import { createStore, reconcile, unwrap } from 'solid-js/store'
 import { isServer } from 'solid-js/web'
 import { useQueryClientResolver } from './QueryClientProvider'
 import { useIsRestoring } from './isRestoring'
+import { shouldThrowError } from './utils'
 import type {
+  DefaultedQueryObserverOptions,
   Query,
   QueryKey,
   QueryObserver,
@@ -30,7 +31,7 @@ import type {
 } from '@tanstack/query-core'
 import type { Accessor, Signal } from 'solid-js'
 import type { QueryClient } from './QueryClient'
-import type { UseBaseQueryOptions } from './types'
+import type { ThrowOnError, UseBaseQueryOptions } from './types'
 
 /**
  * Applies the `reconcile` option when writing a new observer result into the store.
@@ -154,7 +155,15 @@ export function useBaseQuery<
   let unsubscribeQueued = false
 
   const defaultedOptions = createMemo(() => {
-    const defaultOptions = defaultQueryOptions(client(), options())
+    const defaultOptions: DefaultedQueryObserverOptions<
+      TQueryFnData,
+      TError,
+      TData,
+      TQueryData,
+      TQueryKey
+    > & {
+      throwOnError?: ThrowOnError<TQueryFnData, TError, TQueryData, TQueryKey>
+    } = defaultQueryOptions(client(), options())
     defaultOptions._optimisticResults = isRestoring()
       ? 'isRestoring'
       : 'optimistic'
@@ -285,12 +294,15 @@ export function useBaseQuery<
           unsubscribe = createClientSubscriber()
         }
         obs.updateResult()
+        const observerOptions: typeof obs.options &
+          Pick<typeof initialOptions, 'throwOnError'> = obs.options
 
         if (
           isError(observerResult) &&
           !isFetching(observerResult) &&
           !isRestoring() &&
-          shouldThrowError(obs.options.throwOnError, [
+          observerOptions.notifyOnChangeProps !== 'none' &&
+          shouldThrowError(observerOptions.throwOnError, [
             observerResult.error,
             obs.getCurrentQuery(),
           ])

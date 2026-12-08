@@ -76,7 +76,7 @@ This will set the defaults for all queries in the component tree to "no retries"
 
 ## Set gcTime to Infinity with Jest
 
-If you use Jest, you can set the `gcTime` to `Infinity` to prevent "Jest did not exit one second after the test run completed" error message. This is the default behavior on the server, and is only necessary to set if you are explicitly setting a `gcTime`.
+If garbage collection timers keep Jest from exiting, set `gcTime` to `Infinity`. In Node tests without a simulated browser, Query skips these timers by default.
 
 ## Testing Network Calls
 

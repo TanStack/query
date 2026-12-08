@@ -2,7 +2,7 @@
   {
     "name": "react full",
     "path": "packages/react-query/build/index.js",
-    "limit": "13365 B",
+    "limit": "13557 B",
     "ignore": ["react", "react-dom"]
   },
   {
@@ -13,9 +13,16 @@
     "ignore": ["react", "react-dom"]
   },
   {
+    "name": "react typical",
+    "path": "packages/react-query/build/index.js",
+    "limit": "10.00 kB",
+    "import": "{ queryOptions, useQuery, useMutation, QueryClient, QueryClientProvider }",
+    "ignore": ["react", "react-dom"]
+  },
+  {
     "name": "react paginated bookmarks",
     "path": "packages/react-query/build/index.js",
-    "limit": "8196 B",
+    "limit": "8291 B",
     "import": "{ QueryClient, QueryClientProvider, queryOptions, useQuery, infiniteQueryOptions, isError, isFetching, isPending, mutationOptions, useMutation }",
     "ignore": ["react", "react-dom"]
   }

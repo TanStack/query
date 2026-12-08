@@ -220,9 +220,15 @@ export function useMutation<
     [observer],
   )
 
+  const observerOptions: UseMutationOptions<
+    TData,
+    TError,
+    TVariables,
+    TOnMutateResult
+  > = observer.options
   if (
     result.error &&
-    shouldThrowError(observer.options.throwOnError, [result.error])
+    shouldThrowError(observerOptions.throwOnError, [result.error])
   ) {
     throw result.error
   }

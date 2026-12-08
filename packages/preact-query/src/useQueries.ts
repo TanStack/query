@@ -18,11 +18,14 @@ import type {
   QueryFunction,
   QueryKey,
   QueryObserverOptions,
+  QueryObserverResult,
   Select,
   placeholderData,
 } from '@tanstack/query-core'
 import type { suspenseQueriesPolicy } from './suspense'
 import type {
+  AdapterErrorRule,
+  DefaultedQueryOptions,
   DefinedUseQueryResult,
   GroupThrowOnError,
   TaggedQueryError,
@@ -41,13 +44,7 @@ type UseQueryOptionsForUseQueries<
   UseQueryOptions<TQueryFnData, TError, TData, TQueryKey>,
   'placeholderData' | 'subscribed' | 'throwOnError'
 > & {
-  throwOnError?: QueryObserverOptions<
-    TQueryFnData,
-    TError,
-    TData,
-    TQueryFnData,
-    TQueryKey
-  >['throwOnError']
+  throwOnError?: AdapterErrorRule<TQueryFnData, TError, TQueryFnData, TQueryKey>
   placeholderData?: readonly [
     typeof placeholderData,
     TQueryFnData | QueriesPlaceholderDataFunction<TQueryFnData>,
@@ -367,10 +364,13 @@ export function useBaseQueries<
   const defaultedQueries = useMemo(
     () =>
       queries.map((opts) => {
-        const defaultedOptions = defaultQueryOptions(client, {
-          ...opts,
-          suspense: !!suspense,
-        } as QueryObserverOptions)
+        const defaultedOptions: DefaultedQueryOptions = defaultQueryOptions(
+          client,
+          {
+            ...opts,
+            suspense: !!suspense,
+          } as QueryObserverOptions,
+        )
 
         // Make sure the results are already in fetching state before subscribing or updating options
         defaultedOptions._optimisticResults = isRestoring
@@ -401,9 +401,29 @@ export function useBaseQueries<
       ),
   )
 
+  const findErrorResult = (results: Array<QueryObserverResult>) =>
+    results.find((result, index) => {
+      const query = defaultedQueries[index]
+      return (
+        result.status === 'error' &&
+        query &&
+        getHasError(
+          result,
+          query,
+          getQueryCache(client).get(query.queryHash),
+          errorResetBoundary,
+        )
+      )
+    })
+
   const reader = observer.createResultReader(
     defaultedQueries,
     options as QueriesObserverOptions<TCombinedResult>,
+    {
+      canFetchOnQueryChange: suspense?.canFetchOnQueryChange,
+      canCombine: (results) =>
+        suspense?.canCombine(results) !== false && !findErrorResult(results),
+    },
   )
   suspense?.readQueries(defaultedQueries, reader, client, errorResetBoundary)
 
@@ -414,18 +434,7 @@ export function useBaseQueries<
     refreshQueries,
   )
 
-  const firstErrorResult = results.find((result, index) => {
-    const query = defaultedQueries[index]
-    return (
-      query &&
-      getHasError(
-        result,
-        query,
-        getQueryCache(client).get(query.queryHash),
-        errorResetBoundary,
-      )
-    )
-  })
+  const firstErrorResult = findErrorResult(results)
 
   if (firstErrorResult) {
     throw firstErrorResult.error

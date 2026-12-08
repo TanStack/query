@@ -1,5 +1,9 @@
 'use client'
-import { defaultQueryOptions, noop, notifyManager } from '@tanstack/query-core'
+import {
+  defaultQueryOptions,
+  noop,
+  subscribeToSnapshot,
+} from '@tanstack/query-core'
 import * as React from 'react'
 import { useIsRestoring } from './IsRestoringProvider'
 import { useQueryClient } from './QueryClientProvider'
@@ -9,6 +13,7 @@ import type {
   QueryObserverResultReader,
 } from '@tanstack/query-core'
 import type { QueryRenderPolicy } from './queryDescriptor'
+import type { DefaultedQueryOptions } from './types'
 
 interface ObserverStore {
   subscribe: (listener: () => void) => () => void
@@ -46,18 +51,16 @@ export function defaultReaderOptions(
   options: QueryObserverOptions<any, any, any, any, any>,
   mode: ReturnType<typeof useReaderContext>['mode'],
   policy?: QueryRenderPolicy & {
-    defaults?: Pick<
-      QueryObserverOptions<any, any, any, any, any>,
-      'enabled' | 'throwOnError'
-    >
+    defaults?: Pick<DefaultedQueryOptions, 'enabled' | 'throwOnError'>
   },
 ) {
-  const prepared = defaultQueryOptions(client, {
+  const settings = {
     ...options,
     ...policy?.defaults,
     suspense: !!policy?.suspense,
     _optimisticResults: mode,
-  })
+  }
+  const prepared: DefaultedQueryOptions = defaultQueryOptions(client, settings)
   policy?.prepare?.(prepared)
   return prepared
 }
@@ -88,7 +91,7 @@ export function useObserverSnapshot<TObserver extends ObserverStore, TResult>(
     React.useCallback(
       (onStoreChange) => {
         const unsubscribe = subscribed
-          ? observer.subscribe(notifyManager.batchCalls(onStoreChange))
+          ? subscribeToSnapshot(observer.subscribe, onStoreChange)
           : noop
         refresh(observer)
         return unsubscribe

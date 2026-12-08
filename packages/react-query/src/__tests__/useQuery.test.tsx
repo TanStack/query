@@ -22,7 +22,6 @@ import {
   resetQueries,
   select as selectData,
   setQueryData,
-  setQueryDefaults,
 } from '@tanstack/query-core'
 import {
   createKey,
@@ -44,6 +43,7 @@ import {
   keepPreviousData,
   noop,
   queryOptions,
+  setQueryDefaults,
   skipToken,
   throwOnError,
   useQuery,
@@ -2925,38 +2925,48 @@ describe('useQuery', () => {
     expect(rendered.getByText('Error test')).toBeInTheDocument()
   })
 
-  it('should throw error if queryFn throws and throwOnError is in use', async () => {
-    vi.spyOn(console, 'error').mockReturnValue(undefined)
-    const key = createKey()
+  it.each([
+    { notifyOnChangeProps: undefined, expected: 'error boundary' },
+    { notifyOnChangeProps: 'none', expected: 'Error test' },
+  ] as const)(
+    'shows $expected with notifyOnChangeProps set to $notifyOnChangeProps',
+    async ({ notifyOnChangeProps, expected }) => {
+      vi.spyOn(console, 'error').mockReturnValue(undefined)
+      const key = createKey()
+      const shouldThrow = vi.fn<() => boolean>(() => true)
+      const queryFn = () => Promise.reject(new Error('Error test'))
+      setQueryDefaults(queryClient, key, {
+        throwOnError: [throwOnError, shouldThrow],
+      })
+      await expect(
+        fetchQueryData(queryClient, { queryKey: key, queryFn, retry: false }),
+      ).rejects.toThrow('Error test')
 
-    function Page() {
-      const { status, error } = useQuery(
-        queryOptions<unknown, string>({
-          queryKey: key,
-          queryFn: () => Promise.reject(new Error('Error test')),
-          retry: false,
-          throwOnError: [throwOnError, true],
-        }),
+      function Page() {
+        const { error } = useQuery(
+          queryOptions({
+            queryKey: key,
+            queryFn,
+            enabled: false,
+            notifyOnChangeProps,
+          }),
+        )
+        return <div>{error?.message}</div>
+      }
+
+      const rendered = renderWithClient(
+        queryClient,
+        <ErrorBoundary fallbackRender={() => <div>error boundary</div>}>
+          <Page />
+        </ErrorBoundary>,
       )
 
-      return (
-        <div>
-          <h1>{status}</h1>
-          <h2>{error}</h2>
-        </div>
+      expect(rendered.getByText(expected)).toBeInTheDocument()
+      expect(shouldThrow.mock.calls.length === 0).toBe(
+        notifyOnChangeProps === 'none',
       )
-    }
-
-    const rendered = renderWithClient(
-      queryClient,
-      <ErrorBoundary fallbackRender={() => <div>error boundary</div>}>
-        <Page />
-      </ErrorBoundary>,
-    )
-
-    await vi.advanceTimersByTimeAsync(0)
-    expect(rendered.getByText('error boundary')).toBeInTheDocument()
-  })
+    },
+  )
 
   it('should throw error if queryFn rejects with a falsy error and throwOnError is in use', async () => {
     vi.spyOn(console, 'error').mockReturnValue(undefined)

@@ -1,4 +1,4 @@
-import { notifyManager } from '@tanstack/query-core'
+import { subscribeToSnapshot } from '@tanstack/query-core'
 import { useCallback } from 'preact/hooks'
 import { useSyncExternalStore } from './utils'
 
@@ -15,8 +15,7 @@ export function useStoreSnapshot<T>(
 ): T {
   return useSyncExternalStore(
     useCallback(
-      (onStoreChange) =>
-        store.subscribe(notifyManager.batchCalls(onStoreChange)),
+      (onStoreChange) => subscribeToSnapshot(store.subscribe, onStoreChange),
       [store],
     ),
     getSnapshot,

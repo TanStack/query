@@ -20,7 +20,7 @@ describe('provideTanStackQuery', () => {
     expect(providedQueryClient).toBe(queryClient)
   })
 
-  it('resolves an existing QueryClient through a factory in the injection context', () => {
+  it('should resolve an existing QueryClient through a factory in the injection context', () => {
     const queryClient = new QueryClient()
     const CUSTOM_QUERY_CLIENT = new InjectionToken<QueryClient>('', {
       factory: () => queryClient,
@@ -39,7 +39,7 @@ describe('provideTanStackQuery', () => {
 })
 
 describe('server client defaults', () => {
-  it('uses server defaults without changing an unrelated client', () => {
+  it('should use server defaults without changing an unrelated client', () => {
     const unrelated = new QueryClient()
     TestBed.configureTestingModule({
       providers: [
@@ -55,7 +55,7 @@ describe('server client defaults', () => {
     expect(getDefaultOptions(unrelated)).toStrictEqual({})
   })
 
-  it('preserves explicit server client defaults', () => {
+  it('should preserve explicit server client defaults', () => {
     TestBed.configureTestingModule({
       providers: [
         provideAngularQueryChangeDetection(),

@@ -126,8 +126,8 @@ describe('useIsMutating', () => {
     expect(
       getMutationCache(queryClient).findAll({
         mutationKey: consumer.mutationKey,
-      }).length,
-    ).toBeGreaterThan(0)
+      }),
+    ).toHaveLength(1)
     expect(
       getMutationCache(providerClient).findAll({
         mutationKey: consumer.mutationKey,

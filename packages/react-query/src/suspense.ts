@@ -166,6 +166,7 @@ const useReadSuspenseQuery = (
 const suspensePolicy: QueryRenderPolicy<true> = {
   suspense: true,
   prepare: ensureSuspenseTimers,
+  canFetchOnQueryChange: (query) => query.state.status !== 'error',
   errorBoundary: throwOnError,
 }
 
@@ -204,10 +205,13 @@ const useReadSuspenseQueries = (
 export const suspenseQueriesPolicy: QueryRenderPolicy<true> & {
   /** Forces group members to run with the Suspense error rule. */
   readonly defaults: { enabled: true; throwOnError: typeof defaultThrowOnError }
+  /** Delays combining until every member has data. */
+  canCombine: (results: Array<SuspenseResult>) => boolean
   /** Starts each member fetch before suspending the group. */
   readQueries: typeof useReadSuspenseQueries
 } = {
   ...suspensePolicy,
   defaults: { enabled: true, throwOnError: defaultThrowOnError },
   readQueries: useReadSuspenseQueries,
+  canCombine: (results) => results.every((result) => result.data !== undefined),
 }

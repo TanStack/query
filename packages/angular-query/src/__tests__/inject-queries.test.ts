@@ -49,7 +49,7 @@ describe('injectQueries', () => {
   })
 
   it.each([false, true])(
-    'uses current options and slot identity for multi-query refetch (combine=%s)',
+    'should use current options and slot identity for multi-query refetch (combine=%s)',
     async (combine) => {
       vi.useRealTimers()
       const keys = signal(['a', 'b'])
@@ -85,7 +85,7 @@ describe('injectQueries', () => {
   it('should keep failed refetch state and cached data readable without global reporting', async () => {
     vi.useRealTimers()
     setDefaultOptions(queryClient, {
-      queries: { retry: false, throwOnError: true },
+      queries: { retry: false },
     })
     const report = vi.spyOn(TestBed.inject(ErrorHandler), 'handleError')
     const error = new Error('query failed')
@@ -112,7 +112,7 @@ describe('injectQueries', () => {
     expect(report).not.toHaveBeenCalled()
   })
 
-  it('throws NG0203 with descriptive error outside injection context', () => {
+  it('should throw NG0203 with descriptive error outside injection context', () => {
     expect(() => {
       injectQueries(() => ({
         queries: [
@@ -125,7 +125,7 @@ describe('injectQueries', () => {
     }).toThrow(/NG0203(.*?)injectQueries/)
   })
 
-  it('allows cache listeners to read a result while options update', () => {
+  it('should allow cache listeners to read a result while options update', () => {
     const staleTime = signal(0)
     const queries = TestBed.runInInjectionContext(() =>
       injectQueries(() => ({
@@ -164,7 +164,7 @@ describe('injectQueries', () => {
     unsubscribe()
   })
 
-  it('allows deferred cache-listener reads during restoration detach and reattach', async () => {
+  it('should allow deferred cache-listener reads during restoration detach and reattach', async () => {
     const isRestoring = signal(false)
     setupTanStackQueryTestBed(queryClient, {
       providers: [provideIsRestoring(() => isRestoring.asReadonly())],
@@ -202,7 +202,7 @@ describe('injectQueries', () => {
     unsubscribe()
   })
 
-  it('allows deferred cache-listener reads while a list change creates a query', async () => {
+  it('should allow deferred cache-listener reads while a list change creates a query', async () => {
     const key = signal('old')
     const queries = TestBed.runInInjectionContext(() =>
       injectQueries(() => ({
@@ -285,37 +285,18 @@ describe('injectQueries', () => {
     await vi.advanceTimersByTimeAsync(10)
     rendered.fixture.detectChanges()
 
-    expect(results.some((snapshot) => snapshot[0]?.data === 1)).toBe(true)
+    expect(results).toHaveLength(2)
+    expect(results[1]).toMatchObject([{ data: 1 }, { data: undefined }])
 
     await vi.advanceTimersByTimeAsync(91)
     rendered.fixture.detectChanges()
 
     expect(rendered.getByText('data1: 1, data2: 2')).toBeInTheDocument()
 
-    expect(
-      results.some(
-        (snapshot) =>
-          snapshot.length === 2 &&
-          snapshot[0]?.data === undefined &&
-          snapshot[1]?.data === undefined,
-      ),
-    ).toBe(true)
-    expect(
-      results.some(
-        (snapshot) =>
-          snapshot.length === 2 &&
-          snapshot[0]?.data === 1 &&
-          snapshot[1]?.data === undefined,
-      ),
-    ).toBe(true)
-    expect(
-      results.some(
-        (snapshot) =>
-          snapshot.length === 2 &&
-          snapshot[0]?.data === 1 &&
-          snapshot[1]?.data === 2,
-      ),
-    ).toBe(true)
+    expect(results).toHaveLength(3)
+    expect(results[0]).toMatchObject([{ data: undefined }, { data: undefined }])
+    expect(results[1]).toMatchObject([{ data: 1 }, { data: undefined }])
+    expect(results[2]).toMatchObject([{ data: 1 }, { data: 2 }])
   })
 
   it('should update a result field first read after an earlier update', async () => {
@@ -429,7 +410,7 @@ describe('injectQueries', () => {
     ).toBe(true)
   })
 
-  it('updates the result shape when combine configuration changes', () => {
+  it('should update the result shape when combine configuration changes', () => {
     const shouldCombine = signal(false)
     const queries = TestBed.runInInjectionContext(() =>
       injectQueries<any, any>(() => ({
@@ -452,7 +433,7 @@ describe('injectQueries', () => {
     expect(queries()).toStrictEqual({ count: 1 })
   })
 
-  it('removes a combined result when combine configuration changes', () => {
+  it('should remove a combined result when combine configuration changes', () => {
     const shouldCombine = signal(true)
     const queries = TestBed.runInInjectionContext(() =>
       injectQueries<any, any>(() => ({
@@ -476,7 +457,7 @@ describe('injectQueries', () => {
     expect(queries()).toHaveLength(1)
   })
 
-  it('combines fresh raw results when a signal changes what combine selects', () => {
+  it('should combine fresh raw results when a signal changes what combine selects', () => {
     const showData = signal(false)
     const key = ['reactive-combine-selection']
     setQueryData(queryClient, key, 1)
@@ -862,16 +843,23 @@ describe('injectQueries', () => {
     await rendered.findByText('data: 1,2,4')
     expect(instance.mapped()).toBe('1,2,4')
 
-    const hasSnapshot = (expected: Array<number | undefined>): boolean =>
-      results.some(
-        (snapshot) =>
-          snapshot.length === expected.length &&
-          expected.every((data, index) => snapshot[index]?.data === data),
-      )
-    expect(hasSnapshot([undefined, undefined, undefined])).toBe(true)
-    expect(hasSnapshot([1, undefined, undefined])).toBe(true)
-    expect(hasSnapshot([1, 2, undefined])).toBe(true)
-    expect(hasSnapshot([1, 2, 4])).toBe(true)
+    expect(results).toHaveLength(4)
+    expect(results[0]).toMatchObject([
+      { data: undefined },
+      { data: undefined },
+      { data: undefined },
+    ])
+    expect(results[1]).toMatchObject([
+      { data: 1 },
+      { data: undefined },
+      { data: undefined },
+    ])
+    expect(results[2]).toMatchObject([
+      { data: 1 },
+      { data: 2 },
+      { data: undefined },
+    ])
+    expect(results[3]).toMatchObject([{ data: 1 }, { data: 2 }, { data: 4 }])
 
     queries.set([3, 4])
     rendered.fixture.detectChanges()
@@ -1050,7 +1038,7 @@ describe('injectQueries', () => {
       expect(errorQuery.error()).toStrictEqual(new Error('instant-error'))
     })
 
-    it('tracks invalidation even when combine returns an unchanged value', async () => {
+    it('should track invalidation even when combine returns an unchanged value', async () => {
       vi.useRealTimers()
       const key = ['combined-pending-invalidation']
       let complete!: (value: number) => void
@@ -1341,7 +1329,7 @@ describe('injectQueries', () => {
   })
 
   it.each(['options-first', 'restoring-first'] as const)(
-    'uses the latest query list when leaving restoration in the same turn (%s)',
+    'should use the latest query list when leaving restoration in the same turn (%s)',
     async (writeOrder) => {
       const isRestoring = signal(true)
       const key = signal('old')
@@ -1396,7 +1384,7 @@ describe('injectQueries', () => {
     },
   )
 
-  it('allows a cache listener to read a result during restoration-boundary configuration', () => {
+  it('should allow a cache listener to read a result during restoration-boundary configuration', () => {
     const isRestoring = signal(true)
     const staleTime = signal(0)
     setupTanStackQueryTestBed(queryClient, {
@@ -1447,7 +1435,7 @@ describe('injectQueries', () => {
     unsubscribe()
   })
 
-  it('converges to the current query list after an early restoration read', () => {
+  it('should converge to the current query list after an early restoration read', () => {
     const isRestoring = signal(true)
     const key = signal('old')
     const oldQueryKey = ['early-restoration-read', 'old'] as const
@@ -1495,7 +1483,7 @@ describe('injectQueries', () => {
     expect(queries()[0].data()).toBe('early data')
   })
 
-  it('reads the optimistic query list before moving subscriptions on the next tick', () => {
+  it('should read the optimistic query list before moving subscriptions on the next tick', () => {
     const key = signal('old')
     const oldQueryKey = ['early-options-read', 'old'] as const
     const newQueryKey = ['early-options-read', 'new'] as const

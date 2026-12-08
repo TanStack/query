@@ -6,9 +6,12 @@ import type { QueryBoundaryPolicy } from './queryDescriptor'
 export const throwOnError: QueryBoundaryPolicy = {
   context: QueryErrorResetBoundaryContext,
   prepare(client, options, boundary) {
+    const shouldThrow = prepareErrorBoundary(client, options, boundary)
     return {
       onCommit: boundary.clearReset,
-      check: prepareErrorBoundary(client, options, boundary),
+      check(result) {
+        if (shouldThrow(result)) throw result.error
+      },
     }
   },
 }

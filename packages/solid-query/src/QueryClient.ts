@@ -1,13 +1,24 @@
-import { QueryClient as QueryCoreClient } from '@tanstack/query-core'
+import {
+  QueryClient as QueryCoreClient,
+  getDefaultOptions as coreGetDefaultOptions,
+  getMutationDefaults as coreGetMutationDefaults,
+  getQueryDefaults as coreGetQueryDefaults,
+  setDefaultOptions as coreSetDefaultOptions,
+  setMutationDefaults as coreSetMutationDefaults,
+  setQueryDefaults as coreSetQueryDefaults,
+} from '@tanstack/query-core'
 import type {
   DefaultOptions as CoreDefaultOptions,
   DefaultError,
+  InfiniteData,
+  MutationKey,
   OmitKeyof,
   QueryClientConfig as QueryCoreClientConfig,
   InfiniteQueryObserverOptions as QueryCoreInfiniteQueryObserverOptions,
   QueryObserverOptions as QueryCoreObserverOptions,
   QueryKey,
 } from '@tanstack/query-core'
+import type { MutationOptions, ThrowOnError } from './types'
 
 /**
  * The core `QueryObserverOptions`, with Solid's `reconcile` option added.
@@ -35,8 +46,14 @@ export interface QueryObserverOptions<
     TQueryKey,
     TPageParam
   >,
-  'structuralSharing' | 'suspense'
+  'structuralSharing'
 > {
+  /**
+   * A boolean or predicate that sends errors to the nearest error boundary.
+   * This option is ignored when `notifyOnChangeProps` is `'none'`.
+   * @defaultValue false
+   */
+  throwOnError?: ThrowOnError<TQueryFnData, TError, TQueryData, TQueryKey>
   /**
    * Set this to a reconciliation key to enable reconciliation between query results.
    * Set this to `false` to disable reconciliation between query results.
@@ -71,8 +88,20 @@ export interface InfiniteQueryObserverOptions<
     TQueryKey,
     TPageParam
   >,
-  'structuralSharing' | 'suspense'
+  'structuralSharing'
 > {
+  /**
+   * A boolean or predicate that sends errors to the nearest error boundary.
+   * This option is ignored when `notifyOnChangeProps` is `'none'`.
+   * @defaultValue false
+   */
+  throwOnError?: ThrowOnError<
+    TQueryFnData,
+    TError,
+    InfiniteData<TQueryFnData, TPageParam>,
+    TQueryKey
+  >
+
   /**
    * Set this to a reconciliation key to enable reconciliation between query results.
    * Set this to `false` to disable reconciliation between query results.
@@ -101,7 +130,10 @@ export interface DefaultOptions<
     NonNullable<CoreDefaultOptions<TError>['queries']>,
     'structuralSharing'
   > &
-    Pick<QueryObserverOptions<unknown, TError>, 'reconcile'>
+    Pick<QueryObserverOptions<unknown, TError>, 'reconcile' | 'throwOnError'>
+  /** Default mutation options, including whether to throw errors to an error boundary. */
+  mutations?: CoreDefaultOptions<TError>['mutations'] &
+    Pick<MutationOptions<unknown, TError, unknown>, 'throwOnError'>
 }
 
 /**
@@ -123,3 +155,61 @@ export class QueryClient extends QueryCoreClient {
     super(config)
   }
 }
+
+/** Reads the global defaults, including Solid query and error boundary options. */
+export const getDefaultOptions: (client: QueryClient) => DefaultOptions =
+  coreGetDefaultOptions
+
+/** Sets the global defaults, including Solid query and error boundary options. */
+export const setDefaultOptions: (
+  client: QueryClient,
+  options: DefaultOptions,
+) => void = coreSetDefaultOptions
+
+/** Reads the defaults registered for queries matching the key. */
+export const getQueryDefaults: (
+  client: QueryClient,
+  queryKey: QueryKey,
+) => ReturnType<typeof coreGetQueryDefaults> &
+  Pick<QueryObserverOptions<any, any, any, any>, 'throwOnError'> =
+  coreGetQueryDefaults
+
+/** Reads the defaults registered for mutations matching the key. */
+export const getMutationDefaults: (
+  client: QueryClient,
+  mutationKey: MutationKey,
+) => ReturnType<typeof coreGetMutationDefaults> &
+  Pick<MutationOptions<any, any, any, any>, 'throwOnError'> =
+  coreGetMutationDefaults
+
+/** Sets the defaults for queries matching the key. */
+export const setQueryDefaults: <
+  TQueryFnData = unknown,
+  TError = DefaultError,
+  TData = TQueryFnData,
+  TQueryData = TQueryFnData,
+>(
+  client: QueryClient,
+  queryKey: QueryKey,
+  options: Partial<
+    Omit<
+      QueryObserverOptions<TQueryFnData, TError, TData, TQueryData>,
+      'queryKey' | 'reconcile'
+    >
+  >,
+) => void = coreSetQueryDefaults
+
+/** Sets the defaults for mutations matching the key. */
+export const setMutationDefaults: <
+  TData = unknown,
+  TError = DefaultError,
+  TVariables = void,
+  TOnMutateResult = unknown,
+>(
+  client: QueryClient,
+  mutationKey: MutationKey,
+  options: Omit<
+    MutationOptions<TData, TError, TVariables, TOnMutateResult>,
+    'mutationKey'
+  >,
+) => void = coreSetMutationDefaults

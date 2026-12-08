@@ -10,6 +10,7 @@ import {
   getQueryCache,
   infiniteQuery,
   mountQueryClient,
+  noop,
 } from '..'
 import { prepareInfiniteFetch } from '../infiniteQueryBehavior'
 import { resultForComparison } from './helpers/result'
@@ -100,9 +101,9 @@ describe('InfiniteQueryBehavior', () => {
       data: { pages: [1], pageParams: [1] },
     })
 
-    expect(queryFnSpy.mock.calls[0]?.[0]).toMatchObject({
+    expect(queryFnSpy).toHaveBeenNthCalledWith(1, {
       queryKey: key,
-      client: queryClient,
+      client: expect.toSatisfy((client) => client === queryClient),
       pageParam: 1,
       meta: undefined,
       signal: abortSignal,
@@ -112,9 +113,9 @@ describe('InfiniteQueryBehavior', () => {
 
     // Fetch the second page
     await observer.fetchNextPage()
-    expect(queryFnSpy.mock.calls[0]?.[0]).toMatchObject({
+    expect(queryFnSpy).toHaveBeenNthCalledWith(1, {
       queryKey: key,
-      client: queryClient,
+      client: expect.toSatisfy((client) => client === queryClient),
       pageParam: 2,
       meta: undefined,
       signal: abortSignal,
@@ -129,9 +130,9 @@ describe('InfiniteQueryBehavior', () => {
 
     // Fetch the page before the first page
     await observer.fetchPreviousPage()
-    expect(queryFnSpy.mock.calls[0]?.[0]).toMatchObject({
+    expect(queryFnSpy).toHaveBeenNthCalledWith(1, {
       queryKey: key,
-      client: queryClient,
+      client: expect.toSatisfy((client) => client === queryClient),
       pageParam: 0,
       meta: undefined,
       signal: abortSignal,
@@ -147,9 +148,9 @@ describe('InfiniteQueryBehavior', () => {
 
     // Fetch the page before
     await observer.fetchPreviousPage()
-    expect(queryFnSpy.mock.calls[0]?.[0]).toMatchObject({
+    expect(queryFnSpy).toHaveBeenNthCalledWith(1, {
       queryKey: key,
-      client: queryClient,
+      client: expect.toSatisfy((client) => client === queryClient),
       pageParam: -1,
       meta: undefined,
       signal: abortSignal,
@@ -164,9 +165,9 @@ describe('InfiniteQueryBehavior', () => {
 
     // Fetch the page after
     await observer.fetchNextPage()
-    expect(queryFnSpy.mock.calls[0]?.[0]).toMatchObject({
+    expect(queryFnSpy).toHaveBeenNthCalledWith(1, {
       queryKey: key,
-      client: queryClient,
+      client: expect.toSatisfy((client) => client === queryClient),
       pageParam: 1,
       meta: undefined,
       signal: abortSignal,
@@ -185,17 +186,17 @@ describe('InfiniteQueryBehavior', () => {
     // Only 2 pages should refetch
     expect(queryFnSpy).toHaveBeenCalledTimes(2)
 
-    expect(queryFnSpy.mock.calls[0]?.[0]).toMatchObject({
+    expect(queryFnSpy).toHaveBeenNthCalledWith(1, {
       queryKey: key,
-      client: queryClient,
+      client: expect.toSatisfy((client) => client === queryClient),
       pageParam: 0,
       meta: undefined,
       signal: abortSignal,
     })
 
-    expect(queryFnSpy.mock.calls[1]?.[0]).toMatchObject({
+    expect(queryFnSpy).toHaveBeenNthCalledWith(2, {
       queryKey: key,
-      client: queryClient,
+      client: expect.toSatisfy((client) => client === queryClient),
       pageParam: 1,
       meta: undefined,
       signal: abortSignal,
@@ -246,9 +247,9 @@ describe('InfiniteQueryBehavior', () => {
 
     expect(queryFnSpy).toHaveBeenCalledTimes(1)
 
-    expect(queryFnSpy.mock.calls[0]?.[0]).toMatchObject({
+    expect(queryFnSpy).toHaveBeenNthCalledWith(1, {
       queryKey: key,
-      client: queryClient,
+      client: expect.toSatisfy((client) => client === queryClient),
       pageParam: 1,
       meta: undefined,
       signal: abortSignal,
@@ -302,9 +303,9 @@ describe('InfiniteQueryBehavior', () => {
 
     expect(queryFnSpy).toHaveBeenCalledTimes(1)
 
-    expect(queryFnSpy.mock.calls[0]?.[0]).toMatchObject({
+    expect(queryFnSpy).toHaveBeenNthCalledWith(1, {
       queryKey: key,
-      client: queryClient,
+      client: expect.toSatisfy((client) => client === queryClient),
       pageParam: 2,
       meta: undefined,
       signal: abortSignal,
@@ -346,7 +347,7 @@ describe('InfiniteQueryBehavior', () => {
     const key = createKey()
     const abortController = new AbortController()
     const queryFn = vi
-      .fn<QueryFunction<number, QueryKey, number>>()
+      .fn<QueryFunction>()
       .mockImplementation(({ pageParam, signal }) => {
         void signal.aborted
 
@@ -357,6 +358,7 @@ describe('InfiniteQueryBehavior', () => {
         return pageParam
       })
 
+    const query = queryCache.build<unknown>(queryClient, { queryKey: key })
     const context = {
       client: queryClient,
       queryKey: key,
@@ -368,18 +370,19 @@ describe('InfiniteQueryBehavior', () => {
         getNextPageParam: (lastPage: number) => lastPage + 1,
       },
       state: {
+        ...query.state,
         data: {
           pages: [1, 2],
           pageParams: [1, 2],
         },
       },
-      fetchFn: () => Promise.resolve(),
       signal: abortController.signal,
     }
 
     const fetchPages = prepareInfiniteFetch<number, Error, number, number>(
       context as any,
-      {} as any,
+      query,
+      noop,
     )
 
     await expect(fetchPages()).rejects.toBe(abortController.signal.reason)
@@ -561,6 +564,40 @@ describe('InfiniteQueryBehavior', () => {
     const unsubscribe = observer.subscribe(() => {})
     await vi.advanceTimersByTimeAsync(0)
     expect(persisterSpy).toHaveBeenCalledTimes(1)
+
+    unsubscribe()
+  })
+
+  it('should apply the pages of a persister with the `dataUpdatedAt` it sets', async () => {
+    const key = createKey()
+    const dataUpdatedAt = Date.now() - 1000
+
+    const restore = async (
+      fn: () => Promise<unknown>,
+      _context: unknown,
+      _query: unknown,
+      setDataUpdatedAt: (dataUpdatedAt: number) => void,
+    ) => {
+      setDataUpdatedAt(dataUpdatedAt)
+      return await fn()
+    }
+    // oxlint-disable-next-line vitest/require-mock-type-parameters -- the persister receives an argument-less fetch function at runtime, which 'QueryPersister' cannot express
+    const persister = vi.fn().mockImplementation(restore)
+
+    const observer = new InfiniteQueryObserver(queryClient, {
+      queryKey: key,
+      queryFn: ({ pageParam }) => sleep(0).then(() => pageParam),
+      getNextPageParam: (lastPage) => lastPage + 1,
+      initialPageParam: 1,
+      persister,
+    })
+
+    const unsubscribe = observer.subscribe(() => {})
+    await vi.advanceTimersByTimeAsync(0)
+    expect(observer.getCurrentResult()).toMatchObject({
+      data: { pages: [1], pageParams: [1] },
+      dataUpdatedAt,
+    })
 
     unsubscribe()
   })

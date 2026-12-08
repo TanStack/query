@@ -5,13 +5,10 @@ import { notifyManager } from './notifyManager'
 import { defaultQueryOptions } from './queryClient'
 import { QueryObserver } from './queryObserver'
 import { Subscribable } from './subscribable'
-import {
-  replaceEqualDeep,
-  shallowEqualObjects,
-  shouldThrowError,
-} from './utils'
+import { replaceEqualDeep, shallowEqualObjects } from './utils'
 import type { QueryClient } from './queryClient'
 import type {
+  CanFetchOnQueryChange,
   ObserverOptionsInput,
   QueryObserverResultReader,
 } from './queryObserver'
@@ -30,6 +27,14 @@ type CombineContext<TCombinedResult> = {
 type CombineFn<TCombinedResult> = (
   result: Array<QueryObserverResult>,
 ) => TCombinedResult
+
+/** Controls automatic fetches and combining for a group of queries. */
+export interface QueriesObserverReaderPolicy {
+  /** Controls automatic fetches when switching or enabling a query. */
+  canFetchOnQueryChange?: CanFetchOnQueryChange
+  /** Return false to notify with raw results and keep the last combined value. */
+  canCombine?: (results: Array<QueryObserverResult>) => boolean
+}
 
 type QueriesObserverListener = (result: Array<QueryObserverResult>) => void
 
@@ -138,6 +143,7 @@ export class QueriesObserver<
   #memo: CombineContext<TCombinedResult> = {}
   #combinedResult?: TCombinedResult
   #updating = false
+  #canCombine?: QueriesObserverReaderPolicy['canCombine']
 
   constructor(
     client: QueryClient,
@@ -225,19 +231,22 @@ export class QueriesObserver<
    * their computation state. Abandoned readers do not change active observers.
    * @param queries - The options of the queries to read and commit.
    * @param options - The combine function used for this reader.
+   * @param policy - The fetch and combine policy for this read and commit.
    * @returns A reader with local snapshot and combine caches.
    */
   createResultReader(
     queries: Array<ObserverOptionsInput<any, any, any, any, any>>,
     options?: QueriesObserverOptions<TCombinedResult>,
+    policy?: QueriesObserverReaderPolicy,
   ): QueriesObserverResultReader<TCombinedResult> {
-    return this.#prepare(queries, options, true)
+    return this.#prepare(queries, options, true, policy)
   }
 
   #prepare(
     queries: Array<ObserverOptionsInput<any, any, any, any, any>>,
     options: QueriesObserverOptions<TCombinedResult> | undefined,
     render: boolean,
+    policy?: QueriesObserverReaderPolicy,
   ): QueriesObserverResultReader<TCombinedResult> {
     const pool = Map.groupBy(
       this.#observers,
@@ -260,7 +269,10 @@ export class QueriesObserver<
     let result = this.#result
     const readers = render
       ? observers.map((observer, index) =>
-          observer.createResultReader(defaults[index]!),
+          observer.createResultReader(
+            defaults[index]!,
+            policy?.canFetchOnQueryChange,
+          ),
         )
       : undefined
 
@@ -288,6 +300,7 @@ export class QueriesObserver<
           }
           this.#memo = memo
           this.#combine = combine
+          this.#canCombine = policy?.canCombine
           // Do not notify with the first new selector and the remaining old ones.
           this.#updating = true
           try {
@@ -343,21 +356,7 @@ export class QueriesObserver<
       )
     }
 
-    if (
-      this.#combine &&
-      !this.#observers.some((observer, index) => {
-        const result = this.#result[index]!
-        return (
-          (observer.options.suspense && result.data === undefined) ||
-          (result.status === 'error' &&
-            result.fetchStatus !== 'fetching' &&
-            shouldThrowError(observer.options.throwOnError, [
-              result.error,
-              observer.getCurrentQuery(),
-            ]))
-        )
-      })
-    ) {
+    if (this.#combine && this.#canCombine?.(this.#result) !== false) {
       this.#memo = this.#combine(this.#result, this.#memo, this.#memo)
       if (this.#combinedResult === this.#memo.value) return
       this.#combinedResult = this.#memo.value

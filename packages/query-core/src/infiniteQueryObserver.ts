@@ -7,6 +7,7 @@ import { QueryObserver } from './queryObserver'
 import type { Query } from './query'
 import type { QueryClient } from './queryClient'
 import type {
+  CanFetchOnQueryChange,
   QueryObserverResultContext,
   QueryObserverResultReader,
 } from './queryObserver'
@@ -140,6 +141,7 @@ export class InfiniteQueryObserver<
    * belonging to an infinite query before delegating to the base
    * implementation.
    * @param options - The new infinite query observer options.
+   * @param canFetch - The fetch predicate for the options update.
    */
   override setOptions(
     options: InfiniteObserverOptionsInput<
@@ -149,13 +151,15 @@ export class InfiniteQueryObserver<
       TQueryKey,
       TPageParam
     >,
+    canFetch?: CanFetchOnQueryChange,
   ): void {
-    super.setOptions(infiniteFetchOptions(options))
+    super.setOptions(infiniteFetchOptions(options), canFetch)
   }
 
   /**
    * Creates a cached snapshot reader for an infinite query.
    * @param options - The defaulted options used to read and commit the query result.
+   * @param canFetch - The fetch predicate for this read and commit.
    * @returns A reader that keeps its result and computation state until commit.
    */
   override createResultReader(
@@ -166,9 +170,11 @@ export class InfiniteQueryObserver<
       TQueryKey,
       TPageParam
     >,
+    canFetch?: CanFetchOnQueryChange,
   ): QueryObserverResultReader<InfiniteQueryObserverResult<TData, TError>> {
     return super.createResultReader(
       infiniteFetchOptions(options),
+      canFetch,
     ) as QueryObserverResultReader<InfiniteQueryObserverResult<TData, TError>>
   }
 
@@ -241,6 +247,7 @@ export class InfiniteQueryObserver<
    * @param options - Options used to read the pages.
    * @param context - Selection and placeholder state for this read.
    * @param prevResult - The preceding result for structural sharing.
+   * @param canFetch - The fetch predicate for this read.
    * @returns The observer snapshot with page controls and direction-specific status.
    */
   override createResult(
@@ -265,9 +272,16 @@ export class InfiniteQueryObserver<
       TQueryKey
     >,
     prevResult?: QueryObserverResult<TData, TError>,
+    canFetch?: CanFetchOnQueryChange,
   ): InfiniteQueryObserverResult<TData, TError> {
     const { state } = query
-    const parentResult = super.createResult(query, options, context, prevResult)
+    const parentResult = super.createResult(
+      query,
+      options,
+      context,
+      prevResult,
+      canFetch,
+    )
 
     const result: InfiniteQueryObserverBaseResult<TData, TError> = {
       ...parentResult,

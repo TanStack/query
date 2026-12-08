@@ -22,7 +22,6 @@ import {
   shallowEqualObjects,
   shouldThrowError,
   skipToken,
-  sleep,
   timeUntilStale,
 } from '../utils'
 import type { Mutation } from '../mutation'
@@ -55,7 +54,9 @@ describe('QueryFilters', () => {
 
     const filters: QueryFilters<DataTag<QueryKey, TData, TError>> = {
       predicate(query) {
-        expectTypeOf(query.setData({ a: 1, b: '1' })).toEqualTypeOf<unknown>()
+        expectTypeOf(
+          query.setData({ a: 1, b: '1' }, {}),
+        ).toEqualTypeOf<unknown>()
         return true
       },
       queryKey: ['key'] as DataTag<undefined, TData, TError>,
@@ -73,7 +74,9 @@ describe('QueryFilters', () => {
   it('should be loose typed if generics are defaults', () => {
     const a: QueryFilters = {
       predicate(query) {
-        expectTypeOf(query.setData({ a: 1, b: '1' })).toEqualTypeOf<unknown>()
+        expectTypeOf(
+          query.setData({ a: 1, b: '1' }, {}),
+        ).toEqualTypeOf<unknown>()
         return true
       },
       queryKey: ['key'],
@@ -822,13 +825,6 @@ describe('shouldThrowError', () => {
     expectTypeOf(
       shouldThrowError<ThrowOnError>(true, [new CustomError()]),
     ).toEqualTypeOf<boolean>()
-  })
-})
-
-describe('sleep', () => {
-  it('should return a Promise<void>', () => {
-    expectTypeOf(sleep(1)).toEqualTypeOf<Promise<void>>()
-    expectTypeOf(sleep).parameter(0).toEqualTypeOf<number>()
   })
 })
 

@@ -1,7 +1,7 @@
 'use client'
 import { mountQueryClient, unmountQueryClient } from '@tanstack/query-core'
 import * as React from 'react'
-import type { QueryClient } from '@tanstack/query-core'
+import type { QueryClient } from './QueryClient'
 
 /**
  * The context that `useQueryClient` reads from. `QueryClientProvider` is the normal way to set it.

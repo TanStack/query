@@ -15,17 +15,20 @@ import type {
   DefaultError,
   DefinedQueryObserverResult,
   QueriesObserverOptions,
-  QueryErrorBoundaryOption,
   QueryFunction,
   QueryKey,
   QueryObserverResult,
   Select,
-  ThrowOnError,
 } from '@tanstack/query-core'
 import type { Ref } from 'vue'
 import type { QueryClient } from './queryClient'
 import type { UseQueryOptions } from './queryOptions'
-import type { DeepUnwrapRef, MaybeRefDeep, ShallowOption } from './types'
+import type {
+  DeepUnwrapRef,
+  MaybeRefDeep,
+  ShallowOption,
+  ThrowOnError,
+} from './types'
 
 // This defines the `UseQueryOptions` that are accepted in `QueriesOptions` & `GetOptions`.
 // `placeholderData` function does not have a parameter
@@ -70,9 +73,7 @@ type GetUseQueryOptionsForUseQueries<T> =
                         | QueryFunction<infer TQueryFnData, infer TQueryKey>
                         | SkipTokenForUseQueries
                       select?: Select<any, infer TData>
-                      throwOnError?:
-                        | ThrowOnError<any, infer TError, any, any>
-                        | QueryErrorBoundaryOption<any, infer TError, any, any>
+                      throwOnError?: ThrowOnError<any, infer TError, any, any>
                     }
                   ? UseQueryOptionsForUseQueries<
                       TQueryFnData,
@@ -84,14 +85,7 @@ type GetUseQueryOptionsForUseQueries<T> =
                         queryFn?:
                           | QueryFunction<infer TQueryFnData, infer TQueryKey>
                           | SkipTokenForUseQueries
-                        throwOnError?:
-                          | ThrowOnError<any, infer TError, any, any>
-                          | QueryErrorBoundaryOption<
-                              any,
-                              infer TError,
-                              any,
-                              any
-                            >
+                        throwOnError?: ThrowOnError<any, infer TError, any, any>
                       }
                     ? UseQueryOptionsForUseQueries<
                         TQueryFnData,
@@ -153,9 +147,7 @@ type GetUseQueryResult<T> =
                         | QueryFunction<infer TQueryFnData, any>
                         | SkipTokenForUseQueries
                       select?: Select<any, infer TData>
-                      throwOnError?:
-                        | ThrowOnError<any, infer TError, any, any>
-                        | QueryErrorBoundaryOption<any, infer TError, any, any>
+                      throwOnError?: ThrowOnError<any, infer TError, any, any>
                     }
                   ? GetDefinedOrUndefinedQueryResult<
                       T,
@@ -166,14 +158,7 @@ type GetUseQueryResult<T> =
                         queryFn?:
                           | QueryFunction<infer TQueryFnData, any>
                           | SkipTokenForUseQueries
-                        throwOnError?:
-                          | ThrowOnError<any, infer TError, any, any>
-                          | QueryErrorBoundaryOption<
-                              any,
-                              infer TError,
-                              any,
-                              any
-                            >
+                        throwOnError?: ThrowOnError<any, infer TError, any, any>
                       }
                     ? GetDefinedOrUndefinedQueryResult<
                         T,

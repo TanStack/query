@@ -1,5 +1,5 @@
 'use client'
-import { notifyManager } from '@tanstack/query-core'
+import { subscribeToSnapshot } from '@tanstack/query-core'
 import * as React from 'react'
 
 /**
@@ -15,8 +15,7 @@ export function useStoreSnapshot<T>(
 ): T {
   return React.useSyncExternalStore(
     React.useCallback(
-      (onStoreChange) =>
-        store.subscribe(notifyManager.batchCalls(onStoreChange)),
+      (onStoreChange) => subscribeToSnapshot(store.subscribe, onStoreChange),
       [store],
     ),
     getSnapshot,

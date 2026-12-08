@@ -864,7 +864,7 @@ describe('useMutation', () => {
 
     expect(onMutate).toHaveBeenCalledTimes(1)
     expect(onMutate).toHaveBeenCalledWith('todo', {
-      client: queryClient,
+      client: expect.toSatisfy((client) => client === queryClient),
       meta: undefined,
       mutationKey: undefined,
     })
@@ -1400,7 +1400,7 @@ describe('useMutation', () => {
     expect(onSettled).toHaveBeenCalledTimes(2)
     expect(onSuccessMutate).toHaveBeenCalledTimes(1)
     expect(onSuccessMutate).toHaveBeenCalledWith('result2', 'todo', undefined, {
-      client: queryClient,
+      client: expect.toSatisfy((client) => client === queryClient),
       meta: undefined,
       mutationKey: undefined,
     })
@@ -1411,7 +1411,7 @@ describe('useMutation', () => {
       'todo',
       undefined,
       {
-        client: queryClient,
+        client: expect.toSatisfy((client) => client === queryClient),
         meta: undefined,
         mutationKey: undefined,
       },
@@ -1453,7 +1453,7 @@ describe('useMutation', () => {
     await vi.advanceTimersByTimeAsync(10)
     await rendered.findByText('status: error')
     expect(onError).toHaveBeenCalledWith(error, 'todo', undefined, {
-      client: queryClient,
+      client: expect.toSatisfy((client) => client === queryClient),
       meta: undefined,
       mutationKey: undefined,
     })
@@ -1558,7 +1558,7 @@ describe('useMutation', () => {
     ).toBeInTheDocument()
 
     expect(onError).toHaveBeenCalledWith(mutateFnError, 'todo', undefined, {
-      client: queryClient,
+      client: expect.toSatisfy((client) => client === queryClient),
       meta: undefined,
       mutationKey: undefined,
     })

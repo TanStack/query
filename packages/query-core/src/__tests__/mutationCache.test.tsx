@@ -83,7 +83,7 @@ describe('mutationCache', () => {
         'result',
         mutation,
         {
-          client: testClient,
+          client: expect.toSatisfy((client) => client === testClient),
           meta: undefined,
           mutationKey: key,
         },
@@ -97,7 +97,7 @@ describe('mutationCache', () => {
         'result',
         mutation,
         {
-          client: testClient,
+          client: expect.toSatisfy((client) => client === testClient),
           meta: undefined,
           mutationKey: key,
         },
@@ -202,7 +202,7 @@ describe('mutationCache', () => {
         'result',
         mutation,
         {
-          client: testClient,
+          client: expect.toSatisfy((client) => client === testClient),
           meta: undefined,
           mutationKey: key,
         },
@@ -216,7 +216,7 @@ describe('mutationCache', () => {
         'result',
         mutation,
         {
-          client: testClient,
+          client: expect.toSatisfy((client) => client === testClient),
           meta: undefined,
           mutationKey: key,
         },
@@ -289,7 +289,7 @@ describe('mutationCache', () => {
       const mutation = testCache.getAll()[0]
 
       expect(onMutate).toHaveBeenCalledWith('vars', mutation, {
-        client: testClient,
+        client: expect.toSatisfy((client) => client === testClient),
         meta: undefined,
         mutationKey: key,
       })

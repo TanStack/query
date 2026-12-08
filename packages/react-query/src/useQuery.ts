@@ -125,10 +125,13 @@ export function useQuery(
   // requires a different observer.
   const observer = React.useMemo(
     () => new Observer(client, defaulted),
-    // oxlint-disable-next-line react-hooks-js/exhaustive-deps -- the current options are applied by createResultReader below
+    // oxlint-disable-next-line react/exhaustive-deps -- the current options are applied by createResultReader below
     [client, Observer],
   )
-  const reader = observer.createResultReader(defaulted)
+  const reader = observer.createResultReader(
+    defaulted,
+    policy.canFetchOnQueryChange,
+  )
   if (boundary)
     policy.readQuery?.(defaulted, reader, observer, client, boundary)
   const result = useObserverSnapshot(

@@ -1,7 +1,7 @@
-import { isServer as isServerEnvironment } from './environmentManager'
 import { focusManager } from './focusManager'
 import { onlineManager } from './onlineManager'
-import { noop, sleep } from './utils'
+import { timeoutManager } from './timeoutManager'
+import { noop } from './utils'
 import type { CancelOptions, DefaultError, NetworkMode } from './types'
 
 // TYPES
@@ -209,7 +209,7 @@ export function createRetryer<TData = unknown, TError = DefaultError>(
       } catch (cause) {
         if (isResolved()) return
         const error = cause as TError
-        const retry = config.retry ?? (isServerEnvironment() ? 0 : 3)
+        const retry = config.retry ?? 3
         const retryDelay = config.retryDelay ?? defaultRetryDelay
         const delay =
           typeof retryDelay === 'function'
@@ -220,13 +220,18 @@ export function createRetryer<TData = unknown, TError = DefaultError>(
           (typeof retry === 'number' && failureCount < retry) ||
           (typeof retry === 'function' && retry(failureCount, error))
 
-        if (isRetryCancelled || !shouldRetry) {
+        const retryWait =
+          !isRetryCancelled && shouldRetry && Promise.withResolvers<void>()
+        if (
+          !retryWait ||
+          timeoutManager.setTimeout(retryWait.resolve, delay) === undefined
+        ) {
           settle('rejected', error)
           return
         }
         failureCount++
         config.onFail?.(failureCount, error)
-        await sleep(delay)
+        await retryWait.promise
         if (!isResolved() && !canContinue()) await pause(canContinue)
         // oxlint-disable-next-line typescript/no-unnecessary-condition -- cancelRetry can run while the delay or pause is pending.
         if (isRetryCancelled) settle('rejected', error)

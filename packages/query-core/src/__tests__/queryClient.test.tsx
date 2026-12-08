@@ -244,14 +244,14 @@ describe('queryClient', () => {
     it('should merge defaultOptions', () => {
       const key = createKey()
 
-      setQueryDefaults(queryClient, [...key, 'todo'], { suspense: true })
+      setQueryDefaults(queryClient, [...key, 'todo'], { retry: false })
       setQueryDefaults(queryClient, [...key, 'todo', 'detail'], {
         staleTime: 5000,
       })
 
       expect(
         getQueryDefaults(queryClient, [...key, 'todo', 'detail']),
-      ).toMatchObject({ suspense: true, staleTime: 5000 })
+      ).toMatchObject({ retry: false, staleTime: 5000 })
     })
   })
 
@@ -544,6 +544,24 @@ describe('queryClient', () => {
       await vi.advanceTimersByTimeAsync(5)
       expect(countFetchingQueries(queryClient)).toBe(0)
     })
+
+    it('should not compare the keys of queries that are not fetching', () => {
+      const equalityFn = vi.fn<(a: unknown, b: unknown) => boolean>(
+        (a, b) => a === b,
+      )
+      const testClient = new QueryClient({
+        queryCache: new QueryCache({ queryKey: { equalityFn } }),
+      })
+      const key = createKey()
+      setQueryData(testClient, [...key, 1], 'one')
+      setQueryData(testClient, [...key, 2], 'two')
+      equalityFn.mockClear()
+
+      expect(countFetchingQueries(testClient, { queryKey: key })).toBe(0)
+      expect(equalityFn).not.toHaveBeenCalled()
+
+      clearQueryClient(testClient)
+    })
   })
 
   describe('isMutating', () => {
@@ -563,6 +581,26 @@ describe('queryClient', () => {
       expect(isMutating(queryClient)).toBe(1)
       await vi.advanceTimersByTimeAsync(5)
       expect(isMutating(queryClient)).toBe(0)
+    })
+
+    it('should not compare the keys of mutations that are not pending', async () => {
+      const equalityFn = vi.fn<(a: unknown, b: unknown) => boolean>(
+        (a, b) => a === b,
+      )
+      const testClient = new QueryClient({
+        mutationCache: new MutationCache({ mutationKey: { equalityFn } }),
+      })
+      const key = createKey()
+      await new MutationObserver(testClient, {
+        mutationKey: [...key, 1],
+        mutationFn: () => Promise.resolve('data'),
+      }).mutate()
+      equalityFn.mockClear()
+
+      expect(isMutating(testClient, { mutationKey: key })).toBe(0)
+      expect(equalityFn).not.toHaveBeenCalled()
+
+      clearQueryClient(testClient)
     })
   })
 

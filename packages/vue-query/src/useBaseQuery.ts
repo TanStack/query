@@ -3,7 +3,6 @@ import {
   fetchOptimistic,
   isError,
   isFetching,
-  shouldThrowError,
 } from '@tanstack/query-core'
 import {
   computed,
@@ -17,7 +16,7 @@ import {
   watch,
 } from 'vue'
 import { useQueryClient } from './useQueryClient'
-import { cloneDeepUnref, updateState } from './utils'
+import { cloneDeepUnref, shouldThrowError, updateState } from './utils'
 import type {
   DefaultedQueryObserverOptions,
   QueryKey,
@@ -27,7 +26,7 @@ import type {
 import type { Ref } from 'vue'
 import type { QueryClient } from './queryClient'
 import type { UseQueryOptions } from './queryOptions'
-import type { MaybeRefOrGetter } from './types'
+import type { MaybeRefOrGetter, ShallowOption, ThrowOnError } from './types'
 import type { UseInfiniteQueryOptions } from './useInfiniteQuery'
 
 /**
@@ -168,7 +167,10 @@ export function useBaseQuery<
       TData,
       TQueryData,
       TQueryKey
-    > = defaultQueryOptions(client, clonedOptions)
+    > &
+      ShallowOption & {
+        throwOnError?: ThrowOnError<TQueryFnData, TError, TQueryData, TQueryKey>
+      } = defaultQueryOptions(client, clonedOptions)
 
     defaulted._optimisticResults = client.isRestoring?.value
       ? 'isRestoring'
@@ -178,7 +180,6 @@ export function useBaseQuery<
   })
 
   const observer = new Observer(client, defaultedOptions.value)
-  // @ts-expect-error
   const state = defaultedOptions.value.shallow
     ? shallowReactive(observer.getCurrentResult())
     : reactive(observer.getCurrentResult())
@@ -284,6 +285,7 @@ export function useBaseQuery<
       if (
         isError(state) &&
         !isFetching(state) &&
+        defaultedOptions.value.notifyOnChangeProps !== 'none' &&
         shouldThrowError(defaultedOptions.value.throwOnError, [
           error as TError,
           observer.getCurrentQuery(),
@@ -294,7 +296,6 @@ export function useBaseQuery<
     },
   )
 
-  // @ts-expect-error
   const readonlyState = defaultedOptions.value.shallow
     ? shallowReadonly(state)
     : readonly(state)

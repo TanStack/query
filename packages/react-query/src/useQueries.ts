@@ -17,11 +17,13 @@ import type {
   QueryFunction,
   QueryKey,
   QueryObserverOptions,
+  QueryObserverResult,
   Select,
   placeholderData,
 } from '@tanstack/query-core'
 import type { suspenseQueriesPolicy } from './suspense'
 import type {
+  AdapterErrorRule,
   DefinedUseQueryResult,
   GroupThrowOnError,
   TaggedQueryError,
@@ -40,13 +42,7 @@ type UseQueryOptionsForUseQueries<
   UseQueryOptions<TQueryFnData, TError, TData, TQueryKey>,
   'placeholderData' | 'subscribed' | 'throwOnError'
 > & {
-  throwOnError?: QueryObserverOptions<
-    TQueryFnData,
-    TError,
-    TData,
-    TQueryFnData,
-    TQueryKey
-  >['throwOnError']
+  throwOnError?: AdapterErrorRule<TQueryFnData, TError, TQueryFnData, TQueryKey>
   placeholderData?: readonly [
     typeof placeholderData,
     TQueryFnData | QueriesPlaceholderDataFunction<TQueryFnData>,
@@ -440,9 +436,20 @@ export function useBaseQueries<
       ),
   )
 
+  const findErrorResult = (results: Array<QueryObserverResult>) =>
+    results.find((result, index) => {
+      const check = errorChecks[index]
+      return check && check(result)
+    })
+
   const reader = observer.createResultReader(
     defaultedQueries,
     options as QueriesObserverOptions<TCombinedResult>,
+    {
+      canFetchOnQueryChange: suspense?.canFetchOnQueryChange,
+      canCombine: (results) =>
+        suspense?.canCombine(results) !== false && !findErrorResult(results),
+    },
   )
   suspense?.readQueries(defaultedQueries, reader, client, errorResetBoundary)
 
@@ -454,10 +461,8 @@ export function useBaseQueries<
     errorResetBoundary.clearReset,
   )
 
-  results.forEach((result, index) => {
-    const check = errorChecks[index]
-    if (check) check(result)
-  })
+  const errorResult = findErrorResult(results)
+  if (errorResult) throw errorResult.error
   return reader.combineResult(results)
 }
 

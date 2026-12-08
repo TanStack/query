@@ -38,7 +38,7 @@ describe('TransferState', () => {
   })
 
   describe('TransferState hydration (client)', () => {
-    it('browser hydrates from default key', async () => {
+    it('should hydrate from the default key in the browser', async () => {
       const key = createKey()
       const sourceClient = new QueryClient()
       setQueryData(sourceClient, key, 'from-server')
@@ -77,7 +77,7 @@ describe('TransferState', () => {
       ).toBeNull()
     })
 
-    it('browser hydrates from custom key', async () => {
+    it('should hydrate from a custom key in the browser', async () => {
       const customKeyName = 'tanstack-test-custom-hydration'
       const customKey = makeStateKey<DehydratedState>(customKeyName)
       const key = createKey()
@@ -119,7 +119,7 @@ describe('TransferState', () => {
       ).toBeNull()
     })
 
-    it('browser does not re-fetch when hydrated state is fresh', async () => {
+    it('should not re-fetch in the browser when hydrated state is fresh', async () => {
       const key = createKey()
       const sourceClient = new QueryClient()
       setQueryData(sourceClient, key, 'cached')
@@ -162,7 +162,7 @@ describe('TransferState', () => {
       expect(queryFnCalls).toBe(0)
     })
 
-    it('withNoQueryHydration disables browser hydration', async () => {
+    it('should disable browser hydration with withNoQueryHydration', async () => {
       const key = createKey()
       const sourceClient = new QueryClient()
       setQueryData(sourceClient, key, 'from-server')
@@ -224,7 +224,7 @@ describe('TransferState', () => {
       )
     }
 
-    it('server serializes dehydrated queries on TransferState.toJson', async () => {
+    it('should serialize dehydrated queries on TransferState.toJson on the server', async () => {
       const key = createKey()
       const queryClient = new QueryClient()
       const injector = createQueryInjector(queryClient, 'server')
@@ -245,7 +245,7 @@ describe('TransferState', () => {
       expect(stored!.queries[0]?.queryKey).toStrictEqual(key)
     })
 
-    it('browser platform does not write server dehydration state', async () => {
+    it('should not write server dehydration state on the browser platform', async () => {
       const key = createKey()
       const queryClient = new QueryClient()
       const injector = createQueryInjector(queryClient, 'browser')
@@ -265,7 +265,7 @@ describe('TransferState', () => {
       ).toBeNull()
     })
 
-    it('withNoQueryHydration disables server dehydration', async () => {
+    it('should disable server dehydration with withNoQueryHydration', async () => {
       const key = createKey()
       const queryClient = new QueryClient()
       const injector = createQueryInjector(
@@ -289,7 +289,7 @@ describe('TransferState', () => {
       ).toBeNull()
     })
 
-    it('multiple query clients can use distinct hydration keys', async () => {
+    it('should allow multiple query clients to use distinct hydration keys', async () => {
       const keyA = createKey()
       const keyB = createKey()
       const clientA = new QueryClient()

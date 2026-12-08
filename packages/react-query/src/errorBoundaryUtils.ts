@@ -1,14 +1,9 @@
 'use client'
 
 import { getQueryCache, shouldThrowError } from '@tanstack/query-core'
-import type {
-  DefaultedQueryObserverOptions,
-  QueryClient,
-  QueryObserverResult,
-} from '@tanstack/query-core'
+import type { QueryClient, QueryObserverResult } from '@tanstack/query-core'
 import type { QueryErrorResetBoundaryValue } from './QueryErrorResetBoundary'
-
-type Options = DefaultedQueryObserverOptions<any, any, any, any, any>
+import type { DefaultedQueryOptions as Options } from './types'
 
 /**
  * Stops a failed query retrying on mount until the boundary requests a reset.
@@ -16,7 +11,7 @@ type Options = DefaultedQueryObserverOptions<any, any, any, any, any>
  * @param options - The observer options for this reader.
  * @param boundary - The nearest reset boundary.
  * @param group - Group readers may create a missing cache entry while assembling their result.
- * @returns A check that sends a settled observer error to React.
+ * @returns A predicate that decides whether to throw a settled observer error.
  */
 export function prepareErrorBoundary(
   client: QueryClient,
@@ -26,6 +21,7 @@ export function prepareErrorBoundary(
 ) {
   const cache = getQueryCache(client)
   const query = cache.get(options.queryHash)
+  if (options.notifyOnChangeProps === 'none') options.throwOnError = false
   const rule =
     typeof options.throwOnError === 'object'
       ? options.throwOnError[1]
@@ -46,11 +42,10 @@ export function prepareErrorBoundary(
     )
       return
     const current = group ? cache.get(options.queryHash) : query
-    if (
+    return !!(
       current &&
       ((options.suspense && result.data === undefined) ||
         shouldThrowError(options.throwOnError, [result.error, current]))
     )
-      throw result.error
   }
 }

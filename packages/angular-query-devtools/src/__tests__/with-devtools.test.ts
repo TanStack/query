@@ -320,14 +320,18 @@ describe('withDevtools feature', () => {
     await TestBed.inject(ApplicationRef).whenStable()
 
     expect(mockDevtoolsInstance.setClient).toHaveBeenCalledTimes(1)
-    expect(mockDevtoolsInstance.setClient).toHaveBeenLastCalledWith(client())
+    expect(mockDevtoolsInstance.setClient).toHaveBeenLastCalledWith(
+      expect.toSatisfy((value) => value === client()),
+    )
 
     const newClient = new QueryClient()
     client.set(newClient)
     await TestBed.inject(ApplicationRef).whenStable()
 
     expect(mockDevtoolsInstance.setClient).toHaveBeenCalledTimes(2)
-    expect(mockDevtoolsInstance.setClient).toHaveBeenLastCalledWith(newClient)
+    expect(mockDevtoolsInstance.setClient).toHaveBeenLastCalledWith(
+      expect.toSatisfy((value) => value === newClient),
+    )
   })
 
   it('should update position', async () => {

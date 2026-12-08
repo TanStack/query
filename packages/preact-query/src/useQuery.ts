@@ -16,6 +16,7 @@ import type { QueryBoundaryPolicy, QueryRenderPolicy } from './queryDescriptor'
 import type { QueryMode } from './queryOptions'
 import type {
   AnyUseQueryOptions,
+  DefaultedQueryOptions,
   DefinedUseInfiniteQueryResult,
   DefinedUseQueryResult,
   UseInfiniteQueryOptions,
@@ -98,10 +99,11 @@ export function useQuery(
   const isRestoring = useIsRestoring()
 
   const policy: QueryRenderPolicy = options.renderPolicy
-  const defaulted = defaultQueryOptions(client, {
+  const settings = {
     ...(options as AnyUseQueryOptions),
     suspense: policy.suspense,
-  })
+  }
+  const defaulted: DefaultedQueryOptions = defaultQueryOptions(client, settings)
   if (process.env.NODE_ENV !== 'production' && !defaulted.queryFn) {
     console.error(
       `[${defaulted.queryHash}]: No query function was provided or configured in the query defaults. More info here: https://tanstack.com/query/latest/docs/framework/preact/guides/default-query-function`,
@@ -143,7 +145,10 @@ export function useQuery(
   }
 
   const { observer } = current
-  const reader = observer.createResultReader(defaulted)
+  const reader = observer.createResultReader(
+    defaulted,
+    policy.canFetchOnQueryChange,
+  )
   if (boundary)
     policy.readQuery?.(defaulted, reader, observer, client, boundary)
   const result = useObserverSnapshot(

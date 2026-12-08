@@ -107,10 +107,10 @@ export {
   MutationObserver,
   defaultScheduler,
   notifyManager,
+  subscribeToSnapshot,
   setBatchNotifyFunction,
   QueriesObserver,
   QueryCache,
-  QueryClient,
   mountQueryClient,
   unmountQueryClient,
   countFetchingQueries,
@@ -146,12 +146,6 @@ export {
   isQueryDisabled,
   isQueryStatic,
   isQueryStale,
-  getDefaultOptions,
-  setDefaultOptions,
-  setQueryDefaults,
-  getQueryDefaults,
-  setMutationDefaults,
-  getMutationDefaults,
   defaultQueryOptions,
   defaultMutationOptions,
   clearQueryClient,
@@ -229,8 +223,6 @@ export type {
   MutationObserverErrorResult,
   MutationObserverSuccessResult,
   MutationObserverResult,
-  QueryClientConfig,
-  DefaultOptions,
   QueryObserverResultReader,
   DehydratedState,
   MutationState,
@@ -301,3 +293,14 @@ export type {
   NotifyEvent,
 } from '@tanstack/query-core'
 export type { InfiniteQueryMode } from './infiniteQueryOptions'
+
+export {
+  QueryClient,
+  getDefaultOptions,
+  setDefaultOptions,
+  getQueryDefaults,
+  setQueryDefaults,
+  getMutationDefaults,
+  setMutationDefaults,
+} from './QueryClient'
+export type { QueryClientConfig, DefaultOptions } from './QueryClient'

@@ -187,15 +187,22 @@ export async function persistQueryClientSave({
 }
 
 /**
- * Subscribe to QueryCache and MutationCache updates (for persisting).
+ * Subscribe to QueryCache and MutationCache updates (for persisting). Changes that happen in the same
+ * tick are saved together, in one microtask.
  * @param props - The `queryClient` to monitor, the `persister`, the `buster`, and the
  * `dehydrateOptions` used for each save.
- * @returns an unsubscribe function (to discontinue monitoring)
+ * @returns an unsubscribe function (to discontinue monitoring). It saves a change that is still
+ * waiting for its microtask.
  */
 export function persistQueryClientSubscribe(
   props: PersistedQueryClientSaveOptions,
 ) {
+  let isScheduled = false
   const save = () => {
+    if (!isScheduled) {
+      return
+    }
+    isScheduled = false
     persistQueryClientSave(props).catch((err) => {
       if (process.env.NODE_ENV !== 'production') {
         console.error(err)
@@ -205,11 +212,17 @@ export function persistQueryClientSubscribe(
       }
     })
   }
+  const scheduleSave = () => {
+    if (!isScheduled) {
+      isScheduled = true
+      queueMicrotask(save)
+    }
+  }
 
   const unsubscribeQueryCache = getQueryCache(props.queryClient).subscribe(
     (event) => {
       if (isCacheEventType(event.type)) {
-        save()
+        scheduleSave()
       }
     },
   )
@@ -218,13 +231,14 @@ export function persistQueryClientSubscribe(
     props.queryClient,
   ).subscribe((event) => {
     if (isCacheEventType(event.type)) {
-      save()
+      scheduleSave()
     }
   })
 
   return () => {
     unsubscribeQueryCache()
     unsubscribeMutationCache()
+    save()
   }
 }
 

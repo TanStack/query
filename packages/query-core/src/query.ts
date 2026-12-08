@@ -42,8 +42,8 @@ interface QueryConfig<
 }
 
 /**
- * The context passed to a {@link QueryBehavior}'s `onFetch`, which can replace `fetchFn` to change
- * how the query fetches (e.g. to fetch pages for an infinite query).
+ * The cached state and options needed to fetch infinite pages.
+ * @internal
  */
 export interface FetchContext<
   TQueryFnData,
@@ -51,10 +51,6 @@ export interface FetchContext<
   TData,
   TQueryKey extends QueryKey = QueryKey,
 > {
-  /**
-   * The function that runs the fetch. By default it calls `queryFn`; `onFetch` can replace it.
-   */
-  fetchFn: () => unknown | Promise<unknown>
   /**
    * The options of this fetch.
    */
@@ -79,24 +75,6 @@ export interface FetchContext<
    * The state of the query when the fetch starts.
    */
   state: QueryState<TData, TError>
-}
-
-/**
- * Customizes how a query fetches, e.g. the behavior that fetches the pages of an infinite query.
- */
-export interface QueryBehavior<
-  TQueryFnData = unknown,
-  TError = DefaultError,
-  TData = TQueryFnData,
-  TQueryKey extends QueryKey = QueryKey,
-> {
-  /**
-   * Called before each fetch of the query, e.g. to replace `fetchFn` in the context.
-   */
-  onFetch: (
-    context: FetchContext<TQueryFnData, TError, TData, TQueryKey>,
-    query: Query,
-  ) => void
 }
 
 const updateState = Symbol.for('@tanstack/query-core/updateState')
@@ -230,15 +208,13 @@ export class Query<
    */
   setData(
     newData: TData,
-    options?: SetDataOptions & { manual: boolean },
+    { updatedAt, manual }: SetDataOptions & { manual?: boolean },
   ): TData {
     const data = replaceData(this.state.data, newData, this.options)
 
-    const manual = options?.manual
-    const dataUpdatedAt = options?.updatedAt
     this.state = {
       ...this.state,
-      ...successState(data, dataUpdatedAt),
+      ...successState(data, updatedAt),
       dataUpdateCount: this.state.dataUpdateCount + 1,
       ...(!manual && {
         fetchStatus: 'idle' as const,
@@ -248,7 +224,7 @@ export class Query<
     }
     // A manual write becomes the snapshot to restore if a fetch is cancelled.
     this.#revertState = manual ? this.state : undefined
-    this.#notify({ type: 'success', data, dataUpdatedAt, manual })
+    this.#notify({ type: 'success', data, updatedAt, manual })
 
     return data
   }
@@ -492,6 +468,10 @@ export class Query<
       },
     })
 
+    let updatedAt: number | undefined
+    const setDataUpdatedAt = (value: number) => {
+      updatedAt = value
+    }
     const activeOptions = this.options
     const runFetch =
       this.#prepareInfiniteFetch?.(
@@ -501,6 +481,7 @@ export class Query<
           fetchOptions,
         }),
         this as unknown as Query,
+        setDataUpdatedAt,
       ) ??
       (() => {
         const queryFn = ensureQueryFn(this.options, fetchOptions)
@@ -511,6 +492,7 @@ export class Query<
             queryFn,
             context,
             this as unknown as Query,
+            setDataUpdatedAt,
           )
         }
 
@@ -581,7 +563,7 @@ export class Query<
           throw new Error(`${this.queryHash} data is undefined`)
         }
 
-        this.setData(data)
+        this.setData(data, { updatedAt })
 
         // Notify cache callback
         this.#cache.config.onSuccess?.(data, this as Query<any, any, any, any>)
@@ -828,7 +810,7 @@ interface FetchAction {
 interface SuccessAction<TData> {
   data: TData | undefined
   type: 'success'
-  dataUpdatedAt?: number
+  updatedAt?: number
   manual?: boolean
 }
 

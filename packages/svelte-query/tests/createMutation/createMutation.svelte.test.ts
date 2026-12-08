@@ -713,7 +713,11 @@ describe('createMutation', () => {
       'Todo 2',
       'Todo 2',
       undefined,
-      expect.anything(),
+      {
+        client: expect.toSatisfy((client) => client === queryClient),
+        meta: undefined,
+        mutationKey: undefined,
+      },
     )
   })
 })

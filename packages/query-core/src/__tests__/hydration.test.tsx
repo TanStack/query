@@ -664,7 +664,11 @@ describe('dehydration and rehydration', () => {
       { id: 2, text: 'text' },
       { text: 'text' },
       { optimisticTodo: { id: 1, text: 'text' } },
-      { client: client, meta: undefined, mutationKey: key },
+      {
+        client: expect.toSatisfy((value) => value === client),
+        meta: undefined,
+        mutationKey: key,
+      },
     )
 
     clearQueryClient(client)
@@ -1525,7 +1529,7 @@ describe('dehydration and rehydration', () => {
     })
   })
 
-  it('should attach infiniteQueryBehavior during hydration', async () => {
+  it('should fetch pages after hydrating an infinite query', async () => {
     const key = createKey()
     const queryCache = new QueryCache()
     const queryClient = new QueryClient({ queryCache })

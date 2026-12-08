@@ -24,18 +24,16 @@ import type {
   OmitKeyof,
   QueriesObserverOptions,
   QueriesPlaceholderDataFunction,
-  QueryErrorBoundaryOption,
   QueryFunction,
   QueryKey,
   QueryObserverOptions,
   QueryObserverResult,
   Select,
-  ThrowOnError,
   placeholderData,
 } from '@tanstack/query-core'
 import type { Accessor } from 'solid-js'
 import type { QueryClient } from './QueryClient'
-import type { QueryOptions, UseQueryResult } from './types'
+import type { QueryOptions, ThrowOnError, UseQueryResult } from './types'
 
 // This defines the `UseQueryOptions` that are accepted in `QueriesOptions` & `GetOptions`.
 // `placeholderData` function does not have a parameter
@@ -85,9 +83,7 @@ type GetOptions<T> =
                       | QueryFunction<infer TQueryFnData, infer TQueryKey>
                       | SkipTokenForUseQueries
                     select?: Select<any, infer TData>
-                    throwOnError?:
-                      | ThrowOnError<any, infer TError, any, any>
-                      | QueryErrorBoundaryOption<any, infer TError, any, any>
+                    throwOnError?: ThrowOnError<any, infer TError, any, any>
                   }
                 ? UseQueryOptionsForUseQueries<
                     TQueryFnData,
@@ -119,9 +115,7 @@ type GetResults<T> =
                       | QueryFunction<infer TQueryFnData, any>
                       | SkipTokenForUseQueries
                     select?: Select<any, infer TData>
-                    throwOnError?:
-                      | ThrowOnError<any, infer TError, any, any>
-                      | QueryErrorBoundaryOption<any, infer TError, any, any>
+                    throwOnError?: ThrowOnError<any, infer TError, any, any>
                   }
                 ? UseQueryResult<
                     unknown extends TData ? TQueryFnData : TData,

@@ -4,6 +4,7 @@ import {
   hashKey,
   isQueryStale,
   matchQuery,
+  noop,
   partialMatchKey,
   setQueryData,
 } from '@tanstack/query-core'
@@ -197,17 +198,14 @@ export function experimental_createQueryPersister<TStorageValue = string>({
   }
 
   /**
-   * Reads the persisted data of a query from storage. Expired, busted, or unreadable entries are
-   * removed instead.
+   * Reads the persisted query from storage. Expired, busted, or unreadable entries are removed
+   * instead.
    * @param queryHash - The hash of the query to read.
-   * @param afterRestoreMacroTask - Scheduled with the persisted query after it is restored.
-   * @returns A promise that resolves with the persisted data, or `undefined` if nothing was
-   * restored.
+   * @returns A promise that resolves with the persisted query, or `undefined` if there is none.
    */
-  async function retrieveQuery<T>(
+  async function readPersistedQuery(
     queryHash: string,
-    afterRestoreMacroTask?: (persistedQuery: PersistedQuery) => void,
-  ) {
+  ): Promise<PersistedQuery | undefined> {
     if (storage != null) {
       const storageKey = `${prefix}-${queryHash}`
       try {
@@ -227,12 +225,7 @@ export function experimental_createQueryPersister<TStorageValue = string>({
           if (isExpiredOrBusted(persistedQuery)) {
             await storage.removeItem(storageKey)
           } else {
-            if (afterRestoreMacroTask) {
-              // Wait for the query to apply the restored data before refetching.
-              setTimeout(() => afterRestoreMacroTask(persistedQuery), 0)
-            }
-            // We must resolve the promise here, as otherwise we will have `loading` state in the app until `queryFn` resolves
-            return persistedQuery.state.data as T
+            return persistedQuery
           }
         }
       } catch (err) {
@@ -246,6 +239,28 @@ export function experimental_createQueryPersister<TStorageValue = string>({
       }
     }
 
+    return
+  }
+
+  /**
+   * Reads the persisted data of a query from storage. Expired, busted, or unreadable entries are
+   * removed instead.
+   * @param queryHash - The hash of the query to read.
+   * @param afterRestoreMacroTask - Scheduled with the persisted query after it is restored.
+   * @returns A promise that resolves with the persisted data, or `undefined` if nothing was
+   * restored.
+   */
+  async function retrieveQuery<T>(
+    queryHash: string,
+    afterRestoreMacroTask?: (persistedQuery: PersistedQuery) => void,
+  ) {
+    const persistedQuery = await readPersistedQuery(queryHash)
+    if (persistedQuery) {
+      if (afterRestoreMacroTask) {
+        setTimeout(() => afterRestoreMacroTask(persistedQuery), 0)
+      }
+      return persistedQuery.state.data as T
+    }
     return
   }
 
@@ -300,25 +315,30 @@ export function experimental_createQueryPersister<TStorageValue = string>({
    * @param queryFn - The query's own query function.
    * @param ctx - The context passed to `queryFn`.
    * @param query - The query being fetched.
+   * @param setDataUpdatedAt - Records restored data with the time it was persisted.
    * @returns A promise that resolves with the restored or fetched data.
    */
   async function persisterFn<T, TQueryKey extends QueryKey>(
     queryFn: (context: QueryFunctionContext<TQueryKey>) => T | Promise<T>,
     ctx: QueryFunctionContext<TQueryKey>,
     query: Query,
+    setDataUpdatedAt: (dataUpdatedAt: number) => void,
   ) {
+    // Read before the storage access, so that a newer fetch cannot replace it
+    const fetchPromise = query.promise
     const matchesFilter = persistFilters
       ? matchQuery(persistFilters, query)
       : true
 
     // Try to restore only if we do not have any data in the cache and we have persister defined
     if (matchesFilter && query.state.data === undefined && storage != null) {
-      const restoredData = await retrieveQuery(
-        query.queryHash,
-        (persistedQuery: PersistedQuery) => {
-          // Set proper updatedAt, since resolving in the first pass overrides those values
+      const persistedQuery = await readPersistedQuery(query.queryHash)
+
+      if (persistedQuery?.state.data !== undefined) {
+        setDataUpdatedAt(persistedQuery.state.dataUpdatedAt)
+        // Runs after the query applies the restored data, and before it notifies batched listeners
+        fetchPromise?.then(() => {
           query.setState({
-            dataUpdatedAt: persistedQuery.state.dataUpdatedAt,
             errorUpdatedAt: persistedQuery.state.errorUpdatedAt,
           })
 
@@ -328,11 +348,9 @@ export function experimental_createQueryPersister<TStorageValue = string>({
           ) {
             query.fetch()
           }
-        },
-      )
+        }, noop)
 
-      if (restoredData !== undefined) {
-        return Promise.resolve(restoredData as T)
+        return persistedQuery.state.data as T
       }
     }
 
@@ -384,7 +402,7 @@ export function experimental_createQueryPersister<TStorageValue = string>({
 
   /**
    * Restores every persisted query matching `filters` into the client's cache with
-   * `queryClient.setQueryData`. Requires the storage to implement `entries`.
+   * `setQueryData`. Requires the storage to implement `entries`.
    * @param queryClient - The client to restore the queries into.
    * @param filters - The `queryKey` and `exact` filters to match. Without them, every query is
    * restored.

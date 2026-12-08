@@ -216,7 +216,16 @@ export type QueryBooleanOption<
   | boolean
   | ((query: Query<TQueryFnData, TError, TData, TQueryKey>) => boolean)
 
-/** @inline */
+/**
+ * Fetches the data of a query in place of its `queryFn`, for example by restoring it from storage
+ * or by calling `queryFn` and saving the result.
+ *
+ * The query records the returned data with the current time as its `dataUpdatedAt`. To record
+ * restored data with the time it was originally fetched, call `setDataUpdatedAt` with that time
+ * before returning the data. The query then applies the data and the timestamp in one update, so
+ * no listener sees the restored data with the current time.
+ * @inline
+ */
 export type QueryPersister<
   T = unknown,
   TQueryKey extends QueryKey = QueryKey,
@@ -226,11 +235,13 @@ export type QueryPersister<
       queryFn: QueryFunction<T, TQueryKey, never>,
       context: QueryFunctionContext<TQueryKey>,
       query: Query,
+      setDataUpdatedAt: (dataUpdatedAt: number) => void,
     ) => T | Promise<T>
   : (
       queryFn: QueryFunction<T, TQueryKey, TPageParam>,
       context: QueryFunctionContext<TQueryKey>,
       query: Query,
+      setDataUpdatedAt: (dataUpdatedAt: number) => void,
     ) => T | Promise<T>
 
 /**
@@ -373,7 +384,8 @@ export interface QueryOptions<
    * If set to an integer number, e.g. 3, failed queries will retry until the failed query count meets that number.
    * If set to a function `(failureCount, error) => boolean` failed queries will retry until the function returns false.
    *
-   * Defaults to `3` on the client and `0` on the server.
+   * Defaults to `3` for observed queries and `0` for imperative queries.
+   * Server retries require a custom provider installed with `timeoutManager.setTimeoutProvider`.
    */
   retry?: RetryValue<TError>
   /**
@@ -398,10 +410,12 @@ export interface QueryOptions<
   /**
    * The time in milliseconds that unused/inactive cache data remains in memory.
    * When a query's cache becomes unused or inactive, that cache data will be garbage collected after this duration.
-   * When different garbage collection times are specified, the longest one will be used.
+   * When different garbage collection times are specified for the same query, the one that was applied last is used.
    * Setting it to `Infinity` will disable garbage collection.
    *
-   * Defaults to `5 * 60 * 1000` (5 minutes), or `Infinity` during SSR.
+   * Defaults to `5 * 60 * 1000` (5 minutes).
+   * A finite value only schedules garbage collection on the server if an app installs a
+   * custom provider with `timeoutManager.setTimeoutProvider`.
    *
    * Note: the maximum allowed time is about 24 days, imposed by `setTimeout`'s 32-bit signed integer delay — see
    * `timeoutManager.setTimeoutProvider` for a workaround.
@@ -589,7 +603,7 @@ export interface QueryObserverOptionsBase<
    */
   staleTime?: StaleTimeFunction<TQueryFnData, TError, TQueryData, TQueryKey>
 
-  /** Set refetchInterval(milliseconds) or return it from a callback to poll the query. */
+  /** Poll at this interval. On the server, polling requires a custom timeout provider. */
   refetchInterval?:
     | false
     | RefetchInterval<Query<TQueryFnData, TError, TQueryData, TQueryKey>>
@@ -655,32 +669,14 @@ export interface QueryObserverOptionsBase<
    * Controls when changes to the query result notify this observer's listeners.
    * Use `'all'` to notify on every result change.
    * Use `'none'` to suppress notifications while the query remains subscribed and can fetch.
-   * If `throwOnError` is set, changes to `error` still notify listeners.
+   * Changes to `error` notify listeners unless this is set to `'none'`.
    *
    * By default, adapters that track property reads notify listeners when a tracked property changes.
    * If no properties are tracked, every result change notifies listeners.
    */
   notifyOnChangeProps?: NotifyOnChangeProps
-  /**
-   * Whether errors should be thrown instead of setting the `error` property.
-   * If set to `true` or `suspense` is `true`, all errors will be thrown to the error boundary.
-   * If set to `false` and `suspense` is `false`, errors are returned as state.
-   * If set to a function, it will be passed the error and the query, and it should return a boolean indicating whether to show the error in an error boundary (`true`) or return the error as state (`false`).
-   * @defaultValue false
-   */
-  throwOnError?:
-    | ThrowOnError<TQueryFnData, TError, TQueryData, TQueryKey>
-    | QueryErrorBoundaryOption<TQueryFnData, TError, TQueryData, TQueryKey>
-
   /** Pass `select(transform)` to derive the data returned by this observer. */
   select?: Select<TQueryData, TData>
-
-  /**
-   * If set to `true`, the query will suspend when `status === 'pending'`
-   * and throw errors when `status === 'error'`.
-   * @defaultValue false
-   */
-  suspense?: boolean
 
   /** Wrap a value or factory with placeholderData to display it while the query loads. */
   placeholderData?: readonly [
@@ -726,7 +722,7 @@ export type WithRequired<TTarget, TKey extends keyof TTarget> = TTarget & {
 
 /**
  * The {@link QueryObserverOptions} after `defaultQueryOptions` has applied the
- * defaults, so `throwOnError`, `refetchOnReconnect`, and `queryHash` are always set.
+ * defaults, so `refetchOnReconnect`, and `queryHash` are always set.
  */
 export type DefaultedQueryObserverOptions<
   TQueryFnData = unknown,
@@ -744,7 +740,7 @@ export type DefaultedQueryObserverOptions<
     TQueryKey,
     TPageParam
   >,
-  'throwOnError' | 'refetchOnReconnect' | 'queryHash'
+  'refetchOnReconnect' | 'queryHash'
 >
 
 /**
@@ -771,7 +767,7 @@ export interface InfiniteQueryObserverOptions<
 
 /**
  * The {@link InfiniteQueryObserverOptions} after `defaultQueryOptions` has applied the
- * defaults, so `throwOnError`, `refetchOnReconnect`, and `queryHash` are always set.
+ * defaults, so `refetchOnReconnect`, and `queryHash` are always set.
  */
 export type DefaultedInfiniteQueryObserverOptions<
   TQueryFnData = unknown,
@@ -1576,6 +1572,7 @@ export interface MutationOptions<
    * If `true`, failed mutations will retry infinitely.
    * If set to an integer number, e.g. 3, failed mutations will retry until the failed mutation count meets that number.
    * If set to a function `(failureCount, error) => boolean` failed mutations will retry until the function returns false.
+   * Server retries require a custom provider installed with `timeoutManager.setTimeoutProvider`.
    * @defaultValue 0
    */
   retry?: RetryValue<TError>
@@ -1597,7 +1594,8 @@ export interface MutationOptions<
    * The time in milliseconds that an unused/inactive mutation remains in memory before it is
    * garbage collected.
    *
-   * Defaults to `5 * 60 * 1000` (5 minutes), or `Infinity` during SSR.
+   * Defaults to `5 * 60 * 1000` (5 minutes). A finite value only schedules garbage
+   * collection on the server if an app installs a custom timeout provider.
    */
   gcTime?: number
   /** @internal */
@@ -1615,23 +1613,14 @@ export interface MutationOptions<
 
 /**
  * The options of a `MutationObserver`, and of the hooks built on it like `useMutation`: the
- * {@link MutationOptions}, plus `throwOnError`.
+ * {@link MutationOptions}.
  */
-export interface MutationObserverOptions<
+export type MutationObserverOptions<
   TData = unknown,
   TError = DefaultError,
   TVariables = void,
   TOnMutateResult = unknown,
-> extends MutationOptions<TData, TError, TVariables, TOnMutateResult> {
-  /**
-   * Whether errors should be thrown instead of setting the `error` property.
-   * If set to `true`, all errors will be thrown to the nearest error boundary.
-   * If set to a function, it will be passed the error and should return a boolean indicating whether to throw the
-   * error (`true`) or return it as state (`false`).
-   * @defaultValue false
-   */
-  throwOnError?: boolean | ((error: TError) => boolean)
-}
+> = MutationOptions<TData, TError, TVariables, TOnMutateResult>
 
 /**
  * The callbacks that can be passed to `mutate` for a single call. They run after the callbacks of
@@ -2003,10 +1992,7 @@ export interface QueryClientConfig {
  */
 export interface DefaultOptions<TError = DefaultError> {
   /** Default options applied to every query, unless overridden per-query. */
-  queries?: OmitKeyof<
-    QueryObserverOptionsBase<unknown, TError>,
-    'suspense' | 'queryKey'
-  >
+  queries?: OmitKeyof<QueryObserverOptionsBase<unknown, TError>, 'queryKey'>
   /** Default options applied to every mutation, unless overridden per-mutation. */
   mutations?: MutationObserverOptions<unknown, TError, unknown, unknown>
   /** Default options used when hydrating queries and mutations; see {@link HydrateOptions}. */

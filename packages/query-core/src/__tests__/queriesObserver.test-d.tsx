@@ -55,7 +55,9 @@ describe('queriesObserver', () => {
 
     describe('combine', () => {
       it('should be optional', () => {
-        expectTypeOf<QueriesObserverOptions<number>>().toEqualTypeOf<{
+        expectTypeOf<
+          Pick<QueriesObserverOptions<number>, 'combine'>
+        >().toEqualTypeOf<{
           combine?: (result: Array<QueryObserverResult>) => number
         }>()
       })

@@ -1,4 +1,4 @@
-import { noop, notifyManager } from '@tanstack/query-core'
+import { noop, subscribeToSnapshot } from '@tanstack/query-core'
 import { useCallback, useEffect } from 'preact/hooks'
 import { useSyncExternalStore } from './utils'
 import type { QueryObserverResultReader } from '@tanstack/query-core'
@@ -29,7 +29,7 @@ export function useObserverSnapshot<TObserver extends ObserverStore, TResult>(
     useCallback(
       (onStoreChange) => {
         const unsubscribe = subscribed
-          ? observer.subscribe(notifyManager.batchCalls(onStoreChange))
+          ? subscribeToSnapshot(observer.subscribe, onStoreChange)
           : noop
         refresh(observer)
         return unsubscribe

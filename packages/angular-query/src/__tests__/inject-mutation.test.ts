@@ -15,7 +15,6 @@ import {
   getQueryData,
   getQueryState,
   invalidateQueries,
-  setDefaultOptions,
   setQueryData,
 } from '@tanstack/query-core'
 import { createKey, sleep } from '@tanstack/query-test-utils'
@@ -52,9 +51,8 @@ describe('injectMutation', () => {
     vi.useRealTimers()
   })
 
-  it('publishes mutation failures to observers and cache signals without global reporting', async () => {
+  it('should publish mutation failures to observers and cache signals without global reporting', async () => {
     vi.useRealTimers()
-    setDefaultOptions(queryClient, { mutations: { throwOnError: true } })
     const cacheReport = vi.fn<(error: Error) => void>()
     getMutationCache(queryClient).config.onError = cacheReport
     const report = vi.spyOn(TestBed.inject(ErrorHandler), 'handleError')
@@ -168,7 +166,7 @@ describe('injectMutation', () => {
     })
   })
 
-  it('reactive options should update mutation', () => {
+  it('should update mutation with reactive options', () => {
     const mutationCache = getMutationCache(queryClient)
     // Signal will be updated before the mutation is called
     // this test confirms that the mutation uses the updated value
@@ -189,7 +187,7 @@ describe('injectMutation', () => {
     expect(mutations?.options.mutationKey).toStrictEqual(['2'])
   })
 
-  it('reflects a mutation started in ngOnInit', async () => {
+  it('should reflect a mutation started in ngOnInit', async () => {
     const statusesInsideOnMutate: Array<string> = []
 
     @Component({ template: '' })
@@ -217,7 +215,7 @@ describe('injectMutation', () => {
     expect(fixture.componentInstance.mutation.status()).toBe('success')
   })
 
-  it('allows cache listeners to read the result while options update', () => {
+  it('should allow cache listeners to read the result while options update', () => {
     const mutationKey = signal('one')
     const mutation = TestBed.runInInjectionContext(() =>
       injectMutation(() => ({
@@ -246,7 +244,7 @@ describe('injectMutation', () => {
     unsubscribe()
   })
 
-  it('does not track mutation state when mutating from a reactive context', async () => {
+  it('should not track mutation state when mutating from a reactive context', async () => {
     const trigger = signal(false)
     const runs = vi.fn<() => void>()
     const mutation = TestBed.runInInjectionContext(() =>
@@ -837,7 +835,7 @@ describe('injectMutation', () => {
   })
 
   describe('injection context', () => {
-    it('throws NG0203 with descriptive error outside injection context', () => {
+    it('should throw NG0203 with descriptive error outside injection context', () => {
       expect(() => {
         injectMutation(() => ({
           mutationKey: ['injectionContextError'],
@@ -1049,7 +1047,7 @@ describe('injectMutation', () => {
       expect(getQueryData(queryClient, testQueryKey)).toBe('final: test')
     })
 
-    it('reads an optimistic update inside onMutate before the query signal or effects initialize', async () => {
+    it('should read an optimistic update inside onMutate before the query signal or effects initialize', async () => {
       const testQueryKey = ['unread-sync-optimistic']
       const seenInsideOnMutate: Array<string | undefined> = []
       setQueryData(queryClient, testQueryKey, 'initial')
@@ -1267,7 +1265,11 @@ describe('injectMutation', () => {
         'Todo 2',
         'Todo 2',
         undefined,
-        expect.anything(),
+        {
+          client: expect.toSatisfy((client) => client === queryClient),
+          meta: undefined,
+          mutationKey: undefined,
+        },
       )
       expect(rendered.getByText('data: Todo 2')).toBeInTheDocument()
     })

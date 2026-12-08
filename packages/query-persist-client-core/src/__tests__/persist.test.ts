@@ -8,6 +8,7 @@ import {
   getQueryData,
   setQueryData,
 } from '@tanstack/query-core'
+import { sleep } from '@tanstack/query-test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   persistQueryClient,
@@ -47,6 +48,59 @@ describe('persist', () => {
       unsubscribe()
     })
 
+    it('should save changes of the same tick once', async () => {
+      const persister = createSpyPersister()
+
+      const unsubscribe = persistQueryClientSubscribe({
+        queryClient,
+        persister,
+      })
+
+      setQueryData(queryClient, ['one'], 1)
+      setQueryData(queryClient, ['two'], 2)
+      expect(persister.persistClient).not.toHaveBeenCalled()
+      await sleep(0)
+
+      expect(persister.persistClient).toHaveBeenCalledTimes(1)
+      expect(persister.persistClient).toHaveBeenCalledWith(
+        expect.objectContaining({
+          clientState: expect.objectContaining({
+            queries: [
+              expect.objectContaining({ queryKey: ['one'] }),
+              expect.objectContaining({ queryKey: ['two'] }),
+            ],
+          }),
+        }),
+      )
+
+      unsubscribe()
+    })
+
+    it('should save a pending change on unsubscribe, and nothing after it', async () => {
+      const persister = createSpyPersister()
+
+      const unsubscribe = persistQueryClientSubscribe({
+        queryClient,
+        persister,
+      })
+
+      setQueryData(queryClient, ['key'], 'data')
+      unsubscribe()
+      expect(persister.persistClient).toHaveBeenCalledTimes(1)
+
+      clearQueryClient(queryClient)
+      await sleep(0)
+
+      expect(persister.persistClient).toHaveBeenCalledTimes(1)
+      expect(persister.persistClient).toHaveBeenCalledWith(
+        expect.objectContaining({
+          clientState: expect.objectContaining({
+            queries: [expect.objectContaining({ queryKey: ['key'] })],
+          }),
+        }),
+      )
+    })
+
     it('should catch and log errors in `persistClient`', async () => {
       const consoleErrorMock = vi
         .spyOn(console, 'error')
@@ -64,14 +118,14 @@ describe('persist', () => {
         persister,
       })
 
-      // Triggers 2 saves: the query being added and its data being updated
+      // Triggers 1 save: the query being added and its data being updated
+      // happen in the same tick
       setQueryData(queryClient, ['key'], 'data')
-      await vi.waitFor(() => expect(consoleErrorMock).toHaveBeenCalledTimes(2))
+      await vi.waitFor(() => expect(consoleErrorMock).toHaveBeenCalledTimes(1))
 
-      expect(persister.persistClient).toHaveBeenCalledTimes(2)
+      expect(persister.persistClient).toHaveBeenCalledTimes(1)
       expect(consoleErrorMock).toHaveBeenNthCalledWith(1, persistError)
-      expect(consoleErrorMock).toHaveBeenNthCalledWith(2, persistError)
-      expect(consoleWarnMock).toHaveBeenCalledTimes(2)
+      expect(consoleWarnMock).toHaveBeenCalledTimes(1)
 
       unsubscribe()
       consoleErrorMock.mockRestore()
@@ -99,14 +153,14 @@ describe('persist', () => {
         },
       })
 
-      // Triggers 2 saves: the query being added and its data being updated
+      // Triggers 1 save: the query being added and its data being updated
+      // happen in the same tick
       setQueryData(queryClient, ['key'], 'data')
-      await vi.waitFor(() => expect(consoleErrorMock).toHaveBeenCalledTimes(2))
+      await vi.waitFor(() => expect(consoleErrorMock).toHaveBeenCalledTimes(1))
 
       expect(persister.persistClient).not.toHaveBeenCalled()
       expect(consoleErrorMock).toHaveBeenNthCalledWith(1, dehydrateError)
-      expect(consoleErrorMock).toHaveBeenNthCalledWith(2, dehydrateError)
-      expect(consoleWarnMock).toHaveBeenCalledTimes(2)
+      expect(consoleWarnMock).toHaveBeenCalledTimes(1)
 
       unsubscribe()
       consoleErrorMock.mockRestore()
@@ -115,7 +169,7 @@ describe('persist', () => {
   })
 
   describe('persistQueryClientSave', () => {
-    it('should not be triggered on observer type events', () => {
+    it('should not be triggered on observer type events', async () => {
       const persister = createSpyPersister()
 
       const unsubscribe = persistQueryClientSubscribe({
@@ -127,24 +181,32 @@ describe('persist', () => {
       const queryFn = vi.fn<() => number>().mockReturnValue(1)
       const observer = new QueriesObserver(queryClient, [{ queryKey, queryFn }])
       const unsubscribeObserver = observer.subscribe(vi.fn())
+      await sleep(0)
+
+      // persistClient is called 2 times so far:
+      // 1. When query is added and starts to fetch, in the same tick
+      // 2. When queryFn is resolved
+      expect(persister.persistClient).toHaveBeenCalledTimes(2)
+
       observer
         .getObservers()[0]
         ?.setOptions({ queryKey, queryFn, refetchOnWindowFocus: false })
       unsubscribeObserver()
+      await sleep(0)
+
+      // All events fired by manipulating observers are ignored
+      expect(persister.persistClient).toHaveBeenCalledTimes(2)
 
       setQueryData(queryClient, queryKey, 2)
+      await sleep(0)
 
-      // persistClient should be called 3 times:
-      // 1. When query is added
-      // 2. When queryFn is resolved
       // 3. When setQueryData is called
-      // All events fired by manipulating observers are ignored
       expect(persister.persistClient).toHaveBeenCalledTimes(3)
 
       unsubscribe()
     })
 
-    it('should not be triggered on mutation observer type events', () => {
+    it('should not be triggered on mutation observer type events', async () => {
       const persister = createSpyPersister()
 
       const unsubscribe = persistQueryClientSubscribe({
@@ -158,6 +220,7 @@ describe('persist', () => {
       const unsubscribeObserver = observer.subscribe(vi.fn())
       observer.setOptions({ mutationKey: ['test'] })
       unsubscribeObserver()
+      await sleep(0)
 
       // Events fired by manipulating the mutation observer are not cache
       // events, so they must not trigger a persist.
@@ -328,6 +391,7 @@ describe('persist', () => {
       await restorePromise
 
       setQueryData(queryClient, ['key'], 'data')
+      await sleep(0)
       expect(persister.persistClient).toHaveBeenCalledWith(
         expect.objectContaining({
           clientState: expect.objectContaining({
@@ -357,6 +421,7 @@ describe('persist', () => {
       await restorePromise
 
       setQueryData(queryClient, ['key'], 'data')
+      await sleep(0)
       expect(persister.persistClient).not.toHaveBeenCalled()
     })
   })

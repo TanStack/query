@@ -1,5 +1,6 @@
 import type {
   DefaultError,
+  DefaultedQueryObserverOptions,
   DefinedInfiniteQueryObserverResult,
   DefinedQueryObserverResult,
   DistributiveOmit,
@@ -24,10 +25,33 @@ import type {
   ThrowOnError,
 } from '@tanstack/query-core'
 
+/** Error boundary rules accepted on an individual member of a query group. */
+export type AdapterErrorRule<
+  TQueryFnData,
+  TError,
+  TQueryData,
+  TQueryKey extends QueryKey,
+> =
+  | ThrowOnError<TQueryFnData, TError, TQueryData, TQueryKey>
+  | QueryErrorBoundaryOption<TQueryFnData, TError, TQueryData, TQueryKey>
+
+/**
+ * Observer options with the adapter-specific render and error boundary settings.
+ * @internal
+ */
+export type DefaultedQueryOptions = DefaultedQueryObserverOptions<
+  any,
+  any,
+  any,
+  any,
+  any
+> & {
+  throwOnError?: AdapterErrorRule<any, any, any, any>
+  suspense?: boolean
+}
+
 /** Error options recognized when inferring a query inside a parallel group. */
-export type GroupThrowOnError<TError> =
-  | ThrowOnError<any, TError, any, any>
-  | QueryErrorBoundaryOption<any, TError, any, any>
+export type GroupThrowOnError<TError> = AdapterErrorRule<any, TError, any, any>
 
 /**
  * {@link UseBaseQueryOptions} with all type parameters set to `any`, useful when the specific types aren't
@@ -69,6 +93,8 @@ export interface UseBaseQueryOptions<
    * @defaultValue true
    */
   subscribed?: boolean
+  /** Controls error boundary handling for this adapter. Ignored when `notifyOnChangeProps` is `'none'`. */
+  throwOnError?: AdapterErrorRule<TQueryFnData, TError, TQueryData, TQueryKey>
 }
 
 /**
@@ -169,9 +195,9 @@ export interface UseQueryOptions<
   TQueryKey extends QueryKey = QueryKey,
 > extends OmitKeyof<
   UseBaseQueryOptions<TQueryFnData, TError, TData, TQueryFnData, TQueryKey>,
-  'suspense' | 'throwOnError'
+  'throwOnError'
 > {
-  /** Pass [throwOnError, true] or [throwOnError, predicate] to route a settled error to React. */
+  /** Pass [throwOnError, true] or [throwOnError, predicate] to route a settled error to React. Ignored when `notifyOnChangeProps` is `'none'`. */
   throwOnError?: QueryErrorBoundaryOption<
     TQueryFnData,
     TError,
@@ -245,17 +271,14 @@ export interface UseInfiniteQueryOptions<
   TData = InfiniteData<TQueryFnData>,
   TQueryKey extends QueryKey = QueryKey,
   TPageParam = unknown,
-> extends OmitKeyof<
-  InfiniteQueryObserverOptions<
-    TQueryFnData,
-    TError,
-    TData,
-    TQueryKey,
-    TPageParam
-  >,
-  'suspense' | 'throwOnError'
+> extends InfiniteQueryObserverOptions<
+  TQueryFnData,
+  TError,
+  TData,
+  TQueryKey,
+  TPageParam
 > {
-  /** Enables error boundary handling for the paginated query. */
+  /** Enables error boundary handling for the paginated query. Ignored when `notifyOnChangeProps` is `'none'`. */
   throwOnError?: QueryErrorBoundaryOption<
     TQueryFnData,
     TError,
@@ -405,7 +428,10 @@ export interface UseMutationOptions<
 > extends OmitKeyof<
   MutationObserverOptions<TData, TError, TVariables, TOnMutateResult>,
   '_defaulted'
-> {}
+> {
+  /** Whether a mutation error should be thrown to the nearest error boundary. */
+  throwOnError?: boolean | ((error: TError) => boolean)
+}
 
 /**
  * The type of `mutate`, as returned by `useMutation`. Forwards the variables (and an optional per-call
