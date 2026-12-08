@@ -3,7 +3,10 @@ import {
   MutationObserver,
   QueriesObserver,
   QueryClient,
+  clearQueryClient,
   dehydrate,
+  getQueryData,
+  setQueryData,
 } from '@tanstack/query-core'
 import { sleep } from '@tanstack/query-test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -22,7 +25,7 @@ describe('persist', () => {
   })
 
   afterEach(() => {
-    queryClient.clear()
+    clearQueryClient(queryClient)
   })
 
   describe('persistQueryClientSubscribe', () => {
@@ -53,8 +56,8 @@ describe('persist', () => {
         persister,
       })
 
-      queryClient.setQueryData(['one'], 1)
-      queryClient.setQueryData(['two'], 2)
+      setQueryData(queryClient, ['one'], 1)
+      setQueryData(queryClient, ['two'], 2)
       expect(persister.persistClient).not.toHaveBeenCalled()
       await sleep(0)
 
@@ -81,11 +84,11 @@ describe('persist', () => {
         persister,
       })
 
-      queryClient.setQueryData(['key'], 'data')
+      setQueryData(queryClient, ['key'], 'data')
       unsubscribe()
       expect(persister.persistClient).toHaveBeenCalledTimes(1)
 
-      queryClient.clear()
+      clearQueryClient(queryClient)
       await sleep(0)
 
       expect(persister.persistClient).toHaveBeenCalledTimes(1)
@@ -117,7 +120,7 @@ describe('persist', () => {
 
       // Triggers 1 save: the query being added and its data being updated
       // happen in the same tick
-      queryClient.setQueryData(['key'], 'data')
+      setQueryData(queryClient, ['key'], 'data')
       await vi.waitFor(() => expect(consoleErrorMock).toHaveBeenCalledTimes(1))
 
       expect(persister.persistClient).toHaveBeenCalledTimes(1)
@@ -152,7 +155,7 @@ describe('persist', () => {
 
       // Triggers 1 save: the query being added and its data being updated
       // happen in the same tick
-      queryClient.setQueryData(['key'], 'data')
+      setQueryData(queryClient, ['key'], 'data')
       await vi.waitFor(() => expect(consoleErrorMock).toHaveBeenCalledTimes(1))
 
       expect(persister.persistClient).not.toHaveBeenCalled()
@@ -194,7 +197,7 @@ describe('persist', () => {
       // All events fired by manipulating observers are ignored
       expect(persister.persistClient).toHaveBeenCalledTimes(2)
 
-      queryClient.setQueryData(queryKey, 2)
+      setQueryData(queryClient, queryKey, 2)
       await sleep(0)
 
       // 3. When setQueryData is called
@@ -311,7 +314,7 @@ describe('persist', () => {
 
     it('should hydrate the query client when the persisted cache is valid', async () => {
       const sourceClient = new QueryClient()
-      sourceClient.setQueryData(['key'], 'data')
+      setQueryData(sourceClient, ['key'], 'data')
 
       persister.restoreClient = () =>
         Promise.resolve({
@@ -325,7 +328,7 @@ describe('persist', () => {
         persister,
       })
       expect(persister.removeClient).not.toHaveBeenCalled()
-      expect(queryClient.getQueryData(['key'])).toBe('data')
+      expect(getQueryData(queryClient, ['key'])).toBe('data')
     })
 
     it('should remove the client when the persisted cache is expired', async () => {
@@ -387,7 +390,7 @@ describe('persist', () => {
       })
       await restorePromise
 
-      queryClient.setQueryData(['key'], 'data')
+      setQueryData(queryClient, ['key'], 'data')
       await sleep(0)
       expect(persister.persistClient).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -417,7 +420,7 @@ describe('persist', () => {
       resolveRestore!()
       await restorePromise
 
-      queryClient.setQueryData(['key'], 'data')
+      setQueryData(queryClient, ['key'], 'data')
       await sleep(0)
       expect(persister.persistClient).not.toHaveBeenCalled()
     })

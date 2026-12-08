@@ -4,6 +4,7 @@ import {
   createNotifyManager,
   defaultScheduler,
   notifyManager,
+  setBatchNotifyFunction,
 } from '../notifyManager'
 
 describe('notifyManager', () => {
@@ -86,7 +87,7 @@ describe('notifyManager', () => {
     const callbackSpy1 = vi.fn<() => void>()
     const callbackSpy2 = vi.fn<() => void>()
 
-    notifyManagerTest.setBatchNotifyFunction(batchNotifySpy)
+    setBatchNotifyFunction(notifyManagerTest, batchNotifySpy)
 
     notifyManagerTest.batch(() => {
       notifyManagerTest.batchCalls(callbackSpy1)()

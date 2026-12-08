@@ -1,7 +1,7 @@
 import { runInNewContext } from 'node:vm'
 import { createKey } from '@tanstack/query-test-utils'
 import { describe, expect, it, vi } from 'vitest'
-import { QueryClient } from '..'
+import { QueryClient, getMutationCache } from '..'
 import { Mutation } from '../mutation'
 import {
   addConsumeAwareSignal,
@@ -17,6 +17,7 @@ import {
   partialMatchKey,
   replaceEqualDeep,
   shallowEqualObjects,
+  shouldThrowError,
   skipToken,
 } from '../utils'
 import type { QueryFunctionContext } from '..'
@@ -628,7 +629,7 @@ describe('core/utils', () => {
       const mutation = new Mutation({
         client: queryClient,
         mutationId: 1,
-        mutationCache: queryClient.getMutationCache(),
+        mutationCache: getMutationCache(queryClient),
         options: {},
       })
 
@@ -887,6 +888,31 @@ describe('core/utils', () => {
       await expect(resolved(context)).rejects.toThrow(
         'Missing queryFn: \'["skip"]\'',
       )
+    })
+  })
+
+  describe('shouldThrowError', () => {
+    it('should evaluate the rule supplied by an adapter boundary policy', () => {
+      const rule = (error: Error) => error.message === 'show'
+      expect(shouldThrowError([{}, rule], [new Error('hide')])).toBe(false)
+      expect(shouldThrowError([{}, rule], [new Error('show')])).toBe(true)
+      expect(shouldThrowError([{}, true], [])).toBe(true)
+    })
+
+    it('should return the result of executing throwOnError if throwOnError parameter is a function', () => {
+      const throwOnError = (error: Error) => error.message === 'test error'
+      expect(shouldThrowError(throwOnError, [new Error('test error')])).toBe(
+        true,
+      )
+      expect(shouldThrowError(throwOnError, [new Error('other error')])).toBe(
+        false,
+      )
+    })
+
+    it('should return throwOnError parameter itself if throwOnError is not a function', () => {
+      expect(shouldThrowError(true, [new Error('test error')])).toBe(true)
+      expect(shouldThrowError(false, [new Error('test error')])).toBe(false)
+      expect(shouldThrowError(undefined, [new Error('test error')])).toBe(false)
     })
   })
 

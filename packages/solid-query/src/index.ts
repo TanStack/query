@@ -47,7 +47,15 @@ export type {
   DefinedUseQueryResult as DefinedCreateQueryResult,
 } from './types'
 
-export { QueryClient } from './QueryClient'
+export {
+  QueryClient,
+  getDefaultOptions,
+  setDefaultOptions,
+  getQueryDefaults,
+  setQueryDefaults,
+  getMutationDefaults,
+  setMutationDefaults,
+} from './QueryClient'
 export type {
   QueryObserverOptions,
   DefaultOptions,

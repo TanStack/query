@@ -1,3 +1,16 @@
+import {
+  clearQueryClient,
+  query as fetchQuery,
+  findCachedQuery,
+  getQueryCache,
+  isFetching,
+  placeholderData,
+  isLoading as queryIsLoading,
+  isPending as queryIsPending,
+  select as querySelect,
+  refetchQueries,
+  setQueryData,
+} from '@tanstack/query-core'
 import { createKey, sleep } from '@tanstack/query-test-utils'
 import { fireEvent, render } from '@testing-library/preact'
 import { useCallback, useEffect, useLayoutEffect, useState } from 'preact/hooks'
@@ -7,6 +20,7 @@ import {
   QueryCache,
   QueryClient,
   defaultQueryFn,
+  throwOnError as queryBoundary,
   useQueries,
 } from '..'
 import { ErrorBoundary } from './ErrorBoundary'
@@ -24,13 +38,13 @@ describe('useQueries', () => {
   })
 
   afterEach(() => {
-    queryClient.clear()
+    clearQueryClient(queryClient)
     vi.useRealTimers()
   })
 
   it('reads cache updates on an unrelated render while unsubscribed', async () => {
     const key = createKey()
-    queryClient.setQueryData(key, 'first')
+    setQueryData(queryClient, key, 'first')
     const combine = (results: Array<QueryObserverResult>) =>
       results[0]!.data as string
     function Page() {
@@ -47,7 +61,7 @@ describe('useQueries', () => {
       )
     }
     const rendered = renderWithClient(queryClient, <Page />)
-    queryClient.setQueryData(key, 'second')
+    setQueryData(queryClient, key, 'second')
     fireEvent.click(rendered.getByRole('button'))
     await vi.advanceTimersByTimeAsync(1)
     expect(rendered.getByText('1: second')).toBeInTheDocument()
@@ -55,7 +69,7 @@ describe('useQueries', () => {
 
   it('runs a data effect once when changing a memoized selection with combine', async () => {
     const key = createKey()
-    queryClient.setQueryData(key, [1, 2, 3])
+    setQueryData(queryClient, key, [1, 2, 3])
     const effect = vi.fn<(data: Array<number>) => void>()
     const combine = (results: Array<QueryObserverResult>) =>
       results[0]!.data as Array<number>
@@ -70,7 +84,7 @@ describe('useQueries', () => {
           {
             queryKey: key,
             queryFn: () => Promise.resolve([1, 2, 3]),
-            select,
+            select: querySelect(select),
             staleTime: Infinity,
             structuralSharing: false,
           },
@@ -96,14 +110,14 @@ describe('useQueries', () => {
     'reads updates between render and commit when subscribed is %s',
     async (subscribed) => {
       const keys = [createKey(), createKey()]
-      queryClient.setQueryData(keys[0]!, 'first')
-      queryClient.setQueryData(keys[1]!, 'second')
+      setQueryData(queryClient, keys[0]!, 'first')
+      setQueryData(queryClient, keys[1]!, 'second')
       const combine = (results: Array<QueryObserverResult>) =>
         results[0]!.data as string
       function Page() {
         const [index, setIndex] = useState(0)
         useLayoutEffect(() => {
-          queryClient.setQueryData(keys[index]!, `updated ${index}`)
+          setQueryData(queryClient, keys[index]!, `updated ${index}`)
         }, [index])
         const data = useQueries({
           queries: [
@@ -141,10 +155,10 @@ describe('useQueries', () => {
             {
               queryKey,
               queryFn,
-              select: (value: string) => {
-                if (throws) throw new Error(value + ' with a select error')
+              select: querySelect((value: string) => {
+                if (throws) throw new Error(`${value} with a select error`)
                 return new Set([value])
-              },
+              }),
             },
           ],
         })
@@ -178,7 +192,7 @@ describe('useQueries', () => {
           {
             queryKey,
             queryFn: () => new Promise<number>(() => {}),
-            placeholderData: ++renders,
+            placeholderData: placeholderData(++renders),
           },
         ],
       })
@@ -248,7 +262,7 @@ describe('useQueries', () => {
 
       return (
         <div>
-          <span>isFetching: {String(query.isFetching)}</span>
+          <span>isFetching: {String(isFetching(query))}</span>
           <span>fetchStatus: {query.fetchStatus}</span>
         </div>
       )
@@ -258,7 +272,7 @@ describe('useQueries', () => {
 
     expect(queryFn).not.toHaveBeenCalled()
     expect(
-      queryClient.getQueryCache().find({ queryKey: key })!.observers,
+      findCachedQuery(getQueryCache(queryClient), { queryKey: key })!.observers,
     ).toHaveLength(0)
     rendered.getByText('isFetching: false')
     rendered.getByText('fetchStatus: idle')
@@ -333,7 +347,7 @@ describe('useQueries', () => {
           {
             queryKey: key2,
             queryFn: () => Promise.reject(new Error('single query error')),
-            throwOnError: true,
+            throwOnError: [queryBoundary, true],
             retry: false,
           },
           {
@@ -346,7 +360,7 @@ describe('useQueries', () => {
               Promise.reject(
                 new Error('this should not throw because query#2 already did'),
               ),
-            throwOnError: true,
+            throwOnError: [queryBoundary, true],
             retry: false,
           },
         ],
@@ -392,7 +406,7 @@ describe('useQueries', () => {
                   'this should not throw because throwOnError function resolves to false',
                 ),
               ),
-            throwOnError: () => false,
+            throwOnError: [queryBoundary, () => false],
             retry: false,
           },
           {
@@ -402,7 +416,7 @@ describe('useQueries', () => {
           {
             queryKey: key3,
             queryFn: () => Promise.reject(new Error('single query error')),
-            throwOnError: () => true,
+            throwOnError: [queryBoundary, () => true],
             retry: false,
           },
           {
@@ -411,7 +425,7 @@ describe('useQueries', () => {
               Promise.reject(
                 new Error('this should not throw because query#3 already did'),
               ),
-            throwOnError: true,
+            throwOnError: [queryBoundary, true],
             retry: false,
           },
         ],
@@ -454,7 +468,7 @@ describe('useQueries', () => {
             // crash) — any falsy primitive other than `null`/`undefined` would do.
             queryFn: () => Promise.reject(0),
             retry: false,
-            throwOnError: true,
+            throwOnError: [queryBoundary, true],
           },
         ],
       })
@@ -487,7 +501,7 @@ describe('useQueries', () => {
                 throw new Error('query failed')
               }),
             retry: false,
-            throwOnError: true,
+            throwOnError: [queryBoundary, true],
           },
         ],
         combine: (results) => results.map((result) => result.data),
@@ -523,11 +537,11 @@ describe('useQueries', () => {
             queryFn,
             enabled: false,
             retry: false,
-            throwOnError: true,
+            throwOnError: [queryBoundary, true],
           },
         ],
         combine: ([result]) => {
-          if (result.isError) {
+          if (result.status === 'error') {
             throw new Error('combine received a failed result')
           }
           return result.data
@@ -545,7 +559,7 @@ describe('useQueries', () => {
 
     expect(rendered.getByText('data: undefined')).toBeInTheDocument()
     await expect(
-      queryClient.query({ queryKey, queryFn, retry: false }),
+      fetchQuery(queryClient, { queryKey, queryFn, retry: false }),
     ).rejects.toBe(queryError)
     await vi.advanceTimersByTimeAsync(0)
     expect(onError).toHaveBeenCalledWith(queryError, expect.anything())
@@ -582,7 +596,7 @@ describe('useQueries', () => {
 
   it('reads each query a few times when all queries update in one tick', async () => {
     const keys = Array.from({ length: 20 }, () => createKey())
-    keys.forEach((key, index) => queryClient.setQueryData(key, index))
+    keys.forEach((key, index) => setQueryData(queryClient, key, index))
     const staleTime = vi.fn<() => number>(() => Infinity)
 
     function Page() {
@@ -602,7 +616,7 @@ describe('useQueries', () => {
     expect(rendered.getByText(/^data: 0,1,2,/)).toBeInTheDocument()
 
     staleTime.mockClear()
-    keys.forEach((key, index) => queryClient.setQueryData(key, index + 100))
+    keys.forEach((key, index) => setQueryData(queryClient, key, index + 100))
     await vi.advanceTimersByTimeAsync(0)
 
     expect(rendered.getByText(/^data: 100,101,102,/)).toBeInTheDocument()
@@ -881,7 +895,7 @@ describe('useQueries', () => {
           return {
             // .some aborts early, so `isLoading` might not be accessed (and thus tracked) on all observers
             // leading to missing re-renders
-            isLoading: results.some((result) => result.isLoading),
+            isLoading: results.some((result) => queryIsLoading(result)),
           }
         },
       })
@@ -998,7 +1012,7 @@ describe('useQueries', () => {
     // both pending, one pending, both resolved
     expect(spy).toHaveBeenCalledTimes(3)
 
-    client.refetchQueries()
+    refetchQueries(client)
 
     await vi.advanceTimersByTimeAsync(21)
     // no increase because result hasn't changed
@@ -1011,7 +1025,7 @@ describe('useQueries', () => {
 
     value = 1
 
-    client.refetchQueries()
+    refetchQueries(client)
 
     await vi.advanceTimersByTimeAsync(21)
     expect(
@@ -1170,7 +1184,7 @@ describe('useQueries', () => {
             },
           ],
           combine: (results) => {
-            const isPending = results.some((res) => res.isPending)
+            const isPending = results.some((res) => queryIsPending(res))
 
             return isPending ? 'pending' : 'foo'
           },
@@ -1223,7 +1237,7 @@ describe('useQueries', () => {
             },
           ],
           combine: (results) => {
-            if (results.find((r) => r.isPending)) {
+            if (results.find((r) => queryIsPending(r))) {
               return 'pending'
             }
             return results.map((r) => r.data).join(', ')
@@ -1237,7 +1251,7 @@ describe('useQueries', () => {
           <div>data: {data}</div>
           <button
             onClick={() => {
-              client.setQueryData([key1], 'first result updated')
+              setQueryData(client, [key1], 'first result updated')
             }}
           >
             update

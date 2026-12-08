@@ -1,8 +1,10 @@
 import { notifyManager } from './notifyManager'
+import { clientState } from './queryClient'
 import { Subscribable } from './subscribable'
 import { matchMutation, noop } from './utils'
-import type { Action, Mutation } from './mutation'
+import type { Mutation, Action as MutationAction } from './mutation'
 import type { MutationObserver } from './mutationObserver'
+import type { QueryClient } from './queryClient'
 import type {
   CacheKeyConfig,
   DefaultError,
@@ -11,8 +13,6 @@ import type {
   NotifyEvent,
 } from './types'
 import type { MutationFilters } from './utils'
-
-// TYPES
 
 /**
  * Global callbacks that fire for every mutation handled by a `MutationCache`, regardless of which
@@ -62,10 +62,26 @@ export interface MutationCacheConfig {
   ) => Promise<unknown> | unknown
 }
 
+/**
+ * The event passed to a `MutationCache` subscriber. Fired whenever a mutation is added or removed
+ * from the cache, its state is updated, or one of its observers is added, removed, or has its
+ * options updated.
+ */
+export type MutationCacheNotifyEvent =
+  | NotifyEventMutationAdded
+  | NotifyEventMutationRemoved
+  | NotifyEventMutationObserverAdded
+  | NotifyEventMutationObserverRemoved
+  | NotifyEventMutationObserverOptionsUpdated
+  | NotifyEventMutationUpdated
+
+type MutationCacheListener = (event: MutationCacheNotifyEvent) => void
+
 interface NotifyEventMutationAdded extends NotifyEvent {
   type: 'added'
   mutation: Mutation<any, any, any, any>
 }
+
 interface NotifyEventMutationRemoved extends NotifyEvent {
   type: 'removed'
   mutation: Mutation<any, any, any, any>
@@ -92,32 +108,29 @@ interface NotifyEventMutationObserverOptionsUpdated extends NotifyEvent {
 interface NotifyEventMutationUpdated extends NotifyEvent {
   type: 'updated'
   mutation: Mutation<any, any, any, any>
-  action: Action<any, any, any, any>
+  action: MutationAction<any, any, any, any>
 }
 
 /**
- * The event passed to a `MutationCache` subscriber. Fired whenever a mutation is added or removed
- * from the cache, its state is updated, or one of its observers is added, removed, or has its
- * options updated.
+ * Returns the client's configured mutation cache, creating a default cache on
+ * first use. Mutation hooks and hydration share this cache.
+ * @param client - The client whose mutations you want to access.
+ * @returns The same mutation cache on every call for this client.
+ * @example
+ * ```ts
+ * import { getMutationCache } from '@tanstack/query-core'
+ *
+ * const pending = getMutationCache(queryClient).findAll({ status: 'pending' })
+ * ```
  */
-export type MutationCacheNotifyEvent =
-  | NotifyEventMutationAdded
-  | NotifyEventMutationRemoved
-  | NotifyEventMutationObserverAdded
-  | NotifyEventMutationObserverRemoved
-  | NotifyEventMutationObserverOptionsUpdated
-  | NotifyEventMutationUpdated
-
-type MutationCacheListener = (event: MutationCacheNotifyEvent) => void
-
-// CLASS
+export function getMutationCache(client: QueryClient): MutationCache {
+  return (client[clientState].mutationCache ??= new MutationCache())
+}
 
 /**
- * The `MutationCache` is the storage for mutations.
- *
- * Normally, you will not interact with the `MutationCache` directly and instead use a
- * `QueryClient`. You can subscribe to it (inherited from `Subscribable`) to be informed of
- * safe/known updates to the cache, such as mutations being added, removed, or updated.
+ * Stores the mutations executed through a client. Use {@link getMutationCache} to
+ * access the cache that mutation hooks use. Subscribe to it to receive updates
+ * when a mutation is added, removed, or changes state.
  * @example
  * ```ts
  * const unsubscribe = mutationCache.subscribe((event) => {
@@ -127,18 +140,11 @@ type MutationCacheListener = (event: MutationCacheNotifyEvent) => void
  */
 export class MutationCache extends Subscribable<MutationCacheListener> {
   #mutations: Set<Mutation<any, any, any, any>>
-  /**
-   * The mutations of each scope, in the order in which they were added. The `Mutation` class
-   * maintains it.
-   * @internal
-   */
-  readonly scopes: Map<string | undefined, Array<Mutation<any, any, any, any>>>
   #mutationId: number
 
   constructor(public config: MutationCacheConfig = {}) {
     super()
     this.#mutations = new Set()
-    this.scopes = new Map()
     this.#mutationId = 0
   }
 
@@ -163,7 +169,7 @@ export class MutationCache extends Subscribable<MutationCacheListener> {
    */
   add(mutation: Mutation<any, any, any, any>): void {
     this.#mutations.add(mutation)
-    mutation.addToScope()
+    mutation.options.scope?.add(this, mutation)
     this.notify({ type: 'added', mutation })
   }
 
@@ -175,7 +181,7 @@ export class MutationCache extends Subscribable<MutationCacheListener> {
   remove(mutation: Mutation<any, any, any, any>): void {
     if (this.#mutations.delete(mutation)) {
       mutation.destroy()
-      mutation.removeFromScope()
+      mutation.options.scope?.remove(this, mutation)
     }
 
     // Currently we notify the removal even if the mutation was already removed.
@@ -194,11 +200,33 @@ export class MutationCache extends Subscribable<MutationCacheListener> {
   }
 
   /**
+   * Checks whether a mutation can run now, given the other mutations in its `scope`.
+   * @internal
+   * @param mutation - The mutation to check.
+   * @returns `true` if the mutation has no `scope`, or no other mutation in its scope is pending
+   * ahead of it.
+   */
+  canRun(mutation: Mutation<any, any, any, any>): boolean {
+    return mutation.options.scope?.canRun(this, mutation) ?? true
+  }
+
+  /**
+   * Continues the next paused mutation in the same `scope` after a mutation finishes.
+   * @internal
+   * @param mutation - The mutation that finished.
+   * @returns A promise that resolves once the next paused mutation in the same scope has continued,
+   * or immediately if there is none.
+   */
+  runNext(mutation: Mutation<any, any, any, any>): Promise<unknown> {
+    return mutation.options.scope?.runNext(this, mutation) ?? Promise.resolve()
+  }
+
+  /**
    * Removes all mutations and clears their garbage collection timers.
    * Mutations that are already running continue to execute.
    * @example
    * ```ts
-   * const mutationCache = queryClient.getMutationCache()
+   * const mutationCache = getMutationCache(queryClient)
    *
    * mutationCache.clear()
    * ```
@@ -207,8 +235,10 @@ export class MutationCache extends Subscribable<MutationCacheListener> {
     notifyManager.batch(() => {
       const mutations = this.getAll()
       this.#mutations.clear()
-      this.scopes.clear()
-      mutations.forEach((mutation) => mutation.destroy())
+      mutations.forEach((mutation) => {
+        mutation.options.scope?.remove(this, mutation)
+        mutation.destroy()
+      })
       mutations.forEach((mutation) => {
         this.notify({ type: 'removed', mutation })
       })
@@ -223,7 +253,7 @@ export class MutationCache extends Subscribable<MutationCacheListener> {
    * @returns Every mutation in the cache.
    * @example
    * ```ts
-   * const mutationCache = queryClient.getMutationCache()
+   * const mutationCache = getMutationCache(queryClient)
    *
    * const mutations = mutationCache.getAll()
    * ```
@@ -243,7 +273,7 @@ export class MutationCache extends Subscribable<MutationCacheListener> {
    * @see {@link MutationCache#findAll}
    * @example
    * ```ts
-   * const mutationCache = queryClient.getMutationCache()
+   * const mutationCache = getMutationCache(queryClient)
    *
    * const mutation = mutationCache.find({ mutationKey: ['addPost'] })
    * ```
@@ -274,7 +304,7 @@ export class MutationCache extends Subscribable<MutationCacheListener> {
    * @see {@link MutationCache#find}
    * @example
    * ```ts
-   * const mutationCache = queryClient.getMutationCache()
+   * const mutationCache = getMutationCache(queryClient)
    *
    * const mutations = mutationCache.findAll({ mutationKey: ['addPost'] })
    * ```

@@ -1,4 +1,12 @@
-import { QueryClient as QueryCoreClient } from '@tanstack/query-core'
+import {
+  QueryClient as QueryCoreClient,
+  getDefaultOptions as coreGetDefaultOptions,
+  getMutationDefaults as coreGetMutationDefaults,
+  getQueryDefaults as coreGetQueryDefaults,
+  setDefaultOptions as coreSetDefaultOptions,
+  setMutationDefaults as coreSetMutationDefaults,
+  setQueryDefaults as coreSetQueryDefaults,
+} from '@tanstack/query-core'
 import type {
   DefaultOptions as CoreDefaultOptions,
   DefaultError,
@@ -143,44 +151,65 @@ export interface QueryClientConfig extends QueryCoreClientConfig {
  * `reconcile` option.
  */
 export class QueryClient extends QueryCoreClient {
-  declare getDefaultOptions: () => DefaultOptions
-  declare setDefaultOptions: (options: DefaultOptions) => void
-  declare getQueryDefaults: (
-    queryKey: QueryKey,
-  ) => ReturnType<QueryCoreClient['getQueryDefaults']> &
-    Pick<QueryObserverOptions<any, any, any, any>, 'throwOnError'>
-  declare getMutationDefaults: (
-    mutationKey: MutationKey,
-  ) => ReturnType<QueryCoreClient['getMutationDefaults']> &
-    Pick<MutationOptions<any, any, any, any>, 'throwOnError'>
-  declare setQueryDefaults: <
-    TQueryFnData = unknown,
-    TError = DefaultError,
-    TData = TQueryFnData,
-    TQueryData = TQueryFnData,
-  >(
-    queryKey: QueryKey,
-    options: Partial<
-      Omit<
-        QueryObserverOptions<TQueryFnData, TError, TData, TQueryData>,
-        'queryKey' | 'reconcile'
-      >
-    >,
-  ) => void
-  declare setMutationDefaults: <
-    TData = unknown,
-    TError = DefaultError,
-    TVariables = void,
-    TOnMutateResult = unknown,
-  >(
-    mutationKey: MutationKey,
-    options: Omit<
-      MutationOptions<TData, TError, TVariables, TOnMutateResult>,
-      'mutationKey'
-    >,
-  ) => void
-
   constructor(config: QueryClientConfig = {}) {
     super(config)
   }
 }
+
+/** Reads the global defaults, including Solid query and error boundary options. */
+export const getDefaultOptions: (client: QueryClient) => DefaultOptions =
+  coreGetDefaultOptions
+
+/** Sets the global defaults, including Solid query and error boundary options. */
+export const setDefaultOptions: (
+  client: QueryClient,
+  options: DefaultOptions,
+) => void = coreSetDefaultOptions
+
+/** Reads the defaults registered for queries matching the key. */
+export const getQueryDefaults: (
+  client: QueryClient,
+  queryKey: QueryKey,
+) => ReturnType<typeof coreGetQueryDefaults> &
+  Pick<QueryObserverOptions<any, any, any, any>, 'throwOnError'> =
+  coreGetQueryDefaults
+
+/** Reads the defaults registered for mutations matching the key. */
+export const getMutationDefaults: (
+  client: QueryClient,
+  mutationKey: MutationKey,
+) => ReturnType<typeof coreGetMutationDefaults> &
+  Pick<MutationOptions<any, any, any, any>, 'throwOnError'> =
+  coreGetMutationDefaults
+
+/** Sets the defaults for queries matching the key. */
+export const setQueryDefaults: <
+  TQueryFnData = unknown,
+  TError = DefaultError,
+  TData = TQueryFnData,
+  TQueryData = TQueryFnData,
+>(
+  client: QueryClient,
+  queryKey: QueryKey,
+  options: Partial<
+    Omit<
+      QueryObserverOptions<TQueryFnData, TError, TData, TQueryData>,
+      'queryKey' | 'reconcile'
+    >
+  >,
+) => void = coreSetQueryDefaults
+
+/** Sets the defaults for mutations matching the key. */
+export const setMutationDefaults: <
+  TData = unknown,
+  TError = DefaultError,
+  TVariables = void,
+  TOnMutateResult = unknown,
+>(
+  client: QueryClient,
+  mutationKey: MutationKey,
+  options: Omit<
+    MutationOptions<TData, TError, TVariables, TOnMutateResult>,
+    'mutationKey'
+  >,
+) => void = coreSetMutationDefaults

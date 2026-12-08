@@ -14,27 +14,29 @@ React Query uses a technique called "structural sharing" to ensure that as many 
 If your data contains custom value types, you can pass an equality function to `replaceEqualDeep` from your `structuralSharing` function. The previous value is kept when the function returns `true`:
 
 ```tsx
-import { replaceEqualDeep, useQuery } from '@tanstack/react-query'
+import { replaceEqualDeep, useQuery, queryOptions } from '@tanstack/react-query'
 
 const equalityFn = (a: unknown, b: unknown) =>
   a === b ||
   (a instanceof Date && b instanceof Date && a.getTime() === b.getTime())
 
-useQuery({
-  queryKey: ['events'],
-  queryFn: fetchEvents,
-  structuralSharing: (oldData, newData) =>
-    replaceEqualDeep(oldData, newData, equalityFn),
-})
+useQuery(
+  queryOptions({
+    queryKey: ['events'],
+    queryFn: fetchEvents,
+    structuralSharing: (oldData, newData) =>
+      replaceEqualDeep(oldData, newData, equalityFn),
+  }),
+)
 ```
 
 ### referential identity
 
-The top level object returned from `useQuery`, `useInfiniteQuery`, `useMutation` and the Array returned from `useQueries` is **not referentially stable**. It will be a new reference on every render. However, the `data` properties returned from these hooks will be as stable as possible.
+The top level object returned from `useQuery`, `useMutation` and the Array returned from `useQueries` is **not referentially stable**. It will be a new reference on every render. However, the `data` properties returned from these hooks will be as stable as possible.
 
 ## tracked properties
 
-React Query tracks which `useQuery` result properties the component reads with a [Proxy object](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Proxy). This avoids re-renders when unused properties such as `isFetching` or `isStale` change.
+React Query tracks which `useQuery` result properties the component reads with a [Proxy object](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Proxy). This avoids re-renders when unused properties such as `fetchStatus` or `isStale` change.
 
 Changes to the query error notify the component even if it does not read `error`. Set `notifyOnChangeProps: 'all'` to receive every result change. Set `notifyOnChangeProps: 'none'` to suppress result notifications and disable `throwOnError` for that observer. The query can still fetch. You can set these options in the query defaults or on individual queries.
 
@@ -45,12 +47,16 @@ Changes to the query error notify the component even if it does not read `error`
 You can use the `select` option to select a subset of the data that your component should subscribe to. This is useful for highly optimized data transformations or to avoid unnecessary re-renders.
 
 ```js
-export const useTodos = (select) => {
-  return useQuery({
-    queryKey: ['todos'],
-    queryFn: fetchTodos,
-    select,
-  })
+import { queryOptions, select, useQuery } from '@tanstack/react-query'
+
+export const useTodos = (transform) => {
+  return useQuery(
+    queryOptions({
+      queryKey: ['todos'],
+      queryFn: fetchTodos,
+      select: select(transform),
+    }),
+  )
 }
 
 export const useTodoCount = () => {
@@ -60,7 +66,7 @@ export const useTodoCount = () => {
 
 A component using the `useTodoCount` custom hook will only re-render if the length of the todos changes. It will **not** re-render if e.g. the name of a todo changed.
 
-> Note: `select` operates on successfully cached data and is not the appropriate place to throw errors. The source of truth for errors is the `queryFn`, and a `select` function that returns an error results in `data` being `undefined` and `isSuccess` being `true`. We recommend handling errors in the `queryFn` if you wish to have a query fail on incorrect data, or outside of the query hook if you have an error case not related to caching.
+> Note: `select` operates on successfully cached data and is not the appropriate place to throw errors. The source of truth for errors is the `queryFn`, and a `select` function that returns an error results in `data` being `undefined` and `isSuccess(result)` returning `true`. We recommend handling errors in the `queryFn` if you wish to have a query fail on incorrect data, or outside of the query hook if you have an error case not related to caching.
 
 ### memoization
 

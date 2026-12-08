@@ -1,5 +1,12 @@
-import { QueryObserver, fetchOptimistic } from '@tanstack/query-core'
+import {
+  QueryObserver,
+  fetchOptimistic,
+  getQueryCache,
+  isFetching,
+  isPending,
+} from '@tanstack/query-core'
 import { use } from 'preact/compat'
+import { throwOnError } from './throwOnError'
 import type {
   DefaultError,
   DefaultedQueryObserverOptions,
@@ -38,7 +45,7 @@ export const defaultThrowOnError = <
  * collected. A `'static'` `staleTime` is kept as is. Mutates the options.
  * @param defaultedOptions - The defaulted query options to adjust.
  */
-export const prepareSuspenseOptions = (
+export const ensureSuspenseTimers = (
   defaultedOptions: DefaultedQueryObserverOptions<any, any, any, any, any>,
 ) => {
   // Handle staleTime to ensure minimum 1000ms in Suspense mode
@@ -65,15 +72,15 @@ export const prepareSuspenseOptions = (
 }
 
 const shouldFetchInBackground = (result: QueryObserverResult<any, any>) =>
-  result.isFetching && result.isPlaceholderData
+  isFetching(result) && result.isPlaceholderData
 
 /**
  * Starts or reuses a Suspense fetch without affecting the observer's own result.
+ * @param client - The client whose cache owns the query.
  * @param defaultedOptions - The defaulted query options to fetch with.
  * @param observer - The observer of the query.
  * @param errorResetBoundary - The value of the nearest `QueryErrorResetBoundary`.
  * @param query - The query used to key the promise cache.
- * @param client - The client that owns the query.
  * @returns A promise that resolves once the fetch settles. It never rejects.
  */
 export const getSuspensePromise = <
@@ -83,6 +90,7 @@ export const getSuspensePromise = <
   TQueryData,
   TQueryKey extends QueryKey,
 >(
+  client: QueryClient,
   defaultedOptions: DefaultedQueryObserverOptions<
     TQueryFnData,
     TError,
@@ -93,7 +101,6 @@ export const getSuspensePromise = <
   observer: QueryObserver<TQueryFnData, TError, TData, TQueryData, TQueryKey>,
   errorResetBoundary: QueryErrorResetBoundaryValue,
   query: Query<TQueryFnData, TError, TQueryData, TQueryKey>,
-  client: QueryClient,
 ): Promise<void> => {
   const cached = suspensePromises.get(query)
   if (cached) {
@@ -126,16 +133,16 @@ const useReadSuspenseQuery = (
   errorResetBoundary: QueryErrorResetBoundaryValue,
 ) => {
   const result = reader.getSnapshot()
-  const suspend = result.isPending
+  const suspend = isPending(result)
   if (!suspend && !shouldFetchInBackground(result)) return
 
-  const query = client.getQueryCache().build(client, defaultedOptions)
+  const query = getQueryCache(client).build(client, defaultedOptions)
   const promise = getSuspensePromise(
+    client,
     defaultedOptions,
     observer,
     errorResetBoundary,
     query,
-    client,
   )
   if (suspend) use(promise)
 }
@@ -145,7 +152,9 @@ const canFetchOnQueryChange = (query: Query<any, any, any, any>) =>
 
 /** Supplies Suspense behavior for one query. */
 export const suspenseQueryPolicy = {
-  prepare: prepareSuspenseOptions,
+  suspense: true as const,
+  errorBoundary: throwOnError,
+  prepare: ensureSuspenseTimers,
   canFetchOnQueryChange,
   readQuery: useReadSuspenseQuery,
 }
@@ -160,16 +169,16 @@ const useReadSuspenseQueries = (
     const options = defaultedQueries[index]
     if (!options) return []
 
-    const suspend = result.isPending
+    const suspend = isPending(result)
     if (!suspend && !shouldFetchInBackground(result)) return []
 
     const observer = new QueryObserver(client, options)
     const promise = getSuspensePromise(
+      client,
       options,
       observer,
       errorResetBoundary,
       observer.getCurrentQuery(),
-      client,
     )
     return suspend ? [promise] : []
   })
@@ -182,7 +191,7 @@ const useReadSuspenseQueries = (
 
 /** Supplies Suspense behavior for parallel queries. */
 export const suspenseQueriesPolicy = {
-  prepare: prepareSuspenseOptions,
+  prepare: ensureSuspenseTimers,
   canFetchOnQueryChange,
   readQueries: useReadSuspenseQueries,
   canCombine: (results: Array<SuspenseResult>) =>

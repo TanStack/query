@@ -1,5 +1,11 @@
 import { afterEach, beforeEach, describe, expectTypeOf, it } from 'vitest'
-import { MutationCache, QueryClient } from '..'
+import {
+  MutationCache,
+  QueryClient,
+  clearQueryClient,
+  getMutationCache,
+  mountQueryClient,
+} from '..'
 import { Mutation } from '../mutation'
 import type {
   DefaultError,
@@ -21,12 +27,12 @@ describe('mutationCache', () => {
 
   beforeEach(() => {
     queryClient = new QueryClient()
-    queryClient.mount()
-    mutationCache = queryClient.getMutationCache()
+    mountQueryClient(queryClient)
+    mutationCache = getMutationCache(queryClient)
   })
 
   afterEach(() => {
-    queryClient.clear()
+    clearQueryClient(queryClient)
   })
 
   describe('MutationCache', () => {
@@ -39,7 +45,8 @@ describe('mutationCache', () => {
         | 'add'
         | 'remove'
         | 'has'
-        | 'scopes'
+        | 'canRun'
+        | 'runNext'
         | 'clear'
         | 'getAll'
         | 'find'
@@ -376,6 +383,26 @@ describe('mutationCache', () => {
     it('should take a single mutation and return void', () => {
       expectTypeOf(mutationCache.remove).returns.toEqualTypeOf<void>()
       expectTypeOf(mutationCache.remove).parameters.toEqualTypeOf<
+        [mutation: Mutation<any, any, any, any>]
+      >()
+    })
+  })
+
+  describe('canRun', () => {
+    it('should return a boolean for a single mutation', () => {
+      expectTypeOf(mutationCache.canRun).returns.toEqualTypeOf<boolean>()
+      expectTypeOf(mutationCache.canRun).parameters.toEqualTypeOf<
+        [mutation: Mutation<any, any, any, any>]
+      >()
+    })
+  })
+
+  describe('runNext', () => {
+    it('should resolve with an unknown value', () => {
+      expectTypeOf(mutationCache.runNext).returns.toEqualTypeOf<
+        Promise<unknown>
+      >()
+      expectTypeOf(mutationCache.runNext).parameters.toEqualTypeOf<
         [mutation: Mutation<any, any, any, any>]
       >()
     })

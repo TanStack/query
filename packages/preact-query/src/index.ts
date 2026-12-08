@@ -3,9 +3,6 @@
 // Re-export core
 // oxlint-disable-next-line tanstack-query/no-restricted-syntax
 export * from '@tanstack/query-core'
-export { QueryClient } from './QueryClient'
-export type { DefaultOptions, QueryClientConfig } from './QueryClient'
-export type { ThrowOnError } from './types'
 
 // Preact Query
 export type {
@@ -38,8 +35,10 @@ export type {
 export { useQueries } from './useQueries'
 export type { QueriesResults, QueriesOptions } from './useQueries'
 export { useQuery } from './useQuery'
-export { useSuspenseQuery } from './useSuspenseQuery'
-export { useSuspenseInfiniteQuery } from './useSuspenseInfiniteQuery'
+export type { PreparedQuery } from './useQuery'
+export { suspenseQueryOptions } from './suspenseQueryOptions'
+export { suspenseInfiniteQueryOptions } from './suspenseInfiniteQueryOptions'
+export { throwOnError } from './throwOnError'
 export { useSuspenseQueries } from './useSuspenseQueries'
 export type {
   SuspenseQueriesResults,
@@ -82,5 +81,15 @@ export { useIsFetching } from './useIsFetching'
 export { useIsMutating, useMutationState } from './useMutationState'
 export { useMutation } from './useMutation'
 export { mutationOptions } from './mutationOptions'
-export { useInfiniteQuery } from './useInfiniteQuery'
 export { useIsRestoring, IsRestoringProvider } from './IsRestoringProvider'
+
+export {
+  QueryClient,
+  getDefaultOptions,
+  setDefaultOptions,
+  getQueryDefaults,
+  setQueryDefaults,
+  getMutationDefaults,
+  setMutationDefaults,
+} from './QueryClient'
+export type { QueryClientConfig, DefaultOptions } from './QueryClient'

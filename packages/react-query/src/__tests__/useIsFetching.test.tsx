@@ -2,7 +2,15 @@ import { createKey, sleep } from '@tanstack/query-test-utils'
 import { fireEvent, render } from '@testing-library/react'
 import * as React from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { QueryCache, QueryClient, useIsFetching, useQuery } from '..'
+import {
+  QueryCache,
+  QueryClient,
+  getQueryCache,
+  queryOptions,
+  setQueryData,
+  useIsFetching,
+  useQuery,
+} from '..'
 import { renderWithClient, setActTimeout } from './utils'
 import type { Query } from '..'
 
@@ -18,22 +26,22 @@ describe('useIsFetching', () => {
   it('should read the fetching count once for a burst of cache events', async () => {
     const queryClient = new QueryClient()
     const key = createKey()
-    queryClient.setQueryData(key, -1)
-    const isFetching = vi.spyOn(queryClient, 'isFetching')
+    setQueryData(queryClient, key, -1)
+    const readCache = vi.spyOn(getQueryCache(queryClient), 'getAll')
 
     function Indicator() {
       return <div>{useIsFetching()}</div>
     }
 
     renderWithClient(queryClient, <Indicator />)
-    isFetching.mockClear()
+    readCache.mockClear()
 
     for (let index = 0; index < 47; index++) {
-      queryClient.setQueryData(key, index)
+      setQueryData(queryClient, key, index)
     }
     await vi.advanceTimersByTimeAsync(0)
 
-    expect(isFetching).toHaveBeenCalledTimes(1)
+    expect(readCache).toHaveBeenCalledTimes(1)
   })
 
   // See https://github.com/tannerlinsley/react-query/issues/105
@@ -50,11 +58,13 @@ describe('useIsFetching', () => {
     function Query() {
       const [ready, setReady] = React.useState(false)
 
-      useQuery({
-        queryKey: key,
-        queryFn: () => sleep(50).then(() => 'test'),
-        enabled: ready,
-      })
+      useQuery(
+        queryOptions({
+          queryKey: key,
+          queryFn: () => sleep(50).then(() => 'test'),
+          enabled: ready,
+        }),
+      )
 
       return <button onClick={() => setReady(true)}>setReady</button>
     }
@@ -96,19 +106,23 @@ describe('useIsFetching', () => {
     }
 
     function FirstQuery() {
-      useQuery({
-        queryKey: key1,
-        queryFn: () => sleep(100).then(() => 'data1'),
-      })
+      useQuery(
+        queryOptions({
+          queryKey: key1,
+          queryFn: () => sleep(100).then(() => 'data1'),
+        }),
+      )
 
       return null
     }
 
     function SecondQuery() {
-      useQuery({
-        queryKey: key2,
-        queryFn: () => sleep(100).then(() => 'data2'),
-      })
+      useQuery(
+        queryOptions({
+          queryKey: key2,
+          queryFn: () => sleep(100).then(() => 'data2'),
+        }),
+      )
 
       return null
     }
@@ -156,19 +170,23 @@ describe('useIsFetching', () => {
     const isFetchingArray: Array<number> = []
 
     function One() {
-      useQuery({
-        queryKey: key1,
-        queryFn: () => sleep(10).then(() => 'test1'),
-      })
+      useQuery(
+        queryOptions({
+          queryKey: key1,
+          queryFn: () => sleep(10).then(() => 'test1'),
+        }),
+      )
 
       return null
     }
 
     function Two() {
-      useQuery({
-        queryKey: key2,
-        queryFn: () => sleep(20).then(() => 'test2'),
-      })
+      useQuery(
+        queryOptions({
+          queryKey: key2,
+          queryFn: () => sleep(20).then(() => 'test2'),
+        }),
+      )
 
       return null
     }
@@ -212,10 +230,12 @@ describe('useIsFetching', () => {
     const key = createKey()
 
     function Page() {
-      useQuery({
-        queryKey: key,
-        queryFn: () => sleep(10).then(() => 'test'),
-      })
+      useQuery(
+        queryOptions({
+          queryKey: key,
+          queryFn: () => sleep(10).then(() => 'test'),
+        }),
+      )
 
       const isFetching = useIsFetching()
 
@@ -243,10 +263,10 @@ describe('useIsFetching', () => {
 
     function Page() {
       useQuery(
-        {
+        queryOptions({
           queryKey: key,
           queryFn: () => sleep(10).then(() => 'test'),
-        },
+        }),
         queryClient,
       )
 

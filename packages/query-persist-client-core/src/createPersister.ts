@@ -1,8 +1,12 @@
 import {
+  findCachedQuery,
+  getQueryCache,
   hashKey,
+  isQueryStale,
   matchQuery,
   noop,
   partialMatchKey,
+  setQueryData,
 } from '@tanstack/query-core'
 import type {
   Query,
@@ -121,13 +125,11 @@ export const PERSISTER_KEY_PREFIX = 'tanstack-query'
  * Simple add it as a `persister` parameter to `useQuery` or `defaultOptions` on `queryClient`.
  *
  * ```
- * useQuery({
+ * useQuery(queryOptions({
  *   queryKey: ['myKey'],
  *   queryFn: fetcher,
- *   persister: createPersister({
- *     storage: localStorage,
- *   }),
- * })
+ *   persister: createPersister({ storage: localStorage }).persisterFn,
+ * }))
  * ```
  * @param options - The storage to persist to, and the options for serializing, expiring, and
  * filtering persisted queries.
@@ -273,7 +275,7 @@ export function experimental_createQueryPersister<TStorageValue = string>({
     queryClient: QueryClient,
   ) {
     if (storage != null) {
-      const query = queryClient.getQueryCache().find({ queryKey })
+      const query = findCachedQuery(getQueryCache(queryClient), { queryKey })
       if (query) {
         await persistQuery(query)
       } else {
@@ -342,7 +344,7 @@ export function experimental_createQueryPersister<TStorageValue = string>({
 
           if (
             refetchOnRestore === 'always' ||
-            (refetchOnRestore === true && query.isStale())
+            (refetchOnRestore === true && isQueryStale(query))
           ) {
             query.fetch()
           }
@@ -400,7 +402,7 @@ export function experimental_createQueryPersister<TStorageValue = string>({
 
   /**
    * Restores every persisted query matching `filters` into the client's cache with
-   * `queryClient.setQueryData`. Requires the storage to implement `entries`.
+   * `setQueryData`. Requires the storage to implement `entries`.
    * @param queryClient - The client to restore the queries into.
    * @param filters - The `queryKey` and `exact` filters to match. Without them, every query is
    * restored.
@@ -442,7 +444,8 @@ export function experimental_createQueryPersister<TStorageValue = string>({
             }
           }
 
-          queryClient.setQueryData(
+          setQueryData(
+            queryClient,
             persistedQuery.queryKey,
             persistedQuery.state.data,
             {

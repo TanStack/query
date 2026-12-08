@@ -1,18 +1,14 @@
 import {
   QueriesObserver,
-  noop,
-  subscribeToSnapshot,
+  defaultQueryOptions,
+  getQueryCache,
 } from '@tanstack/query-core'
-import { useCallback, useEffect, useMemo, useState } from 'preact/hooks'
+import { useEffect, useMemo, useState } from 'preact/hooks'
 import { useIsRestoring } from './IsRestoringProvider'
 import { useQueryClient } from './QueryClientProvider'
 import { useQueryErrorResetBoundary } from './QueryErrorResetBoundary'
-import {
-  getHasError,
-  prepareErrorBoundaryOptions,
-  useClearResetErrorBoundary,
-} from './errorBoundaryUtils'
-import { useSyncExternalStore } from './utils'
+import { getHasError, prepareErrorBoundary } from './errorBoundaryUtils'
+import { useObserverSnapshot } from './useObserverSnapshot'
 import type {
   DefaultError,
   OmitKeyof,
@@ -21,13 +17,18 @@ import type {
   QueryClient,
   QueryFunction,
   QueryKey,
+  QueryObserverOptions,
   QueryObserverResult,
+  Select,
+  placeholderData,
 } from '@tanstack/query-core'
 import type { suspenseQueriesPolicy } from './suspense'
 import type {
+  AdapterErrorRule,
   DefaultedQueryOptions,
   DefinedUseQueryResult,
-  ThrowOnError,
+  GroupThrowOnError,
+  TaggedQueryError,
   UseQueryOptions,
   UseQueryResult,
 } from './types'
@@ -41,9 +42,13 @@ type UseQueryOptionsForUseQueries<
   TQueryKey extends QueryKey = QueryKey,
 > = OmitKeyof<
   UseQueryOptions<TQueryFnData, TError, TData, TQueryKey>,
-  'placeholderData' | 'subscribed'
+  'placeholderData' | 'subscribed' | 'throwOnError'
 > & {
-  placeholderData?: TQueryFnData | QueriesPlaceholderDataFunction<TQueryFnData>
+  throwOnError?: AdapterErrorRule<TQueryFnData, TError, TQueryFnData, TQueryKey>
+  placeholderData?: readonly [
+    typeof placeholderData,
+    TQueryFnData | QueriesPlaceholderDataFunction<TQueryFnData>,
+  ]
 }
 
 // Avoid TS depth-limit error in case of large array literal
@@ -76,12 +81,15 @@ type GetUseQueryOptionsForUseQueries<T> =
                     queryFn?:
                       | QueryFunction<infer TQueryFnData, infer TQueryKey>
                       | SkipTokenForUseQueries
-                    select?: (data: any) => infer TData
-                    throwOnError?: ThrowOnError<any, infer TError, any, any>
+                    select?: Select<any, infer TData>
+                    throwOnError?: GroupThrowOnError<infer TError>
                   }
                 ? UseQueryOptionsForUseQueries<
                     TQueryFnData,
-                    unknown extends TError ? DefaultError : TError,
+                    TaggedQueryError<
+                      T,
+                      unknown extends TError ? DefaultError : TError
+                    >,
                     unknown extends TData ? TQueryFnData : TData,
                     TQueryKey
                   >
@@ -125,13 +133,16 @@ type GetUseQueryResult<T> =
                     queryFn?:
                       | QueryFunction<infer TQueryFnData, any>
                       | SkipTokenForUseQueries
-                    select?: (data: any) => infer TData
-                    throwOnError?: ThrowOnError<any, infer TError, any, any>
+                    select?: Select<any, infer TData>
+                    throwOnError?: GroupThrowOnError<infer TError>
                   }
                 ? GetDefinedOrUndefinedQueryResult<
                     T,
                     unknown extends TData ? TQueryFnData : TData,
-                    unknown extends TError ? DefaultError : TError
+                    TaggedQueryError<
+                      T,
+                      unknown extends TError ? DefaultError : TError
+                    >
                   >
                 : // Fallback
                   UseQueryResult
@@ -353,8 +364,13 @@ export function useBaseQueries<
   const defaultedQueries = useMemo(
     () =>
       queries.map((opts) => {
-        const defaultedOptions: DefaultedQueryOptions =
-          client.defaultQueryOptions({ ...opts })
+        const defaultedOptions: DefaultedQueryOptions = defaultQueryOptions(
+          client,
+          {
+            ...opts,
+            suspense: !!suspense,
+          } as QueryObserverOptions,
+        )
 
         // Make sure the results are already in fetching state before subscribing or updating options
         defaultedOptions._optimisticResults = isRestoring
@@ -363,32 +379,25 @@ export function useBaseQueries<
             ? 'optimistic'
             : undefined
 
-        suspense?.prepare(defaultedOptions)
         return defaultedOptions
       }),
     [queries, client, isRestoring, subscribed, suspense],
   )
 
   defaultedQueries.forEach((queryOptions) => {
-    const query = client.getQueryCache().get(queryOptions.queryHash)
-    prepareErrorBoundaryOptions(
-      queryOptions,
-      errorResetBoundary,
-      query,
-      !!suspense,
-    )
+    const query = getQueryCache(client).get(queryOptions.queryHash)
+    suspense?.prepare(queryOptions)
+    prepareErrorBoundary(queryOptions, errorResetBoundary, query)
   })
 
-  useClearResetErrorBoundary(errorResetBoundary)
-
-  const observerOptions = options as QueriesObserverOptions<TCombinedResult>
+  useEffect(() => errorResetBoundary.clearReset(), [errorResetBoundary])
 
   const [observer] = useState(
     () =>
       new QueriesObserver<TCombinedResult>(
         client,
         defaultedQueries,
-        observerOptions,
+        options as QueriesObserverOptions<TCombinedResult>,
       ),
   )
 
@@ -396,21 +405,20 @@ export function useBaseQueries<
     results.find((result, index) => {
       const query = defaultedQueries[index]
       return (
-        result.isError &&
+        result.status === 'error' &&
         query &&
         getHasError(
           result,
+          query,
+          getQueryCache(client).get(query.queryHash),
           errorResetBoundary,
-          query.throwOnError,
-          client.getQueryCache().get(query.queryHash),
-          !!suspense,
         )
       )
     })
 
   const reader = observer.createResultReader(
     defaultedQueries,
-    observerOptions,
+    options as QueriesObserverOptions<TCombinedResult>,
     {
       canFetchOnQueryChange: suspense?.canFetchOnQueryChange,
       canCombine: (results) =>
@@ -419,37 +427,28 @@ export function useBaseQueries<
   )
   suspense?.readQueries(defaultedQueries, reader, client, errorResetBoundary)
 
-  // Commit the combine cache before subscription can start a fetch.
-  useEffect(() => {
-    reader.commit()
-  }, [reader])
-
-  const shouldSubscribe = !isRestoring && subscribed
-  const results = useSyncExternalStore(
-    useCallback(
-      (onStoreChange) => {
-        const unsubscribe = shouldSubscribe
-          ? subscribeToSnapshot(
-              (listener) => observer.subscribe(listener),
-              onStoreChange,
-            )
-          : noop
-
-        // Include cache updates that occurred before subscription.
-        observer
-          .getObservers()
-          .forEach((queryObserver) => queryObserver.updateResult())
-        return unsubscribe
-      },
-      [observer, shouldSubscribe],
-    ),
-    reader.getSnapshot,
+  const results = useObserverSnapshot(
+    observer,
+    reader,
+    !isRestoring && subscribed,
+    refreshQueries,
   )
 
   const firstErrorResult = findErrorResult(results)
+
   if (firstErrorResult) {
     throw firstErrorResult.error
   }
 
   return reader.combineResult(results)
+}
+
+/**
+ * Refreshes each query after the group subscribes.
+ * @param observer - The observer that was subscribed.
+ */
+function refreshQueries(observer: Pick<QueriesObserver, 'getObservers'>): void {
+  observer
+    .getObservers()
+    .forEach((queryObserver) => queryObserver.updateResult())
 }

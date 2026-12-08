@@ -1,4 +1,12 @@
-import { QueryClient as CoreQueryClient } from '@tanstack/query-core'
+import {
+  QueryClient as CoreQueryClient,
+  getDefaultOptions as coreGetDefaultOptions,
+  getMutationDefaults as coreGetMutationDefaults,
+  getQueryDefaults as coreGetQueryDefaults,
+  setDefaultOptions as coreSetDefaultOptions,
+  setMutationDefaults as coreSetMutationDefaults,
+  setQueryDefaults as coreSetQueryDefaults,
+} from '@tanstack/query-core'
 import type {
   DefaultOptions as CoreDefaultOptions,
   QueryClientConfig as CoreQueryClientConfig,
@@ -7,7 +15,7 @@ import type {
   QueryKey,
 } from '@tanstack/query-core'
 import type {
-  ThrowOnError,
+  AdapterErrorRule,
   UseBaseQueryOptions,
   UseMutationOptions,
 } from './types'
@@ -30,56 +38,65 @@ export interface QueryClientConfig extends CoreQueryClientConfig {
   defaultOptions?: DefaultOptions
 }
 
-/** A query client that accepts the adapter's error boundary options as defaults. */
-export interface QueryClient extends CoreQueryClient {
-  /** {@inheritDoc CoreQueryClient.getDefaultOptions} */
-  getDefaultOptions: () => DefaultOptions
-  /** {@inheritDoc CoreQueryClient.setDefaultOptions} */
-  setDefaultOptions: (options: DefaultOptions) => void
+/** The client shared with query-core. */
+export type QueryClient = CoreQueryClient
 
-  /** {@inheritDoc CoreQueryClient.setQueryDefaults} */
-  setQueryDefaults: <
-    TQueryFnData = unknown,
-    TError = DefaultError,
-    TData = TQueryFnData,
-    TQueryData = TQueryFnData,
-  >(
-    queryKey: QueryKey,
-    options: Partial<
-      Omit<
-        UseBaseQueryOptions<TQueryFnData, TError, TData, TQueryData>,
-        'queryKey' | 'subscribed'
-      >
-    >,
-  ) => void
+/** Reads the client defaults, including adapter-specific error handling. */
+export const getDefaultOptions: (client: QueryClient) => DefaultOptions =
+  coreGetDefaultOptions
+/** Sets the global defaults, including adapter-specific error handling. */
+export const setDefaultOptions: (
+  client: QueryClient,
+  options: DefaultOptions,
+) => void = coreSetDefaultOptions
 
-  /** {@inheritDoc CoreQueryClient.getQueryDefaults} */
-  getQueryDefaults: (queryKey: QueryKey) => ReturnType<
-    CoreQueryClient['getQueryDefaults']
-  > & {
-    throwOnError?: ThrowOnError<any, any, any, any>
-  }
+/** Sets default observer options for matching query keys. */
+export const setQueryDefaults: <
+  TQueryFnData = unknown,
+  TError = DefaultError,
+  TData = TQueryFnData,
+  TQueryData = TQueryFnData,
+>(
+  client: QueryClient,
+  queryKey: QueryKey,
+  options: Partial<
+    Omit<
+      UseBaseQueryOptions<TQueryFnData, TError, TData, TQueryData>,
+      'queryKey' | 'subscribed'
+    >
+  >,
+) => void = coreSetQueryDefaults
 
-  /** {@inheritDoc CoreQueryClient.setMutationDefaults} */
-  setMutationDefaults: <
-    TData = unknown,
-    TError = DefaultError,
-    TVariables = void,
-    TOnMutateResult = unknown,
-  >(
-    mutationKey: MutationKey,
-    options: Omit<
-      UseMutationOptions<TData, TError, TVariables, TOnMutateResult>,
-      'mutationKey'
-    >,
-  ) => void
+/** Reads defaults assigned to matching query keys. */
+export const getQueryDefaults: (
+  client: QueryClient,
+  queryKey: QueryKey,
+) => ReturnType<typeof coreGetQueryDefaults> & {
+  throwOnError?: AdapterErrorRule<any, any, any, any>
+} = coreGetQueryDefaults
 
-  /** {@inheritDoc CoreQueryClient.getMutationDefaults} */
-  getMutationDefaults: (
-    mutationKey: MutationKey,
-  ) => ReturnType<CoreQueryClient['getMutationDefaults']> &
-    Pick<UseMutationOptions<any, any, any, any>, 'throwOnError'>
-}
+/** Sets default observer options for matching mutation keys. */
+export const setMutationDefaults: <
+  TData = unknown,
+  TError = DefaultError,
+  TVariables = void,
+  TOnMutateResult = unknown,
+>(
+  client: QueryClient,
+  mutationKey: MutationKey,
+  options: Omit<
+    UseMutationOptions<TData, TError, TVariables, TOnMutateResult>,
+    'mutationKey'
+  >,
+) => void = coreSetMutationDefaults
+
+/** Reads defaults assigned to matching mutation keys. */
+export const getMutationDefaults: (
+  client: QueryClient,
+  mutationKey: MutationKey,
+) => ReturnType<typeof coreGetMutationDefaults> &
+  Pick<UseMutationOptions<any, any, any, any>, 'throwOnError'> =
+  coreGetMutationDefaults
 
 /** Creates a query client. The constructor is shared with query-core. */
 export const QueryClient: {

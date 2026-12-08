@@ -1,7 +1,14 @@
+import {
+  defaultQueryOptions,
+  hydrateQueries,
+  isError,
+  isFetching,
+  isLoading,
+  notifyManager,
+} from '@tanstack/query-core'
 // Had to disable the lint rule because isServer type is defined as false
 // in solid-js/web package. I'll create a GitHub issue with them to see
 // why that happens.
-import { hydrate, notifyManager } from '@tanstack/query-core'
 import {
   createComputed,
   createMemo,
@@ -156,7 +163,7 @@ export function useBaseQuery<
       TQueryKey
     > & {
       throwOnError?: ThrowOnError<TQueryFnData, TError, TQueryData, TQueryKey>
-    } = client().defaultQueryOptions(options())
+    } = defaultQueryOptions(client(), options())
     defaultOptions._optimisticResults = isRestoring()
       ? 'isRestoring'
       : 'optimistic'
@@ -291,8 +298,8 @@ export function useBaseQuery<
           Pick<typeof initialOptions, 'throwOnError'> = obs.options
 
         if (
-          observerResult.isError &&
-          !observerResult.isFetching &&
+          isError(observerResult) &&
+          !isFetching(observerResult) &&
           !isRestoring() &&
           observerOptions.notifyOnChangeProps !== 'none' &&
           shouldThrowError(observerOptions.throwOnError, [
@@ -303,7 +310,7 @@ export function useBaseQuery<
           setStateWithReconciliation(observerResult)
           return reject(observerResult.error)
         }
-        if (!observerResult.isLoading) {
+        if (!isLoading(observerResult)) {
           resolver = null
           return resolve(
             hydratableObserverResult(obs.getCurrentQuery(), observerResult),
@@ -332,10 +339,10 @@ export function useBaseQuery<
        */
       onHydrated(_k, info) {
         if (info.value && 'hydrationData' in info.value) {
-          hydrate(client(), {
+          hydrateQueries(client(), [
             // @ts-expect-error - hydrationData is not correctly typed internally
-            queries: [{ ...info.value.hydrationData }],
-          })
+            { ...info.value.hydrationData },
+          ])
         }
 
         if (unsubscribe) return

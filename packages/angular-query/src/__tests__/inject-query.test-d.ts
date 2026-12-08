@@ -1,4 +1,5 @@
 import { signal } from '@angular/core'
+import { select } from '@tanstack/query-core'
 import { createKey, sleep } from '@tanstack/query-test-utils'
 import { describe, expectTypeOf, it } from 'vitest'
 import {
@@ -218,14 +219,16 @@ describe('initialData', () => {
     })
 
     it('should support selection function with select', () => {
-      const options = injectQuery(() => ({
-        queryKey: ['key'],
-        queryFn: () => '1',
-        select: (data) => {
-          expectTypeOf(data).toEqualTypeOf<string>()
-          return parseInt(data)
-        },
-      }))
+      const options = injectQuery(() =>
+        queryOptions({
+          queryKey: ['key'],
+          queryFn: () => '1',
+          select: select((data) => {
+            expectTypeOf(data).toEqualTypeOf<string>()
+            return parseInt(data)
+          }),
+        }),
+      )
       expectTypeOf(options.data).toEqualTypeOf<Signal<number | undefined>>()
     })
 
@@ -235,10 +238,12 @@ describe('initialData', () => {
         queryFn: () => Promise.resolve(1),
       })
 
-      const query = injectQuery(() => ({
-        ...options,
-        select: (data) => data > 1,
-      }))
+      const query = injectQuery(() =>
+        queryOptions({
+          ...options,
+          select: select((data) => data > 1),
+        }),
+      )
 
       expectTypeOf(query.data).toEqualTypeOf<Signal<boolean | undefined>>()
     })
