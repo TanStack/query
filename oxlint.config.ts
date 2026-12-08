@@ -23,6 +23,7 @@ export default defineConfig({
     ...tanstackConfig.ignorePatterns,
   ],
   rules: {
+    'vitest/no-focused-tests': 'error',
     // Spelling
     'cspell/spellchecker': [
       'warn',
