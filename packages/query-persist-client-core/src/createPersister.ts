@@ -1,4 +1,9 @@
-import { hashKey, matchQuery, partialMatchKey } from '@tanstack/query-core'
+import {
+  hashKey,
+  matchQuery,
+  noop,
+  partialMatchKey,
+} from '@tanstack/query-core'
 import type {
   Query,
   QueryClient,
@@ -191,6 +196,16 @@ export function experimental_createQueryPersister<TStorageValue = string>({
   }
 
   /**
+   * Removes an item from storage, ignoring any error.
+   * @param key - The storage key to remove.
+   */
+  async function tryRemoveItem(key: string) {
+    try {
+      await storage?.removeItem(key)
+    } catch {}
+  }
+
+  /**
    * Reads the persisted data of a query from storage. Expired, busted, or unreadable entries are
    * removed instead.
    * @param queryHash - The hash of the query to read.
@@ -214,12 +229,12 @@ export function experimental_createQueryPersister<TStorageValue = string>({
               throw new Error('Invalid persisted query')
             }
           } catch {
-            await storage.removeItem(storageKey)
+            await tryRemoveItem(storageKey)
             return
           }
 
           if (isExpiredOrBusted(persistedQuery)) {
-            await storage.removeItem(storageKey)
+            await tryRemoveItem(storageKey)
           } else {
             if (afterRestoreMacroTask) {
               // Wait for the query to apply the restored data before refetching.
@@ -236,7 +251,7 @@ export function experimental_createQueryPersister<TStorageValue = string>({
             'Encountered an error attempting to restore query cache from persisted location.',
           )
         }
-        await storage.removeItem(storageKey)
+        await tryRemoveItem(storageKey)
       }
     }
 
@@ -320,7 +335,7 @@ export function experimental_createQueryPersister<TStorageValue = string>({
             refetchOnRestore === 'always' ||
             (refetchOnRestore === true && query.isStale())
           ) {
-            query.fetch()
+            query.fetch().catch(noop)
           }
         },
       )
@@ -336,7 +351,7 @@ export function experimental_createQueryPersister<TStorageValue = string>({
     if (matchesFilter && storage != null) {
       // Wait for the query to apply the fetched data before persisting its state.
       setTimeout(() => {
-        persistQuery(query)
+        persistQuery(query).catch(noop)
       }, 0)
     }
 
@@ -402,11 +417,11 @@ export function experimental_createQueryPersister<TStorageValue = string>({
               throw new Error('Invalid persisted query')
             }
           } catch {
-            await storage.removeItem(key)
+            await tryRemoveItem(key)
             continue
           }
           if (isExpiredOrBusted(persistedQuery)) {
-            await storage.removeItem(key)
+            await tryRemoveItem(key)
             continue
           }
 
