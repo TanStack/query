@@ -1,5 +1,21 @@
 # @tanstack/react-query-devtools
 
+## 5.108.7
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @tanstack/query-devtools@5.108.7
+  - @tanstack/react-query@5.108.7
+
+## 5.108.6
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @tanstack/query-devtools@5.108.6
+  - @tanstack/react-query@5.108.6
+
 ## 5.108.5
 
 ### Patch Changes
