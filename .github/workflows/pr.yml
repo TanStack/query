@@ -55,26 +55,41 @@ jobs:
         run: pnpm run build:all
       - name: Publish Previews
         run: pnpx pkg-pr-new publish --pnpm --compact './packages/*' --template './examples/*/*'
-      - name: Determine commit SHA
-        id: determine-sha
-        run: echo "COMMIT_SHA=${COMMIT_SHA}" >> "$GITHUB_ENV"
+      - name: Build base packages for Size Limit
         env:
-          COMMIT_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
-      # Run the pinned bundle with the project's Node until andresz1/size-limit-action#129 is resolved.
-      - name: Checkout Size Limit action
-        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
-        with:
-          repository: andresz1/size-limit-action
-          ref: 94bc357df29c36c8f8d50ea497c3e225c3c95d1d # v1.8.0
-          path: .github/size-limit-action
-          persist-credentials: false
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          git fetch --no-tags --depth=1 origin "$BASE_SHA"
+          git worktree add --detach "$RUNNER_TEMP/size-limit-base" "$BASE_SHA"
+          cd "$RUNNER_TEMP/size-limit-base"
+          pnpm install --frozen-lockfile
+          pnpm run build:all
       - name: Size Limit
-        run: node .github/size-limit-action/dist/index.js
+        id: size
+        shell: bash
+        run: |
+          node .github/scripts/size-limit.mjs "$RUNNER_TEMP/size-limit-base" |
+            tee "$RUNNER_TEMP/size-limit.md" >> "$GITHUB_STEP_SUMMARY"
+      - name: Update size-limit comment
+        if: >-
+          !cancelled() && steps.size.outputs.measured == 'true' &&
+          github.event.pull_request.head.repo.full_name == github.repository &&
+          github.event.pull_request.user.login != 'dependabot[bot]'
         env:
-          INPUT_GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          INPUT_SKIP_STEP: install
-          INPUT_BUILD_SCRIPT: build:all
-          INPUT_SCRIPT: ./node_modules/.bin/size-limit --json
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        shell: bash
+        run: |
+          issues="repos/$GITHUB_REPOSITORY/issues"
+          comments="$issues/$PR_NUMBER/comments"
+          id=$(gh api --paginate --slurp "$comments?per_page=100" | jq -r '
+            first(.[][] | select(.user.login == "github-actions[bot]" and
+              (.body | startswith("## size-limit report 📦"))) | .id) // empty')
+          if [[ -n "$id" ]]; then
+            gh api --silent --method PATCH "$issues/comments/$id" -F "body=@$RUNNER_TEMP/size-limit.md"
+          else
+            gh api --silent --method POST "$comments" -F "body=@$RUNNER_TEMP/size-limit.md"
+          fi
   version-preview:
     name: Version Preview
     runs-on: ubuntu-latest
