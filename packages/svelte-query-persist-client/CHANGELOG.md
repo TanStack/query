@@ -1,5 +1,13 @@
 # @tanstack/svelte-query-persist-client
 
+## 6.4.10
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @tanstack/query-persist-client-core@5.108.7
+  - @tanstack/svelte-query@6.4.10
+
 ## 6.4.9
 
 ### Patch Changes
