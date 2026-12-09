@@ -55,7 +55,7 @@ describe('injectDevtoolsPanel', () => {
     queryClient = new QueryClient()
     mockElementRef = new ElementRef(document.createElement('div'))
     setupTanStackQueryTestBed(queryClient, {
-      providers: [{ provide: ElementRef, useValue: signal(mockElementRef) }],
+      providers: [{ provide: ElementRef, useValue: mockElementRef }],
     })
   })
 
@@ -104,6 +104,9 @@ describe('injectDevtoolsPanel', () => {
     await waitForDevtoolsToBeCreated()
 
     expect(mockDevtoolsPanelInstance.mount).toHaveBeenCalledTimes(1)
+    expect(mockDevtoolsPanelInstance.mount).toHaveBeenCalledWith(
+      expect.toSatisfy((element) => element === mockElementRef.nativeElement),
+    )
     expect(mocks.mockTanstackQueryDevtoolsPanel).toHaveBeenCalledWith(
       expect.objectContaining({ theme: undefined, hideDisabledQueries: true }),
     )

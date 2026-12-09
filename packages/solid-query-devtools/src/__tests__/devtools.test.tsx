@@ -29,6 +29,8 @@ describe('SolidQueryDevtools', () => {
   })
 
   it('should not throw an error if query client is provided via context', () => {
+    const mount = vi.spyOn(TanstackQueryDevtools.prototype, 'mount')
+
     expect(() =>
       render(() => (
         <QueryClientProvider client={queryClient}>
@@ -36,12 +38,26 @@ describe('SolidQueryDevtools', () => {
         </QueryClientProvider>
       )),
     ).not.toThrow()
+    expect(mount).toHaveBeenCalledWith(
+      expect.toSatisfy(
+        (element) =>
+          element === document.querySelector('.tsqd-parent-container'),
+      ),
+    )
   })
 
   it('should not throw an error if query client is provided via props', () => {
+    const mount = vi.spyOn(TanstackQueryDevtools.prototype, 'mount')
+
     expect(() =>
       render(() => <SolidQueryDevtools client={queryClient} />),
     ).not.toThrow()
+    expect(mount).toHaveBeenCalledWith(
+      expect.toSatisfy(
+        (element) =>
+          element === document.querySelector('.tsqd-parent-container'),
+      ),
+    )
   })
 
   it('should forward "buttonPosition" to the devtools instance', () => {

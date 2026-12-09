@@ -628,6 +628,9 @@ describe('withDevtools feature', () => {
     const container = document.querySelector('.tsqd-parent-container')
     expect(container).not.toBeNull()
     expect(mockDevtoolsInstance.mount).toHaveBeenCalledTimes(1)
+    expect(mockDevtoolsInstance.mount).toHaveBeenCalledWith(
+      expect.toSatisfy((element) => element === container),
+    )
 
     loadDevtools.set('auto')
     await TestBed.inject(ApplicationRef).whenStable()
