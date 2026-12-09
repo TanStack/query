@@ -1,6 +1,7 @@
 import { render } from '@solidjs/testing-library'
 import { TanstackQueryDevtoolsPanel } from '@tanstack/query-devtools'
 import { QueryClient, QueryClientProvider } from '@tanstack/solid-query'
+import { createSignal } from 'solid-js'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import SolidQueryDevtoolsPanel from '../devtoolsPanel'
 
@@ -128,6 +129,48 @@ describe('SolidQueryDevtoolsPanel', () => {
 
     expect(setClient).toHaveBeenCalledWith(
       expect.toSatisfy((client) => client === queryClient),
+    )
+  })
+
+  it('should forward a "client" change to the devtools instance after mount', () => {
+    const setClient = vi.spyOn(
+      TanstackQueryDevtoolsPanel.prototype,
+      'setClient',
+    )
+    const nextQueryClient = new QueryClient()
+    const [client, setClientSignal] = createSignal(queryClient)
+
+    render(() => <SolidQueryDevtoolsPanel client={client()} />)
+    setClient.mockClear()
+
+    setClientSignal(nextQueryClient)
+    expect(setClient).toHaveBeenCalledTimes(1)
+    expect(setClient).toHaveBeenCalledWith(
+      expect.toSatisfy((client) => client === nextQueryClient),
+    )
+  })
+
+  it('should fall back to the context client when the "client" prop is removed after mount', () => {
+    const setClient = vi.spyOn(
+      TanstackQueryDevtoolsPanel.prototype,
+      'setClient',
+    )
+    const contextQueryClient = new QueryClient()
+    const [client, setClientSignal] = createSignal<QueryClient | undefined>(
+      queryClient,
+    )
+
+    render(() => (
+      <QueryClientProvider client={contextQueryClient}>
+        <SolidQueryDevtoolsPanel client={client()} />
+      </QueryClientProvider>
+    ))
+    setClient.mockClear()
+
+    setClientSignal(undefined)
+    expect(setClient).toHaveBeenCalledTimes(1)
+    expect(setClient).toHaveBeenCalledWith(
+      expect.toSatisfy((client) => client === contextQueryClient),
     )
   })
 
