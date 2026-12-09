@@ -20,6 +20,7 @@ import type { QueryClient } from './QueryClient'
 import type {
   DefaultedQueryObserverOptions,
   Query,
+  QueryCacheNotifyEvent,
   QueryKey,
   QueryObserver,
   QueryObserverResult,
@@ -227,13 +228,23 @@ export function useBaseQueryLayer<
   const [primed, setPrimed] = createSignal(!hydratedMount, {
     ownedWrite: true,
   })
-  const onCacheEvent = (event: { query: { queryHash: string } }) => {
+  /**
+   * The cache data when the fetch in flight began, recorded at its 'fetch'
+   * dispatch. While that fetch runs, data that is no longer this object was
+   * written during the fetch (a streamed chunk, a `setQueryData`), so
+   * `computeData` shows it instead of holding for the fetch's own answer.
+   */
+  let fetchStartData: unknown
+  const onCacheEvent = (event: QueryCacheNotifyEvent) => {
     // Match the last hash applied by the render effect OR the latest
     // computed one without reading a potentially held memo.
     if (
       event.query.queryHash === lastAppliedHash ||
       event.query.queryHash === latestHash
     ) {
+      if (event.type === 'updated' && event.action.type === 'fetch') {
+        fetchStartData = event.query.state.data
+      }
       setVersion((v) => v + 1)
     }
   }
@@ -519,8 +530,15 @@ export function useBaseQueryLayer<
     // flight) returns the value — suspending would have nothing committed
     // to hold, blanking the UI on mount. The refetch stays observable via
     // fetchStatus; the settle lands through the next version bump.
+    //
+    // The hold covers only the fetch's own answer. Data written to the cache
+    // during the fetch (each chunk of a streamed query, a `setQueryData`)
+    // shows when it lands, as it does in the other adapters.
     if (state.fetchStatus !== 'idle') {
-      if (state.data === undefined || prev !== undefined) {
+      if (
+        state.data === undefined ||
+        (prev !== undefined && state.data === fetchStartData)
+      ) {
         const promise = q.promise
         if (promise) return chainOnce(promise, select, wrap)
       }
