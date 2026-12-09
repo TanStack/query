@@ -86,4 +86,15 @@ describe.each([
     expect(setClient.mock.lastCall?.[0]).toBe(contextClient)
     expect(mount).toHaveBeenCalledTimes(1)
   })
+
+  it('should call "unmount" on the devtools instance when the component unmounts', () => {
+    container = document.createElement('div')
+    app = createApp(() => h(component, { client: new QueryClient() }))
+    app.mount(container)
+    expect(unmount).not.toHaveBeenCalled()
+
+    app.unmount()
+    app = undefined
+    expect(unmount).toHaveBeenCalledTimes(1)
+  })
 })

@@ -67,6 +67,34 @@ describe('SvelteQueryDevtools', () => {
     ).not.toThrow()
   })
 
+  it('should mount the devtools instance into the rendered parent container', async () => {
+    const { container } = render(SvelteQueryDevtools, {
+      props: { client: queryClient },
+    })
+
+    await vi.dynamicImportSettled()
+    expect(mountMock).toHaveBeenCalledTimes(1)
+    expect(mountMock).toHaveBeenCalledWith(
+      expect.toSatisfy(
+        (element) =>
+          // oxlint-disable-next-line testing-library/no-node-access -- the devtools mount container has no role or text to query by
+          element === container.querySelector('.tsqd-parent-container'),
+      ),
+    )
+  })
+
+  it('should call "unmount" on the devtools instance when the component unmounts', async () => {
+    const { unmount } = render(SvelteQueryDevtools, {
+      props: { client: queryClient },
+    })
+
+    await vi.dynamicImportSettled()
+    expect(unmountMock).not.toHaveBeenCalled()
+
+    unmount()
+    expect(unmountMock).toHaveBeenCalledTimes(1)
+  })
+
   it('should forward the initial "position" to the devtools instance', async () => {
     render(SvelteQueryDevtools, {
       props: { client: queryClient, position: 'left' },
