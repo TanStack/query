@@ -59,6 +59,12 @@ describe.each([
     expect(setClient.mock.lastCall?.[0]).toBe(second)
     expect(mount).toHaveBeenCalledTimes(1)
     expect(unmount).not.toHaveBeenCalled()
+    expect(mount).toHaveBeenCalledWith(
+      expect.toSatisfy(
+        (element) =>
+          element === container?.querySelector('.tsqd-parent-container'),
+      ),
+    )
   })
 
   it('should return to the initial context client after an override is removed', async () => {
