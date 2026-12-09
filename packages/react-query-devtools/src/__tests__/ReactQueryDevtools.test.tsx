@@ -54,14 +54,26 @@ describe('ReactQueryDevtools', () => {
         </QueryClientProvider>,
       ),
     ).not.toThrow()
-    expect(mountMock).toHaveBeenCalledWith(expect.any(HTMLDivElement))
+    expect(mountMock).toHaveBeenCalledWith(
+      expect.toSatisfy(
+        (element) =>
+          // oxlint-disable-next-line testing-library/no-node-access -- the devtools mount container has no role or text to query by
+          element === document.querySelector('.tsqd-parent-container'),
+      ),
+    )
   })
 
   it('should not throw an error if query client is provided via props', () => {
     expect(() =>
       render(<ReactQueryDevtools client={queryClient} />),
     ).not.toThrow()
-    expect(mountMock).toHaveBeenCalledWith(expect.any(HTMLDivElement))
+    expect(mountMock).toHaveBeenCalledWith(
+      expect.toSatisfy(
+        (element) =>
+          // oxlint-disable-next-line testing-library/no-node-access -- the devtools mount container has no role or text to query by
+          element === document.querySelector('.tsqd-parent-container'),
+      ),
+    )
   })
 
   it('should forward "buttonPosition" to the devtools instance', () => {
