@@ -710,6 +710,85 @@ describe('Devtools', () => {
         secondClient.clear()
       })
 
+      it.each([
+        {
+          action: 'Remove',
+          isApplied: (client: QueryClient) =>
+            client.getQueryCache().find({ queryKey: ['switch-key'] }) ===
+            undefined,
+        },
+        {
+          action: 'Invalidate',
+          isApplied: (client: QueryClient) =>
+            client.getQueryState(['switch-key'])?.isInvalidated === true,
+        },
+        {
+          action: 'Reset',
+          isApplied: (client: QueryClient) =>
+            client.getQueryData(['switch-key']) === undefined,
+        },
+      ])(
+        'should apply "$action" to the new client after the client changes',
+        ({ action, isApplied }) => {
+          const secondClient = new QueryClient()
+          queryClient.setQueryData(['switch-key'], 'old-client')
+          secondClient.setQueryData(['switch-key'], 'new-client')
+          const [client, setClient] = createSignal(queryClient)
+          const Component =
+            mode === 'full' ? DevtoolsComponent : DevtoolsPanelComponent
+          const rendered = render(() => (
+            <Component
+              client={client()}
+              onlineManager={onlineManager}
+              queryFlavor="TanStack Query"
+              version="5"
+              initialIsOpen
+            />
+          ))
+          const panel = within(rendered.container)
+          fireEvent.click(panel.getByLabelText('Query key ["switch-key"]'))
+          setClient(secondClient)
+          expect(panel.getByDisplayValue('new-client')).toBeInTheDocument()
+
+          fireEvent.click(panel.getByText(action))
+          expect(isApplied(secondClient)).toBe(true)
+          expect(isApplied(queryClient)).toBe(false)
+          rendered.unmount()
+          secondClient.clear()
+        },
+      )
+
+      it('should edit the data of the new client from the data explorer after the client changes', () => {
+        const secondClient = new QueryClient()
+        queryClient.setQueryData(['switch-key'], { flag: true })
+        secondClient.setQueryData(['switch-key'], { flag: true })
+        const [client, setClient] = createSignal(queryClient)
+        const Component =
+          mode === 'full' ? DevtoolsComponent : DevtoolsPanelComponent
+        const rendered = render(() => (
+          <Component
+            client={client()}
+            onlineManager={onlineManager}
+            queryFlavor="TanStack Query"
+            version="5"
+            initialIsOpen
+          />
+        ))
+        const panel = within(rendered.container)
+        fireEvent.click(panel.getByLabelText('Query key ["switch-key"]'))
+        setClient(secondClient)
+
+        fireEvent.click(panel.getByLabelText('Toggle value'))
+        expect(secondClient.getQueryData(['switch-key'])).toStrictEqual({
+          flag: false,
+        })
+        expect(queryClient.getQueryData(['switch-key'])).toStrictEqual({
+          flag: true,
+        })
+        rendered.unmount()
+        secondClient.clear()
+      })
+
       it('should toggle the supplied online manager when the offline button is clicked', () => {
         const Manager =
           onlineManager.constructor as new () => typeof onlineManager

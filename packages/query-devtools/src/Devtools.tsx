@@ -1605,7 +1605,7 @@ const QueryDetails = (props: { initialSearch?: string }) => {
   const theme = useTheme()
   const themed = createThemed(theme)
 
-  const queryClient = useQueryDevtoolsContext().client
+  const devtoolsContext = useQueryDevtoolsContext()
 
   const [restoringLoading, setRestoringLoading] = createSignal(false)
   const [dataMode, setDataMode] = createSignal<'view' | 'edit'>('view')
@@ -1783,7 +1783,7 @@ const QueryDetails = (props: { initialSearch?: string }) => {
                 type: 'INVALIDATE',
                 queryHash: activeQuery()?.queryHash,
               })
-              queryClient.invalidateQueries({
+              devtoolsContext.client.invalidateQueries({
                 queryKey: activeQuery()?.queryKey,
                 exact: true,
               })
@@ -1803,7 +1803,7 @@ const QueryDetails = (props: { initialSearch?: string }) => {
                 type: 'RESET',
                 queryHash: activeQuery()?.queryHash,
               })
-              queryClient.resetQueries({
+              devtoolsContext.client.resetQueries({
                 queryKey: activeQuery()?.queryKey,
                 exact: true,
               })
@@ -1823,7 +1823,7 @@ const QueryDetails = (props: { initialSearch?: string }) => {
                 type: 'REMOVE',
                 queryHash: activeQuery()?.queryHash,
               })
-              queryClient.removeQueries({
+              devtoolsContext.client.removeQueries({
                 queryKey: activeQuery()?.queryKey,
                 exact: true,
               })
@@ -1890,7 +1890,7 @@ const QueryDetails = (props: { initialSearch?: string }) => {
                     type: 'RESTORE_ERROR',
                     queryHash: activeQuery()?.queryHash,
                   })
-                  queryClient.resetQueries({
+                  devtoolsContext.client.resetQueries({
                     queryKey: activeQuery()?.queryKey,
                   })
                 }
