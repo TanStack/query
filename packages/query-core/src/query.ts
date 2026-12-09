@@ -1,4 +1,4 @@
-import { infiniteQueryBehavior } from './infiniteQueryBehavior'
+import { createInfiniteFetch } from './infiniteQueryBehavior'
 import { notifyManager } from './notifyManager'
 import { Removable } from './removable'
 import { CancelledError, canFetch, createRetryer } from './retryer'
@@ -112,8 +112,8 @@ export interface QueryState<TData = unknown, TError = DefaultError> {
 }
 
 /**
- * The context passed to a {@link QueryBehavior}'s `onFetch`, which can replace `fetchFn` to change
- * how the query fetches (e.g. to fetch pages for an infinite query).
+ * The query state and options needed to set up a fetch of infinite query pages.
+ * @internal
  */
 export interface FetchContext<
   TQueryFnData,
@@ -121,10 +121,6 @@ export interface FetchContext<
   TData,
   TQueryKey extends QueryKey = QueryKey,
 > {
-  /**
-   * The function that runs the fetch. By default it calls `queryFn`; `onFetch` can replace it.
-   */
-  fetchFn: () => unknown | Promise<unknown>
   /**
    * The options of this fetch.
    */
@@ -149,24 +145,6 @@ export interface FetchContext<
    * The state of the query when the fetch starts.
    */
   state: QueryState<TData, TError>
-}
-
-/**
- * Customizes how a query fetches, e.g. the behavior that fetches the pages of an infinite query.
- */
-export interface QueryBehavior<
-  TQueryFnData = unknown,
-  TError = DefaultError,
-  TData = TQueryFnData,
-  TQueryKey extends QueryKey = QueryKey,
-> {
-  /**
-   * Called before each fetch of the query, e.g. to replace `fetchFn` in the context.
-   */
-  onFetch: (
-    context: FetchContext<TQueryFnData, TError, TData, TQueryKey>,
-    query: Query,
-  ) => void
 }
 
 /**
@@ -219,7 +197,7 @@ interface FetchAction {
 interface SuccessAction<TData> {
   data: TData | undefined
   type: 'success'
-  dataUpdatedAt?: number
+  updatedAt?: number
   manual?: boolean
 }
 
@@ -387,17 +365,12 @@ export class Query<
    */
   setData(
     newData: TData,
-    options?: SetDataOptions & { manual: boolean },
+    options: SetDataOptions & { manual?: boolean },
   ): TData {
     const data = replaceData(this.state.data, newData, this.options)
 
     // Set data and mark it as cached
-    this.#dispatch({
-      data,
-      type: 'success',
-      dataUpdatedAt: options?.updatedAt,
-      manual: options?.manual,
-    })
+    this.#dispatch({ ...options, data, type: 'success' })
 
     return data
   }
@@ -765,8 +738,13 @@ export class Query<
       })
     }
 
+    let updatedAt: number | undefined
+    const setDataUpdatedAt = (value: number) => {
+      updatedAt = value
+    }
+
     // Create fetch function
-    const fetchFn = () => {
+    let fetchFn: () => unknown = () => {
       const queryFn = ensureQueryFn(this.options, fetchOptions)
 
       const queryFnContext = {
@@ -782,28 +760,30 @@ export class Query<
           queryFn,
           queryFnContext,
           this as unknown as Query,
+          setDataUpdatedAt,
         )
       }
 
       return queryFn(queryFnContext)
     }
 
-    // Trigger behavior hook
-    const context = {
-      fetchOptions,
-      options: this.options,
-      queryKey: this.queryKey,
-      client: this.#client,
-      state: this.state,
-      fetchFn,
-    }
-    addSignalProperty(context)
-
+    // Observer notifications can change the options before the retryer is created.
+    const queryOptions = this.options
     if (this.#queryType === 'infinite') {
-      const behavior = infiniteQueryBehavior(
-        (this.options as { pages?: number }).pages,
-      ) as QueryBehavior<TQueryFnData, TError, TData, TQueryKey>
-      behavior.onFetch(context, this as unknown as Query)
+      const context = {
+        fetchOptions,
+        options: queryOptions,
+        queryKey: this.queryKey,
+        client: this.#client,
+        state: this.state,
+      }
+      addSignalProperty(context)
+      fetchFn = createInfiniteFetch(
+        context,
+        this as unknown as Query,
+        (queryOptions as { pages?: number }).pages,
+        setDataUpdatedAt,
+      )
     }
 
     // Store state in case the current fetch needs to be reverted
@@ -812,9 +792,9 @@ export class Query<
     // Set to fetching state if not already in it
     if (
       this.state.fetchStatus === 'idle' ||
-      this.state.fetchMeta !== context.fetchOptions?.meta
+      this.state.fetchMeta !== fetchOptions?.meta
     ) {
-      this.#dispatch({ type: 'fetch', meta: context.fetchOptions?.meta })
+      this.#dispatch({ type: 'fetch', meta: fetchOptions?.meta })
     }
 
     // Try to fetch the data
@@ -822,7 +802,7 @@ export class Query<
       initialPromise: fetchOptions?.initialPromise as
         | Promise<TData>
         | undefined,
-      fn: context.fetchFn as () => Promise<TData>,
+      fn: fetchFn as () => Promise<TData>,
       onCancel: (error) => {
         if (error instanceof CancelledError && error.revert) {
           this.setState({
@@ -841,9 +821,9 @@ export class Query<
       onContinue: () => {
         this.#dispatch({ type: 'continue' })
       },
-      retry: context.options.retry,
-      retryDelay: context.options.retryDelay,
-      networkMode: context.options.networkMode,
+      retry: queryOptions.retry,
+      retryDelay: queryOptions.retryDelay,
+      networkMode: queryOptions.networkMode,
       canRun: () => true,
     }))
 
@@ -860,7 +840,7 @@ export class Query<
           throw new Error(`${this.queryHash} data is undefined`)
         }
 
-        this.setData(data)
+        this.setData(data, { updatedAt })
 
         // Notify cache callback
         this.#cache.config.onSuccess?.(data, this as Query<any, any, any, any>)
@@ -961,7 +941,7 @@ export class Query<
         case 'success': {
           const newState = {
             ...state,
-            ...successState(action.data, action.dataUpdatedAt),
+            ...successState(action.data, action.updatedAt),
             dataUpdateCount: state.dataUpdateCount + 1,
             ...(!action.manual && {
               fetchStatus: 'idle' as const,

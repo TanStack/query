@@ -1,3 +1,4 @@
+import { runInNewContext } from 'node:vm'
 import { createKey } from '@tanstack/query-test-utils'
 import { describe, expect, it, vi } from 'vitest'
 import { QueryClient } from '..'
@@ -161,7 +162,7 @@ describe('core/utils', () => {
       expect(isPlainObject(undefined)).toBe(false)
     })
 
-    it('should return `true` for object with an undefined constructor', () => {
+    it('should return `true` for an object with a null prototype', () => {
       expect(isPlainObject(Object.create(null))).toBe(true)
     })
 
@@ -186,6 +187,15 @@ describe('core/utils', () => {
       }
 
       expect(isPlainObject(Object.create(Graph))).toBe(false)
+    })
+
+    it('should return `true` for an object that inherits from a null-prototype object', () => {
+      expect(isPlainObject(Object.create(Object.create(null)))).toBe(true)
+    })
+
+    it('should return `false` for a plain object from another realm', () => {
+      // The devtools edit such objects. Structural sharing must not read them.
+      expect(isPlainObject(runInNewContext('({ a: 1 })'))).toBe(false)
     })
 
     it('should return `false` for object with custom prototype', () => {
@@ -250,6 +260,15 @@ describe('core/utils', () => {
       const a = [{ a: { b: 'b' }, c: 'c', d: [] }]
       const b = [{ a: { b: 'b' }, c: 'c', d: [{ d: 'd ' }] }]
       expect(partialMatchKey(a, b)).toBe(false)
+    })
+
+    it('should match arrays with extra properties by index, like hashKey', () => {
+      const a = ['todos', Object.assign([1, 2], { input: 'x' })]
+      const b = ['todos', [1, 2]]
+
+      expect(hashKey(a)).toBe(hashKey(b))
+      expect(partialMatchKey(a, b)).toBe(true)
+      expect(partialMatchKey(a, ['todos', [1, 3]])).toBe(false)
     })
 
     it('should return `true` if array a includes array b', () => {
@@ -727,6 +746,18 @@ describe('core/utils', () => {
       const nested2 = [{ b: 2, a: { c: 3, d: 4 } }]
 
       expect(hashKey(nested1)).toStrictEqual(hashKey(nested2))
+    })
+
+    it('should sort the keys of an object that inherits from a null-prototype object', () => {
+      // Routers and query-string parsers return objects with this prototype chain.
+      const params = Object.assign(Object.create(Object.create(null)), {
+        userId: '1',
+        postId: '2',
+      })
+
+      expect(hashKey(['post', params])).toBe(
+        '["post",{"postId":"2","userId":"1"}]',
+      )
     })
 
     it('should hash undefined object properties the same as missing properties', () => {

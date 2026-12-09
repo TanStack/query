@@ -1366,6 +1366,32 @@ describe('query', () => {
     expect(query.state.data).toBe('persisted data')
   })
 
+  it('should apply the data of a persister with the `dataUpdatedAt` it sets', async () => {
+    const key = createKey()
+    const dataUpdatedAt = Date.now() - 1000
+    const updates: Array<number> = []
+    const unsubscribe = queryCache.subscribe(({ query }) => {
+      if (query.state.data !== undefined) {
+        updates.push(query.state.dataUpdatedAt)
+      }
+    })
+
+    await queryClient.query({
+      queryKey: key,
+      queryFn: () => 'data',
+      persister: (_queryFn, _context, _query, setDataUpdatedAt) => {
+        setDataUpdatedAt(dataUpdatedAt)
+        return 'persisted data'
+      },
+    })
+
+    expect(queryCache.find({ queryKey: key })!.state.data).toBe(
+      'persisted data',
+    )
+    expect(new Set(updates)).toStrictEqual(new Set([dataUpdatedAt]))
+    unsubscribe()
+  })
+
   it('should use queryFn from observer if not provided in options', async () => {
     const key = createKey()
     const queryFn = () => Promise.resolve('data')

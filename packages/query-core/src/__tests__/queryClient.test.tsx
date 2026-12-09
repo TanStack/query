@@ -486,6 +486,24 @@ describe('queryClient', () => {
       await vi.advanceTimersByTimeAsync(5)
       expect(queryClient.isFetching()).toBe(0)
     })
+
+    it('should not compare the keys of queries that are not fetching', () => {
+      const equalityFn = vi.fn<(a: unknown, b: unknown) => boolean>(
+        (a, b) => a === b,
+      )
+      const testClient = new QueryClient({
+        queryCache: new QueryCache({ queryKey: { equalityFn } }),
+      })
+      const key = createKey()
+      testClient.setQueryData([...key, 1], 'one')
+      testClient.setQueryData([...key, 2], 'two')
+      equalityFn.mockClear()
+
+      expect(testClient.isFetching({ queryKey: key })).toBe(0)
+      expect(equalityFn).not.toHaveBeenCalled()
+
+      testClient.clear()
+    })
   })
 
   describe('isMutating', () => {
@@ -505,6 +523,26 @@ describe('queryClient', () => {
       expect(queryClient.isMutating()).toBe(1)
       await vi.advanceTimersByTimeAsync(5)
       expect(queryClient.isMutating()).toBe(0)
+    })
+
+    it('should not compare the keys of mutations that are not pending', async () => {
+      const equalityFn = vi.fn<(a: unknown, b: unknown) => boolean>(
+        (a, b) => a === b,
+      )
+      const testClient = new QueryClient({
+        mutationCache: new MutationCache({ mutationKey: { equalityFn } }),
+      })
+      const key = createKey()
+      await new MutationObserver(testClient, {
+        mutationKey: [...key, 1],
+        mutationFn: () => Promise.resolve('data'),
+      }).mutate()
+      equalityFn.mockClear()
+
+      expect(testClient.isMutating({ mutationKey: key })).toBe(0)
+      expect(equalityFn).not.toHaveBeenCalled()
+
+      testClient.clear()
     })
   })
 

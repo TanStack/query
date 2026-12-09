@@ -213,6 +213,10 @@ export function matchQuery(
     stale,
   } = filters
 
+  if (fetchStatus && fetchStatus !== query.state.fetchStatus) {
+    return false
+  }
+
   if (queryKey) {
     if (exact) {
       if (query.queryHash !== hashKeyByOptions(queryKey, keyConfig)) {
@@ -236,10 +240,6 @@ export function matchQuery(
   }
 
   if (typeof stale === 'boolean' && query.isStale() !== stale) {
-    return false
-  }
-
-  if (fetchStatus && fetchStatus !== query.state.fetchStatus) {
     return false
   }
 
@@ -273,6 +273,11 @@ export function matchMutation(
   keyConfig?: CacheKeyConfig<MutationKey>,
 ): boolean {
   const { exact, status, predicate, mutationKey } = filters
+
+  if (status && mutation.state.status !== status) {
+    return false
+  }
+
   if (mutationKey) {
     if (!mutation.options.mutationKey) {
       return false
@@ -293,10 +298,6 @@ export function matchMutation(
     ) {
       return false
     }
-  }
-
-  if (status && mutation.state.status !== status) {
-    return false
   }
 
   if (predicate && !predicate(mutation)) {
@@ -390,11 +391,11 @@ export function partialMatchKey(
     return true
   }
 
-  if (typeof a !== typeof b) {
+  if (typeof a !== 'object' || typeof b !== 'object') {
     return false
   }
 
-  if (isPlainArray(a) && isPlainArray(b)) {
+  if (Array.isArray(a) && Array.isArray(b)) {
     if (b.length > a.length) return false
     for (let i = 0; i < b.length; i++) {
       if (!partialMatchKey(a[i], b[i], equalityFn)) {
@@ -562,56 +563,27 @@ export function isPlainArray(value: unknown): value is Array<unknown> {
   return Array.isArray(value) && value.length === Object.keys(value).length
 }
 
-// Copied from: https://github.com/jonschlinkert/is-plain-object
 /**
- * Checks whether a value is a plain object, e.g. created with an object literal or
- * `Object.create(null)`.
- * @param o - The value to check.
- * @returns `true` if `o` is a plain object.
+ * Checks whether a value has the `[object Object]` tag and a prototype of
+ * `null`, `Object.prototype`, or an object without a `constructor`.
+ * @param value - The value to check.
+ * @returns `true` if the value is a plain object.
  */
-export function isPlainObject(o: any): o is Record<PropertyKey, unknown> {
-  if (!hasObjectPrototype(o)) {
+export function isPlainObject(
+  value: any,
+): value is Record<PropertyKey, unknown> {
+  if (Object.prototype.toString.call(value) !== '[object Object]') {
     return false
   }
 
-  // If has no constructor
-  const objectPrototype = Object.getPrototypeOf(o)
-  const ctor = objectPrototype?.constructor
-  if (ctor === undefined) {
-    return true
-  }
-
-  if (typeof ctor !== 'function') {
-    return false
-  }
-
-  // If has modified prototype
-  const prot = ctor.prototype
-  if (!hasObjectPrototype(prot)) {
-    return false
-  }
-
-  // If constructor does not have an Object-specific method
-  if (!prot.hasOwnProperty('isPrototypeOf')) {
-    return false
-  }
-
-  // Handles Objects created by Object.create(<arbitrary prototype>)
-  if (objectPrototype !== Object.prototype) {
-    return false
-  }
-
-  // Most likely a plain Object
-  return true
-}
-
-/**
- * Checks whether a value's `Object.prototype.toString` tag is `[object Object]`.
- * @param o - The value to check.
- * @returns `true` if the tag is `[object Object]`.
- */
-function hasObjectPrototype(o: any): boolean {
-  return Object.prototype.toString.call(o) === '[object Object]'
+  const prototype = Object.getPrototypeOf(value)
+  // Routers and query-string parsers return objects whose prototype is a
+  // null-prototype object. Such a prototype has no `constructor`.
+  return (
+    prototype === null ||
+    prototype === Object.prototype ||
+    prototype.constructor === undefined
+  )
 }
 
 /**
