@@ -1,5 +1,5 @@
 'use client'
-import { hydrate } from '@tanstack/query-core'
+import { hydrateQueries } from '@tanstack/query-core'
 import * as React from 'react'
 import { useQueryClient } from './QueryClientProvider'
 import type {
@@ -125,14 +125,14 @@ export const HydrationBoundary = ({
 
       if (newQueries.length > 0) {
         // oxlint-disable-next-line react/refs -- new queries are hydrated during render on purpose, and 'options' is read through a ref so that a new 'options' object does not rerun this memo
-        hydrate(client, { queries: newQueries }, optionsRef.current)
+        hydrateQueries(client, newQueries, optionsRef.current)
       }
       return existingQueries.length > 0 ? existingQueries : undefined
     }, [client, state])
 
   React.useEffect(() => {
     if (hydrationQueue) {
-      hydrate(client, { queries: hydrationQueue }, optionsRef.current)
+      hydrateQueries(client, hydrationQueue, optionsRef.current)
     }
   }, [client, hydrationQueue])
 

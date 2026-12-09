@@ -9,6 +9,7 @@ export {
   dehydrate,
   dehydrateQuery,
   hydrate,
+  hydrateQueries,
 } from './hydration'
 export { InfiniteQueryObserver } from './infiniteQueryObserver'
 export { MutationCache } from './mutationCache'
