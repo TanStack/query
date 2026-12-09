@@ -758,10 +758,10 @@ describe('Devtools', () => {
         },
       )
 
-      it('should edit the data of the new client from the data explorer after the client changes', () => {
+      it('should apply "Restore Error" to the new client after the client changes', async () => {
         const secondClient = new QueryClient()
-        queryClient.setQueryData(['switch-key'], { flag: true })
-        secondClient.setQueryData(['switch-key'], { flag: true })
+        queryClient.setQueryData(['switch-key'], 'old-client')
+        secondClient.setQueryData(['switch-key'], 'new-client')
         const [client, setClient] = createSignal(queryClient)
         const Component =
           mode === 'full' ? DevtoolsComponent : DevtoolsPanelComponent
@@ -777,17 +777,95 @@ describe('Devtools', () => {
         const panel = within(rendered.container)
         fireEvent.click(panel.getByLabelText('Query key ["switch-key"]'))
         setClient(secondClient)
+        fireEvent.click(panel.getByText('Trigger Error'))
+        await vi.advanceTimersByTimeAsync(0)
+        expect(secondClient.getQueryState(['switch-key'])?.status).toBe('error')
 
-        fireEvent.click(panel.getByLabelText('Toggle value'))
-        expect(secondClient.getQueryData(['switch-key'])).toStrictEqual({
-          flag: false,
-        })
-        expect(queryClient.getQueryData(['switch-key'])).toStrictEqual({
-          flag: true,
-        })
+        fireEvent.click(panel.getByText('Restore Error'))
+        expect(secondClient.getQueryState(['switch-key'])?.status).toBe(
+          'pending',
+        )
+        expect(queryClient.getQueryState(['switch-key'])?.status).toBe(
+          'success',
+        )
+        expect(queryClient.getQueryData(['switch-key'])).toBe('old-client')
         rendered.unmount()
         secondClient.clear()
       })
+
+      it.each([
+        {
+          control: 'Toggle value',
+          edit: (panel: ReturnType<typeof within>) =>
+            fireEvent.click(panel.getByLabelText('Toggle value')),
+          expected: { name: 'new', count: 2, list: ['b'], flag: false },
+        },
+        {
+          control: 'Remove all items',
+          edit: (panel: ReturnType<typeof within>) =>
+            fireEvent.click(panel.getByLabelText('Remove all items')),
+          expected: { name: 'new', count: 2, list: [], flag: true },
+        },
+        {
+          control: 'Delete item',
+          edit: (panel: ReturnType<typeof within>) =>
+            fireEvent.click(panel.getAllByLabelText('Delete item')[0]),
+          expected: { count: 2, list: ['b'], flag: true },
+        },
+        {
+          control: 'string input',
+          edit: (panel: ReturnType<typeof within>) =>
+            fireEvent.change(panel.getByLabelText('name:'), {
+              target: { value: 'edited' },
+            }),
+          expected: { name: 'edited', count: 2, list: ['b'], flag: true },
+        },
+        {
+          control: 'number input',
+          edit: (panel: ReturnType<typeof within>) =>
+            fireEvent.change(panel.getByLabelText('count:'), {
+              target: { value: '5' },
+            }),
+          expected: { name: 'new', count: 5, list: ['b'], flag: true },
+        },
+      ])(
+        'should edit the data of the new client with the data explorer "$control" after the client changes',
+        ({ edit, expected }) => {
+          const secondClient = new QueryClient()
+          const oldData = { name: 'old', count: 1, list: ['a'], flag: true }
+          queryClient.setQueryData(['switch-key'], oldData)
+          secondClient.setQueryData(['switch-key'], {
+            name: 'new',
+            count: 2,
+            list: ['b'],
+            flag: true,
+          })
+          const [client, setClient] = createSignal(queryClient)
+          const Component =
+            mode === 'full' ? DevtoolsComponent : DevtoolsPanelComponent
+          const rendered = render(() => (
+            <Component
+              client={client()}
+              onlineManager={onlineManager}
+              queryFlavor="TanStack Query"
+              version="5"
+              initialIsOpen
+            />
+          ))
+          const panel = within(rendered.container)
+          fireEvent.click(panel.getByLabelText('Query key ["switch-key"]'))
+          setClient(secondClient)
+          expect(panel.getByDisplayValue('new')).toBeInTheDocument()
+
+          edit(panel)
+          expect(secondClient.getQueryData(['switch-key'])).toStrictEqual(
+            expected,
+          )
+          expect(queryClient.getQueryData(['switch-key'])).toBe(oldData)
+          rendered.unmount()
+          secondClient.clear()
+        },
+      )
 
       it('should toggle the supplied online manager when the offline button is clicked', () => {
         const Manager =
