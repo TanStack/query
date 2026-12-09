@@ -297,12 +297,15 @@ export default defineConfig({
 /**
  * Native Oxlint equivalent of 'eslint-config-preact', applied on top of the root config.
  *
- * Not ported because Oxlint does not implement them: `no-dupe-args`, `no-undef`,
+ * Not ported because Oxlint does not implement them: `no-dupe-args`,
  * `no-undef-init`, `strict`, `react/jsx-no-bind`, `react/jsx-uses-react`,
- * `react/jsx-uses-vars`, `react/no-deprecated`, `react/prefer-stateless-function`
- * and `react/require-render-return`.
+ * `react/jsx-uses-vars`, `react/no-deprecated` and `react/prefer-stateless-function`.
+ * The `expect` and `browser` globals are not ported either, because tests import `expect` from Vitest.
+ *
+ * Oxlint does not inherit `env` and `settings` through `extends`, so package configs spread them.
  */
 export const preactConfig = defineConfig({
+  env: { browser: true, node: true },
   plugins: ['import', 'typescript', 'unicorn', 'vitest', 'react'],
   settings: {
     react: { version: '16.0' },
@@ -321,6 +324,7 @@ export const preactConfig = defineConfig({
     'no-prototype-builtins': 'error',
     'no-setter-return': 'error',
     'no-this-before-super': 'error',
+    'no-undef': 'error',
     'no-unexpected-multiline': 'error',
     'no-unreachable': 'error',
     'no-unsafe-negation': 'error',
@@ -339,6 +343,7 @@ export const preactConfig = defineConfig({
     'react/no-is-mounted': 'error',
     'react/no-string-refs': 'error',
     'react/prefer-es6-class': 'error',
+    'react/require-render-return': 'error',
     'react/self-closing-comp': 'error',
 
     // Hooks
