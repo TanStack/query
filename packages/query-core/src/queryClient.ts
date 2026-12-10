@@ -516,8 +516,8 @@ export class QueryClient {
 
   /**
    * Refetches queries matching the given filters, regardless of whether they are stale. Without
-   * filters, every query in the cache is refetched. Queries that are disabled, or static (only
-   * have observers with a static `staleTime`), are never refetched.
+   * filters, every eligible query in the cache is refetched. This skips disabled queries
+   * and queries with cached data and at least one observer with `staleTime: 'static'`.
    *
    * By default (`cancelRefetch: true`), a currently running fetch is cancelled before the new
    * one starts. The returned promise does not reject on individual query failures unless
