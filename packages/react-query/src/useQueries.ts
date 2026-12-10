@@ -1,6 +1,7 @@
 'use client'
 import {
   QueriesObserver,
+  QueryObserver,
   noop,
   subscribeToSnapshot,
 } from '@tanstack/query-core'
@@ -8,6 +9,7 @@ import * as React from 'react'
 import { useIsRestoring } from './IsRestoringProvider'
 import { useQueryClient } from './QueryClientProvider'
 import { useQueryErrorResetBoundary } from './QueryErrorResetBoundary'
+import { getDehydratedResult, useGetServerSnapshot } from './dehydratedSnapshot'
 import {
   getHasError,
   prepareErrorBoundaryOptions,
@@ -476,6 +478,30 @@ export function useBaseQueries<
     reader.commit()
   }, [reader])
 
+  const getServerSnapshot = useGetServerSnapshot(
+    client,
+    defaultedQueries.map((query) => query.queryHash).join(),
+    reader.getSnapshot,
+    (snapshot, hookClient) => {
+      const liveResults = reader.getSnapshot()
+      const dehydratedResults = liveResults.map((liveResult, index) =>
+        getDehydratedResult(
+          snapshot,
+          hookClient,
+          QueryObserver,
+          defaultedQueries[index]!,
+          liveResult,
+          suspense?.canUseDehydrated,
+        ),
+      )
+      return dehydratedResults.some(Boolean)
+        ? dehydratedResults.map(
+            (result, index) => result ?? liveResults[index]!,
+          )
+        : undefined
+    },
+  )
+
   const shouldSubscribe = !isRestoring && subscribed
   const results = React.useSyncExternalStore(
     React.useCallback(
@@ -496,7 +522,7 @@ export function useBaseQueries<
       [observer, shouldSubscribe],
     ),
     reader.getSnapshot,
-    reader.getSnapshot,
+    getServerSnapshot,
   )
 
   const firstErrorResult = findErrorResult(results)

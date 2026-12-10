@@ -2,6 +2,7 @@ import * as coreModule from '@tanstack/query-core'
 import { sleep } from '@tanstack/query-test-utils'
 import { render } from '@testing-library/react'
 import * as React from 'react'
+import { renderToString } from 'react-dom/server'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   HydrationBoundary,
@@ -9,7 +10,9 @@ import {
   QueryClientProvider,
   dehydrate,
   noop,
+  useQueries,
   useQuery,
+  useSuspenseQuery,
 } from '..'
 import type { hydrate } from '@tanstack/query-core'
 
@@ -451,5 +454,303 @@ describe('React hydration', () => {
     expect(rendered.getByText('["stringCached"]')).toBeInTheDocument()
 
     queryClient.clear()
+  })
+
+  it('should refetch on the client cache when refetch is called from a mount effect while hydrating', async () => {
+    const queryFn = vi.fn<() => Promise<Array<string>>>(() =>
+      sleep(10).then(() => ['string']),
+    )
+    const dehydratedState = JSON.parse(stringifiedState)
+
+    function Page() {
+      const { data, refetch } = useQuery({
+        queryKey: ['string'],
+        queryFn,
+        staleTime: Infinity,
+      })
+      React.useEffect(() => {
+        void refetch()
+      }, [refetch])
+      return <div>{JSON.stringify(data)}</div>
+    }
+
+    function App({ queryClient }: { queryClient: QueryClient }) {
+      return (
+        <QueryClientProvider client={queryClient}>
+          <HydrationBoundary state={dehydratedState}>
+            <Page />
+          </HydrationBoundary>
+        </QueryClientProvider>
+      )
+    }
+
+    const container = document.createElement('div')
+    document.body.appendChild(container)
+    container.innerHTML = renderToString(
+      <App queryClient={new QueryClient()} />,
+    )
+    expect(queryFn).toHaveBeenCalledTimes(0)
+
+    const queryClient = new QueryClient()
+    const rendered = render(<App queryClient={queryClient} />, {
+      container,
+      hydrate: true,
+    })
+
+    expect(rendered.getByText('["stringCached"]')).toBeInTheDocument()
+    expect(queryFn).toHaveBeenCalledTimes(1)
+    expect(queryClient.isFetching({ queryKey: ['string'] })).toBe(1)
+    await vi.advanceTimersByTimeAsync(11)
+    expect(rendered.getByText('["string"]')).toBeInTheDocument()
+    expect(queryClient.getQueryData(['string'])).toStrictEqual(['string'])
+
+    queryClient.clear()
+  })
+
+  it('should hydrate with the data of an outer boundary when the inner boundary does not hold the query', async () => {
+    const outerState = JSON.parse(stringifiedState)
+    const prefetchClient = new QueryClient()
+    prefetchClient.setQueryData(['other'], 'other')
+    const innerState = JSON.parse(JSON.stringify(dehydrate(prefetchClient)))
+    prefetchClient.clear()
+
+    function Page() {
+      const { data } = useQuery({
+        queryKey: ['string'],
+        queryFn: () => sleep(10).then(() => ['fetched']),
+        staleTime: Infinity,
+      })
+      return <div>{JSON.stringify(data)}</div>
+    }
+
+    function App({ queryClient }: { queryClient: QueryClient }) {
+      return (
+        <QueryClientProvider client={queryClient}>
+          <HydrationBoundary state={outerState}>
+            <HydrationBoundary state={innerState}>
+              <Page />
+            </HydrationBoundary>
+          </HydrationBoundary>
+        </QueryClientProvider>
+      )
+    }
+
+    const container = document.createElement('div')
+    document.body.appendChild(container)
+    container.innerHTML = renderToString(
+      <App queryClient={new QueryClient()} />,
+    )
+    expect(container.textContent).toBe('["stringCached"]')
+
+    // The client cache already holds newer data than the server rendered.
+    const queryClient = new QueryClient()
+    queryClient.setQueryData(['string'], ['newer'], {
+      updatedAt: Date.now() + 1000,
+    })
+    const onRecoverableError = vi.fn<(error: unknown) => void>()
+    const rendered = render(<App queryClient={queryClient} />, {
+      container,
+      hydrate: true,
+      onRecoverableError,
+    })
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(onRecoverableError).not.toHaveBeenCalled()
+    expect(rendered.getByText('["newer"]')).toBeInTheDocument()
+
+    queryClient.clear()
+  })
+
+  it('should render the streamed data with useSuspenseQuery when the query was pending at dehydration', async () => {
+    const prefetchClient = new QueryClient()
+    void prefetchClient
+      .query({
+        queryKey: ['streamed'],
+        queryFn: () => sleep(10).then(() => ['streamed']),
+      })
+      .catch(noop)
+    const dehydratedState = dehydrate(prefetchClient, {
+      shouldDehydrateQuery: () => true,
+    })
+    await vi.advanceTimersByTimeAsync(10)
+    // The promise has settled by the time the state is read, as a streamed promise can have.
+    dehydratedState.queries[0]!.promise = {
+      then: (onFulfilled) => Promise.resolve(onFulfilled?.(['streamed'])),
+    } as Promise<unknown>
+    prefetchClient.clear()
+
+    const renders: Array<unknown> = []
+
+    function Page() {
+      const { data } = useSuspenseQuery({
+        queryKey: ['streamed'],
+        queryFn: () => sleep(10).then(() => ['fetched']),
+        staleTime: Infinity,
+      })
+      renders.push(data)
+      return <div>{JSON.stringify(data)}</div>
+    }
+
+    function App({ queryClient }: { queryClient: QueryClient }) {
+      return (
+        <QueryClientProvider client={queryClient}>
+          <HydrationBoundary state={dehydratedState}>
+            <React.Suspense fallback="loading">
+              <Page />
+            </React.Suspense>
+          </HydrationBoundary>
+        </QueryClientProvider>
+      )
+    }
+
+    const container = document.createElement('div')
+    document.body.appendChild(container)
+    container.innerHTML = renderToString(
+      <App queryClient={new QueryClient()} />,
+    )
+    expect(container.textContent).toBe('["streamed"]')
+
+    renders.length = 0
+    const queryClient = new QueryClient()
+    const rendered = render(<App queryClient={queryClient} />, {
+      container,
+      hydrate: true,
+    })
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(renders[0]).toStrictEqual(['streamed'])
+    expect(rendered.getByText('["streamed"]')).toBeInTheDocument()
+
+    queryClient.clear()
+  })
+
+  it('should hydrate data that a selector turns into a function while the client query is pending', async () => {
+    const dehydratedState = JSON.parse(stringifiedState)
+
+    function Page() {
+      const { data, isSuccess } = useQuery({
+        queryKey: ['string'],
+        queryFn: () => sleep(10).then(() => ['fetched']),
+        select: (value) => () => value,
+        staleTime: Infinity,
+      })
+      return <div>{isSuccess ? JSON.stringify(data()) : 'pending'}</div>
+    }
+
+    function App({ queryClient }: { queryClient: QueryClient }) {
+      return (
+        <QueryClientProvider client={queryClient}>
+          <HydrationBoundary state={dehydratedState}>
+            <Page />
+          </HydrationBoundary>
+        </QueryClientProvider>
+      )
+    }
+
+    const container = document.createElement('div')
+    document.body.appendChild(container)
+    container.innerHTML = renderToString(
+      <App queryClient={new QueryClient()} />,
+    )
+    expect(container.textContent).toBe('["stringCached"]')
+
+    // The client cache already holds the query without data, so the boundary hydrates it in an effect.
+    const queryClient = new QueryClient()
+    queryClient.getQueryCache().build(queryClient, { queryKey: ['string'] })
+    const onRecoverableError = vi.fn<(error: unknown) => void>()
+    const rendered = render(<App queryClient={queryClient} />, {
+      container,
+      hydrate: true,
+      onRecoverableError,
+    })
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(onRecoverableError).not.toHaveBeenCalled()
+    expect(rendered.getByText('["stringCached"]')).toBeInTheDocument()
+
+    queryClient.clear()
+  })
+
+  it('should render the cache of an explicit client that the boundary does not hydrate on the server', () => {
+    const dehydratedState = JSON.parse(stringifiedState)
+    const boundaryClient = new QueryClient()
+    const otherClient = new QueryClient()
+    otherClient.setQueryData(['string'], ['otherClient'])
+
+    function Page() {
+      const { data } = useQuery(
+        {
+          queryKey: ['string'],
+          queryFn: () => sleep(10).then(() => ['fetched']),
+          staleTime: Infinity,
+        },
+        otherClient,
+      )
+      const [{ data: queriesData }] = useQueries(
+        {
+          queries: [
+            {
+              queryKey: ['string'],
+              queryFn: () => sleep(10).then(() => ['fetched']),
+              staleTime: Infinity,
+            },
+          ],
+        },
+        otherClient,
+      )
+      return (
+        <div>
+          {JSON.stringify(data)} {JSON.stringify(queriesData)}
+        </div>
+      )
+    }
+
+    const html = renderToString(
+      <QueryClientProvider client={boundaryClient}>
+        <HydrationBoundary state={dehydratedState}>
+          <Page />
+        </HydrationBoundary>
+      </QueryClientProvider>,
+    )
+    const container = document.createElement('div')
+    container.innerHTML = html
+
+    expect(container.textContent).toBe('["otherClient"] ["otherClient"]')
+
+    boundaryClient.clear()
+    otherClient.clear()
+  })
+
+  it('should render the cache of a nested provider client that the boundary does not hydrate on the server', () => {
+    const dehydratedState = JSON.parse(stringifiedState)
+    const boundaryClient = new QueryClient()
+    const otherClient = new QueryClient()
+    otherClient.setQueryData(['string'], ['otherClient'])
+
+    function Page() {
+      const { data } = useQuery({
+        queryKey: ['string'],
+        queryFn: () => sleep(10).then(() => ['fetched']),
+        staleTime: Infinity,
+      })
+      return <div>{JSON.stringify(data)}</div>
+    }
+
+    const html = renderToString(
+      <QueryClientProvider client={boundaryClient}>
+        <HydrationBoundary state={dehydratedState}>
+          <QueryClientProvider client={otherClient}>
+            <Page />
+          </QueryClientProvider>
+        </HydrationBoundary>
+      </QueryClientProvider>,
+    )
+    const container = document.createElement('div')
+    container.innerHTML = html
+
+    expect(container.textContent).toBe('["otherClient"]')
+
+    boundaryClient.clear()
+    otherClient.clear()
   })
 })
