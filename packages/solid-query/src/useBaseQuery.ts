@@ -229,12 +229,23 @@ export function useBaseQueryLayer<
     ownedWrite: true,
   })
   /**
-   * The cache data when the fetch in flight began, recorded at its 'fetch'
-   * dispatch. While that fetch runs, data that is no longer this object was
-   * written during the fetch (a streamed chunk, a `setQueryData`), so
-   * `computeData` shows it instead of holding for the fetch's own answer.
+   * The cache data when the fetch in flight began. While that fetch runs,
+   * data that is no longer this object was written during the fetch (a
+   * streamed chunk, a `setQueryData`), so `computeData` shows it instead of
+   * holding for the fetch's own answer.
+   *
+   * Recorded at the fetch's 'fetch' dispatch, before its retryer exists, so
+   * `promise` is bound on the first compute that sees the fetch. A fetch
+   * this hook never saw start (another caller's fetch on a key the hook
+   * switches to or mounts on) records the data current when the hook joins.
    */
-  let fetchStartData: unknown
+  let fetchStart:
+    | {
+        query: Query<any, any, any, any>
+        promise?: Promise<unknown>
+        data: unknown
+      }
+    | undefined
   const onCacheEvent = (event: QueryCacheNotifyEvent) => {
     // Match the last hash applied by the render effect OR the latest
     // computed one without reading a potentially held memo.
@@ -243,7 +254,7 @@ export function useBaseQueryLayer<
       event.query.queryHash === latestHash
     ) {
       if (event.type === 'updated' && event.action.type === 'fetch') {
-        fetchStartData = event.query.state.data
+        fetchStart = { query: event.query, data: event.query.state.data }
       }
       setVersion((v) => v + 1)
     }
@@ -535,25 +546,33 @@ export function useBaseQueryLayer<
     // during the fetch (each chunk of a streamed query, a `setQueryData`)
     // shows when it lands, as it does in the other adapters.
     if (state.fetchStatus !== 'idle') {
+      const promise = q.promise
+      if (fetchStart?.query === q && !fetchStart.promise) {
+        fetchStart.promise = promise
+      } else if (fetchStart?.query !== q || fetchStart.promise !== promise) {
+        fetchStart = { query: q, promise, data: state.data }
+      }
       if (
-        state.data === undefined ||
-        (prev !== undefined && state.data === fetchStartData)
+        promise &&
+        (state.data === undefined ||
+          (prev !== undefined && state.data === fetchStart.data))
       ) {
-        const promise = q.promise
-        if (promise) return chainOnce(promise, select, wrap)
+        return chainOnce(promise, select, wrap)
       }
     }
 
     if (state.status === 'error') {
       // No stale value to serve means the read cannot produce TData — the
       // rejection surfaces through the graph to the nearest <Errored>.
-      // With stale data present, throw only if throwOnError opts in.
+      // With stale data present, throw only if throwOnError opts in, and
+      // not while a fetch is still running: it may yet replace the error.
       if (
         state.data === undefined ||
-        shouldThrowError(opts.throwOnError as any, [
-          state.error as any,
-          q as any,
-        ])
+        (state.fetchStatus === 'idle' &&
+          shouldThrowError(opts.throwOnError as any, [
+            state.error as any,
+            q as any,
+          ]))
       ) {
         throw state.error
       }

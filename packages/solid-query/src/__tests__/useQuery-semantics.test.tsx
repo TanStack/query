@@ -7,6 +7,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { fireEvent } from '@solidjs/testing-library'
 import { Errored, Loading, createSignal, isPending } from 'solid-js'
+import { noop } from '@tanstack/query-core'
 import { createKey, sleep } from '@tanstack/query-test-utils'
 import {
   QueryCache,
@@ -784,6 +785,108 @@ describe('useQuery 2.0 read semantics', () => {
       // The refetch's own answer replaces the write when it lands.
       await vi.advanceTimersByTimeAsync(4)
       expect(rendered.getByText('data2 | idle | live')).toBeInTheDocument()
+    })
+
+    // Switching onto a key whose fetch another caller already started: this
+    // hook never saw that fetch's start, and still holds for its answer.
+    describe('joining a fetch already in flight', () => {
+      function switchPage(keyA: Array<string>) {
+        const [key, setKey] = createSignal(keyA)
+        function Page() {
+          const state = useQuery(() => ({
+            queryKey: key(),
+            queryFn: () => sleep(10).then(() => 'a'),
+            throwOnError: true,
+            // Keeps the switch's deferred options sync from refetching the
+            // joined fetch's fresh answer.
+            staleTime: 60_000,
+          }))
+          return (
+            <span>
+              {`${state.data} | ${
+                isPending(() => state.data) ? 'held' : 'live'
+              }`}
+            </span>
+          )
+        }
+        const rendered = renderWithClient(queryClient, () => (
+          <Errored fallback={(err) => <span>error: {String(err())}</span>}>
+            <Loading fallback={<span>loading</span>}>
+              <Page />
+            </Loading>
+          </Errored>
+        ))
+        return { rendered, setKey }
+      }
+
+      function startFetchOfB(keyB: Array<string>) {
+        queryClient
+          .query({
+            queryKey: keyB,
+            queryFn: () => sleep(10).then(() => 'b-new'),
+          })
+          .catch(noop)
+      }
+
+      it('holds the committed value until the joined fetch lands', async () => {
+        const keyA = createKey()
+        const keyB = createKey()
+        queryClient.setQueryData(keyB, 'b-old')
+        const { rendered, setKey } = switchPage(keyA)
+        await vi.advanceTimersByTimeAsync(10)
+        expect(rendered.getByText('a | live')).toBeInTheDocument()
+
+        startFetchOfB(keyB)
+        await vi.advanceTimersByTimeAsync(2)
+        setKey(keyB)
+        await vi.advanceTimersByTimeAsync(2)
+        expect(rendered.getByText('a | held')).toBeInTheDocument()
+
+        await vi.advanceTimersByTimeAsync(6)
+        expect(rendered.getByText('b-new | live')).toBeInTheDocument()
+      })
+
+      it('still shows a write made during the joined fetch', async () => {
+        const keyA = createKey()
+        const keyB = createKey()
+        queryClient.setQueryData(keyB, 'b-old')
+        const { rendered, setKey } = switchPage(keyA)
+        await vi.advanceTimersByTimeAsync(10)
+
+        startFetchOfB(keyB)
+        await vi.advanceTimersByTimeAsync(2)
+        setKey(keyB)
+        await vi.advanceTimersByTimeAsync(2)
+        expect(rendered.getByText('a | held')).toBeInTheDocument()
+
+        queryClient.setQueryData(keyB, 'written')
+        await vi.advanceTimersByTimeAsync(2)
+        expect(rendered.getByText('written | live')).toBeInTheDocument()
+
+        await vi.advanceTimersByTimeAsync(4)
+        expect(rendered.getByText('b-new | live')).toBeInTheDocument()
+      })
+
+      it('does not throw a retained error while the joined fetch runs', async () => {
+        const keyA = createKey()
+        const keyB = createKey()
+        queryClient.setQueryData(keyB, 'b-old')
+        queryCache
+          .find({ queryKey: keyB })!
+          .setState({ status: 'error', error: new Error('stale error') })
+        const { rendered, setKey } = switchPage(keyA)
+        await vi.advanceTimersByTimeAsync(10)
+
+        startFetchOfB(keyB)
+        await vi.advanceTimersByTimeAsync(2)
+        setKey(keyB)
+        await vi.advanceTimersByTimeAsync(2)
+        expect(rendered.queryByText(/error:/)).not.toBeInTheDocument()
+        expect(rendered.getByText('a | held')).toBeInTheDocument()
+
+        await vi.advanceTimersByTimeAsync(6)
+        expect(rendered.getByText('b-new | live')).toBeInTheDocument()
+      })
     })
   })
 })
