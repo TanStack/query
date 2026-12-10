@@ -709,6 +709,48 @@ ruleTester.run('exhaustive-deps', rule, {
       `,
     },
     {
+      name: 'should pass in Svelte file when deps are included in queryKey',
+      filename: 'Component.svelte',
+      code: normalizeIndent`
+        import { createQuery } from '@tanstack/svelte-query'
+        import { API_URL } from './api'
+
+        let id = $state(1)
+        const todo = createQuery(() => ({
+          queryKey: ['todo', id],
+          queryFn: () => fetch(API_URL + '/todos/' + id),
+        }))
+      `,
+    },
+    {
+      name: 'should ignore queryFn locals in Svelte files',
+      filename: 'Component.svelte',
+      code: normalizeIndent`
+        import { createQuery } from '@tanstack/svelte-query'
+
+        const todo = createQuery(() => ({
+          queryKey: ['todo'],
+          queryFn: () => {
+            const path = '/todos'
+            return fetch(path)
+          },
+        }))
+      `,
+    },
+    {
+      name: 'should not apply the Svelte fallback to ordinary TypeScript files',
+      filename: 'queries.ts',
+      code: normalizeIndent`
+        import { useQuery } from '@tanstack/react-query'
+
+        const id = 1
+        useQuery({
+          queryKey: ['todo'],
+          queryFn: () => fetch('/todos/' + id),
+        })
+      `,
+    },
+    {
       name: 'should pass when dep used in then/catch is listed in queryKey',
       code: normalizeIndent`
         function Component() {
@@ -1503,6 +1545,42 @@ ruleTester.run('exhaustive-deps', rule, {
                   queryKey: ['entity', id],
                   queryFn: () => fetchEntity(id),
                 })
+              `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      name: 'should fail in Svelte file when deps are missing from createQuery options',
+      filename: 'Component.svelte',
+      code: normalizeIndent`
+        import { createQuery } from '@tanstack/svelte-query'
+        import { API_URL } from './api'
+
+        let id = $state(1)
+        const todo = createQuery(() => ({
+          queryKey: ['todo'],
+          queryFn: () => fetch(API_URL + '/todos/' + id),
+        }))
+      `,
+      errors: [
+        {
+          messageId: 'missingDeps',
+          data: { deps: 'id' },
+          suggestions: [
+            {
+              messageId: 'fixTo',
+              data: { result: "['todo', id]" },
+              output: normalizeIndent`
+                import { createQuery } from '@tanstack/svelte-query'
+                import { API_URL } from './api'
+
+                let id = $state(1)
+                const todo = createQuery(() => ({
+                  queryKey: ['todo', id],
+                  queryFn: () => fetch(API_URL + '/todos/' + id),
+                }))
               `,
             },
           ],

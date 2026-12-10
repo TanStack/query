@@ -28,7 +28,12 @@ export const ExhaustiveDepsUtils = {
     }
 
     if (component !== undefined) {
+      const isSvelteFile = filename.endsWith('.svelte')
+
+      // Svelte's createQuery accessor wraps its options in a function, but the
+      // values used by that callback live in the component's top-level script.
       if (
+        !isSvelteFile &&
         !ASTUtils.isDeclaredInNode({
           scopeManager,
           reference,
@@ -37,10 +42,13 @@ export const ExhaustiveDepsUtils = {
       ) {
         return false
       }
-    } else {
-      const isVueFile = filename.endsWith('.vue')
+    }
 
-      if (!isVueFile) {
+    if (component === undefined || filename.endsWith('.svelte')) {
+      const isVueOrSvelteFile =
+        filename.endsWith('.vue') || filename.endsWith('.svelte')
+
+      if (!isVueOrSvelteFile) {
         return false
       }
 
