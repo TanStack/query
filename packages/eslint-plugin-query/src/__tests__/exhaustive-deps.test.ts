@@ -738,8 +738,55 @@ ruleTester.run('exhaustive-deps', rule, {
       `,
     },
     {
+      name: 'should ignore block-scoped locals of a conditional queryFn in Svelte files',
+      filename: 'Component.svelte',
+      code: normalizeIndent`
+        import { createQuery } from '@tanstack/svelte-query'
+
+        let enabled = $state(true)
+        const todo = createQuery(() => ({
+          queryKey: ['todo', enabled],
+          queryFn: enabled
+            ? () => {
+                if (true) {
+                  const path = '/todos'
+                  return fetch(path)
+                }
+                return null
+              }
+            : () => fetch('/todos'),
+        }))
+      `,
+    },
+    {
       name: 'should not apply the Svelte fallback to ordinary TypeScript files',
       filename: 'queries.ts',
+      code: normalizeIndent`
+        import { useQuery } from '@tanstack/react-query'
+
+        const id = 1
+        useQuery({
+          queryKey: ['todo'],
+          queryFn: () => fetch('/todos/' + id),
+        })
+      `,
+    },
+    {
+      name: 'should pass in Svelte rune module when deps are included in queryKey',
+      filename: 'todo.svelte.ts',
+      code: normalizeIndent`
+        import { createQuery } from '@tanstack/svelte-query'
+
+        let id = $state(1)
+        export const todo = createQuery(() => ({
+          queryKey: ['todo', id],
+          queryFn: () => fetch('/todos/' + id),
+        }))
+      `,
+    },
+    {
+      name: 'should not treat files that only contain "svelte" in the name as Svelte files',
+      filename: 'svelte.config.ts',
       code: normalizeIndent`
         import { useQuery } from '@tanstack/react-query'
 
@@ -1580,6 +1627,40 @@ ruleTester.run('exhaustive-deps', rule, {
                 const todo = createQuery(() => ({
                   queryKey: ['todo', id],
                   queryFn: () => fetch(API_URL + '/todos/' + id),
+                }))
+              `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      name: 'should fail in Svelte rune module when deps are missing from createQuery options',
+      filename: 'todo.svelte.js',
+      code: normalizeIndent`
+        import { createQuery } from '@tanstack/svelte-query'
+
+        let id = $state(1)
+        export const todo = createQuery(() => ({
+          queryKey: ['todo'],
+          queryFn: () => fetch('/todos/' + id),
+        }))
+      `,
+      errors: [
+        {
+          messageId: 'missingDeps',
+          data: { deps: 'id' },
+          suggestions: [
+            {
+              messageId: 'fixTo',
+              data: { result: "['todo', id]" },
+              output: normalizeIndent`
+                import { createQuery } from '@tanstack/svelte-query'
+
+                let id = $state(1)
+                export const todo = createQuery(() => ({
+                  queryKey: ['todo', id],
+                  queryFn: () => fetch('/todos/' + id),
                 }))
               `,
             },
