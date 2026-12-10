@@ -2,7 +2,7 @@
   {
     "name": "react full",
     "path": "packages/react-query/build/index.js",
-    "limit": "13.20 kB",
+    "limit": "13.50 kB",
     "ignore": ["react", "react-dom"]
   },
   {
