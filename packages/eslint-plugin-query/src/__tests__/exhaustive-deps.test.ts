@@ -1669,6 +1669,117 @@ ruleTester.run('exhaustive-deps', rule, {
       ],
     },
     {
+      name: 'should still report an outer dep that shares its name with a block-scoped local in Svelte files',
+      filename: 'Component.svelte',
+      code: normalizeIndent`
+        import { createQuery } from '@tanstack/svelte-query'
+
+        let id = $state(1)
+        let enabled = $state(true)
+        const todo = createQuery(() => ({
+          queryKey: ['todo', enabled],
+          queryFn: enabled
+            ? () => {
+                if (true) {
+                  const id = 2
+                  console.log(id)
+                }
+                if (true) {
+                  return fetch('/todos/' + id)
+                }
+                return null
+              }
+            : () => fetch('/todos'),
+        }))
+      `,
+      errors: [
+        {
+          messageId: 'missingDeps',
+          data: { deps: 'id' },
+          suggestions: [
+            {
+              messageId: 'fixTo',
+              data: { result: "['todo', enabled, id]" },
+              output: normalizeIndent`
+                import { createQuery } from '@tanstack/svelte-query'
+
+                let id = $state(1)
+                let enabled = $state(true)
+                const todo = createQuery(() => ({
+                  queryKey: ['todo', enabled, id],
+                  queryFn: enabled
+                    ? () => {
+                        if (true) {
+                          const id = 2
+                          console.log(id)
+                        }
+                        if (true) {
+                          return fetch('/todos/' + id)
+                        }
+                        return null
+                      }
+                    : () => fetch('/todos'),
+                }))
+              `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      name: 'should still report an outer dep that shares its name with a block-scoped local',
+      code: normalizeIndent`
+        import { useQuery } from '@tanstack/react-query'
+
+        function Component({ id }) {
+          useQuery({
+            queryKey: ['todo'],
+            queryFn: () => {
+              if (true) {
+                const id = 2
+                console.log(id)
+              }
+              if (true) {
+                return fetch('/todos/' + id)
+              }
+              return null
+            },
+          })
+        }
+      `,
+      errors: [
+        {
+          messageId: 'missingDeps',
+          data: { deps: 'id' },
+          suggestions: [
+            {
+              messageId: 'fixTo',
+              data: { result: "['todo', id]" },
+              output: normalizeIndent`
+                import { useQuery } from '@tanstack/react-query'
+
+                function Component({ id }) {
+                  useQuery({
+                    queryKey: ['todo', id],
+                    queryFn: () => {
+                      if (true) {
+                        const id = 2
+                        console.log(id)
+                      }
+                      if (true) {
+                        return fetch('/todos/' + id)
+                      }
+                      return null
+                    },
+                  })
+                }
+              `,
+            },
+          ],
+        },
+      ],
+    },
+    {
       name: 'should fail in Vue file when multiple deps are missing',
       filename: 'Component.vue',
       code: normalizeIndent`
