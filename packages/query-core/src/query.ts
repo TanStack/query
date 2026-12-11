@@ -268,6 +268,7 @@ export class Query<
   options!: QueryOptions<TQueryFnData, TError, TData, TQueryKey>
   state: QueryState<TData, TError>
   #queryType?: 'infinite'
+  #hydratedKey = false
 
   #initialState: QueryState<TData, TError>
   #revertState?: QueryState<TData, TError>
@@ -321,6 +322,19 @@ export class Query<
   }
 
   /**
+   * Gives a query that `hydrate` restored the first key the app builds it with, so that the query
+   * and its `queryFn` hold the app's values (a `Date`, not its ISO string). Other queries keep their key.
+   * @internal
+   * @param queryKey - A key with the query's hash.
+   */
+  adoptKey(queryKey: TQueryKey): void {
+    if (this.#hydratedKey) {
+      this.#hydratedKey = false
+      this.queryKey = queryKey
+    }
+  }
+
+  /**
    * Replaces the query's options and applies their `gcTime`. If the query has no data yet, it gets
    * the `initialData` from the new options, if any.
    * @internal
@@ -333,6 +347,9 @@ export class Query<
 
     if (options?._type) {
       this.#queryType = options._type
+    }
+    if (options?._hydrated) {
+      this.#hydratedKey = true
     }
 
     this.updateGcTime(this.options.gcTime)

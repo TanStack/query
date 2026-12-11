@@ -892,6 +892,7 @@ describe('query', () => {
         | 'queryType'
         | 'resetState'
         | 'gcTime'
+        | 'adoptKey'
         | 'setOptions'
         | 'setData'
         | 'setState'

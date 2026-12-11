@@ -201,6 +201,8 @@ export class QueryCache extends Subscribable<QueryCacheListener> {
         defaultOptions: client.getQueryDefaults(queryKey),
       })
       this.add(query)
+    } else {
+      query.adoptKey(queryKey)
     }
 
     return query

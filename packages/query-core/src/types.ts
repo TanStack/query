@@ -479,6 +479,11 @@ export interface QueryOptions<
   /** @internal */
   _type?: 'infinite'
   /**
+   * Marks a query that `hydrate` restored: its key is the one the transport returned.
+   * @internal
+   */
+  _hydrated?: boolean
+  /**
    * Additional payload to be stored on each query.
    * Use this property to pass information that can be used in other places.
    */
