@@ -55,7 +55,7 @@ describe('injectDevtoolsPanel', () => {
     queryClient = new QueryClient()
     mockElementRef = new ElementRef(document.createElement('div'))
     setupTanStackQueryTestBed(queryClient, {
-      providers: [{ provide: ElementRef, useValue: signal(mockElementRef) }],
+      providers: [{ provide: ElementRef, useValue: mockElementRef }],
     })
   })
 
@@ -104,6 +104,9 @@ describe('injectDevtoolsPanel', () => {
     await waitForDevtoolsToBeCreated()
 
     expect(mockDevtoolsPanelInstance.mount).toHaveBeenCalledTimes(1)
+    expect(mockDevtoolsPanelInstance.mount).toHaveBeenCalledWith(
+      expect.toSatisfy((element) => element === mockElementRef.nativeElement),
+    )
     expect(mocks.mockTanstackQueryDevtoolsPanel).toHaveBeenCalledWith(
       expect.objectContaining({ theme: undefined, hideDisabledQueries: true }),
     )
@@ -235,6 +238,30 @@ describe('injectDevtoolsPanel', () => {
     await TestBed.inject(ApplicationRef).whenStable()
 
     expect(mockDevtoolsPanelInstance.setClient).toHaveBeenCalledTimes(1)
+  })
+
+  it('should fall back to the injected client when the "client" option is removed after mount', async () => {
+    const client = signal<QueryClient | undefined>(new QueryClient())
+
+    TestBed.runInInjectionContext(() => {
+      return injectDevtoolsPanel(() => ({
+        hostElement: TestBed.inject(ElementRef),
+        client: client(),
+      }))
+    })
+
+    await TestBed.inject(ApplicationRef).whenStable()
+    await waitForDevtoolsToBeCreated()
+
+    expect(mockDevtoolsPanelInstance.setClient).toHaveBeenCalledTimes(0)
+
+    client.set(undefined)
+    await TestBed.inject(ApplicationRef).whenStable()
+
+    expect(mockDevtoolsPanelInstance.setClient).toHaveBeenCalledTimes(1)
+    expect(mockDevtoolsPanelInstance.setClient).toHaveBeenCalledWith(
+      expect.toSatisfy((value) => value === queryClient),
+    )
   })
 
   it('should update error types', async () => {

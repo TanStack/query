@@ -133,7 +133,7 @@ describe('useQuery', () => {
     expect(query.status.value).toBe(query.state.status)
     expect(status.value).toBe('success')
     expect(data.value).toBe('Some data')
-    expect(query.state.refetch).toBeTypeOf('function')
+    expect(query.state.refetch).toBe(query.refetch)
 
     const refetchResult = query.refetch()
     await vi.advanceTimersByTimeAsync(10)
@@ -447,6 +447,7 @@ describe('useQuery', () => {
 
     checked.value = true
     await vi.advanceTimersByTimeAsync(0)
+    expect(queryFn).toHaveBeenCalledTimes(1)
     expect(queryFn).toHaveBeenCalledWith(
       expect.objectContaining({ queryKey: key }),
     )

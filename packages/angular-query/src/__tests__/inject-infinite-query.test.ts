@@ -19,7 +19,7 @@ describe('injectInfiniteQuery', () => {
   })
 
   it.each(['refetch', 'fetchNextPage', 'fetchPreviousPage'] as const)(
-    'applies current infinite-query options before %s',
+    'should apply current infinite-query options before %s',
     async (method) => {
       vi.useRealTimers()
       const version = signal('old')
@@ -91,6 +91,43 @@ describe('injectInfiniteQuery', () => {
         pages: ['data on page 0', 'data on page 12'],
       },
       status: 'success',
+    })
+  })
+
+  it('should reject and update signal', async () => {
+    @Component({
+      selector: 'app-test',
+      template: '',
+      changeDetection: ChangeDetectionStrategy.OnPush,
+    })
+    class TestComponent {
+      query = injectInfiniteQuery(() => ({
+        retry: false,
+        queryKey: ['infiniteQueryError'],
+        queryFn: () =>
+          sleep(10).then(() => Promise.reject(new Error('Some error'))),
+        initialPageParam: 0,
+        getNextPageParam: () => 12,
+      }))
+    }
+
+    const fixture = TestBed.createComponent(TestComponent)
+    fixture.detectChanges()
+    const query = fixture.componentInstance.query
+
+    expectSignals(query, {
+      data: undefined,
+      status: 'pending',
+    })
+
+    await vi.advanceTimersByTimeAsync(11)
+
+    expectSignals(query, {
+      data: undefined,
+      status: 'error',
+      error: new Error('Some error'),
+      isError: true,
+      failureCount: 1,
     })
   })
 
@@ -175,7 +212,7 @@ describe('injectInfiniteQuery', () => {
   })
 
   describe('injection context', () => {
-    it('throws NG0203 with descriptive error outside injection context', () => {
+    it('should throw NG0203 with descriptive error outside injection context', () => {
       expect(() => {
         injectInfiniteQuery(() => ({
           queryKey: ['injectionContextError'],

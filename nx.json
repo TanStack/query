@@ -76,7 +76,7 @@
     },
     "test:types": {
       "cache": true,
-      "dependsOn": ["^compile", "^build"],
+      "dependsOn": ["^compile", "^build", "build"],
       "inputs": ["default", "^production"]
     },
     "build": {
