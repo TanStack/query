@@ -407,9 +407,10 @@ export function partialMatchKey(
   }
 
   if (isPlainObject(a) && isPlainObject(b)) {
-    const bKeys = Object.keys(b)
-    for (const key of bKeys) {
-      if (!partialMatchKey(a[key], b[key], equalityFn)) {
+    for (const key of Object.keys(b)) {
+      // Only own properties: `a.__proto__` or `a.constructor` is inherited.
+      const aValue = Object.hasOwn(a, key) ? a[key] : undefined
+      if (!partialMatchKey(aValue, b[key], equalityFn)) {
         return false
       }
     }
