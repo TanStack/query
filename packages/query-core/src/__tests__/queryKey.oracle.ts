@@ -73,6 +73,14 @@ When a cache sets its own `hashFn` but no `equalityFn`, partial query and
 mutation filters compare values with `===`: the JSON-value default agrees
 only with the default hasher. Decision by Ciarán Curley, 2026-12-11.
 
+### Law 7: hash text
+
+For every key, `hashKey(key)` is the text `JSON.stringify` writes for the
+key with the properties of every plain object sorted: array-index names
+first in numeric order, then the other names by code unit. The text depends
+only on the key's JSON value, so a server and a client compute the same
+hash. Decision by Ciarán Curley, 2026-12-11.
+
 ### Law 8: hashes agree after hydration
 
 The hash a server computes is the hash a client computes. `hydrate`
@@ -182,6 +190,7 @@ type Expected = {
   partial: Array<number>
   direct: Array<Array<[boolean, boolean]>>
   reread: Array<number> | null
+  hash: Array<string>
 }
 
 // --- Histories -------------------------------------------------------------
@@ -326,6 +335,14 @@ function resolve(history: History): Plan {
 // The JSON value of a node as a canonical string: equal strings mean equal
 // JSON values. `undefined` is `null` in an array and absent (undefined here)
 // in an object.
+// JSON.stringify writes array-index names ("0" to "4294967294") first, in
+// numeric order, then the other names; hashKey sorts those by code unit.
+const arrayIndex = (name: string): number =>
+  /^(?:0|[1-9]\d*)$/.test(name) && Number(name) < 4294967295
+    ? Number(name)
+    : Infinity
+const jsonOrder = (a: string, b: string): number =>
+  arrayIndex(a) - arrayIndex(b) || (a < b ? -1 : a > b ? 1 : 0)
 const props = (n: Node & { t: 'obj' }): Map<string, Node> =>
   new Map(n.entries.map(([k, v]) => [k, v]))
 function canon(n: Node, inArray: boolean): string | undefined {
@@ -350,7 +367,7 @@ function canon(n: Node, inArray: boolean): string | undefined {
       const fields = [...props(n)]
         .map(([k, v]) => [k, canon(v, false)] as const)
         .filter(([, c]) => c !== undefined)
-        .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+        .sort(([a], [b]) => jsonOrder(a, b))
       return `{${fields.map(([k, c]) => `${JSON.stringify(k)}:${c}`).join(',')}}`
     }
   }
@@ -432,6 +449,7 @@ function model(plan: Plan): Expected {
         contains(f, k),
       ]),
     ),
+    hash: plan.keys.map(keyCanon),
     reread:
       plan.reread && plan.keys.length >= 2
         ? [read(plan.keys[0]!), read(plan.keys.at(-1)!)]
@@ -539,6 +557,10 @@ function driver(
     ),
   )
   observe('entries', cache.getAll().length)
+  observe(
+    'hash',
+    plan.keys.map((key) => attempt(() => hashKey(buildKey(key)))),
+  )
   observe(
     'read',
     plan.keys.map((key) =>
@@ -1296,6 +1318,42 @@ oracleProperty({
       corrupt: (trace) =>
         trace.map((o) =>
           o.checkpoint === 'mutations' ? { ...o, value: [] } : o,
+        ),
+    },
+  ],
+})
+
+oracleProperty({
+  id: 'query-key/L7-hash-text',
+  owns: ['src/utils.ts#hashKey', 'src/utils.ts#hashKeyByOptions'],
+  law: {
+    statement:
+      'For every key, hashKey(key) is the text JSON.stringify writes for the key with the properties of every plain object sorted: array-index names first in numeric order, then the other names by code unit.',
+    authority:
+      'hashKey JSDoc, "@returns The stable hash of the key, as a JSON string"; utils.test.tsx, "should hash primitives correctly" (hashKey(key) === JSON.stringify(key)). Decision by Ciarán Curley (GitHub DogPawHat), 2026-12-11: hashKey may be rewritten for speed, but its text stays what JSON.stringify writes, so persisted and dehydrated hashes keep matching.',
+    limits,
+  },
+  histories,
+  resolve,
+  model,
+  reached,
+  driver,
+  check: compare('Law 7: hash text', ['hash']),
+  calibrations: [
+    {
+      name: 'integer-like names sorted as text',
+      law: 'Law 7: hash text',
+      history: { constructed: 'integer-like property names' },
+      corrupt: (trace) =>
+        trace.map((o) =>
+          o.checkpoint === 'hash'
+            ? {
+                ...o,
+                value: (o.value as Array<string>).map((h) =>
+                  h.replace('"10"', '"1O"'),
+                ),
+              }
+            : o,
         ),
     },
   ],
