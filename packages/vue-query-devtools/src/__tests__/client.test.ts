@@ -87,6 +87,22 @@ describe.each([
     expect(mount).toHaveBeenCalledTimes(1)
   })
 
+  it('should fall back to the context client when an initial "client" prop is removed', async () => {
+    const contextClient = new QueryClient()
+    const initialClient = new QueryClient()
+    const client = shallowRef<QueryClient | undefined>(initialClient)
+    container = document.createElement('div')
+    app = createApp(() => h(component, { client: client.value }))
+    app.use(VueQueryPlugin, { queryClient: contextClient })
+    app.mount(container)
+
+    expect(setClient.mock.lastCall?.[0]).toBe(initialClient)
+    client.value = undefined
+    await nextTick()
+    expect(setClient.mock.lastCall?.[0]).toBe(contextClient)
+    expect(mount).toHaveBeenCalledTimes(1)
+  })
+
   it('should call "unmount" on the devtools instance when the component unmounts', () => {
     container = document.createElement('div')
     app = createApp(() => h(component, { client: new QueryClient() }))
