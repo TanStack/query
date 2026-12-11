@@ -56,7 +56,9 @@
     "!src/__tests__"
   ],
   "devDependencies": {
+    "@tanstack/oracles": "0.0.4",
     "@tanstack/query-test-utils": "workspace:*",
+    "fast-check": "4.11.0",
     "typescript": "catalog:"
   }
 }
