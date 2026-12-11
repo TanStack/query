@@ -240,6 +240,30 @@ describe('injectDevtoolsPanel', () => {
     expect(mockDevtoolsPanelInstance.setClient).toHaveBeenCalledTimes(1)
   })
 
+  it('should fall back to the injected client when the "client" option is removed after mount', async () => {
+    const client = signal<QueryClient | undefined>(new QueryClient())
+
+    TestBed.runInInjectionContext(() => {
+      return injectDevtoolsPanel(() => ({
+        hostElement: TestBed.inject(ElementRef),
+        client: client(),
+      }))
+    })
+
+    await TestBed.inject(ApplicationRef).whenStable()
+    await waitForDevtoolsToBeCreated()
+
+    expect(mockDevtoolsPanelInstance.setClient).toHaveBeenCalledTimes(0)
+
+    client.set(undefined)
+    await TestBed.inject(ApplicationRef).whenStable()
+
+    expect(mockDevtoolsPanelInstance.setClient).toHaveBeenCalledTimes(1)
+    expect(mockDevtoolsPanelInstance.setClient).toHaveBeenCalledWith(
+      expect.toSatisfy((value) => value === queryClient),
+    )
+  })
+
   it('should update error types', async () => {
     const errorTypes = signal([])
 
