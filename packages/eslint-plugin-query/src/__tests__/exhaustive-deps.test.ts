@@ -709,6 +709,95 @@ ruleTester.run('exhaustive-deps', rule, {
       `,
     },
     {
+      name: 'should pass in Svelte file when deps are included in queryKey',
+      filename: 'Component.svelte',
+      code: normalizeIndent`
+        import { createQuery } from '@tanstack/svelte-query'
+        import { API_URL } from './api'
+
+        let id = $state(1)
+        const todo = createQuery(() => ({
+          queryKey: ['todo', id],
+          queryFn: () => fetch(API_URL + '/todos/' + id),
+        }))
+      `,
+    },
+    {
+      name: 'should ignore queryFn locals in Svelte files',
+      filename: 'Component.svelte',
+      code: normalizeIndent`
+        import { createQuery } from '@tanstack/svelte-query'
+
+        const todo = createQuery(() => ({
+          queryKey: ['todo'],
+          queryFn: () => {
+            const path = '/todos'
+            return fetch(path)
+          },
+        }))
+      `,
+    },
+    {
+      name: 'should ignore block-scoped locals of a conditional queryFn in Svelte files',
+      filename: 'Component.svelte',
+      code: normalizeIndent`
+        import { createQuery } from '@tanstack/svelte-query'
+
+        let enabled = $state(true)
+        const todo = createQuery(() => ({
+          queryKey: ['todo', enabled],
+          queryFn: enabled
+            ? () => {
+                if (true) {
+                  const path = '/todos'
+                  return fetch(path)
+                }
+                return null
+              }
+            : () => fetch('/todos'),
+        }))
+      `,
+    },
+    {
+      name: 'should not apply the Svelte fallback to ordinary TypeScript files',
+      filename: 'queries.ts',
+      code: normalizeIndent`
+        import { useQuery } from '@tanstack/react-query'
+
+        const id = 1
+        useQuery({
+          queryKey: ['todo'],
+          queryFn: () => fetch('/todos/' + id),
+        })
+      `,
+    },
+    {
+      name: 'should pass in Svelte rune module when deps are included in queryKey',
+      filename: 'todo.svelte.ts',
+      code: normalizeIndent`
+        import { createQuery } from '@tanstack/svelte-query'
+
+        let id = $state(1)
+        export const todo = createQuery(() => ({
+          queryKey: ['todo', id],
+          queryFn: () => fetch('/todos/' + id),
+        }))
+      `,
+    },
+    {
+      name: 'should not treat files that only contain "svelte" in the name as Svelte files',
+      filename: 'svelte.config.ts',
+      code: normalizeIndent`
+        import { useQuery } from '@tanstack/react-query'
+
+        const id = 1
+        useQuery({
+          queryKey: ['todo'],
+          queryFn: () => fetch('/todos/' + id),
+        })
+      `,
+    },
+    {
       name: 'should pass when dep used in then/catch is listed in queryKey',
       code: normalizeIndent`
         function Component() {
@@ -1503,6 +1592,187 @@ ruleTester.run('exhaustive-deps', rule, {
                   queryKey: ['entity', id],
                   queryFn: () => fetchEntity(id),
                 })
+              `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      name: 'should fail in Svelte file when deps are missing from createQuery options',
+      filename: 'Component.svelte',
+      code: normalizeIndent`
+        import { createQuery } from '@tanstack/svelte-query'
+        import { API_URL } from './api'
+
+        let id = $state(1)
+        const todo = createQuery(() => ({
+          queryKey: ['todo'],
+          queryFn: () => fetch(API_URL + '/todos/' + id),
+        }))
+      `,
+      errors: [
+        {
+          messageId: 'missingDeps',
+          data: { deps: 'id' },
+          suggestions: [
+            {
+              messageId: 'fixTo',
+              data: { result: "['todo', id]" },
+              output: normalizeIndent`
+                import { createQuery } from '@tanstack/svelte-query'
+                import { API_URL } from './api'
+
+                let id = $state(1)
+                const todo = createQuery(() => ({
+                  queryKey: ['todo', id],
+                  queryFn: () => fetch(API_URL + '/todos/' + id),
+                }))
+              `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      name: 'should fail in Svelte rune module when deps are missing from createQuery options',
+      filename: 'todo.svelte.js',
+      code: normalizeIndent`
+        import { createQuery } from '@tanstack/svelte-query'
+
+        let id = $state(1)
+        export const todo = createQuery(() => ({
+          queryKey: ['todo'],
+          queryFn: () => fetch('/todos/' + id),
+        }))
+      `,
+      errors: [
+        {
+          messageId: 'missingDeps',
+          data: { deps: 'id' },
+          suggestions: [
+            {
+              messageId: 'fixTo',
+              data: { result: "['todo', id]" },
+              output: normalizeIndent`
+                import { createQuery } from '@tanstack/svelte-query'
+
+                let id = $state(1)
+                export const todo = createQuery(() => ({
+                  queryKey: ['todo', id],
+                  queryFn: () => fetch('/todos/' + id),
+                }))
+              `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      name: 'should still report an outer dep that shares its name with a block-scoped local in Svelte files',
+      filename: 'Component.svelte',
+      code: normalizeIndent`
+        import { createQuery } from '@tanstack/svelte-query'
+
+        let id = $state(1)
+        let enabled = $state(true)
+        const todo = createQuery(() => ({
+          queryKey: ['todo', enabled],
+          queryFn: enabled
+            ? () => {
+                if (true) {
+                  const id = 2
+                  console.log(id)
+                }
+                if (true) {
+                  return fetch('/todos/' + id)
+                }
+                return null
+              }
+            : () => fetch('/todos'),
+        }))
+      `,
+      errors: [
+        {
+          messageId: 'missingDeps',
+          data: { deps: 'id' },
+          suggestions: [
+            {
+              messageId: 'fixTo',
+              data: { result: "['todo', enabled, id]" },
+              output: normalizeIndent`
+                import { createQuery } from '@tanstack/svelte-query'
+
+                let id = $state(1)
+                let enabled = $state(true)
+                const todo = createQuery(() => ({
+                  queryKey: ['todo', enabled, id],
+                  queryFn: enabled
+                    ? () => {
+                        if (true) {
+                          const id = 2
+                          console.log(id)
+                        }
+                        if (true) {
+                          return fetch('/todos/' + id)
+                        }
+                        return null
+                      }
+                    : () => fetch('/todos'),
+                }))
+              `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      name: 'should still report an outer dep that shares its name with a block-scoped local',
+      code: normalizeIndent`
+        import { useQuery } from '@tanstack/react-query'
+
+        function Component({ id }) {
+          useQuery({
+            queryKey: ['todo'],
+            queryFn: () => {
+              if (true) {
+                const id = 2
+                console.log(id)
+              }
+              if (true) {
+                return fetch('/todos/' + id)
+              }
+              return null
+            },
+          })
+        }
+      `,
+      errors: [
+        {
+          messageId: 'missingDeps',
+          data: { deps: 'id' },
+          suggestions: [
+            {
+              messageId: 'fixTo',
+              data: { result: "['todo', id]" },
+              output: normalizeIndent`
+                import { useQuery } from '@tanstack/react-query'
+
+                function Component({ id }) {
+                  useQuery({
+                    queryKey: ['todo', id],
+                    queryFn: () => {
+                      if (true) {
+                        const id = 2
+                        console.log(id)
+                      }
+                      if (true) {
+                        return fetch('/todos/' + id)
+                      }
+                      return null
+                    },
+                  })
+                }
               `,
             },
           ],
