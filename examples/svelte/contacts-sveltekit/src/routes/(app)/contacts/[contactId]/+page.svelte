@@ -80,7 +80,12 @@
             if (!confirm('Please confirm you want to delete this record.')) {
               cancel()
             }
-            return async ({ update }) => {
+            return async ({ result, update }) => {
+              if (result.type === 'redirect') {
+                queryClient.removeQueries({
+                  queryKey: contactsQueries.detail(contact.id).queryKey,
+                })
+              }
               void queryClient.invalidateQueries({
                 queryKey: contactsQueries.all(),
               })
