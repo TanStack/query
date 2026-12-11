@@ -307,7 +307,11 @@ export interface CacheKeyConfig<
 > {
   /**
    * Function used to compare values while partially matching keys.
-   * Defaults to strict equality.
+   * Defaults to comparing values as the default `hashFn` does: by strict
+   * equality, or by the value `JSON.stringify` writes for them, so equal
+   * Dates match, and `NaN` matches `null`. With a custom `hashFn` and no
+   * `equalityFn`, the default is strict equality. Set both so that partial
+   * matching agrees with the hash.
    */
   equalityFn?: EqualityFn
   /**

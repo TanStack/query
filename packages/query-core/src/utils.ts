@@ -223,7 +223,7 @@ export function matchQuery(
         return false
       }
     } else if (
-      !partialMatchKey(query.queryKey, queryKey, keyConfig?.equalityFn)
+      !partialMatchKey(query.queryKey, queryKey, keyEqualityFn(keyConfig))
     ) {
       return false
     }
@@ -293,7 +293,7 @@ export function matchMutation(
       !partialMatchKey(
         mutation.options.mutationKey,
         mutationKey,
-        keyConfig?.equalityFn,
+        keyEqualityFn(keyConfig),
       )
     ) {
       return false
@@ -363,15 +363,56 @@ function sortObjectKeys(_: string, val: unknown): unknown {
     : val
 }
 
+/**
+ * The value `JSON.stringify` writes for a value inside an array, as far as it
+ * differs from the value itself: a Date is its ISO string, `NaN`, `±Infinity`
+ * and `undefined` are `null`.
+ * @param value - A key value that is not a plain object or an array.
+ * @returns The value as `hashKey` sees it.
+ */
+function toJsonLeaf(value: unknown): unknown {
+  if (typeof value === 'number') return Number.isFinite(value) ? value : null
+  if (value === undefined) return null
+  if (
+    typeof value === 'object' &&
+    value !== null &&
+    typeof (value as { toJSON?: unknown }).toJSON === 'function'
+  ) {
+    return (value as { toJSON: () => unknown }).toJSON()
+  }
+  return value
+}
+
 const defaultEqualityFn: EqualityFn = (a, b) => a === b
+
+// Values that hash the same match, so partial matching agrees with `exact: true`.
+const jsonEqualityFn: EqualityFn = (a, b) =>
+  a === b || toJsonLeaf(a) === toJsonLeaf(b)
+
+/**
+ * Picks the equality function for partial key matching. The JSON-value default
+ * agrees only with the default `hashFn`, so a custom `hashFn` without an
+ * `equalityFn` compares values with strict equality.
+ * @param keyConfig - The cache's key configuration.
+ * @returns The equality function, or `undefined` for the default.
+ */
+function keyEqualityFn(
+  keyConfig: CacheKeyConfig<any> | undefined,
+): EqualityFn | undefined {
+  return (
+    keyConfig?.equalityFn ?? (keyConfig?.hashFn ? defaultEqualityFn : undefined)
+  )
+}
 
 /**
  * Checks if key `b` partially matches with key `a`.
  * @param a - The key to check, e.g. a query's own key.
  * @param b - The (partial) key to match against `a`.
- * @param equalityFn - Compares individual key values. Defaults to strict equality.
+ * @param equalityFn - Compares individual key values. Defaults to comparing them as `hashKey`
+ * does: by strict equality, or by the value `JSON.stringify` writes, so a Date matches an equal
+ * Date and `NaN` matches `null`.
  * @returns `true` if every array element or object property in `b` matches the one at the same
- * position in `a`.
+ * position in `a`. A property of `b` set to `undefined` matches only when `a` lacks it.
  */
 export function partialMatchKey(
   a: QueryKey,
@@ -386,7 +427,7 @@ export function partialMatchKey(
 export function partialMatchKey(
   a: any,
   b: any,
-  equalityFn: EqualityFn = defaultEqualityFn,
+  equalityFn: EqualityFn = jsonEqualityFn,
 ): boolean {
   if (equalityFn(a, b)) {
     return true
@@ -408,9 +449,17 @@ export function partialMatchKey(
 
   if (isPlainObject(a) && isPlainObject(b)) {
     for (const key of Object.keys(b)) {
+      const value = b[key]
       // Only own properties: `a.__proto__` or `a.constructor` is inherited.
       const aValue = Object.hasOwn(a, key) ? a[key] : undefined
-      if (!partialMatchKey(aValue, b[key], equalityFn)) {
+      if (
+        equalityFn === jsonEqualityFn &&
+        (value === undefined || aValue === undefined)
+      ) {
+        // `JSON.stringify` drops an `undefined` property, so it matches only
+        // a missing or `undefined` property.
+        if (value !== aValue) return false
+      } else if (!partialMatchKey(aValue, value, equalityFn)) {
         return false
       }
     }
