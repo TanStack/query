@@ -108,6 +108,10 @@
     })
 
     $effect(() => {
+      devtools?.setClient(client)
+    })
+
+    $effect(() => {
       devtools?.setButtonPosition(buttonPosition)
     })
 

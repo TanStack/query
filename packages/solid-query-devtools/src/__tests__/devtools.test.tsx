@@ -150,6 +150,42 @@ describe('SolidQueryDevtools', () => {
     )
   })
 
+  it('should forward a "client" change to the devtools instance after mount', () => {
+    const setClient = vi.spyOn(TanstackQueryDevtools.prototype, 'setClient')
+    const nextQueryClient = new QueryClient()
+    const [client, setClientSignal] = createSignal(queryClient)
+
+    render(() => <SolidQueryDevtools client={client()} />)
+    setClient.mockClear()
+
+    setClientSignal(nextQueryClient)
+    expect(setClient).toHaveBeenCalledTimes(1)
+    expect(setClient).toHaveBeenCalledWith(
+      expect.toSatisfy((client) => client === nextQueryClient),
+    )
+  })
+
+  it('should fall back to the context client when the "client" prop is removed after mount', () => {
+    const setClient = vi.spyOn(TanstackQueryDevtools.prototype, 'setClient')
+    const contextQueryClient = new QueryClient()
+    const [client, setClientSignal] = createSignal<QueryClient | undefined>(
+      queryClient,
+    )
+
+    render(() => (
+      <QueryClientProvider client={contextQueryClient}>
+        <SolidQueryDevtools client={client()} />
+      </QueryClientProvider>
+    ))
+    setClient.mockClear()
+
+    setClientSignal(undefined)
+    expect(setClient).toHaveBeenCalledTimes(1)
+    expect(setClient).toHaveBeenCalledWith(
+      expect.toSatisfy((client) => client === contextQueryClient),
+    )
+  })
+
   it('should forward a "buttonPosition" change to the devtools instance after mount', () => {
     const setButtonPosition = vi.spyOn(
       TanstackQueryDevtools.prototype,
