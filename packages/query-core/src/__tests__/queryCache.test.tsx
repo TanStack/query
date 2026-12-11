@@ -440,6 +440,35 @@ describe('queryCache', () => {
         }),
       ).toHaveLength(1)
     })
+
+    it('should match equal dates without an equalityFn', () => {
+      queryClient.setQueryData(['report', { from: new Date('2020-01-01') }], 1)
+      queryClient.setQueryData(['report', { from: new Date('2021-06-25') }], 2)
+
+      expect(
+        queryCache.findAll({
+          queryKey: ['report', { from: new Date('2020-01-01') }],
+        }),
+      ).toHaveLength(1)
+    })
+
+    it('should compare values with strict equality for a custom hashFn without an equalityFn', () => {
+      const client = new QueryClient({
+        queryCache: new QueryCache({ queryKey: { hashFn: hashKey } }),
+      })
+      client.setQueryData(['report', { from: new Date('2020-01-01') }], 1)
+
+      expect(
+        client.getQueryCache().findAll({
+          queryKey: ['report', { from: new Date('2020-01-01') }],
+        }),
+      ).toHaveLength(0)
+      expect(
+        client.getQueryCache().findAll({ queryKey: ['report'] }),
+      ).toHaveLength(1)
+
+      client.clear()
+    })
   })
 
   describe('QueryCacheConfig error callbacks', () => {

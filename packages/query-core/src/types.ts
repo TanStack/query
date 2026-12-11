@@ -307,7 +307,11 @@ export interface CacheKeyConfig<
 > {
   /**
    * Function used to compare values while partially matching keys.
-   * Defaults to strict equality.
+   * Defaults to comparing values as the default `hashFn` does: by strict
+   * equality, or by the value `JSON.stringify` writes for them, so equal
+   * Dates match, and `NaN` matches `null`. With a custom `hashFn` and no
+   * `equalityFn`, the default is strict equality. Set both so that partial
+   * matching agrees with the hash.
    */
   equalityFn?: EqualityFn
   /**
@@ -474,6 +478,11 @@ export interface QueryOptions<
   _defaulted?: boolean
   /** @internal */
   _type?: 'infinite'
+  /**
+   * Marks a query that `hydrate` restored: its key is the one the transport returned.
+   * @internal
+   */
+  _hydrated?: boolean
   /**
    * Additional payload to be stored on each query.
    * Use this property to pass information that can be used in other places.
