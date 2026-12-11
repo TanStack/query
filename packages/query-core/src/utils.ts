@@ -355,10 +355,11 @@ function sortObjectKeys(_: string, val: unknown): unknown {
   return isPlainObject(val)
     ? Object.keys(val)
         .sort()
+        // Without a prototype, an own `__proto__` property stays a property.
         .reduce((result, key) => {
           result[key] = val[key]
           return result
-        }, {} as any)
+        }, Object.create(null))
     : val
 }
 
