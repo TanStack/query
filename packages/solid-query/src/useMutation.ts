@@ -145,9 +145,10 @@ export function useMutation<
   async function* run(
     variables: TVariables,
   ): AsyncGenerator<unknown, TData, unknown> {
-    const opts = untrack(options)
+    const c = untrack(client)
+    const opts = c.defaultMutationOptions(untrack(options))
     const callbackContext: MutationFunctionContext = {
-      client: untrack(client),
+      client: c,
       meta: opts.meta,
       mutationKey: opts.mutationKey,
     }
@@ -157,7 +158,6 @@ export function useMutation<
     if (!isServer) setFlight({ variables })
     opts.onMutate?.(variables, callbackContext)
 
-    const c = untrack(client)
     const mutation = c.getMutationCache().build(c, {
       ...opts,
       // Options-level callbacks re-run below, inside the transaction —
