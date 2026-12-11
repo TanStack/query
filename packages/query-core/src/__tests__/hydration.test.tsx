@@ -1,3 +1,4 @@
+import { Temporal } from '@js-temporal/polyfill'
 import { createKey, sleep } from '@tanstack/query-test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { dehydrate, hydrate } from '../hydration'
@@ -5,6 +6,7 @@ import { dehydrateQuery } from '../index'
 import { MutationCache } from '../mutationCache'
 import { QueryCache } from '../queryCache'
 import { QueryClient } from '../queryClient'
+import { QueryObserver } from '../queryObserver'
 import { noop } from '../utils'
 import { executeMutation, mockOnlineManagerIsOnline } from './utils'
 import type { MutationFunction, MutationFunctionContext } from '../index'
@@ -2075,5 +2077,45 @@ describe('dehydration and rehydration', () => {
 
     clientQueryClient.clear()
     serverQueryClient.clear()
+  })
+
+  it('should keep Date and Temporal values in the query key after hydration', async () => {
+    const since = new Date('2026-01-01T00:00:00.000Z')
+    const day = Temporal.PlainDate.from('2026-01-01')
+    const serverClient = new QueryClient()
+    serverClient.setQueryData(['events', { since, day }], 0)
+    // The dehydrated state crosses the wire as JSON, which turns a Date or a
+    // Temporal value into its ISO string.
+    const dehydratedState = JSON.parse(JSON.stringify(dehydrate(serverClient)))
+
+    const clientClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    })
+    hydrate(clientClient, dehydratedState)
+    const observer = new QueryObserver(clientClient, {
+      queryKey: [
+        'events',
+        { since: new Date(since), day: day.add({ days: 0 }) },
+      ],
+      queryFn: ({ queryKey }) => {
+        const filters = queryKey[1] as { since: Date; day: Temporal.PlainDate }
+        return filters.since.getTime() + filters.day.daysInMonth
+      },
+    })
+    const unsubscribe = observer.subscribe(noop)
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(observer.getCurrentResult().error).toBeNull()
+    expect(observer.getCurrentResult().data).toBe(since.getTime() + 31)
+    const [, filters] = observer.getCurrentQuery().queryKey as [
+      string,
+      { since: unknown; day: unknown },
+    ]
+    expect(filters.since).toBeInstanceOf(Date)
+    expect(filters.day).toBeInstanceOf(Temporal.PlainDate)
+
+    unsubscribe()
+    clientClient.clear()
+    serverClient.clear()
   })
 })

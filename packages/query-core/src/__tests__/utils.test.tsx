@@ -230,6 +230,33 @@ describe('core/utils', () => {
       expect(partialMatchKey(a, b, equalityFn)).toBe(true)
     })
 
+    it('should only match own properties of the key', () => {
+      expect(partialMatchKey([{}], [JSON.parse('{"__proto__":{}}')])).toBe(
+        false,
+      )
+      expect(partialMatchKey([{ page: 1 }], [{ constructor: undefined }])).toBe(
+        true,
+      )
+    })
+
+    it('should match values that hash the same by default', () => {
+      expect(
+        partialMatchKey(
+          ['report', { from: new Date('2020-01-01') }],
+          ['report', { from: new Date('2020-01-01') }],
+        ),
+      ).toBe(true)
+      expect(partialMatchKey([{ page: Number.NaN }], [{ page: null }])).toBe(
+        true,
+      )
+      expect(
+        partialMatchKey(
+          ['report', { from: new Date('2021-06-25') }],
+          ['report', { from: new Date('2020-01-01') }],
+        ),
+      ).toBe(false)
+    })
+
     it('should not structurally match different non-plain objects', () => {
       const equalityFn = (a: unknown, b: unknown) => {
         if (a instanceof Date && b instanceof Date) {
@@ -717,6 +744,27 @@ describe('core/utils', () => {
   })
 
   describe('hashKey', () => {
+    it.each(['"a"', 'null', '42', '{"nested":true}'])(
+      'should preserve an own __proto__ property with value %s',
+      (value) => {
+        const key = ['test', JSON.parse(`{"__proto__":${value}}`)]
+
+        expect(hashKey(key)).toBe(JSON.stringify(key))
+        expect(hashKey(key)).not.toBe(hashKey(['test', {}]))
+      },
+    )
+
+    it('should sort nested objects with an own __proto__ property', () => {
+      const key = ['test', JSON.parse('{"z":1,"__proto__":{"b":2,"a":1}}')]
+      const sortedKey = [
+        'test',
+        JSON.parse('{"__proto__":{"a":1,"b":2},"z":1}'),
+      ]
+
+      expect(hashKey(key)).toBe(hashKey(sortedKey))
+      expect(hashKey(key)).toBe(JSON.stringify(sortedKey))
+    })
+
     it('should hash primitives correctly', () => {
       expect(hashKey(['test'])).toStrictEqual(JSON.stringify(['test']))
       expect(hashKey([123])).toStrictEqual(JSON.stringify([123]))

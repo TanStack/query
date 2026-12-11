@@ -49,6 +49,7 @@
     "!src/__tests__"
   ],
   "devDependencies": {
+    "@js-temporal/polyfill": "^0.5.1",
     "@tanstack/query-test-utils": "workspace:*",
     "typescript": "catalog:"
   }
