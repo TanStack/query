@@ -5,11 +5,12 @@
 
   type Props = {
     queryClient: QueryClient
+    client?: QueryClient
   }
 
-  let { queryClient }: Props = $props()
+  let { queryClient, client }: Props = $props()
 </script>
 
 <QueryClientProvider client={queryClient}>
-  <SvelteQueryDevtools />
+  <SvelteQueryDevtools {client} />
 </QueryClientProvider>

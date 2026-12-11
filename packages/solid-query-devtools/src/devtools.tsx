@@ -1,6 +1,16 @@
 import { TanstackQueryDevtools } from '@tanstack/query-devtools'
-import { onlineManager, useQueryClient } from '@tanstack/solid-query'
-import { createEffect, createMemo, onCleanup, onMount } from 'solid-js'
+import {
+  QueryClientContext,
+  onlineManager,
+  useQueryClient,
+} from '@tanstack/solid-query'
+import {
+  createEffect,
+  createMemo,
+  onCleanup,
+  onMount,
+  useContext,
+} from 'solid-js'
 import type {
   DevtoolsButtonPosition,
   DevtoolsErrorType,
@@ -71,7 +81,10 @@ interface DevtoolsOptions {
  */
 export default function SolidQueryDevtools(props: DevtoolsOptions) {
   const queryClient = useQueryClient(props.client)
-  const client = createMemo(() => queryClient)
+  const contextClient = useContext(QueryClientContext)
+  const client = createMemo(
+    () => props.client ?? contextClient?.() ?? queryClient,
+  )
   let ref!: HTMLDivElement
   const devtools = new TanstackQueryDevtools({
     client: client(),

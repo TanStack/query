@@ -48,7 +48,7 @@ describe('PendingTasks Integration', () => {
   })
 
   it.each([false, true])(
-    'keeps all mutation invocations pending (reset=%s)',
+    'should keep all mutation invocations pending (reset=%s)',
     async (reset) => {
       vi.useRealTimers()
       const resolve = new Map<string, (value: string) => void>()
@@ -446,7 +446,7 @@ describe('PendingTasks Integration', () => {
   })
 
   describe('Component Destruction', () => {
-    it('becomes stable after destruction before an unresolved query completes', async () => {
+    it('should become stable after destruction before an unresolved query completes', async () => {
       vi.useRealTimers()
       let resolveQuery!: (value: string) => void
       const queryPromise = new Promise<string>((resolve) => {
@@ -473,7 +473,7 @@ describe('PendingTasks Integration', () => {
       await Promise.resolve()
     })
 
-    it('becomes stable after destruction before an unresolved mutation completes', async () => {
+    it('should become stable after destruction before an unresolved mutation completes', async () => {
       vi.useRealTimers()
       let resolveMutation!: (value: string) => void
       const mutationPromise = new Promise<string>((resolve) => {

@@ -54,14 +54,26 @@ describe('PreactQueryDevtools', () => {
         </QueryClientProvider>,
       ),
     ).not.toThrow()
-    expect(mountMock).toHaveBeenCalledWith(expect.any(HTMLDivElement))
+    expect(mountMock).toHaveBeenCalledWith(
+      expect.toSatisfy(
+        (element) =>
+          // oxlint-disable-next-line testing-library/no-node-access -- the devtools mount container has no role or text to query by
+          element === document.querySelector('.tsqd-parent-container'),
+      ),
+    )
   })
 
   it('should not throw an error if query client is provided via props', () => {
     expect(() =>
       render(<PreactQueryDevtools client={queryClient} />),
     ).not.toThrow()
-    expect(mountMock).toHaveBeenCalledWith(expect.any(HTMLDivElement))
+    expect(mountMock).toHaveBeenCalledWith(
+      expect.toSatisfy(
+        (element) =>
+          // oxlint-disable-next-line testing-library/no-node-access -- the devtools mount container has no role or text to query by
+          element === document.querySelector('.tsqd-parent-container'),
+      ),
+    )
   })
 
   it('should forward "buttonPosition" to the devtools instance', () => {
@@ -115,7 +127,9 @@ describe('PreactQueryDevtools', () => {
   it('should forward the resolved "QueryClient" via "setClient"', () => {
     render(<PreactQueryDevtools client={queryClient} />)
 
-    expect(setClientMock).toHaveBeenCalledWith(queryClient)
+    expect(setClientMock).toHaveBeenCalledWith(
+      expect.toSatisfy((client) => client === queryClient),
+    )
   })
 
   it('should forward "shadowDOMTarget" to the devtools constructor', () => {
@@ -153,6 +167,40 @@ describe('PreactQueryDevtools', () => {
     rerender(<PreactQueryDevtools client={queryClient} position="top" />)
 
     expect(TanstackQueryDevtools).toHaveBeenCalledTimes(1)
+  })
+
+  it('should forward a "client" change to the devtools instance after mount', () => {
+    const nextQueryClient = new QueryClient()
+    const { rerender } = render(<PreactQueryDevtools client={queryClient} />)
+    setClientMock.mockClear()
+
+    rerender(<PreactQueryDevtools client={nextQueryClient} />)
+
+    expect(setClientMock).toHaveBeenCalledTimes(1)
+    expect(setClientMock).toHaveBeenCalledWith(
+      expect.toSatisfy((client) => client === nextQueryClient),
+    )
+  })
+
+  it('should fall back to the context client when the "client" prop is removed after mount', () => {
+    const contextQueryClient = new QueryClient()
+    const { rerender } = render(
+      <QueryClientProvider client={contextQueryClient}>
+        <PreactQueryDevtools client={queryClient} />
+      </QueryClientProvider>,
+    )
+    setClientMock.mockClear()
+
+    rerender(
+      <QueryClientProvider client={contextQueryClient}>
+        <PreactQueryDevtools />
+      </QueryClientProvider>,
+    )
+
+    expect(setClientMock).toHaveBeenCalledTimes(1)
+    expect(setClientMock).toHaveBeenCalledWith(
+      expect.toSatisfy((client) => client === contextQueryClient),
+    )
   })
 
   it('should forward a "buttonPosition" change to the devtools instance after mount', () => {
