@@ -2,8 +2,8 @@ import { QueryClient } from '@tanstack/svelte-query'
 import { browser } from '$app/environment'
 import type { LayoutLoad } from './$types'
 
-export const load: LayoutLoad = () => {
-  const queryClient = new QueryClient({
+function makeQueryClient() {
+  return new QueryClient({
     defaultOptions: {
       queries: {
         enabled: browser,
@@ -11,6 +11,21 @@ export const load: LayoutLoad = () => {
       },
     },
   })
+}
+
+let browserQueryClient: QueryClient | undefined = undefined
+
+function getQueryClient() {
+  if (!browser) {
+    return makeQueryClient()
+  } else {
+    if (!browserQueryClient) browserQueryClient = makeQueryClient()
+    return browserQueryClient
+  }
+}
+
+export const load: LayoutLoad = () => {
+  const queryClient = getQueryClient()
 
   return { queryClient }
 }
