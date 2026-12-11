@@ -1,4 +1,9 @@
-import { QueryClient, dehydrate, noop } from '@tanstack/query-core'
+import {
+  QueryClient,
+  dehydrate,
+  noop,
+  onlineManager,
+} from '@tanstack/query-core'
 import { sleep } from '@tanstack/query-test-utils'
 import { render } from '@testing-library/svelte'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -128,5 +133,45 @@ describe('HydrationBoundary', () => {
     expect(rendered.getByText('data: string')).toBeInTheDocument()
 
     newQueryClient.clear()
+  })
+
+  it('should not restore paused mutations again when the state changes after mount', async () => {
+    const onlineMock = vi
+      .spyOn(onlineManager, 'isOnline')
+      .mockReturnValue(false)
+    const offlineClient = new QueryClient()
+    void offlineClient
+      .getMutationCache()
+      .build(offlineClient, {
+        mutationKey: ['mutation'],
+        mutationFn: (text: string) => sleep(10).then(() => text),
+      })
+      .execute('text')
+      .catch(noop)
+    await vi.advanceTimersByTimeAsync(0)
+    const stringifiedMutationState = JSON.stringify(dehydrate(offlineClient))
+    offlineClient.clear()
+    onlineMock.mockRestore()
+
+    const mutationFn = vi.fn<(text: string) => Promise<string>>((text) =>
+      sleep(10).then(() => text),
+    )
+    queryClient.setMutationDefaults(['mutation'], { mutationFn })
+
+    const rendered = render(Base, {
+      props: {
+        queryClient,
+        dehydratedState: JSON.parse(stringifiedMutationState),
+        queryFn: () => sleep(10).then(() => 'string'),
+      },
+    })
+
+    await rendered.rerender({
+      dehydratedState: JSON.parse(stringifiedMutationState),
+    })
+    void queryClient.resumePausedMutations()
+    await vi.advanceTimersByTimeAsync(10)
+
+    expect(mutationFn).toHaveBeenCalledTimes(1)
   })
 })

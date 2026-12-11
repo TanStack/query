@@ -27,7 +27,7 @@
     () => [state, client],
     'pre',
     () => {
-      useHydrate(state, options, client)
+      useHydrate({ queries: state.queries }, options, client)
     },
   )
 </script>
