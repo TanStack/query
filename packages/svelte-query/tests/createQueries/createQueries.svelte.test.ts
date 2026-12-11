@@ -299,6 +299,38 @@ describe('createQueries', () => {
     }),
   )
 
+  it(
+    'should not refetch unchanged queries when a query is added',
+    withEffectRoot(async () => {
+      const key = createKey()
+      const ids = ref([1])
+      const queryFn = vi.fn<(id: number) => Promise<number>>((id) =>
+        sleep(10).then(() => id),
+      )
+
+      const result = createQueries(
+        () => ({
+          queries: ids.value.map((id) => ({
+            queryKey: [key, id],
+            queryFn: () => queryFn(id),
+          })),
+        }),
+        () => queryClient,
+      )
+
+      await vi.advanceTimersByTimeAsync(10)
+      expect(result[0]?.data).toBe(1)
+      expect(queryFn).toHaveBeenCalledTimes(1)
+
+      ids.value = [1, 2]
+      await vi.advanceTimersByTimeAsync(10)
+      expect(result[0]?.data).toBe(1)
+      expect(result[1]?.data).toBe(2)
+      expect(queryFn).toHaveBeenCalledTimes(2)
+      expect(queryFn).toHaveBeenNthCalledWith(2, 2)
+    }),
+  )
+
   it('should not fetch for the duration of the restoring period when isRestoring is true', async () => {
     const queryFn1 = vi.fn<() => Promise<string>>(() =>
       sleep(10).then(() => 'data1'),
