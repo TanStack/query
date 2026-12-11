@@ -20,7 +20,7 @@
 
   const client = $derived(useQueryClient(queryClient))
 
-  // svelte-ignore state_referenced_locally - hydrate before children render, also on the server
+  // svelte-ignore state_referenced_locally
   useHydrate(state, options, client)
 
   watchChanges(
