@@ -437,7 +437,14 @@ describe('useMutation', () => {
   it('should be able to use mutation defaults', async () => {
     const key = createKey()
 
+    const onMutate = vi.fn()
+    const onSuccess = vi.fn()
+    const meta = { source: 'mutation defaults' }
+
     queryClient.setMutationDefaults(key, {
+      meta,
+      onMutate,
+      onSuccess,
       mutationFn: (text: string) => sleep(10).then(() => text),
     })
 
@@ -474,6 +481,60 @@ describe('useMutation', () => {
     expect(
       rendered.getByText('data: todo, isPending: false'),
     ).toBeInTheDocument()
+    const context = { client: queryClient, meta, mutationKey: key }
+    expect(onMutate).toHaveBeenCalledExactlyOnceWith('todo', context)
+    expect(onSuccess).toHaveBeenCalledExactlyOnceWith(
+      'todo',
+      'todo',
+      undefined,
+      context,
+    )
+  })
+
+  it('should use client mutation callbacks unless explicitly overridden', async () => {
+    const error = new Error('mutation failed')
+    const defaultOnError = vi.fn()
+    const defaultOnSettled = vi.fn()
+    const explicitOnSettled = vi.fn()
+    queryClient.setDefaultOptions({
+      mutations: {
+        onError: defaultOnError,
+        onSettled: defaultOnSettled,
+      },
+    })
+
+    function Page() {
+      const mutation = useMutation(() => ({
+        mutationFn: () => Promise.reject(error),
+        onSettled: explicitOnSettled,
+      }))
+
+      return <button onClick={() => mutation.mutate()}>mutate</button>
+    }
+
+    const rendered = renderWithClient(queryClient, () => <Page />)
+    fireEvent.click(rendered.getByRole('button'))
+    await vi.advanceTimersByTimeAsync(0)
+
+    const context = {
+      client: queryClient,
+      meta: undefined,
+      mutationKey: undefined,
+    }
+    expect(defaultOnError).toHaveBeenCalledExactlyOnceWith(
+      error,
+      undefined,
+      undefined,
+      context,
+    )
+    expect(explicitOnSettled).toHaveBeenCalledExactlyOnceWith(
+      undefined,
+      error,
+      undefined,
+      undefined,
+      context,
+    )
+    expect(defaultOnSettled).not.toHaveBeenCalled()
   })
 
   it('should be able to retry a failed mutation', async () => {
