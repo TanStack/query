@@ -160,6 +160,42 @@ describe('PreactQueryDevtoolsPanel', () => {
     expect(TanstackQueryDevtoolsPanel).toHaveBeenCalledTimes(1)
   })
 
+  it('should forward a "client" change to the devtools instance after mount', () => {
+    const nextQueryClient = new QueryClient()
+    const { rerender } = render(
+      <PreactQueryDevtoolsPanel client={queryClient} />,
+    )
+    setClientMock.mockClear()
+
+    rerender(<PreactQueryDevtoolsPanel client={nextQueryClient} />)
+
+    expect(setClientMock).toHaveBeenCalledTimes(1)
+    expect(setClientMock).toHaveBeenCalledWith(
+      expect.toSatisfy((client) => client === nextQueryClient),
+    )
+  })
+
+  it('should fall back to the context client when the "client" prop is removed after mount', () => {
+    const contextQueryClient = new QueryClient()
+    const { rerender } = render(
+      <QueryClientProvider client={contextQueryClient}>
+        <PreactQueryDevtoolsPanel client={queryClient} />
+      </QueryClientProvider>,
+    )
+    setClientMock.mockClear()
+
+    rerender(
+      <QueryClientProvider client={contextQueryClient}>
+        <PreactQueryDevtoolsPanel />
+      </QueryClientProvider>,
+    )
+
+    expect(setClientMock).toHaveBeenCalledTimes(1)
+    expect(setClientMock).toHaveBeenCalledWith(
+      expect.toSatisfy((client) => client === contextQueryClient),
+    )
+  })
+
   it('should preserve the default container height when "style" omits "height"', () => {
     const { container } = render(
       <PreactQueryDevtoolsPanel

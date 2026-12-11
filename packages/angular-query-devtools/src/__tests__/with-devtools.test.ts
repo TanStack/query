@@ -334,6 +334,41 @@ describe('withDevtools feature', () => {
     )
   })
 
+  it('should fall back to the injected client when the "client" option is removed after mount', async () => {
+    const injectedQueryClient = new QueryClient()
+    const explicitQueryClient = new QueryClient()
+    const client = signal<QueryClient | undefined>(explicitQueryClient)
+
+    TestBed.configureTestingModule({
+      providers: [
+        provideZonelessChangeDetection(),
+        provideTanStackQuery(
+          () => injectedQueryClient,
+          withDevtools(() => ({
+            loadDevtools: true,
+            client,
+          })),
+        ),
+      ],
+    })
+
+    TestBed.inject(ENVIRONMENT_INITIALIZER)
+    await TestBed.inject(ApplicationRef).whenStable()
+
+    expect(mockDevtoolsInstance.setClient).toHaveBeenCalledTimes(1)
+    expect(mockDevtoolsInstance.setClient).toHaveBeenLastCalledWith(
+      expect.toSatisfy((value) => value === explicitQueryClient),
+    )
+
+    client.set(undefined)
+    await TestBed.inject(ApplicationRef).whenStable()
+
+    expect(mockDevtoolsInstance.setClient).toHaveBeenCalledTimes(2)
+    expect(mockDevtoolsInstance.setClient).toHaveBeenLastCalledWith(
+      expect.toSatisfy((value) => value === injectedQueryClient),
+    )
+  })
+
   it('should update position', async () => {
     const position = signal<DevtoolsPosition>('top')
 
