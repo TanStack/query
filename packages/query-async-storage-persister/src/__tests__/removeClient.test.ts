@@ -64,6 +64,8 @@ describe('removeClient', () => {
     persister.persistClient(persistedClient)
 
     await vi.advanceTimersByTimeAsync(1000)
-    await expect(persister.restoreClient()).resolves.toStrictEqual(persistedClient)
+    await expect(persister.restoreClient()).resolves.toStrictEqual(
+      persistedClient,
+    )
   })
 })
