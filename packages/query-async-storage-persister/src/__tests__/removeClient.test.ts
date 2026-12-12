@@ -1,0 +1,71 @@
+import { QueryClient } from '@tanstack/query-core'
+import { persistQueryClientSubscribe } from '@tanstack/query-persist-client-core'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { createAsyncStoragePersister } from '../index'
+import type { PersistedClient } from '@tanstack/query-persist-client-core'
+
+function getMockStorage() {
+  const dataSet = new Map<string, string>()
+  return {
+    getItem: (key: string) => Promise.resolve(dataSet.get(key) ?? null),
+    setItem: (key: string, value: string) => {
+      dataSet.set(key, value)
+      return Promise.resolve()
+    },
+    removeItem: (key: string) => {
+      dataSet.delete(key)
+      return Promise.resolve()
+    },
+  }
+}
+
+describe('removeClient', () => {
+  beforeEach(() => {
+    vi.useFakeTimers()
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it('should not write a pending save back to the storage after removeClient', async () => {
+    const queryClient = new QueryClient()
+    const persister = createAsyncStoragePersister({
+      storage: getMockStorage(),
+      throttleTime: 1000,
+    })
+    const unsubscribe = persistQueryClientSubscribe({ queryClient, persister })
+
+    queryClient.setQueryData(['user'], 'user-a')
+    await vi.advanceTimersByTimeAsync(0)
+
+    unsubscribe()
+    await persister.removeClient()
+    queryClient.clear()
+
+    await vi.advanceTimersByTimeAsync(1000)
+    await expect(persister.restoreClient()).resolves.toBeUndefined()
+  })
+
+  it('should save a client persisted after removeClient', async () => {
+    const persister = createAsyncStoragePersister({
+      storage: getMockStorage(),
+      throttleTime: 1000,
+    })
+    const persistedClient: PersistedClient = {
+      timestamp: Date.now(),
+      buster: '',
+      clientState: { mutations: [], queries: [] },
+    }
+
+    persister.persistClient(persistedClient)
+    await vi.advanceTimersByTimeAsync(0)
+    await persister.removeClient()
+    persister.persistClient(persistedClient)
+
+    await vi.advanceTimersByTimeAsync(1000)
+    await expect(persister.restoreClient()).resolves.toStrictEqual(
+      persistedClient,
+    )
+  })
+})

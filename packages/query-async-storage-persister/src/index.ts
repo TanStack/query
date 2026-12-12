@@ -51,8 +51,9 @@ interface CreateAsyncStoragePersisterOptions {
  * throttled by `throttleTime`. If saving fails, `retry` can return a smaller client to try again.
  * @param options - The `storage` to persist to, the `key`, `throttleTime`, `serialize`,
  * `deserialize`, and `retry` options.
- * @returns A persister that saves, restores, and removes the client in `storage`. Without
- * `storage`, its methods do nothing.
+ * @returns A persister that saves, restores, and removes the client in `storage`. Removing the
+ * client also drops a save that is still waiting for `throttleTime`. Without `storage`, its methods
+ * do nothing.
  */
 export const createAsyncStoragePersister = ({
   storage,
@@ -75,27 +76,34 @@ export const createAsyncStoragePersister = ({
       }
     }
 
-    return {
-      persistClient: asyncThrottle(
-        async (persistedClient) => {
-          let client: PersistedClient | undefined = persistedClient
-          let error = await trySave(client)
-          let errorCount = 0
-          while (error && client) {
-            errorCount++
-            client = await retry?.({
-              persistedClient: client,
-              error,
-              errorCount,
-            })
+    let generation = 0
+    const throttledPersistClient = asyncThrottle(
+      async (persistedClient: PersistedClient, persistGeneration: number) => {
+        if (persistGeneration !== generation) {
+          return
+        }
+        let client: PersistedClient | undefined = persistedClient
+        let error = await trySave(client)
+        let errorCount = 0
+        while (error && client) {
+          errorCount++
+          client = await retry?.({
+            persistedClient: client,
+            error,
+            errorCount,
+          })
 
-            if (client) {
-              error = await trySave(client)
-            }
+          if (client) {
+            error = await trySave(client)
           }
-        },
-        { interval: throttleTime },
-      ),
+        }
+      },
+      { interval: throttleTime },
+    )
+
+    return {
+      persistClient: (persistedClient) =>
+        throttledPersistClient(persistedClient, generation),
       restoreClient: async () => {
         const cacheString = await storage.getItem(key)
 
@@ -105,7 +113,10 @@ export const createAsyncStoragePersister = ({
 
         return await deserialize(cacheString)
       },
-      removeClient: () => storage.removeItem(key),
+      removeClient: () => {
+        generation++
+        return storage.removeItem(key)
+      },
     }
   }
 
