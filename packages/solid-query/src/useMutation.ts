@@ -155,7 +155,7 @@ export function useMutation<
     // drain path only needs the return value/throw, so all reactive
     // bookkeeping — flight overlay and durable settle — is client-only.
     if (!isServer) setFlight({ variables })
-    opts.onMutate?.(variables, callbackContext)
+    if (opts.onMutate) yield opts.onMutate(variables, callbackContext)
 
     const c = untrack(client)
     const mutation = c.getMutationCache().build(c, {
