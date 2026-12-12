@@ -621,6 +621,35 @@ describe('useMutation', () => {
     expect(count).toBe(1)
   })
 
+  it('should wait for an async onMutate before running mutationFn', async () => {
+    const calls: Array<string> = []
+
+    function Page() {
+      const mutation = useMutation(() => ({
+        mutationFn: async (_text: string) => {
+          calls.push('mutationFn')
+          await sleep(10)
+          throw new Error('error')
+        },
+        onMutate: async () => {
+          await sleep(5)
+          calls.push('onMutate')
+        },
+        onError: () => {
+          calls.push('onError')
+        },
+      }))
+
+      return <button onClick={() => mutation.mutate('todo')}>mutate</button>
+    }
+
+    const rendered = renderWithClient(queryClient, () => <Page />)
+
+    fireEvent.click(rendered.getByRole('button', { name: /mutate/i }))
+    await vi.advanceTimersByTimeAsync(16)
+    expect(calls).toStrictEqual(['onMutate', 'mutationFn', 'onError'])
+  })
+
   it('should optimistically go to paused state if offline', async () => {
     const onlineMock = mockOnlineManagerIsOnline(false)
     let count = 0
