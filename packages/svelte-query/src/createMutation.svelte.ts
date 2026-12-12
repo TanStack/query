@@ -218,10 +218,10 @@ export function createMutation<
 
   $effect.pre(() => {
     let subscribed = true
-    const unsubscribe = observer.subscribe((val) => {
+    const unsubscribe = observer.subscribe(() => {
       notifyManager.batchCalls(() => {
         if (subscribed) {
-          Object.assign(result, val)
+          Object.assign(result, observer.getCurrentResult())
         }
       })()
     })

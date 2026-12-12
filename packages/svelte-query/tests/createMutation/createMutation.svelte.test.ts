@@ -1,4 +1,4 @@
-import { QueryClient, noop } from '@tanstack/query-core'
+import { MutationObserver, QueryClient, noop } from '@tanstack/query-core'
 import { createKey, sleep } from '@tanstack/query-test-utils'
 import { fireEvent, render } from '@testing-library/svelte'
 import { flushSync } from 'svelte'
@@ -27,6 +27,7 @@ describe('createMutation', () => {
 
   afterEach(() => {
     queryClient.clear()
+    vi.restoreAllMocks()
     vi.useRealTimers()
   })
 
@@ -507,17 +508,42 @@ describe('createMutation', () => {
   )
 
   it(
-    'should sync status when mutate is called before $effect.pre runs',
+    'should sync status when mutate is called while unsubscribed before sync runs',
     withEffectRoot(async () => {
+      let retry = $state(0)
+      let capturedObserver: MutationObserver<any, any, any, any> | undefined
+      let capturedListener: ((result: any) => void) | undefined
+      let realUnsubscribe: (() => void) | undefined
+      const origSubscribe = MutationObserver.prototype.subscribe
+
+      vi.spyOn(MutationObserver.prototype, 'subscribe').mockImplementationOnce(
+        function (this: MutationObserver<any, any, any, any>, listener) {
+          capturedObserver = this
+          capturedListener = listener
+          return () => {
+            realUnsubscribe?.()
+          }
+        },
+      )
+
       const mutation = createMutation(
         () => ({
+          retry,
           mutationFn: (text: string) => sleep(10).then(() => text),
         }),
         () => queryClient,
       )
 
       mutation.mutate('todo')
-      await vi.advanceTimersByTimeAsync(0)
+      expect(mutation.status).toBe('idle')
+
+      // Resume subscription and trigger $effect.pre without advancing timers.
+      realUnsubscribe = origSubscribe.call(
+        capturedObserver!,
+        capturedListener!,
+      )
+      retry = 1
+      flushSync()
       expect(mutation.status).toBe('pending')
 
       await vi.advanceTimersByTimeAsync(11)
@@ -527,10 +553,17 @@ describe('createMutation', () => {
   )
 
   it(
-    'should sync status when mutation settles before $effect.pre runs',
+    'should sync status when mutation settles while unsubscribed before sync runs',
     withEffectRoot(async () => {
+      let retry = $state(0)
+
+      vi.spyOn(MutationObserver.prototype, 'subscribe').mockImplementationOnce(
+        () => () => {},
+      )
+
       const mutation = createMutation(
         () => ({
+          retry,
           mutationFn: (text: string) => Promise.resolve(text),
         }),
         () => queryClient,
@@ -538,8 +571,46 @@ describe('createMutation', () => {
 
       mutation.mutate('todo')
       await vi.advanceTimersByTimeAsync(0)
+      expect(mutation.status).toBe('idle')
+
+      // Trigger $effect.pre options sync after settlement with 0 listeners.
+      retry = 1
+      flushSync()
       expect(mutation.status).toBe('success')
       expect(mutation.data).toBe('todo')
+    }),
+  )
+
+  it(
+    'should not let queued pending notifications overwrite reset when mutationKey changes',
+    withEffectRoot(async () => {
+      let key = $state('first')
+      const observedStatuses: Array<string> = []
+
+      const mutation = createMutation(
+        () => ({
+          mutationKey: [key],
+          mutationFn: (text: string) => sleep(10).then(() => text),
+        }),
+        () => queryClient,
+      )
+
+      $effect.pre(() => {
+        observedStatuses.push(mutation.status)
+      })
+      flushSync()
+      observedStatuses.length = 0
+
+      mutation.mutate('todo')
+      // Change mutationKey synchronously before notifyManager drains the queued pending update.
+      key = 'second'
+      flushSync()
+      expect(mutation.status).toBe('idle')
+
+      await vi.advanceTimersByTimeAsync(11)
+      expect(mutation.status).toBe('idle')
+      expect(mutation.data).toBeUndefined()
+      expect(observedStatuses).not.toContain('pending')
     }),
   )
 
