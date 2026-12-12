@@ -77,10 +77,16 @@
           method="POST"
           action="?/destroy"
           use:enhance={({ cancel }) => {
+            const contactId = contact.id
             if (!confirm('Please confirm you want to delete this record.')) {
               cancel()
             }
-            return async ({ update }) => {
+            return async ({ result, update }) => {
+              if (result.type === 'redirect') {
+                queryClient.removeQueries({
+                  queryKey: contactsQueries.detail(contactId).queryKey,
+                })
+              }
               void queryClient.invalidateQueries({
                 queryKey: contactsQueries.all(),
               })
