@@ -506,6 +506,69 @@ describe('createMutation', () => {
     }),
   )
 
+  it(
+    'should sync status when mutate is called before $effect.pre runs',
+    withEffectRoot(async () => {
+      const mutation = createMutation(
+        () => ({
+          mutationFn: (text: string) => sleep(10).then(() => text),
+        }),
+        () => queryClient,
+      )
+
+      mutation.mutate('todo')
+      await vi.advanceTimersByTimeAsync(0)
+      expect(mutation.status).toBe('pending')
+
+      await vi.advanceTimersByTimeAsync(11)
+      expect(mutation.status).toBe('success')
+      expect(mutation.data).toBe('todo')
+    }),
+  )
+
+  it(
+    'should sync status when mutation settles before $effect.pre runs',
+    withEffectRoot(async () => {
+      const mutation = createMutation(
+        () => ({
+          mutationFn: (text: string) => Promise.resolve(text),
+        }),
+        () => queryClient,
+      )
+
+      mutation.mutate('todo')
+      await vi.advanceTimersByTimeAsync(0)
+      expect(mutation.status).toBe('success')
+      expect(mutation.data).toBe('todo')
+    }),
+  )
+
+  it(
+    'should reset result when mutationKey changes via options',
+    withEffectRoot(async () => {
+      let key = $state('first')
+
+      const mutation = createMutation(
+        () => ({
+          mutationKey: [key],
+          mutationFn: (text: string) => sleep(10).then(() => text),
+        }),
+        () => queryClient,
+      )
+
+      flushSync()
+      mutation.mutate('todo')
+      await vi.advanceTimersByTimeAsync(11)
+      expect(mutation.status).toBe('success')
+      expect(mutation.data).toBe('todo')
+
+      key = 'second'
+      flushSync()
+      expect(mutation.status).toBe('idle')
+      expect(mutation.data).toBeUndefined()
+    }),
+  )
+
   it('should update the cache in onMutate and roll back via onMutateResult in onError', async () => {
     const key = createKey()
     queryClient.setQueryData<Array<string>>(key, ['Todo 1'])

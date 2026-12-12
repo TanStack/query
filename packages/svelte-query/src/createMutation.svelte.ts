@@ -1,3 +1,4 @@
+import { untrack } from 'svelte'
 import { MutationObserver, noop, notifyManager } from '@tanstack/query-core'
 import { useQueryClient } from './useQueryClient.js'
 import { watchChanges } from './utils.svelte.js'
@@ -189,10 +190,6 @@ export function createMutation<
     },
   )
 
-  $effect.pre(() => {
-    observer.setOptions(options())
-  })
-
   const mutate: CreateMutateFunction<TData, TError, TVariables, TContext> = (
     ...args
   ) => {
@@ -208,13 +205,31 @@ export function createMutation<
     },
   )
 
+  const syncResult = () => {
+    untrack(() => {
+      Object.assign(result, observer.getCurrentResult())
+    })
+  }
+
   $effect.pre(() => {
+    observer.setOptions(options())
+    syncResult()
+  })
+
+  $effect.pre(() => {
+    let subscribed = true
     const unsubscribe = observer.subscribe((val) => {
       notifyManager.batchCalls(() => {
-        Object.assign(result, val)
+        if (subscribed) {
+          Object.assign(result, val)
+        }
       })()
     })
-    return unsubscribe
+    syncResult()
+    return () => {
+      subscribed = false
+      unsubscribe()
+    }
   })
 
   const resultProxy = $derived(
