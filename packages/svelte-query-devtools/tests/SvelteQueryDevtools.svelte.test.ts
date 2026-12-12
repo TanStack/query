@@ -97,6 +97,19 @@ describe('SvelteQueryDevtools', () => {
     expect(unmountMock).toHaveBeenCalledTimes(1)
   })
 
+  it('should not create or mount the devtools instance when the component unmounts before the devtools load', async () => {
+    const { TanstackQueryDevtools } = await import('@tanstack/query-devtools')
+    const { unmount } = render(SvelteQueryDevtools, {
+      props: { client: queryClient },
+    })
+
+    unmount()
+
+    await vi.dynamicImportSettled()
+    expect(TanstackQueryDevtools).not.toHaveBeenCalled()
+    expect(mountMock).not.toHaveBeenCalled()
+  })
+
   it('should forward the initial "position" to the devtools instance', async () => {
     render(SvelteQueryDevtools, {
       props: { client: queryClient, position: 'left' },
