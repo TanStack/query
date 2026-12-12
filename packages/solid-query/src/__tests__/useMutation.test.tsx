@@ -476,6 +476,83 @@ describe('useMutation', () => {
     ).toBeInTheDocument()
   })
 
+  it('should run callbacks from mutation defaults', async () => {
+    const key = createKey()
+    const callbacks: Array<string> = []
+
+    queryClient.setMutationDefaults(key, {
+      mutationFn: (text: string) => sleep(10).then(() => text),
+      onMutate: () => {
+        callbacks.push('defaults.onMutate')
+      },
+      onSuccess: () => {
+        callbacks.push('defaults.onSuccess')
+      },
+      onSettled: () => {
+        callbacks.push('defaults.onSettled')
+      },
+    })
+
+    function Page() {
+      const mutation = useMutation<string, unknown, string>(() => ({
+        mutationKey: key,
+        onSuccess: () => {
+          callbacks.push('useMutation.onSuccess')
+        },
+      }))
+
+      return <button onClick={() => mutation.mutate('todo')}>mutate</button>
+    }
+
+    const rendered = renderWithClient(queryClient, () => <Page />)
+
+    fireEvent.click(rendered.getByRole('button', { name: /mutate/i }))
+    await vi.advanceTimersByTimeAsync(10)
+    expect(callbacks).toStrictEqual([
+      'defaults.onMutate',
+      'useMutation.onSuccess',
+      'defaults.onSettled',
+    ])
+  })
+
+  it('should run callbacks from defaultOptions.mutations', async () => {
+    vi.spyOn(console, 'error').mockReturnValue(undefined)
+    const callbacks: Array<string> = []
+    const client = new QueryClient({
+      defaultOptions: {
+        mutations: {
+          onError: () => {
+            callbacks.push('defaultOptions.onError')
+          },
+          onSettled: () => {
+            callbacks.push('defaultOptions.onSettled')
+          },
+        },
+      },
+    })
+
+    function Page() {
+      const mutation = useMutation<string, Error, string>(() => ({
+        mutationFn: () =>
+          sleep(10).then(() => {
+            throw new Error('oops')
+          }),
+      }))
+
+      return <button onClick={() => mutation.mutate('todo')}>mutate</button>
+    }
+
+    const rendered = renderWithClient(client, () => <Page />)
+
+    fireEvent.click(rendered.getByRole('button', { name: /mutate/i }))
+    await vi.advanceTimersByTimeAsync(10)
+    expect(callbacks).toStrictEqual([
+      'defaultOptions.onError',
+      'defaultOptions.onSettled',
+    ])
+    client.clear()
+  })
+
   it('should be able to retry a failed mutation', async () => {
     let count = 0
 
