@@ -1,5 +1,14 @@
 # @tanstack/svelte-query-devtools
 
+## 6.4.11
+
+### Patch Changes
+
+- [#12802](https://github.com/TanStack/query/pull/12802) [`52ac2e5`](https://github.com/TanStack/query/commit/52ac2e58b23ee4c81fbf1eb349770f6ce6805cd1) - Forward a changed `client` prop to the devtools after mount, as the React, Preact, Vue and Angular devtools do. When the prop is removed, the devtools fall back to the context `QueryClient`.
+- Updated dependencies [[`95d6c5e`](https://github.com/TanStack/query/commit/95d6c5ed5ab0ba2971ab92848be6669d148cdd3e)]:
+  - @tanstack/query-devtools@5.108.8
+  - @tanstack/svelte-query@6.4.11
+
 ## 6.4.10
 
 ### Patch Changes

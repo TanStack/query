@@ -1,5 +1,12 @@
 # @tanstack/react-query
 
+## 5.108.8
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @tanstack/query-core@5.108.8
+
 ## 5.108.7
 
 ### Patch Changes
