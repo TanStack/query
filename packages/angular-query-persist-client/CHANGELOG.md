@@ -1,5 +1,13 @@
 # @tanstack/angular-query-persist-client
 
+## 5.108.8
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @tanstack/angular-query@5.108.8
+  - @tanstack/query-persist-client-core@5.108.8
+
 ## 5.108.7
 
 ### Patch Changes

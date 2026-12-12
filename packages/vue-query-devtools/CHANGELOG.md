@@ -1,5 +1,14 @@
 # @tanstack/vue-query-devtools
 
+## 6.4.11
+
+### Patch Changes
+
+- [#12810](https://github.com/TanStack/query/pull/12810) [`92d70a9`](https://github.com/TanStack/query/commit/92d70a956173c66bb23379e2b769e41b260b95a1) - Fall back to the context `QueryClient` when a `client` prop passed at mount is removed, instead of keeping the removed client.
+- Updated dependencies [[`95d6c5e`](https://github.com/TanStack/query/commit/95d6c5ed5ab0ba2971ab92848be6669d148cdd3e)]:
+  - @tanstack/query-devtools@5.108.8
+  - @tanstack/vue-query@5.108.8
+
 ## 6.4.10
 
 ### Patch Changes

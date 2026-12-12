@@ -1,5 +1,12 @@
 # @tanstack/lit-query
 
+## 0.2.48
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @tanstack/query-core@5.108.8
+
 ## 0.2.47
 
 ### Patch Changes
