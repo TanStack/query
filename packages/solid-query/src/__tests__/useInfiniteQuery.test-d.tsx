@@ -1,6 +1,7 @@
 import { createKey } from '@tanstack/query-test-utils'
 import { describe, expectTypeOf, it } from 'vitest'
 import { QueryClient } from '../QueryClient'
+import { infiniteQueryOptions } from '../infiniteQueryOptions'
 import { useInfiniteQuery } from '../useInfiniteQuery'
 import type { InfiniteData } from '@tanstack/query-core'
 
@@ -81,6 +82,43 @@ describe('useInfiniteQuery', () => {
         initialPageParam: 1,
         getNextPageParam: () => undefined,
       }))
+
+      expectTypeOf(infiniteQuery.data).toEqualTypeOf<
+        InfiniteData<number, unknown> | undefined
+      >()
+    })
+  })
+
+  describe('infiniteQueryOptions called inline in the accessor', () => {
+    it('should always define TData when initialData is provided', () => {
+      const infiniteQuery = useInfiniteQuery(() =>
+        infiniteQueryOptions({
+          queryKey: createKey(),
+          queryFn: ({ pageParam }) => {
+            return pageParam * 5
+          },
+          initialPageParam: 1,
+          getNextPageParam: () => undefined,
+          initialData: { pages: [5], pageParams: [1] },
+        }),
+      )
+
+      expectTypeOf(infiniteQuery.data).toEqualTypeOf<
+        InfiniteData<number, unknown>
+      >()
+    })
+
+    it('should have undefined in the TData union when initialData is NOT provided', () => {
+      const infiniteQuery = useInfiniteQuery(() =>
+        infiniteQueryOptions({
+          queryKey: createKey(),
+          queryFn: ({ pageParam }) => {
+            return pageParam * 5
+          },
+          initialPageParam: 1,
+          getNextPageParam: () => undefined,
+        }),
+      )
 
       expectTypeOf(infiniteQuery.data).toEqualTypeOf<
         InfiniteData<number, unknown> | undefined
