@@ -124,6 +124,12 @@ describe('PreactQueryDevtools', () => {
     expect(setThemeMock).toHaveBeenCalledWith('dark')
   })
 
+  it('should forward an undefined "theme" to the devtools instance when the prop is omitted', () => {
+    render(<PreactQueryDevtools client={queryClient} />)
+
+    expect(setThemeMock).toHaveBeenCalledWith(undefined)
+  })
+
   it('should forward the resolved "QueryClient" via "setClient"', () => {
     render(<PreactQueryDevtools client={queryClient} />)
 
@@ -156,6 +162,21 @@ describe('PreactQueryDevtools', () => {
 
     expect(TanstackQueryDevtools).toHaveBeenCalledWith(
       expect.objectContaining({ hideDisabledQueries: true }),
+    )
+  })
+
+  it('should forward "trustedTypesPolicy" to the devtools constructor', () => {
+    const trustedTypesPolicy = { createHTML: (html: string) => html }
+
+    render(
+      <PreactQueryDevtools
+        client={queryClient}
+        trustedTypesPolicy={trustedTypesPolicy}
+      />,
+    )
+
+    expect(TanstackQueryDevtools).toHaveBeenCalledWith(
+      expect.objectContaining({ trustedTypesPolicy }),
     )
   })
 
