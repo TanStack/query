@@ -230,6 +230,30 @@ describe('PreactQueryDevtools', () => {
     expect(setPositionMock).toHaveBeenCalledWith('top')
   })
 
+  it('should fall back to the default "buttonPosition" when the prop is removed after mount', () => {
+    const { rerender } = render(
+      <PreactQueryDevtools client={queryClient} buttonPosition="top-left" />,
+    )
+    setButtonPositionMock.mockClear()
+
+    rerender(<PreactQueryDevtools client={queryClient} />)
+
+    expect(setButtonPositionMock).toHaveBeenCalledTimes(1)
+    expect(setButtonPositionMock).toHaveBeenCalledWith('bottom-right')
+  })
+
+  it('should fall back to the default "position" when the prop is removed after mount', () => {
+    const { rerender } = render(
+      <PreactQueryDevtools client={queryClient} position="top" />,
+    )
+    setPositionMock.mockClear()
+
+    rerender(<PreactQueryDevtools client={queryClient} />)
+
+    expect(setPositionMock).toHaveBeenCalledTimes(1)
+    expect(setPositionMock).toHaveBeenCalledWith('bottom')
+  })
+
   it('should forward an "initialIsOpen" change to the devtools instance after mount', () => {
     const { rerender } = render(
       <PreactQueryDevtools client={queryClient} initialIsOpen={false} />,

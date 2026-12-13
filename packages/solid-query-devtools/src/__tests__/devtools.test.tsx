@@ -220,6 +220,44 @@ describe('SolidQueryDevtools', () => {
     expect(setPosition).toHaveBeenCalledWith('top')
   })
 
+  it('should fall back to the default "buttonPosition" when the prop is removed after mount', () => {
+    const setButtonPosition = vi.spyOn(
+      TanstackQueryDevtools.prototype,
+      'setButtonPosition',
+    )
+    const [buttonPosition, setButtonPositionSignal] = createSignal<
+      DevtoolsButtonPosition | undefined
+    >('top-left')
+
+    render(() => (
+      <SolidQueryDevtools
+        client={queryClient}
+        buttonPosition={buttonPosition()}
+      />
+    ))
+    setButtonPosition.mockClear()
+
+    setButtonPositionSignal(undefined)
+    expect(setButtonPosition).toHaveBeenCalledTimes(1)
+    expect(setButtonPosition).toHaveBeenCalledWith('bottom-right')
+  })
+
+  it('should fall back to the default "position" when the prop is removed after mount', () => {
+    const setPosition = vi.spyOn(TanstackQueryDevtools.prototype, 'setPosition')
+    const [position, setPositionSignal] = createSignal<
+      DevtoolsPosition | undefined
+    >('top')
+
+    render(() => (
+      <SolidQueryDevtools client={queryClient} position={position()} />
+    ))
+    setPosition.mockClear()
+
+    setPositionSignal(undefined)
+    expect(setPosition).toHaveBeenCalledTimes(1)
+    expect(setPosition).toHaveBeenCalledWith('bottom')
+  })
+
   it('should forward an "initialIsOpen" change to the devtools instance after mount', () => {
     const setInitialIsOpen = vi.spyOn(
       TanstackQueryDevtools.prototype,
