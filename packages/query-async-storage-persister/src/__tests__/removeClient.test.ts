@@ -1,5 +1,6 @@
 import { QueryClient } from '@tanstack/query-core'
 import { persistQueryClientSubscribe } from '@tanstack/query-persist-client-core'
+import { sleep } from '@tanstack/query-test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createAsyncStoragePersister } from '../index'
 import type { PersistedClient } from '@tanstack/query-persist-client-core'
@@ -67,5 +68,55 @@ describe('removeClient', () => {
     await expect(persister.restoreClient()).resolves.toStrictEqual(
       persistedClient,
     )
+  })
+
+  it('should not write a save whose serialize is in progress back to the storage after removeClient', async () => {
+    const persister = createAsyncStoragePersister({
+      storage: getMockStorage(),
+      throttleTime: 1000,
+      serialize: (client) => sleep(100).then(() => JSON.stringify(client)),
+    })
+    const persistedClient: PersistedClient = {
+      timestamp: Date.now(),
+      buster: '',
+      clientState: { mutations: [], queries: [] },
+    }
+
+    persister.persistClient(persistedClient)
+    await vi.advanceTimersByTimeAsync(50)
+    await persister.removeClient()
+
+    await vi.advanceTimersByTimeAsync(50)
+    await expect(persister.restoreClient()).resolves.toBeUndefined()
+  })
+
+  it('should not write a save whose retry is in progress back to the storage after removeClient', async () => {
+    const storage = getMockStorage()
+    const setItem = storage.setItem
+    let setItemCount = 0
+    storage.setItem = (key, value) => {
+      setItemCount++
+      if (setItemCount === 1) {
+        return Promise.reject(new Error('quota exceeded'))
+      }
+      return setItem(key, value)
+    }
+    const persister = createAsyncStoragePersister({
+      storage,
+      throttleTime: 1000,
+      retry: ({ persistedClient }) => sleep(100).then(() => persistedClient),
+    })
+    const persistedClient: PersistedClient = {
+      timestamp: Date.now(),
+      buster: '',
+      clientState: { mutations: [], queries: [] },
+    }
+
+    persister.persistClient(persistedClient)
+    await vi.advanceTimersByTimeAsync(50)
+    await persister.removeClient()
+
+    await vi.advanceTimersByTimeAsync(50)
+    await expect(persister.restoreClient()).resolves.toBeUndefined()
   })
 })

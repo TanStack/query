@@ -52,7 +52,7 @@ interface CreateAsyncStoragePersisterOptions {
  * @param options - The `storage` to persist to, the `key`, `throttleTime`, `serialize`,
  * `deserialize`, and `retry` options.
  * @returns A persister that saves, restores, and removes the client in `storage`. Removing the
- * client also drops a save that is still waiting for `throttleTime`. Without `storage`, its methods
+ * client also drops a save that has not called `storage.setItem` yet. Without `storage`, its methods
  * do nothing.
  */
 export const createAsyncStoragePersister = ({
@@ -64,11 +64,16 @@ export const createAsyncStoragePersister = ({
   retry,
 }: CreateAsyncStoragePersisterOptions): Persister => {
   if (storage) {
+    let generation = 0
     const trySave = async (
       persistedClient: PersistedClient,
+      persistGeneration: number,
     ): Promise<Error | undefined> => {
       try {
         const serialized = await serialize(persistedClient)
+        if (persistGeneration !== generation) {
+          return
+        }
         await storage.setItem(key, serialized)
         return
       } catch (error) {
@@ -76,14 +81,13 @@ export const createAsyncStoragePersister = ({
       }
     }
 
-    let generation = 0
     const throttledPersistClient = asyncThrottle(
       async (persistedClient: PersistedClient, persistGeneration: number) => {
         if (persistGeneration !== generation) {
           return
         }
         let client: PersistedClient | undefined = persistedClient
-        let error = await trySave(client)
+        let error = await trySave(client, persistGeneration)
         let errorCount = 0
         while (error && client) {
           errorCount++
@@ -94,7 +98,7 @@ export const createAsyncStoragePersister = ({
           })
 
           if (client) {
-            error = await trySave(client)
+            error = await trySave(client, persistGeneration)
           }
         }
       },
