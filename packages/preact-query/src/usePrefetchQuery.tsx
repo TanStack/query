@@ -53,7 +53,9 @@ export function usePrefetchQuery<
 ) {
   const client = useQueryClient(queryClient)
 
-  if (!client.getQueryState(options.queryKey)) {
+  const { queryHash } = client.defaultQueryOptions(options)
+
+  if (!client.getQueryCache().get(queryHash)) {
     void client.query(options).catch(noop)
   }
 }

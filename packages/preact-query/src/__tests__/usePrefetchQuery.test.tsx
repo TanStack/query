@@ -13,6 +13,7 @@ import {
 import { ErrorBoundary } from './ErrorBoundary'
 import { renderWithClient } from './utils'
 import type { JSX, VNode } from 'preact'
+import type { QueryKey } from '..'
 
 describe('usePrefetchQuery', () => {
   let queryCache: QueryCache
@@ -96,6 +97,42 @@ describe('usePrefetchQuery', () => {
     expect(rendered.queryByText('fetching: true')).not.toBeInTheDocument()
     expect(
       rendered.getByText('data: The usePrefetchQuery hook is smart!'),
+    ).toBeInTheDocument()
+    expect(queryOpts.queryFn).not.toHaveBeenCalled()
+  })
+
+  it('should not prefetch query if query state exists for a custom queryKeyHashFn', async () => {
+    const queryOpts = {
+      queryKey: createKey(),
+      queryKeyHashFn: (queryKey: QueryKey) =>
+        `custom:${JSON.stringify(queryKey)}`,
+      queryFn: vi.fn<() => Promise<string>>(() =>
+        sleep(10).then(() => 'The custom hash is respected!'),
+      ),
+    }
+
+    function Page() {
+      const state = useSuspenseQuery(queryOpts)
+      return <div>data: {String(state.data)}</div>
+    }
+
+    function App() {
+      usePrefetchQuery(queryOpts)
+
+      return (
+        <Suspense fallback="Loading...">
+          <Page />
+        </Suspense>
+      )
+    }
+
+    void queryClient.query(queryOpts).catch(noop)
+    await vi.advanceTimersByTimeAsync(10)
+    queryOpts.queryFn.mockClear()
+    const rendered = renderWithClient(queryClient, <App />)
+
+    expect(
+      rendered.getByText('data: The custom hash is respected!'),
     ).toBeInTheDocument()
     expect(queryOpts.queryFn).not.toHaveBeenCalled()
   })

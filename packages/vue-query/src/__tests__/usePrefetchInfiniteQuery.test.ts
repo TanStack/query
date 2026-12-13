@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick, ref } from 'vue-demi'
 import { QueryClient } from '../queryClient'
 import { usePrefetchInfiniteQuery } from '../usePrefetchInfiniteQuery'
+import type { QueryKey } from '@tanstack/query-core'
 
 describe('usePrefetchInfiniteQuery', () => {
   beforeEach(() => {
@@ -56,6 +57,36 @@ describe('usePrefetchInfiniteQuery', () => {
     usePrefetchInfiniteQuery(
       {
         queryKey: key,
+        queryFn,
+        initialPageParam: 1,
+        getNextPageParam: () => undefined,
+      },
+      queryClient,
+    )
+
+    expect(infiniteQuerySpy).not.toHaveBeenCalled()
+  })
+
+  it('should not prefetch infinite query if query state exists for a custom queryKeyHashFn', async () => {
+    const queryClient = new QueryClient()
+    const queryKeyHashFn = (queryKey: QueryKey) =>
+      `custom:${JSON.stringify(queryKey)}`
+    const queryFn = () =>
+      Promise.resolve({ data: 'prefetched', currentPage: 1 })
+    const key = createKey()
+    await queryClient.infiniteQuery({
+      queryKey: key,
+      queryKeyHashFn,
+      queryFn,
+      initialPageParam: 1,
+      getNextPageParam: () => undefined,
+    })
+    const infiniteQuerySpy = vi.spyOn(queryClient, 'infiniteQuery')
+
+    usePrefetchInfiniteQuery(
+      {
+        queryKey: key,
+        queryKeyHashFn,
         queryFn,
         initialPageParam: 1,
         getNextPageParam: () => undefined,

@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick, ref } from 'vue-demi'
 import { QueryClient } from '../queryClient'
 import { usePrefetchQuery } from '../usePrefetchQuery'
+import type { QueryKey } from '@tanstack/query-core'
 
 describe('usePrefetchQuery', () => {
   beforeEach(() => {
@@ -44,6 +45,27 @@ describe('usePrefetchQuery', () => {
     usePrefetchQuery(
       {
         queryKey: key,
+        queryFn,
+      },
+      queryClient,
+    )
+
+    expect(querySpy).not.toHaveBeenCalled()
+  })
+
+  it('should not prefetch query if query state exists for a custom queryKeyHashFn', async () => {
+    const queryClient = new QueryClient()
+    const queryKeyHashFn = (queryKey: QueryKey) =>
+      `custom:${JSON.stringify(queryKey)}`
+    const queryFn = () => Promise.resolve('prefetched')
+    const key = createKey()
+    await queryClient.query({ queryKey: key, queryKeyHashFn, queryFn })
+    const querySpy = vi.spyOn(queryClient, 'query')
+
+    usePrefetchQuery(
+      {
+        queryKey: key,
+        queryKeyHashFn,
         queryFn,
       },
       queryClient,
