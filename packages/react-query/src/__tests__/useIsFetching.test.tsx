@@ -15,6 +15,27 @@ describe('useIsFetching', () => {
     vi.useRealTimers()
   })
 
+  it('should read the fetching count once for a burst of cache events', async () => {
+    const queryClient = new QueryClient()
+    const key = createKey()
+    queryClient.setQueryData(key, -1)
+    const isFetching = vi.spyOn(queryClient, 'isFetching')
+
+    function Indicator() {
+      return <div>{useIsFetching()}</div>
+    }
+
+    renderWithClient(queryClient, <Indicator />)
+    isFetching.mockClear()
+
+    for (let index = 0; index < 47; index++) {
+      queryClient.setQueryData(key, index)
+    }
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(isFetching).toHaveBeenCalledTimes(1)
+  })
+
   // See https://github.com/tannerlinsley/react-query/issues/105
   it('should update as queries start and stop fetching', async () => {
     const queryClient = new QueryClient()

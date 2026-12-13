@@ -90,6 +90,7 @@ describe('timeoutManager', () => {
         // 2. switching after making a call should warn
         const customProvider2 = createMockProvider('custom2')
         manager.setTimeoutProvider(customProvider2)
+        expect(consoleErrorMock).toHaveBeenCalledTimes(1)
         expect(consoleErrorMock).toHaveBeenCalledWith(
           expect.stringMatching(
             /\[timeoutManager\]: Switching .* might result in unexpected behavior\..*/,

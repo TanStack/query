@@ -707,7 +707,7 @@ describe('createQueriesController', () => {
     expect(host.shadowRoot).toHaveTextContent(
       'results: success:shared-value, success:shared-value',
     )
-    expect(callCount).toBeGreaterThan(0)
+    expect(callCount).toBe(1)
   })
 
   it('should not process detached updates when disconnected while in-flight', async () => {

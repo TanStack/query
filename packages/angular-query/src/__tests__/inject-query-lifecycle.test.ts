@@ -55,7 +55,7 @@ function setupLifecycle() {
 }
 
 describe('QueryLifecycle', () => {
-  it('tracks pending state without registering duplicate tasks', () => {
+  it('should track pending state without registering duplicate tasks', () => {
     const { lifecycle, pendingTasks, taskCleanups } = setupLifecycle()
 
     lifecycle.setPending(true)
@@ -70,7 +70,7 @@ describe('QueryLifecycle', () => {
     expect(pendingTasks.add).toHaveBeenCalledTimes(2)
   })
 
-  it('tracks destruction, releases its task, and cannot restart', () => {
+  it('should track destruction, release its task, and not restart', () => {
     const { lifecycle, pendingTasks, taskCleanups, destroy } = setupLifecycle()
 
     lifecycle.setPending(true)

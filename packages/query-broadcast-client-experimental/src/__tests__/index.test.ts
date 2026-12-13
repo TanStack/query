@@ -63,6 +63,17 @@ describe('broadcastQueryClient', () => {
     expect(queryCache.hasListeners()).toBe(false)
   })
 
+  it('should close the channel after cleanup', () => {
+    const unsubscribe = broadcastQueryClient({
+      queryClient,
+      broadcastChannel: 'test_channel',
+    })
+    expect(mockClose).not.toHaveBeenCalled()
+
+    unsubscribe()
+    expect(mockClose).toHaveBeenCalledTimes(1)
+  })
+
   describe('incoming message handling', () => {
     it('should keep broadcasting local changes after applying an incoming message throws', () => {
       const remoteKey = createKey()

@@ -39,7 +39,7 @@ async function createAngularApplication(standalone = true) {
 }
 
 describe('ng-add schematic', () => {
-  it('configures Angular Query and devtools', async () => {
+  it('should configure Angular Query and devtools', async () => {
     const tree = await createAngularApplication()
     const result = await queryRunner.runSchematic(
       'ng-add',
@@ -67,7 +67,7 @@ describe('ng-add schematic', () => {
     ])
   })
 
-  it('adds the devtools with a caret range so they update with Angular Query', async () => {
+  it('should add the devtools with a caret range so they update with Angular Query', async () => {
     const tree = await createAngularApplication()
     const result = await queryRunner.runSchematic(
       'ng-add',
@@ -87,7 +87,7 @@ describe('ng-add schematic', () => {
     { applicationType: 'standalone', standalone: true },
     { applicationType: 'NgModule', standalone: false },
   ])(
-    'does not duplicate configuration in a $applicationType application',
+    'should not duplicate configuration in a $applicationType application',
     async ({ standalone }) => {
       const tree = await createAngularApplication(standalone)
       const firstResult = await queryRunner.runSchematic(

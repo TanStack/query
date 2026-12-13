@@ -120,8 +120,8 @@ describe('createMutationController', () => {
     expect(
       queryClient
         .getMutationCache()
-        .findAll({ mutationKey: consumer.mutationKey }).length,
-    ).toBeGreaterThan(0)
+        .findAll({ mutationKey: consumer.mutationKey }),
+    ).toHaveLength(1)
     expect(
       providerClient
         .getMutationCache()
@@ -1009,7 +1009,7 @@ describe('createMutationController', () => {
     const countAAfterFirst = clientA
       .getMutationCache()
       .findAll({ mutationKey: consumer.mutationKey }).length
-    expect(countAAfterFirst).toBeGreaterThan(0)
+    expect(countAAfterFirst).toBe(1)
 
     provider.client = clientB
     await provider.updateComplete
@@ -1024,7 +1024,7 @@ describe('createMutationController', () => {
       .getMutationCache()
       .findAll({ mutationKey: consumer.mutationKey }).length
     expect(countAAfterSecond).toBe(countAAfterFirst)
-    expect(countBAfterSecond).toBeGreaterThan(0)
+    expect(countBAfterSecond).toBe(1)
 
     consumer.mutation.destroy()
     provider.remove()
@@ -1116,13 +1116,11 @@ describe('createMutationController', () => {
     await vi.advanceTimersByTimeAsync(10)
     await expect(secondMutation).resolves.toBe(3)
     expect(
-      clientA.getMutationCache().findAll({ mutationKey: consumer.mutationKey })
-        .length,
-    ).toBeGreaterThan(0)
+      clientA.getMutationCache().findAll({ mutationKey: consumer.mutationKey }),
+    ).toHaveLength(1)
     expect(
-      clientB.getMutationCache().findAll({ mutationKey: consumer.mutationKey })
-        .length,
-    ).toBeGreaterThan(0)
+      clientB.getMutationCache().findAll({ mutationKey: consumer.mutationKey }),
+    ).toHaveLength(1)
 
     consumer.mutation.destroy()
     providerB.remove()

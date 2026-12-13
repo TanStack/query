@@ -1,5 +1,27 @@
 # @tanstack/query-core
 
+## 5.108.7
+
+### Patch Changes
+
+- [#12787](https://github.com/TanStack/query/pull/12787) [`ff9d9f9`](https://github.com/TanStack/query/commit/ff9d9f96dd6b5ea2605d26b087a55d602823f003) - `useIsFetching`, `useIsMutating` and `useMutationState` schedule their coalesced notification with `notifyManager` again, so they follow `notifyManager.setScheduler` and re-render in the same batch as `useQuery` and `useMutation`. Since 5.108.5, they re-rendered in a microtask before the other hooks, so an optimistic item read with `useMutationState` could disappear one render before the query data that replaces it.
+
+## 5.108.6
+
+### Patch Changes
+
+- [#12778](https://github.com/TanStack/query/pull/12778) [`1961863`](https://github.com/TanStack/query/commit/196186315e6df976e4e4b532b9598372faab8f09) - Fix a TypeScript error when passing an object literal to `setQueryData` for a query whose data type includes `null`.
+
+## 5.108.5
+
+### Patch Changes
+
+- [#12757](https://github.com/TanStack/query/pull/12757) [`c7a77c6`](https://github.com/TanStack/query/commit/c7a77c62393d1287326cf2302443094d02805453) - Coalesce cache notifications for fetching counts and mutation state so each React or Preact subscription reads the latest snapshot once per burst.
+
+- [#12743](https://github.com/TanStack/query/pull/12743) [`331f45a`](https://github.com/TanStack/query/commit/331f45a2dedc8d9ba3661e86bacf86cf518facee) - `MutationObserver` no longer emits `observerOptionsUpdated` during construction.
+
+- [#12598](https://github.com/TanStack/query/pull/12598) [`bee5eb0`](https://github.com/TanStack/query/commit/bee5eb04c355f623b8b66986cf4eace737567249) - fix(query-core/queriesObserver): notify listeners when a query with 'throwOnError' fails even if the combined result does not change
+
 ## 5.108.4
 
 ### Patch Changes

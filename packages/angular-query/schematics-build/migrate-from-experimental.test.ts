@@ -29,7 +29,7 @@ function setup(source: string) {
 }
 
 describe('migrate-from-experimental', () => {
-  it('migrates aliases, factories, spreads, filters, helpers and dependencies; is idempotent', async () => {
+  it('should migrate aliases, factories, spreads, filters, helpers and dependencies idempotently', async () => {
     const { runner, tree } =
       setup(`import { QueryClient as Client, provideAngularQuery as provide, injectQueryClient as client, injectIsFetching } from '@tanstack/angular-query-experimental';
 import { withDevtools } from '@tanstack/angular-query-experimental/devtools/production';
@@ -73,7 +73,7 @@ function unrelated(provide: any, client: any) { provide(new Client()); client();
     expect(runner.tasks).toHaveLength(0)
   })
 
-  it('handles namespaces without touching shadowed bindings or existing factories', async () => {
+  it('should handle namespaces without touching shadowed bindings or existing factories', async () => {
     const { runner, tree } =
       setup(`import * as query from '@tanstack/angular-query-experimental';
 query.provideAngularQuery(new query.QueryClient());
@@ -98,7 +98,7 @@ function other(query: any) { query.provideAngularQuery(new query.QueryClient());
     expect(runner.tasks).toHaveLength(0)
   })
 
-  it('generates ordinary named imports when neither API is imported', async () => {
+  it('should generate ordinary named imports when neither API is imported', async () => {
     const { runner, tree } =
       setup(`import { injectQueryClient } from '@tanstack/angular-query-experimental';
 const client = injectQueryClient();`)
@@ -116,7 +116,7 @@ const client = injectQueryClient();`)
     expect(output).not.toContain('import {  }')
   })
 
-  it('reuses existing aliased and namespace imports', async () => {
+  it('should reuse existing aliased and namespace imports', async () => {
     const { runner, tree } =
       setup(`import { inject as angularInject } from '@angular/core';
 import * as query from '@tanstack/angular-query-experimental';
@@ -131,7 +131,7 @@ const client = query.injectQueryClient();`)
     expect(output.match(/import /g)).toHaveLength(2)
   })
 
-  it('adds readable aliases when existing imports are shadowed', async () => {
+  it('should add readable aliases when existing imports are shadowed', async () => {
     const { runner, tree } = setup(`import { inject } from '@angular/core';
 import { QueryClient, injectQueryClient } from '@tanstack/angular-query-experimental';
 function example(inject: unknown, QueryClient: unknown) { return injectQueryClient(); }
@@ -159,7 +159,7 @@ const client = injectQueryClient();`)
     expect(again.readContent('/src/app.ts')).toBe(output)
   })
 
-  it('does not use type-only imports as runtime values and avoids alias collisions', async () => {
+  it('should not use type-only imports as runtime values and avoid alias collisions', async () => {
     const { runner, tree } =
       setup(`import type { QueryClient } from '@tanstack/angular-query-experimental';
 import { injectQueryClient } from '@tanstack/angular-query-experimental';
@@ -177,7 +177,7 @@ const client = injectQueryClient();`)
     expect(output).toContain('const client = inject(TanStackQueryClient2);')
   })
 
-  it('reports ambiguous changes and preserves imperative error options', async () => {
+  it('should report ambiguous changes and preserve imperative error options', async () => {
     const { runner, tree, warnings } =
       setup(`import { provideTanStackQuery, injectQueries, injectIsMutating } from '@tanstack/angular-query-experimental';
 provideTanStackQuery(client);
@@ -202,7 +202,7 @@ query.refetch({ throwOnError: true });
   })
 
   it.each([false, true])(
-    'wraps ambiguous client references only when unsafe wrapping is %s and warns about each conversion',
+    'should wrap ambiguous client references only when unsafe wrapping is %s and warn about each conversion',
     async (unsafeWrapClientReferences) => {
       const { runner, tree, warnings } =
         setup(`import { provideAngularQuery as provide, QueryClient } from '@tanstack/angular-query-experimental';
@@ -252,7 +252,7 @@ function other(provide: any) { provide(client); }`)
   )
 
   it.each([false, true])(
-    'consolidates core imports and dependencies only when requested: %s',
+    'should consolidate core imports and dependencies only when requested: %s',
     async (migrateQueryCoreImports) => {
       const { runner, tree } =
         setup(`import { QueryClient as Client, type QueryKey } from '@tanstack/query-core';
@@ -313,7 +313,7 @@ provideTanStackQuery(new core.QueryClient());
     },
   )
 
-  it('adds Angular Query when replacing a dependency used only through core imports', async () => {
+  it('should add Angular Query when replacing a dependency used only through core imports', async () => {
     const { runner, tree } = setup(
       `import type { QueryKey } from '@tanstack/query-core';`,
     )
@@ -341,7 +341,7 @@ provideTanStackQuery(new core.QueryClient());
     ['src/subpath.ts', `import '@tanstack/query-core/unsupported'`],
     ['src/dynamic.ts', 'const core = import(`@tanstack/query-core/${entry}`)'],
   ])(
-    'retains core dependencies for remaining references in %s',
+    'should retain core dependencies for remaining references in %s',
     async (path, source) => {
       const { runner, tree, warnings } = setup(
         `import { QueryClient } from '@tanstack/query-core';`,
@@ -382,7 +382,7 @@ provideTanStackQuery(new core.QueryClient());
     ]
 
     it.each(helpers)(
-      'warns for named, aliased and namespace calls to %s',
+      'should warn for named, aliased and namespace calls to %s',
       async (helper) => {
         const args =
           helper === 'injectIsRestoring'
@@ -423,7 +423,7 @@ query.${helper}(${args});`)
     )
 
     it.each(helpers)(
-      'does not warn for current signatures or shadowed %s',
+      'should not warn for current signatures or shadowed %s',
       async (helper) => {
         const args = helper === 'injectIsRestoring' ? '' : '() => ({})'
         const { runner, tree, warnings } =
@@ -435,7 +435,7 @@ function unrelated(${helper}: any) { ${helper}(options, { injector }); }`)
       },
     )
 
-    it('reports undefined options, optional injector objects and spread arguments', async () => {
+    it('should report undefined options, optional injector objects and spread arguments', async () => {
       const { runner, tree, warnings } =
         setup(`import { injectQuery, injectMutation, injectIsRestoring } from '@tanstack/angular-query-experimental';
 injectQuery(options, undefined);
@@ -451,7 +451,7 @@ injectQuery(...args);`)
     })
 
     it.each(['injectIsFetching', 'injectIsMutating'])(
-      'still wraps filters while warning about %s injector options',
+      'should still wrap filters while warning about %s injector options',
       async (helper) => {
         const { runner, tree, warnings } =
           setup(`import { ${helper} } from '@tanstack/angular-query-experimental';
@@ -476,7 +476,7 @@ ${helper}({}, { injector });`)
       'InjectMutationStateOptions',
       'InjectIsFetchingOptions',
       'InjectIsMutatingOptions',
-    ])('flags removed %s types used by wrappers', async (name) => {
+    ])('should flag removed %s types used by wrappers', async (name) => {
       const { runner, tree, warnings } =
         setup(`import type { ${name} as Options } from '@tanstack/angular-query-experimental';
 import type * as query from '@tanstack/angular-query-experimental';
@@ -489,7 +489,7 @@ let other: query.${name};`)
     })
   })
 
-  it('preserves existing stable dependency versions and skips generated files', async () => {
+  it('should preserve existing stable dependency versions and skip generated files', async () => {
     const { runner, tree } = setup(
       `export { injectQueries } from '@tanstack/angular-query-experimental/inject-queries-experimental';`,
     )
@@ -535,7 +535,7 @@ describe('migration regression coverage', () => {
     ['devtools-panel', '/devtools-panel'],
     ['devtools-panel/production', '/devtools-panel/production'],
   ])(
-    'moves the %s entrypoint and installs devtools',
+    'should move the %s entrypoint and install devtools',
     async (oldPath, newPath) => {
       const { runner, tree } =
         setup(`import * as tools from '@tanstack/angular-query-experimental/${oldPath}';
@@ -562,7 +562,7 @@ export * from '@tanstack/angular-query-experimental/${oldPath}';`)
     },
   )
 
-  it('reports unknown entrypoints instead of inventing an export', async () => {
+  it('should report unknown entrypoints instead of inventing an export', async () => {
     const { runner, tree, warnings } = setup(
       `import * as tools from '@tanstack/angular-query-experimental/devtools/panel';`,
     )
@@ -582,7 +582,7 @@ export * from '@tanstack/angular-query-experimental/${oldPath}';`)
     ).toBeUndefined()
   })
 
-  it('renames provider references and reports indirect helper uses without touching shadowed namespaces', async () => {
+  it('should rename provider references and report indirect helper uses without touching shadowed namespaces', async () => {
     const { runner, tree, warnings } =
       setup(`import * as query from '@tanstack/angular-query-experimental';
 import { provideAngularQuery as provide, injectIsFetching } from '@tanstack/angular-query-experimental';
@@ -621,7 +621,7 @@ function unrelated(query: any) { return query.provideAngularQuery; }`)
     ['PersistQueryClientFeature', 'non-generic QueryFeature'],
     ['CreateBaseQueryOptions', 'CreateQueryOptions'],
   ])(
-    'reports removed %s imports, namespace references and re-exports',
+    'should report removed %s imports, namespace references and re-exports',
     async (name, guidance) => {
       const { runner, tree, warnings } =
         setup(`import { ${name} as legacy } from '@tanstack/angular-query-experimental';
@@ -637,7 +637,7 @@ type Used = typeof query.${name};`)
     },
   )
 
-  it('reports generic QueryFeature references through aliases and namespaces', async () => {
+  it('should report generic QueryFeature references through aliases and namespaces', async () => {
     const { runner, tree, warnings } =
       setup(`import type { QueryFeature as Feature } from '@tanstack/angular-query-experimental';
 import type * as query from '@tanstack/angular-query-experimental';
@@ -653,7 +653,7 @@ let supported: Feature;`)
     ).toBe(true)
   })
 
-  it('preserves type-only provider specifiers when renaming imports', async () => {
+  it('should preserve type-only provider specifiers when renaming imports', async () => {
     const { runner, tree } =
       setup(`import { type provideAngularQuery } from '@tanstack/angular-query-experimental';
 type Provider = typeof provideAngularQuery;`)
@@ -667,7 +667,7 @@ type Provider = typeof provideAngularQuery;`)
     )
   })
 
-  it('limits option diagnostics to observer options, client defaults and devtools injection dependencies', async () => {
+  it('should limit option diagnostics to observer options, client defaults and devtools injection dependencies', async () => {
     const { runner, tree, warnings } =
       setup(`import { injectQuery as query, mutationOptions, QueryClient } from '@tanstack/angular-query-experimental';
 import { withDevtools as tools } from '@tanstack/angular-query-experimental/devtools';
@@ -701,7 +701,7 @@ function shadowed(query: any, tools: any) { query(() => ({ throwOnError: true })
     )
   })
 
-  it('finds returned observer options without treating nested functions as option factories', async () => {
+  it('should find returned observer options without treating nested functions as option factories', async () => {
     const { runner, tree, warnings } =
       setup(`import { injectInfiniteQuery, injectMutation } from '@tanstack/angular-query-experimental';
 injectInfiniteQuery(() => { const unrelated = () => ({ throwOnError: true }); return { throwOnError: true }; });
@@ -713,7 +713,7 @@ injectMutation(() => condition ? { throwOnError: true } : ({ throwOnError: true 
     ).toBe(true)
   })
 
-  it('replaces peer and optional dependencies while preserving existing ranges and unrelated manifest formatting', async () => {
+  it('should replace peer and optional dependencies while preserving existing ranges and unrelated manifest formatting', async () => {
     const { runner, tree, warnings } = setup(
       `import { injectQuery } from '@tanstack/angular-query-experimental';`,
     )
@@ -739,7 +739,7 @@ injectMutation(() => condition ? { throwOnError: true } : ({ throwOnError: true 
     expect(runner.tasks).toHaveLength(1)
   })
 
-  it('uses inherited build/test configurations, follows local imports, and updates library manifests', async () => {
+  it('should use inherited build/test configurations, follow local imports, and update library manifests', async () => {
     const legacy = `import { injectQuery } from '@tanstack/angular-query-experimental';`
     const { runner, tree } = setup(legacy)
     tree.create(
@@ -868,7 +868,7 @@ injectMutation(() => condition ? { throwOnError: true } : ({ throwOnError: true 
   })
 
   it.each([false, true])(
-    'discovers Nx libraries from project.json alongside an Angular workspace: %s',
+    'should discover Nx libraries from project.json alongside an Angular workspace: %s',
     async (angularWorkspace) => {
       const legacy = `import { QueryClient } from '@tanstack/angular-query-experimental';`
       const { runner, tree, warnings } = setup(legacy)
@@ -959,7 +959,7 @@ export type { QueryKey } from '@tanstack/query-core';`,
     },
   )
 
-  it('resolves imports of package subpaths that name a file', async () => {
+  it('should resolve imports of package subpaths that name a file', async () => {
     // TypeScript probes `directoryExists` with candidate paths that are files, like
     // `/node_modules/@noble/hashes/sha3.js`; that must not abort the migration.
     const { runner, tree } = setup(
@@ -1010,7 +1010,7 @@ import { sha3_256 } from '@noble/hashes/sha3.js';`,
     expect(result.readContent('/src/app.ts')).toContain(packageJson.name)
   })
 
-  it('discovers package-based Nx libraries and respects their tsconfigs', async () => {
+  it('should discover package-based Nx libraries and respect their tsconfigs', async () => {
     const legacy = `import { QueryClient } from '@tanstack/angular-query-experimental';`
     const { runner, tree } = setup(legacy)
     tree.create('/nx.json', '{}')
@@ -1050,7 +1050,7 @@ import { sha3_256 } from '@noble/hashes/sha3.js';`,
     ).toStrictEqual({ [packageJson.name]: `^${packageJson.version}` })
   })
 
-  it('keeps a root core dependency used by an excluded nested library source', async () => {
+  it('should keep a root core dependency used by an excluded nested library source', async () => {
     const { runner, tree, warnings } = setup(
       `import { QueryClient } from '@tanstack/query-core';`,
     )
@@ -1087,7 +1087,7 @@ import { sha3_256 } from '@noble/hashes/sha3.js';`,
     )
   })
 
-  it('summarizes prepared changes, links to the guide, and explains skipped installation', async () => {
+  it('should summarize prepared changes, link to the guide, and explain skipped installation', async () => {
     const { runner, tree, messages } = setup(
       `import { injectQuery } from '@tanstack/angular-query-experimental';`,
     )
@@ -1111,7 +1111,7 @@ import { sha3_256 } from '@noble/hashes/sha3.js';`,
     expect(runner.tasks).toHaveLength(0)
   })
 
-  it('reports panel injector arguments and the removed panel options type', async () => {
+  it('should report panel injector arguments and the removed panel options type', async () => {
     const { runner, tree, warnings } =
       setup(`import { injectDevtoolsPanel as panel, type InjectDevtoolsPanelOptions } from '@tanstack/angular-query-experimental/devtools-panel';
 panel(() => ({}), { injector });`)
@@ -1135,7 +1135,7 @@ describe('migration dependency specifiers', () => {
       [true, false].map((versioned) => ({ type, versioned })),
     ),
   )(
-    'replaces experimental aliases in $type (versioned=$versioned) and remains idempotent',
+    'should replace experimental aliases in $type (versioned=$versioned) and remain idempotent',
     async ({ type, versioned }) => {
       const { runner, tree } = setup(
         `import { provideAngularQuery, QueryClient } from '@tanstack/angular-query';
@@ -1180,7 +1180,7 @@ provideAngularQuery(new QueryClient());`,
     },
   )
 
-  it('replaces an alias alongside the original dependency and respects skipInstall', async () => {
+  it('should replace an alias alongside the original dependency and respect skipInstall', async () => {
     const { runner, tree } = setup(
       `import { QueryClient } from '@tanstack/angular-query-experimental';`,
     )
@@ -1205,7 +1205,7 @@ provideAngularQuery(new QueryClient());`,
     expect(runner.tasks).toHaveLength(0)
   })
 
-  it('preserves unrelated npm aliases', async () => {
+  it('should preserve unrelated npm aliases', async () => {
     const { runner, tree } = setup(
       `import { QueryClient } from '@tanstack/angular-query';`,
     )
@@ -1242,31 +1242,34 @@ provideAngularQuery(new QueryClient());`,
     ['>=5.90.25', false],
     ['*', false],
     ['latest', false],
-  ])('preserves pin policy when replacing %s', async (previous, exact) => {
-    const { runner, tree } = setup(
-      `import { withDevtools } from '@tanstack/angular-query-experimental/devtools';`,
-    )
-    tree.overwrite(
-      '/package.json',
-      JSON.stringify({
-        dependencies: { '@tanstack/angular-query-experimental': previous },
-      }),
-    )
-    const result = await runner.runSchematic(
-      'migrate-from-experimental',
-      {},
-      tree,
-    )
-    expect(
-      JSON.parse(result.readContent('/package.json')).dependencies,
-    ).toStrictEqual({
-      [packageJson.name]: `${exact ? '' : '^'}${packageJson.version}`,
-      [devtoolsPackage.name]: `${exact ? '' : '^'}${devtoolsPackage.version}`,
-    })
-  })
+  ])(
+    'should preserve pin policy when replacing %s',
+    async (previous, exact) => {
+      const { runner, tree } = setup(
+        `import { withDevtools } from '@tanstack/angular-query-experimental/devtools';`,
+      )
+      tree.overwrite(
+        '/package.json',
+        JSON.stringify({
+          dependencies: { '@tanstack/angular-query-experimental': previous },
+        }),
+      )
+      const result = await runner.runSchematic(
+        'migrate-from-experimental',
+        {},
+        tree,
+      )
+      expect(
+        JSON.parse(result.readContent('/package.json')).dependencies,
+      ).toStrictEqual({
+        [packageJson.name]: `${exact ? '' : '^'}${packageJson.version}`,
+        [devtoolsPackage.name]: `${exact ? '' : '^'}${devtoolsPackage.version}`,
+      })
+    },
+  )
 
   it.each(['v5.90.25', '=5.90.25', ' 5.90.25 ', '= v5.90.25'])(
-    'preserves an exact alias pin written as %s',
+    'should preserve an exact alias pin written as %s',
     async (previous) => {
       const { runner, tree } = setup(
         "import { QueryClient } from '@tanstack/angular-query';",
@@ -1294,7 +1297,7 @@ provideAngularQuery(new QueryClient());`,
     },
   )
 
-  it('preserves a development dependency pin when adding devtools', async () => {
+  it('should preserve a development dependency pin when adding devtools', async () => {
     const { runner, tree } = setup(
       "import { withDevtools } from '@tanstack/angular-query-experimental/devtools'",
     )
@@ -1316,7 +1319,7 @@ provideAngularQuery(new QueryClient());`,
     )
   })
 
-  it('preserves exact core pins when opting into core migration', async () => {
+  it('should preserve exact core pins when opting into core migration', async () => {
     const { runner, tree } = setup(
       `import { QueryClient } from '@tanstack/query-core';`,
     )
@@ -1336,7 +1339,7 @@ provideAngularQuery(new QueryClient());`,
     ).toStrictEqual({ [packageJson.name]: packageJson.version })
   })
 
-  it('keeps existing stable and devtools version specifiers', async () => {
+  it('should keep existing stable and devtools version specifiers', async () => {
     const { runner, tree } = setup(
       `import { withDevtools } from '@tanstack/angular-query-experimental/devtools';`,
     )
@@ -1366,7 +1369,7 @@ provideAngularQuery(new QueryClient());`,
 
 describe('project-local test configurations', () => {
   it.each(['', 'projects/app'])(
-    'discovers the default spec config under %s',
+    'should discover the default spec config under %s',
     async (root) => {
       const { runner, tree } = setup(
         `import { QueryClient } from '@tanstack/angular-query-experimental';`,
@@ -1426,7 +1429,7 @@ describe('project-local test configurations', () => {
     ['manual Vitest', { command: 'vitest run' }],
     ['package script', undefined],
   ])(
-    'discovers test configs for %s alongside a library build',
+    'should discover test configs for %s alongside a library build',
     async (_runner, test) => {
       const { runner, tree } = setup(
         "import { QueryClient } from '@tanstack/angular-query-experimental';",
@@ -1474,7 +1477,7 @@ describe('project-local test configurations', () => {
     },
   )
 
-  it('respects library and test configs in a standalone package without targets', async () => {
+  it('should respect library and test configs in a standalone package without targets', async () => {
     const { runner, tree } = setup(
       "import { QueryClient } from '@tanstack/angular-query-experimental';",
     )
@@ -1506,7 +1509,7 @@ describe('project-local test configurations', () => {
   })
 
   it.each([false, true])(
-    'keeps application sources with a standalone spec config (solution=%s)',
+    'should keep application sources with a standalone spec config (solution=%s)',
     async (solution) => {
       const { runner, tree } = setup(
         "import { QueryClient } from '@tanstack/angular-query-experimental';",
@@ -1554,7 +1557,7 @@ describe('project-local test configurations', () => {
   )
 
   it.each([false, true])(
-    'keeps an explicit test config across merged Nx declarations (metadata first=%s)',
+    'should keep an explicit test config across merged Nx declarations (metadata first=%s)',
     async (metadataFirst) => {
       const { runner, tree } = setup(
         "import { QueryClient } from '@tanstack/angular-query-experimental';",
@@ -1617,7 +1620,7 @@ describe('project-local test configurations', () => {
     },
   )
 
-  it('uses an explicit test config instead of the default spec config', async () => {
+  it('should use an explicit test config instead of the default spec config', async () => {
     const { runner, tree } = setup(
       `import { QueryClient } from '@tanstack/angular-query-experimental';`,
     )

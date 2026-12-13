@@ -73,7 +73,7 @@ describe('Explorer', () => {
   }
 
   describe('nested search', () => {
-    it('bounds the number of native ranges for a repeated match', () => {
+    it('should bound the number of native ranges for a repeated match', () => {
       const rendered = renderSearchable({
         label: 'Data',
         value: 'a'.repeat(2000),
@@ -83,7 +83,7 @@ describe('Explorer', () => {
       expect(rendered.container).toHaveTextContent('a'.repeat(2000))
     })
 
-    it('shares the range limit across rows and resets it for each search', () => {
+    it('should share the range limit across rows and reset it for each search', () => {
       const [value, setValue] = createSignal({
         first: 'a'.repeat(600),
         second: 'a'.repeat(600),
@@ -108,7 +108,7 @@ describe('Explorer', () => {
       expect(highlightedText()).toHaveLength(0)
     })
 
-    it('uses native ranges and replaces them when the search or data changes', () => {
+    it('should use native ranges and replace them when the search or data changes', () => {
       const highlights = new Map<string, Set<Range>>()
       vi.stubGlobal('CSS', { highlights })
       vi.stubGlobal('Highlight', Set)
@@ -136,7 +136,7 @@ describe('Explorer', () => {
       expect(highlights.size).toBe(0)
     })
 
-    it('keeps the native ranges of each explorer separate and cleans up on unmount', () => {
+    it('should keep the native ranges of each explorer separate and clean up on unmount', () => {
       const foreign = new Set<Range>()
       const highlights = new Map([['other-feature', foreign]])
       vi.stubGlobal('CSS', { highlights })
@@ -170,7 +170,7 @@ describe('Explorer', () => {
       expect([...highlights]).toStrictEqual([['other-feature', foreign]])
     })
 
-    it('registers highlights in the document that contains the explorer', () => {
+    it('should register highlights in the document that contains the explorer', () => {
       const highlights = new Map<string, Set<Range>>()
       vi.stubGlobal('CSS', { highlights: new Map() })
       vi.stubGlobal('Highlight', Set)
@@ -210,7 +210,7 @@ describe('Explorer', () => {
       frame.remove()
     })
 
-    it('debounces nested label matches and leaves ordinary siblings visible', () => {
+    it('should debounce nested label matches and leave ordinary siblings visible', () => {
       const rendered = renderSearchable({
         label: 'Data',
         value: { users: { profile: { firstName: 'Anna' } }, unrelated: 42 },
@@ -227,7 +227,7 @@ describe('Explorer', () => {
       expect(rendered.getByText('42')).toBeVisible()
     })
 
-    it('matches nested primitive values with case-insensitive literal substrings', () => {
+    it('should match nested primitive values with case-insensitive literal substrings', () => {
       const rendered = renderSearchable({
         label: 'Data',
         value: {
@@ -250,7 +250,7 @@ describe('Explorer', () => {
       expect(highlightedText()).toContain('null')
     })
 
-    it('highlights literal backslashes and quotes in string values', () => {
+    it('should highlight literal backslashes and quotes in string values', () => {
       const rendered = renderSearchable({
         label: 'Data',
         value: { text: 'a\\b"c' },
@@ -259,7 +259,7 @@ describe('Explorer', () => {
       expect(highlightedText()).toContain('a\\b"c')
     })
 
-    it('highlights original text when Unicode lowercasing changes its length', () => {
+    it('should highlight original text when Unicode lowercasing changes its length', () => {
       const rendered = renderSearchable({
         label: 'Data',
         value: { material: '\ud83d\udccd \u0130pek' },
@@ -273,7 +273,7 @@ describe('Explorer', () => {
       expect(highlightedText()).toContain('\u0130')
     })
 
-    it('reports no matches without matching the synthetic Data label', () => {
+    it('should report no matches without matching the synthetic Data label', () => {
       const rendered = renderSearchable({ label: 'Data', value: { count: 1 } })
       searchData(rendered, 'Data')
       expect(rendered.getByRole('status')).toHaveTextContent('No matches')
@@ -282,7 +282,7 @@ describe('Explorer', () => {
       expect(rendered.getByRole('status')).toHaveTextContent(/^$/)
     })
 
-    it('reveals a matching container label without opening unrelated descendants', () => {
+    it('should reveal a matching container label without opening unrelated descendants', () => {
       const rendered = renderSearchable({
         label: 'Data',
         value: { profile: { secret: 'hidden' } },
@@ -297,7 +297,7 @@ describe('Explorer', () => {
       expect(rendered.queryByText('secret:')).not.toBeInTheDocument()
     })
 
-    it('restores manual expansion immediately on clear and Escape', () => {
+    it('should restore manual expansion immediately on clear and Escape', () => {
       const rendered = renderSearchable({
         label: 'Data',
         defaultExpanded: ['Data'],
@@ -320,7 +320,7 @@ describe('Explorer', () => {
       expect(highlightedText()).toHaveLength(0)
     })
 
-    it('keeps manual expansion when clicking search-open branches', () => {
+    it('should keep manual expansion when clicking search-open branches', () => {
       const rendered = renderSearchable({
         label: 'Data',
         defaultExpanded: ['Data', 'opened'],
@@ -348,7 +348,7 @@ describe('Explorer', () => {
       ).toHaveAttribute('aria-expanded', 'true')
     })
 
-    it('cancels a pending search on Escape', () => {
+    it('should cancel a pending search on Escape', () => {
       const rendered = renderSearchable({
         label: 'Data',
         value: { nested: { target: 1 } },
@@ -364,7 +364,7 @@ describe('Explorer', () => {
       expect(rendered.getByLabelText('Search data')).toHaveValue('')
     })
 
-    it('highlights the full editable input and edits original index 150 without changing manual pages', () => {
+    it('should highlight the full editable input and edit original index 150 without changing manual pages', () => {
       const value = Array.from({ length: 200 }, (_, index) => `value-${index}`)
       queryClient.setQueryData(['data'], value)
       const rendered = renderSearchable({
@@ -391,7 +391,7 @@ describe('Explorer', () => {
       expect(rendered.getByText('150:')).toBeVisible()
     })
 
-    it('keeps property paths distinct when labels contain separators', () => {
+    it('should keep property paths distinct when labels contain separators', () => {
       const value = { 'a.b': { name: 'needle' }, a: { b: { name: 'needle' } } }
       queryClient.setQueryData(['data'], value)
       const rendered = renderSearchable({
@@ -410,7 +410,7 @@ describe('Explorer', () => {
       })
     })
 
-    it('opens only the first matching page and marks other pages with matches', () => {
+    it('should open only the first matching page and mark other pages with matches', () => {
       const rendered = renderSearchable({
         label: 'Data',
         defaultExpanded: ['Data'],
@@ -435,7 +435,7 @@ describe('Explorer', () => {
       expect(first).toHaveAttribute('aria-expanded', 'false')
     })
 
-    it('updates search results when root data changes', () => {
+    it('should update search results when root data changes', () => {
       const [value, setValue] = createSignal({ nested: { text: 'old' } })
       const rendered = renderSearchable({
         label: 'Data',
@@ -453,7 +453,7 @@ describe('Explorer', () => {
       expect(highlightedText()).toHaveLength(0)
     })
 
-    it('clears the term when the selected root changes', () => {
+    it('should clear the term when the selected root changes', () => {
       const [key, setKey] = createSignal('first')
       const rendered = renderSearchable({
         label: 'Data',
@@ -468,7 +468,7 @@ describe('Explorer', () => {
       expect(highlightedText()).toHaveLength(0)
     })
 
-    it('starts with the initial search and restores it when the selected root changes', () => {
+    it('should start with the initial search and restore it when the selected root changes', () => {
       const [key, setKey] = createSignal('first')
       const [initialSearch, setInitialSearch] = createSignal('Needle')
       const rendered = renderSearchable({
@@ -492,7 +492,7 @@ describe('Explorer', () => {
       expect(highlightedText()).toStrictEqual(['a'])
     })
 
-    it('searches Map and Set entries and keeps distinct object keys', () => {
+    it('should search Map and Set entries and keep distinct object keys', () => {
       const first = {
         toString() {
           throw new Error('Do not convert keys')
@@ -531,7 +531,7 @@ describe('Explorer', () => {
       },
       { kind: 'Set', populated: "new Set(['needle'])", empty: 'new Set()' },
     ])(
-      'renders cross-realm $kind labels and empty values',
+      'should render cross-realm $kind labels and empty values',
       ({ kind, populated, empty }) => {
         const collection: unknown = runInNewContext(populated)
         const [value, setValue] = createSignal({ collection })
@@ -570,7 +570,7 @@ describe('Explorer', () => {
           Array.from(Set.prototype.values.call(value)),
       },
     ])(
-      'edits and deletes cross-realm $kind entries',
+      'should edit and delete cross-realm $kind entries',
       ({ expression, label, values }) => {
         const initial: unknown = runInNewContext(expression)
         const [value, setValue] = createSignal<unknown>(initial)
@@ -610,7 +610,7 @@ describe('Explorer', () => {
       },
     )
 
-    it('edits and deletes entries through a foreign object ancestor with a getter', () => {
+    it('should edit and delete entries through a foreign object ancestor with a getter', () => {
       const initial: unknown = runInNewContext(
         "({ nested: new Map([['entry', 'needle'], ['other', 'kept']]), sibling: 'kept', get unread() { throw new Error('Do not read') } })",
       )
@@ -681,7 +681,7 @@ describe('Explorer', () => {
             ),
           ),
       },
-    ])('shows $kind fields as read-only', ({ create }) => {
+    ])('should show $kind fields as read-only', ({ create }) => {
       const value = create()
       queryClient.setQueryData(['data'], value)
       const rendered = renderSearchable({
@@ -703,7 +703,7 @@ describe('Explorer', () => {
       expect(queryClient.getQueryData(['data'])).toBe(value)
     })
 
-    it('edits Map values through original non-string keys during search', () => {
+    it('should edit Map values through original non-string keys during search', () => {
       const key = {}
       const value = new Map<unknown, unknown>([
         [key, { name: 'needle' }],
@@ -733,7 +733,7 @@ describe('Explorer', () => {
       )
     })
 
-    it('stops cycles and searches shared values under each original path', () => {
+    it('should stop cycles and search shared values under each original path', () => {
       const shared = { text: 'needle' }
       const value: {
         left: typeof shared
@@ -749,7 +749,7 @@ describe('Explorer', () => {
       expect(rendered.getByText('[Circular]')).toBeVisible()
     })
 
-    it('does not read accessors, consume generators, or serialize opaque objects during search', () => {
+    it('should not read accessors, consume generators, or serialize opaque objects during search', () => {
       const getter = vi.fn<() => never>(() => {
         throw new Error('Do not read')
       })

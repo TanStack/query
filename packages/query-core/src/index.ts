@@ -14,7 +14,11 @@ export { InfiniteQueryObserver } from './infiniteQueryObserver'
 export { MutationCache } from './mutationCache'
 export type { MutationCacheNotifyEvent } from './mutationCache'
 export { MutationObserver } from './mutationObserver'
-export { defaultScheduler, notifyManager } from './notifyManager'
+export {
+  defaultScheduler,
+  notifyManager,
+  subscribeToSnapshot,
+} from './notifyManager'
 export { onlineManager } from './onlineManager'
 export type { OnlineManager } from './onlineManager'
 export { QueriesObserver } from './queriesObserver'

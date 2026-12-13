@@ -13,7 +13,7 @@ import { signalProxy } from '../utils/signal-proxy'
 import { provideAngularQueryChangeDetection } from './test-utils'
 
 describe('signalProxy', () => {
-  it('only exposes declared fields with ordinary object semantics', async () => {
+  it('should only expose declared fields with ordinary object semantics', async () => {
     const source = signal({ value: 'data', falsy: false, zero: 0 })
     const proxy = signalProxy(source, ['value', 'falsy', 'zero'])
 

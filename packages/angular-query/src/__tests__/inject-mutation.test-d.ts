@@ -10,7 +10,7 @@ import type {
 import type { CreateMutationOptions, CreateMutationResult } from '..'
 
 describe('injectMutation', () => {
-  it('supports reading data from a generic result type', () => {
+  it('should support reading data from a generic result type', () => {
     const readId = <T extends { id: number }>(
       mutation: CreateMutationResult<T>,
     ) => mutation.data()?.id
@@ -169,7 +169,7 @@ describe('injectMutation', () => {
 })
 
 describe('injectMutation options', () => {
-  it('omits observer error reporting options', () => {
+  it('should omit observer error reporting options', () => {
     expectTypeOf<CreateMutationOptions>().not.toHaveProperty('throwOnError')
   })
 })
