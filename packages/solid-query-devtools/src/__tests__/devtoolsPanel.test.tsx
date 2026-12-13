@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/solid-query'
 import { createSignal } from 'solid-js'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import SolidQueryDevtoolsPanel from '../devtoolsPanel'
+import type { DevtoolsErrorType, Theme } from '@tanstack/query-devtools'
 
 describe('SolidQueryDevtoolsPanel', () => {
   let queryClient: QueryClient
@@ -172,6 +173,57 @@ describe('SolidQueryDevtoolsPanel', () => {
     expect(setClient).toHaveBeenCalledWith(
       expect.toSatisfy((client) => client === contextQueryClient),
     )
+  })
+
+  it('should forward an "onClose" change to the devtools instance after mount', () => {
+    const setOnClose = vi.spyOn(
+      TanstackQueryDevtoolsPanel.prototype,
+      'setOnClose',
+    )
+    const [onClose, setOnCloseSignal] = createSignal(vi.fn<() => void>())
+
+    render(() => (
+      <SolidQueryDevtoolsPanel client={queryClient} onClose={onClose()} />
+    ))
+    setOnClose.mockClear()
+
+    const nextOnClose = vi.fn<() => void>()
+    setOnCloseSignal(() => nextOnClose)
+    expect(setOnClose).toHaveBeenCalledWith(nextOnClose)
+  })
+
+  it('should forward an "errorTypes" change to the devtools instance after mount', () => {
+    const setErrorTypes = vi.spyOn(
+      TanstackQueryDevtoolsPanel.prototype,
+      'setErrorTypes',
+    )
+    const [errorTypes, setErrorTypesSignal] = createSignal<
+      Array<DevtoolsErrorType>
+    >([])
+
+    render(() => (
+      <SolidQueryDevtoolsPanel client={queryClient} errorTypes={errorTypes()} />
+    ))
+    setErrorTypes.mockClear()
+
+    const nextErrorTypes = [
+      { name: 'Network', initializer: () => new Error('Network') },
+    ]
+    setErrorTypesSignal(nextErrorTypes)
+    expect(setErrorTypes).toHaveBeenCalledWith(nextErrorTypes)
+  })
+
+  it('should forward a "theme" change to the devtools instance after mount', () => {
+    const setTheme = vi.spyOn(TanstackQueryDevtoolsPanel.prototype, 'setTheme')
+    const [theme, setThemeSignal] = createSignal<Theme>('light')
+
+    render(() => (
+      <SolidQueryDevtoolsPanel client={queryClient} theme={theme()} />
+    ))
+    setTheme.mockClear()
+
+    setThemeSignal('dark')
+    expect(setTheme).toHaveBeenCalledWith('dark')
   })
 
   it('should preserve the default container height when "style" omits "height"', () => {
