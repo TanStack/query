@@ -11,11 +11,12 @@ import type { DevtoolsPanelOptions } from '../types'
 
 const { constructorMock, setOnCloseMock, setErrorTypesMock, setThemeMock } =
   vi.hoisted(() => ({
-    constructorMock: vi.fn<(config: TanstackQueryDevtoolsPanelConfig) => void>(),
-  setOnCloseMock: vi.fn<TanstackQueryDevtoolsPanel['setOnClose']>(),
-  setErrorTypesMock: vi.fn<TanstackQueryDevtoolsPanel['setErrorTypes']>(),
-  setThemeMock: vi.fn<TanstackQueryDevtoolsPanel['setTheme']>(),
-}))
+    constructorMock:
+      vi.fn<(config: TanstackQueryDevtoolsPanelConfig) => void>(),
+    setOnCloseMock: vi.fn<TanstackQueryDevtoolsPanel['setOnClose']>(),
+    setErrorTypesMock: vi.fn<TanstackQueryDevtoolsPanel['setErrorTypes']>(),
+    setThemeMock: vi.fn<TanstackQueryDevtoolsPanel['setTheme']>(),
+  }))
 
 // oxlint-disable-next-line vitest/prefer-import-in-mock -- the mocked devtools classes have '#private' fields, and this environment cannot load the real Solid module
 vi.mock('@tanstack/query-devtools', () => {
