@@ -140,7 +140,9 @@ describe('VueQueryDevtools', () => {
     const props = renderDevtools({ client: queryClient, errorTypes: [] })
     setErrorTypesMock.mockClear()
 
-    const errorTypes = [{ name: 'Error', initializer: () => new Error() }]
+    const errorTypes = [
+      { name: 'Network', initializer: () => new Error('Network') },
+    ]
     props.value = { client: queryClient, errorTypes }
     await nextTick()
 

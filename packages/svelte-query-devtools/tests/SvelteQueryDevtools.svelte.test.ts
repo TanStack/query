@@ -180,7 +180,9 @@ describe('SvelteQueryDevtools', () => {
   })
 
   it('should forward the initial "errorTypes" to the devtools instance', async () => {
-    const errorTypes = [{ name: 'Error', initializer: () => new Error() }]
+    const errorTypes = [
+      { name: 'Network', initializer: () => new Error('Network') },
+    ]
     render(SvelteQueryDevtools, {
       props: { client: queryClient, errorTypes },
     })
@@ -254,7 +256,9 @@ describe('SvelteQueryDevtools', () => {
     await vi.dynamicImportSettled()
     setErrorTypesMock.mockClear()
 
-    const errorTypes = [{ name: 'Error', initializer: () => new Error() }]
+    const errorTypes = [
+      { name: 'Network', initializer: () => new Error('Network') },
+    ]
     await rerender({ client: queryClient, errorTypes })
 
     expect(setErrorTypesMock).toHaveBeenCalledWith(errorTypes)
