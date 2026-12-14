@@ -2,17 +2,22 @@ import { QueryClient } from '@tanstack/vue-query'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createApp, h, nextTick, shallowRef } from 'vue'
 import Devtools from '../devtools.vue'
-import type { TanstackQueryDevtools } from '@tanstack/query-devtools'
+import type {
+  TanstackQueryDevtools,
+  TanstackQueryDevtoolsConfig,
+} from '@tanstack/query-devtools'
 import type { App } from 'vue'
 import type { DevtoolsOptions } from '../types'
 
 const {
+  constructorMock,
   setButtonPositionMock,
   setPositionMock,
   setInitialIsOpenMock,
   setErrorTypesMock,
   setThemeMock,
 } = vi.hoisted(() => ({
+  constructorMock: vi.fn<(config: TanstackQueryDevtoolsConfig) => void>(),
   setButtonPositionMock: vi.fn<TanstackQueryDevtools['setButtonPosition']>(),
   setPositionMock: vi.fn<TanstackQueryDevtools['setPosition']>(),
   setInitialIsOpenMock: vi.fn<TanstackQueryDevtools['setInitialIsOpen']>(),
@@ -23,6 +28,10 @@ const {
 // oxlint-disable-next-line vitest/prefer-import-in-mock -- the mocked devtools classes have '#private' fields, and this environment cannot load the real Solid module
 vi.mock('@tanstack/query-devtools', () => {
   class MockDevtools {
+    constructor(config: TanstackQueryDevtoolsConfig) {
+      constructorMock(config)
+    }
+
     setClient = vi.fn<TanstackQueryDevtools['setClient']>()
     mount = vi.fn<TanstackQueryDevtools['mount']>()
     unmount = vi.fn<TanstackQueryDevtools['unmount']>()
@@ -56,6 +65,36 @@ describe('VueQueryDevtools', () => {
     app?.unmount()
     container?.remove()
     vi.clearAllMocks()
+  })
+
+  it('should forward "shadowDOMTarget" to the devtools constructor', () => {
+    const shadowDOMTarget = document
+      .createElement('div')
+      .attachShadow({ mode: 'open' })
+
+    renderDevtools({ client: queryClient, shadowDOMTarget })
+
+    expect(constructorMock).toHaveBeenCalledWith(
+      expect.objectContaining({ shadowDOMTarget }),
+    )
+  })
+
+  it('should forward "hideDisabledQueries" to the devtools constructor', () => {
+    renderDevtools({ client: queryClient, hideDisabledQueries: true })
+
+    expect(constructorMock).toHaveBeenCalledWith(
+      expect.objectContaining({ hideDisabledQueries: true }),
+    )
+  })
+
+  it('should forward "trustedTypesPolicy" to the devtools constructor', () => {
+    const trustedTypesPolicy = { createHTML: (html: string) => html }
+
+    renderDevtools({ client: queryClient, trustedTypesPolicy })
+
+    expect(constructorMock).toHaveBeenCalledWith(
+      expect.objectContaining({ trustedTypesPolicy }),
+    )
   })
 
   it('should forward an undefined "theme" to the devtools instance when the prop is omitted', () => {

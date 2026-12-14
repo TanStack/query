@@ -525,6 +525,7 @@ describe('withDevtools feature', () => {
     const shadowDOMTarget = document
       .createElement('div')
       .attachShadow({ mode: 'open' })
+    const trustedTypesPolicy = { createHTML: (html: string) => html }
 
     TestBed.configureTestingModule({
       providers: [
@@ -534,6 +535,7 @@ describe('withDevtools feature', () => {
           withDevtools(() => ({
             loadDevtools: true,
             shadowDOMTarget,
+            trustedTypesPolicy,
             hideDisabledQueries: true,
           })),
         ),
@@ -546,6 +548,7 @@ describe('withDevtools feature', () => {
     expect(mockTanstackQueryDevtools).toHaveBeenCalledWith(
       expect.objectContaining({
         shadowDOMTarget,
+        trustedTypesPolicy,
         hideDisabledQueries: true,
       }),
     )
