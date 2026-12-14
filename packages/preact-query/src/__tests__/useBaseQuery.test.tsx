@@ -106,4 +106,48 @@ describe('useBaseQuery', () => {
     expect(throwOnError).toHaveBeenCalledTimes(1)
     expect(throwOnError).toHaveBeenCalledWith(selectError, cachedQuery)
   })
+
+  it('should throw select errors on placeholderData to the error boundary when no fetch is in flight with useQuery', () => {
+    vi.spyOn(console, 'error').mockReturnValue(undefined)
+    const key = createKey()
+    const selectError = new Error('select failed')
+    const throwOnError = vi.fn<(...args: Array<unknown>) => boolean>(() => true)
+
+    function Page() {
+      const { status } = useQuery({
+        queryKey: key,
+        queryFn: () => Promise.resolve('data'),
+        placeholderData: 'bad',
+        enabled: false,
+        throwOnError,
+        select: (): string => {
+          throw selectError
+        },
+      })
+
+      return <h1>{status}</h1>
+    }
+
+    const rendered = renderWithClient(
+      queryClient,
+      <ErrorBoundary
+        fallbackRender={({ error }) => (
+          <div>
+            error boundary:{' '}
+            {error instanceof Error ? error.message : String(error)}
+          </div>
+        )}
+      >
+        <Page />
+      </ErrorBoundary>,
+    )
+
+    expect(
+      rendered.getByText('error boundary: select failed'),
+    ).toBeInTheDocument()
+    const cachedQuery = queryClient.getQueryCache().find({ queryKey: key })
+    expect(cachedQuery).toBeDefined()
+    expect(throwOnError).toHaveBeenCalledTimes(1)
+    expect(throwOnError).toHaveBeenCalledWith(selectError, cachedQuery)
+  })
 })
