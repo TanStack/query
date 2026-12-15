@@ -45,8 +45,9 @@ export function detectTanstackQueryImports(create: EnhancedCreate): Create {
           specifier.parent.source.value === source &&
           specifier.parent.importKind !== 'type' &&
           specifier.importKind !== 'type' &&
-          specifier.imported.type === TSESTree.AST_NODE_TYPES.Identifier &&
-          specifier.imported.name === importedName
+          (specifier.imported.type === TSESTree.AST_NODE_TYPES.Identifier
+            ? specifier.imported.name
+            : specifier.imported.value) === importedName
         )
       },
       isTanstackQueryImport(node) {

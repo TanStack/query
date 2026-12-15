@@ -153,6 +153,18 @@ ruleTester.run('stable-query-client', rule, {
   ],
   invalid: [
     {
+      name: 'report a quoted QueryClient import',
+      code: normalizeIndent`
+        import { "QueryClient" as QueryClient } from "@tanstack/react-query";
+
+        function Component() {
+          return new QueryClient();
+        }
+      `,
+      output: null,
+      errors: [{ messageId: 'unstable' }],
+    },
+    {
       name: 'preserve the local alias when fixing a QueryClient import',
       code: normalizeIndent`
         import * as React from "react";
