@@ -71,9 +71,11 @@ export interface HydrateOptions {
     /** Transforms a query's `data` after it is read from the dehydrated state, reversing `serializeData`. */
     deserializeData?: TransformerFn
     /**
-     * Called after successful data is restored to the cache, either during `hydrate` or when a
-     * pending dehydrated promise fulfills. Skipped snapshots and client retries do not trigger it.
-     * This can run during render. Hydration does not wait for the callback and logs callback errors.
+     * Receives the live query once per successful restore, after deserialization. This can run
+     * during render or later, when a pending dehydrated promise supplies the cached data.
+     * Skipped snapshots, cancellations and client retries do not trigger it.
+     * Overrides the client's `defaultOptions.hydrate.onQueryHydrated` for this call, including
+     * pending results. By default no callback runs. `hydrate` does not await it and logs errors.
      */
     onQueryHydrated?: (query: Query) => void | Promise<void>
     /** Default options merged into every query restored from the dehydrated state. */
@@ -317,12 +319,11 @@ export function hydrate(
 ): void {
   const mutationCache = client.getMutationCache()
   const queryCache = client.getQueryCache()
+  const defaults = client.getDefaultOptions().hydrate
   const deserializeData =
-    options?.defaultOptions?.deserializeData ??
-    client.getDefaultOptions().hydrate?.deserializeData
+    options?.defaultOptions?.deserializeData ?? defaults?.deserializeData
   const onQueryHydrated =
-    options?.defaultOptions?.onQueryHydrated ??
-    client.getDefaultOptions().hydrate?.onQueryHydrated
+    options?.defaultOptions?.onQueryHydrated ?? defaults?.onQueryHydrated
   const notifyHydrated =
     onQueryHydrated &&
     ((query: Query, data: unknown) => {
@@ -462,8 +463,13 @@ export function hydrate(
           })
           // Avoid unhandled promise rejections
           .catch(noop)
-      } else if (applied && state.status !== 'error' && data !== undefined) {
-        notifyHydrated?.(query, data)
+      } else if (
+        notifyHydrated &&
+        applied &&
+        state.status !== 'error' &&
+        data !== undefined
+      ) {
+        notifyHydrated(query, data)
       }
     },
   )

@@ -1,6 +1,6 @@
 import { hydrate } from '@tanstack/query-core'
 import { Fragment } from 'preact'
-import { useEffect, useMemo, useRef } from 'preact/hooks'
+import { useEffect, useMemo } from 'preact/hooks'
 import { useQueryClient } from './QueryClientProvider'
 import type {
   DehydratedState,
@@ -19,7 +19,8 @@ export interface HydrationBoundaryProps {
    */
   state: DehydratedState | null | undefined
   /**
-   * Optional. Note: unlike `hydrate`, `mutations` cannot be set here.
+   * Options for this state, including `onQueryHydrated` which can run during render for new queries.
+   * Changing only the options does not replay hydration. Unlike `hydrate`, `mutations` cannot be set here.
    */
   options?: OmitKeyof<HydrateOptions, 'defaultOptions'> & {
     defaultOptions?: OmitKeyof<
@@ -84,16 +85,11 @@ export interface HydrationBoundaryProps {
  */
 export const HydrationBoundary = ({
   children,
-  options = {},
+  options,
   state,
   queryClient,
 }: HydrationBoundaryProps) => {
   const client = useQueryClient(queryClient)
-
-  const optionsRef = useRef(options)
-  useEffect(() => {
-    optionsRef.current = options
-  })
 
   // This useMemo is for performance reasons only, everything inside it must
   // be safe to run in every render and code here should be read as "in render".
@@ -110,7 +106,7 @@ export const HydrationBoundary = ({
   // If the transition is aborted, we will have hydrated any _new_ queries, but
   // we throw away the fresh data for any existing ones to avoid unexpectedly
   // updating the UI.
-  const hydrationQueue: DehydratedState['queries'] | undefined = useMemo(() => {
+  const hydrationQueue = useMemo(() => {
     if (state) {
       if (typeof state !== 'object') {
         return
@@ -151,16 +147,16 @@ export const HydrationBoundary = ({
         hydrate(client, { queries: newQueries }, options)
       }
       if (existingQueries.length > 0) {
-        return existingQueries
+        return { state: { queries: existingQueries }, options }
       }
     }
     return undefined
-    // oxlint-disable-next-line react/exhaustive-deps -- use the current options for new state without replaying hydration when only options change
+    // oxlint-disable-next-line react/exhaustive-deps -- capture this state's options without replaying it on options-only changes
   }, [client, state])
 
   useEffect(() => {
     if (hydrationQueue) {
-      hydrate(client, { queries: hydrationQueue }, optionsRef.current)
+      hydrate(client, hydrationQueue.state, hydrationQueue.options)
     }
   }, [client, hydrationQueue])
 

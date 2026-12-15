@@ -85,41 +85,85 @@ describe('dehydration and rehydration', () => {
   })
 
   describe('onQueryHydrated', () => {
-    it('reports only accepted snapshots after deserialization', () => {
-      const key = createKey()
-      const server = new QueryClient()
-      const received: Array<unknown> = []
-      const client = new QueryClient({
+    let server: QueryClient
+    let client: QueryClient
+    let received: Array<unknown>
+
+    beforeEach(() => {
+      received = []
+      server = new QueryClient({
+        defaultOptions: { dehydrate: { shouldDehydrateQuery: () => true } },
+      })
+      client = new QueryClient({
         defaultOptions: {
           hydrate: {
-            deserializeData: (data) => Number(data),
             onQueryHydrated: (query) => {
               received.push(query.state.data)
             },
           },
         },
       })
+    })
 
-      server.setQueryData(key, '1', { updatedAt: 1 })
-      const first = dehydrate(server)
-      hydrate(client, first)
-      expect(received).toStrictEqual([1])
-
-      server.setQueryData(key, '2', { updatedAt: 2 })
-      const second = dehydrate(server)
-      hydrate(client, second)
-      hydrate(client, second)
-      hydrate(client, first)
-      client.setQueryData(key, 3)
-      expect(received).toStrictEqual([1, 2])
-
+    afterEach(() => {
       server.clear()
       client.clear()
     })
 
+    it('keeps the callback of each batch when unobserved promises settle out of order', async () => {
+      server.setQueryData(createKey(), 'A')
+      void server
+        .query({
+          queryKey: createKey(),
+          queryFn: () => sleep(20).then(() => 'B'),
+        })
+        .catch(noop)
+      hydrate(client, dehydrate(server), {
+        defaultOptions: {
+          onQueryHydrated: (query) => {
+            received.push(`initial:${query.state.data}`)
+          },
+        },
+      })
+      expect(received).toStrictEqual(['initial:A'])
+
+      const later = new QueryClient()
+      later.setQueryData(createKey(), 'C')
+      void later
+        .query({
+          queryKey: createKey(),
+          queryFn: () => sleep(10).then(() => 'D'),
+        })
+        .catch(noop)
+      hydrate(client, dehydrate(later, { shouldDehydrateQuery: () => true }))
+      expect(received).toStrictEqual(['initial:A', 'C'])
+
+      // Both batches have been delivered. No more hydrate calls follow.
+      await vi.advanceTimersByTimeAsync(10)
+      expect(received).toStrictEqual(['initial:A', 'C', 'D'])
+      await vi.advanceTimersByTimeAsync(10)
+      expect(received).toStrictEqual(['initial:A', 'C', 'D', 'initial:B'])
+      later.clear()
+    })
+
+    it('reports only accepted snapshots after deserialization', () => {
+      const key = createKey()
+      const options = { defaultOptions: { deserializeData: Number } }
+
+      server.setQueryData(key, '1', { updatedAt: 1 })
+      const first = dehydrate(server)
+      hydrate(client, first, options)
+
+      server.setQueryData(key, '2', { updatedAt: 2 })
+      const second = dehydrate(server)
+      hydrate(client, second, options)
+      hydrate(client, second, options)
+      hydrate(client, first, options)
+      client.setQueryData(key, 3)
+      expect(received).toStrictEqual([1, 2])
+    })
+
     it('ignores removals and fallback writes by cache listeners', async () => {
-      const server = new QueryClient()
-      const client = new QueryClient()
       const removed = createKey()
       const overwritten = createKey()
       const failed = createKey()
@@ -134,7 +178,6 @@ describe('dehydration and rehydration', () => {
         })
         .catch(noop)
       expect(server.getQueryState(failed)?.status).toBe('error')
-      const state = dehydrate(server, { shouldDehydrateQuery: () => true })
       const unsubscribe = client.getQueryCache().subscribe((event) => {
         if (event.type === 'added') {
           if (event.query.state.data === 'removed') {
@@ -145,18 +188,12 @@ describe('dehydration and rehydration', () => {
         }
       })
 
-      const onQueryHydrated = vi.fn<() => void>()
-      hydrate(client, state, { defaultOptions: { onQueryHydrated } })
-      expect(onQueryHydrated).not.toHaveBeenCalled()
-
+      hydrate(client, dehydrate(server))
+      expect(received).toStrictEqual([])
       unsubscribe()
-      server.clear()
-      client.clear()
     })
 
     it('continues hydration when callbacks throw or reject', async () => {
-      const server = new QueryClient()
-      const client = new QueryClient()
       const key = createKey()
       server.setQueryData(createKey(), 'first')
       server.setQueryData(key, 'second')
@@ -179,65 +216,73 @@ describe('dehydration and rehydration', () => {
       expect(log).toHaveBeenCalledWith(error)
 
       log.mockRestore()
-      server.clear()
-      client.clear()
     })
 
-    it('does not report cached data restored by cancellation', async () => {
+    it('skips a deferred result reset by the cache success callback', async () => {
       const key = createKey()
-      const server = new QueryClient()
-      const pending = server.query({
-        queryKey: key,
-        queryFn: () => sleep(10).then(() => 'streamed'),
-      })
-      const state = dehydrate(server, { shouldDehydrateQuery: () => true })
-      const onQueryHydrated = vi.fn<() => void>()
-      const client = new QueryClient()
-      client.setQueryData(key, 'old', { updatedAt: 1 })
-      hydrate(client, state, { defaultOptions: { onQueryHydrated } })
-      expect(client.getQueryState(key)?.fetchStatus).toBe('fetching')
-
-      await client.cancelQueries()
-      await vi.advanceTimersByTimeAsync(10)
+      client.getQueryCache().config.onSuccess = (_, query) => query.reset()
+      const pending = server.query({ queryKey: key, queryFn: () => 'server' })
+      hydrate(client, dehydrate(server))
       await pending
-      expect(client.getQueryData(key)).toBe('old')
-      expect(onQueryHydrated).not.toHaveBeenCalled()
-
-      server.clear()
-      client.clear()
+      await vi.advanceTimersByTimeAsync(0)
+      expect(client.getQueryState(key)?.status).toBe('pending')
+      expect(received).toStrictEqual([])
     })
 
-    it('does not report a successful client retry', async () => {
-      const key = createKey()
-      const server = new QueryClient()
-      const pending = server
-        .query({
+    it.each([
+      { action: 'cancelQueries', expected: 'old' },
+      { action: 'refetchQueries', expected: 'client' },
+    ] as const)(
+      'does not report a cancelled promise ($action)',
+      async ({ action, expected }) => {
+        const key = createKey()
+        const pending = server.query({
           queryKey: key,
-          queryFn: () => Promise.reject(new Error('server error')),
-          retry: false,
+          queryFn: () => sleep(10).then(() => 'streamed'),
         })
-        .catch(noop)
-      const state = dehydrate(server, {
-        shouldDehydrateQuery: () => true,
-        shouldRedactErrors: () => false,
-      })
-      const onQueryHydrated = vi.fn<() => void>()
-      const client = new QueryClient()
-      hydrate(client, state, {
-        defaultOptions: {
-          onQueryHydrated,
-          queries: { queryFn: () => 'client', retry: 1, retryDelay: 0 },
-        },
-      })
+        client.setQueryDefaults(key, { queryFn: () => 'client' })
+        client.setQueryData(key, 'old', { updatedAt: 1 })
+        hydrate(client, dehydrate(server))
+        expect(client.getQueryState(key)?.fetchStatus).toBe('fetching')
 
-      await vi.advanceTimersByTimeAsync(1)
-      await pending
-      expect(client.getQueryData(key)).toBe('client')
-      expect(onQueryHydrated).not.toHaveBeenCalled()
+        await client[action]()
+        await vi.advanceTimersByTimeAsync(10)
+        await pending
+        expect(client.getQueryData(key)).toBe(expected)
+        expect(received).toStrictEqual([])
+      },
+    )
 
-      server.clear()
-      client.clear()
-    })
+    it.each([
+      { retry: 0, status: 'error', data: undefined },
+      { retry: 1, status: 'success', data: 'client' },
+    ])(
+      'does not report a rejection with retry: $retry',
+      async ({ retry, status, data }) => {
+        const key = createKey()
+        const pending = server
+          .query({
+            queryKey: key,
+            queryFn: () => Promise.reject(new Error('server error')),
+            retry: false,
+          })
+          .catch(noop)
+        hydrate(
+          client,
+          dehydrate(server, { shouldRedactErrors: () => false }),
+          {
+            defaultOptions: {
+              queries: { queryFn: () => 'client', retry, retryDelay: 0 },
+            },
+          },
+        )
+
+        await vi.advanceTimersByTimeAsync(1)
+        await pending
+        expect(client.getQueryState(key)).toMatchObject({ status, data })
+        expect(received).toStrictEqual([])
+      },
+    )
   })
 
   it('should work with serializable values', async () => {
@@ -1216,21 +1261,11 @@ describe('dehydration and rehydration', () => {
     // but nextJs still can do it
 
     const hydrationCache = new QueryCache()
-    const fallback = vi.fn<() => void>()
     const hydrationClient = new QueryClient({
       queryCache: hydrationCache,
-      defaultOptions: { hydrate: { onQueryHydrated: fallback } },
     })
 
-    const received: Array<unknown> = []
-    hydrate(hydrationClient, dehydrated, {
-      defaultOptions: {
-        onQueryHydrated: (query) => {
-          received.push(query.state.data)
-        },
-      },
-    })
-    expect(received).toStrictEqual(['success'])
+    hydrate(hydrationClient, dehydrated)
     expect(hydrationCache.find({ queryKey: successKey })?.state.data).toBe(
       'success',
     )
@@ -1250,8 +1285,6 @@ describe('dehydration and rehydration', () => {
       status: 'pending',
     })
     await vi.advanceTimersByTimeAsync(20)
-    expect(received).toStrictEqual(['success', 'pending'])
-    expect(fallback).not.toHaveBeenCalled()
     expect(hydrationCache.find({ queryKey: pendingKey })?.state).toMatchObject({
       data: 'pending',
       dataUpdateCount: 1,
@@ -1407,7 +1440,7 @@ describe('dehydration and rehydration', () => {
     const promise = serverQueryClient
       .query({
         queryKey: key,
-        queryFn: () => sleep(10).then(() => 'server data'),
+        queryFn: () => sleep(10).then(() => ({ version: 2, item: { id: 1 } })),
       })
       .catch(noop)
 
@@ -1417,12 +1450,26 @@ describe('dehydration and rehydration', () => {
 
     const clientQueryClient = new QueryClient()
 
-    clientQueryClient.setQueryData(key, 'old data', { updatedAt: 10 })
-
-    hydrate(clientQueryClient, dehydrated)
+    const item = { id: 1 }
+    clientQueryClient.setQueryData(key, { version: 1, item }, { updatedAt: 10 })
+    const received: Array<unknown> = []
+    hydrate(clientQueryClient, dehydrated, {
+      defaultOptions: {
+        onQueryHydrated: (query) => {
+          received.push(query.state.data)
+        },
+      },
+    })
     await vi.advanceTimersByTimeAsync(10)
     await promise
-    expect(clientQueryClient.getQueryData(key)).toBe('server data')
+    const stored = clientQueryClient.getQueryData<{
+      version: number
+      item: typeof item
+    }>(key)
+    expect(stored?.version).toBe(2)
+    expect(stored?.item).toBe(item)
+    expect(received).toHaveLength(1)
+    expect(received[0]).toBe(stored)
 
     clientQueryClient.clear()
     serverQueryClient.clear()
@@ -1464,7 +1511,10 @@ describe('dehydration and rehydration', () => {
       updatedAt: Date.now(),
     })
 
-    hydrate(clientQueryClient, dehydrated)
+    const onQueryHydrated = vi.fn<() => void>()
+    hydrate(clientQueryClient, dehydrated, {
+      defaultOptions: { onQueryHydrated },
+    })
 
     // If the query was hydrated in error, it would still take some time for it
     // to end up in the cache, so for the test to fail properly on regressions,
@@ -1472,6 +1522,7 @@ describe('dehydration and rehydration', () => {
     await vi.advanceTimersByTimeAsync(0)
     expect(clientQueryClient.getQueryState(key)?.fetchStatus).toBe('idle')
     expect(clientQueryClient.getQueryData(key)).toBe('newer data')
+    expect(onQueryHydrated).not.toHaveBeenCalled()
 
     clientQueryClient.clear()
     serverQueryClient.clear()
@@ -1479,7 +1530,6 @@ describe('dehydration and rehydration', () => {
 
   it('should overwrite data when a new promise is streamed in', async () => {
     const key = createKey()
-    const received: Array<unknown> = []
     const serializeDataMock = vi.fn<(data: unknown) => unknown>((data) => data)
     const deserializeDataMock = vi.fn<(data: unknown) => unknown>(
       (data) => data,
@@ -1511,9 +1561,6 @@ describe('dehydration and rehydration', () => {
       defaultOptions: {
         hydrate: {
           deserializeData: deserializeDataMock,
-          onQueryHydrated: (query) => {
-            received.push(query.state.data)
-          },
         },
       },
     })
@@ -1543,7 +1590,6 @@ describe('dehydration and rehydration', () => {
     await vi.advanceTimersByTimeAsync(10)
     await promise2
     expect(clientQueryClient.getQueryData(query.queryKey)).toBe(1)
-    expect(received).toStrictEqual([0, 1])
 
     expect(serializeDataMock).toHaveBeenCalledTimes(2)
     expect(serializeDataMock).toHaveBeenCalledWith(1)
@@ -1709,6 +1755,8 @@ describe('dehydration and rehydration', () => {
     // Need to await the original promise or else it will get a cancellation
     // error and test will fail
     await originalPromise
+    await vi.advanceTimersByTimeAsync(0)
+    expect(onQueryHydrated).toHaveBeenCalledTimes(1)
   })
 
   it('should preserve queryType for infinite queries during hydration', async () => {

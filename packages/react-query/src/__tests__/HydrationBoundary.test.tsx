@@ -148,7 +148,10 @@ describe('React hydration', () => {
       const dehydrated = dehydrate(intermediateClient)
       intermediateClient.clear()
 
-      const onQueryHydrated = vi.fn<() => void>()
+      const received: Array<unknown> = []
+      const onQueryHydrated = (query: coreModule.Query) => {
+        received.push(query.state.data)
+      }
       rendered.rerender(
         <QueryClientProvider client={queryClient}>
           <HydrationBoundary
@@ -170,9 +173,15 @@ describe('React hydration', () => {
       // After effects phase has had time to run, the observer should have updated
       expect(rendered.queryByText('string')).not.toBeInTheDocument()
       expect(rendered.getByText('should change')).toBeInTheDocument()
-      expect(onQueryHydrated).toHaveBeenCalledTimes(2)
+      expect(received).toStrictEqual([['added'], ['should change']])
 
       queryClient.clear()
+      rendered.rerender(
+        <QueryClientProvider client={queryClient}>
+          <HydrationBoundary state={dehydrated} options={{}} />
+        </QueryClientProvider>,
+      )
+      expect(queryClient.getQueryData(['added'])).toBeUndefined()
     })
 
     // When we hydrate in transitions that are later aborted, it could be
