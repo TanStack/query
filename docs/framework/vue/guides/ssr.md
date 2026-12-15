@@ -348,6 +348,6 @@ const unsubscribe = queryClient.getQueryCache().subscribe((event) => {
 })
 ```
 
-`hydrate` marks the existing event once per accepted result. For a pending query, only the successful `updated` event carries the flag, not the initial `added` event or a client retry. Skipped and failed snapshots don't set it.
+`hydrate` marks the existing `added` or `updated` event once per accepted result, including promises it can read synchronously. If the promise is still pending, only the `updated` event when it resolves carries the flag. Skipped snapshots, errors and client retries don't set it.
 
 The flag identifies `hydrate`, whether the data came from the server or a persisted client cache. A per-query persister returning data during a fetch doesn't set it. `event.query` is live when the listener runs. Other listeners or cache callbacks can still change it.

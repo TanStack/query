@@ -206,8 +206,8 @@ export interface FetchOptions<TData = unknown> {
    * restored by `hydrate`.
    */
   initialPromise?: Promise<TData>
-  /** Timestamp of the snapshot whose pending promise `hydrate` adopted. */
-  [hydration]?: number
+  /** Original promise adopted by `hydrate`, before deserialization. */
+  [hydration]?: Promise<unknown>
 }
 
 interface FailedAction<TError> {
@@ -301,6 +301,7 @@ export class Query<
   #cache: QueryCache
   #client: QueryClient
   #retryer?: Retryer<TData>
+  #hydrationPromise?: Promise<unknown>
   #fetchPromise?: Promise<TData>
   observers: Array<QueryObserver<any, any, any, any, any>>
   #defaultOptions?: QueryOptions<TQueryFnData, TError, TData, TQueryKey>
@@ -416,6 +417,7 @@ export class Query<
   setState(
     state: Partial<QueryState<TData, TError>>,
     source: typeof hydration | undefined,
+    promise?: Promise<unknown>,
   ): void
   /**
    * Merges the given partial state directly into this query's state, notifying observers. Used
@@ -427,8 +429,9 @@ export class Query<
   setState(
     state: Partial<QueryState<TData, TError>>,
     source?: typeof hydration,
+    promise?: Promise<unknown>,
   ): void {
-    this.#dispatch({ type: 'setState', state }, source)
+    this.#dispatch({ type: 'setState', state }, source, promise)
   }
 
   /**
@@ -852,6 +855,10 @@ export class Query<
 
     // Store state in case the current fetch needs to be reverted
     this.#revertState = this.state
+    const hydrationPromise = fetchOptions?.[hydration]
+    if (hydrationPromise) {
+      this.#hydrationPromise = hydrationPromise
+    }
 
     // Set to fetching state if not already in it
     if (
@@ -862,7 +869,6 @@ export class Query<
     }
 
     // Try to fetch the data
-    let dehydratedAt = fetchOptions?.[hydration]
     const retryer = (this.#retryer = createRetryer({
       initialPromise: fetchOptions?.initialPromise as
         | Promise<TData>
@@ -878,7 +884,9 @@ export class Query<
         abortController.abort()
       },
       onFail: (failureCount, error) => {
-        dehydratedAt = undefined
+        if (this.#retryer === retryer) {
+          this.#hydrationPromise = undefined
+        }
         this.#dispatch({ type: 'failed', failureCount, error })
       },
       onPause: () => {
@@ -906,12 +914,11 @@ export class Query<
           throw new Error(`${this.queryHash} data is undefined`)
         }
 
-        // A later hydrate may already have read the same promise synchronously.
         this.setData(
           data,
           undefined,
-          dehydratedAt !== undefined &&
-            dehydratedAt > this.state.dataUpdatedAt &&
+          hydrationPromise &&
+            this.#hydrationPromise === hydrationPromise &&
             this.#retryer === retryer
             ? hydration
             : undefined,
@@ -966,6 +973,7 @@ export class Query<
         // result (a second copy after structural sharing) for the query's lifetime
         if (this.#retryer === retryer) {
           this.#retryer = undefined
+          this.#hydrationPromise = undefined
           this.#fetchPromise = undefined
         }
         this.#scheduleGcIfCached()
@@ -990,7 +998,11 @@ export class Query<
     }
   }
 
-  #dispatch(action: Action<TData, TError>, source?: typeof hydration): void {
+  #dispatch(
+    action: Action<TData, TError>,
+    source?: typeof hydration,
+    promise?: Promise<unknown>,
+  ): void {
     const reducer = (
       state: QueryState<TData, TError>,
     ): QueryState<TData, TError> => {
@@ -1087,6 +1099,10 @@ export class Query<
         Object.is(this.state.data, state.data)
       ) {
         event.hydrated = true
+        // A second hydrate can read the same pending promise synchronously.
+        if (promise && this.#hydrationPromise === promise) {
+          this.#hydrationPromise = undefined
+        }
       }
       this.#cache.notify(event)
     })

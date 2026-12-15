@@ -380,6 +380,7 @@ export function hydrate(
                 }),
             },
             source,
+            promise,
           )
         }
       } else {
@@ -418,7 +419,7 @@ export function hydrate(
           .fetch(undefined, {
             // RSC transformed promises are not thenable
             initialPromise: Promise.resolve(promise).then(deserializeData),
-            [hydration]: dehydratedAt,
+            [hydration]: promise,
           })
           // Avoid unhandled promise rejections
           .catch(noop)

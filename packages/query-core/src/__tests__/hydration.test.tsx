@@ -1106,6 +1106,21 @@ describe('dehydration and rehydration', () => {
     unsubscribe()
   })
 
+  it('should mark a streamed result that replaces a manual write', async () => {
+    const key = createKey()
+    const client = new QueryClient()
+    const listener = trackHydration(client)
+
+    hydrate(client, {
+      queries: [pendingQuery(key, Promise.resolve('server'))],
+    })
+    client.setQueryData(key, 'local')
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(client.getQueryData(key)).toBe('server')
+    expect(listener).toHaveBeenCalledExactlyOnceWith('success', 'server')
+  })
+
   it('should not mark a successful client retry of a rejected promise', async () => {
     const key = createKey()
     const client = new QueryClient({

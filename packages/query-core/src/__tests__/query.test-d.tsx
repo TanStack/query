@@ -96,7 +96,7 @@ describe('query', () => {
         cancelRefetch?: boolean
         meta?: FetchMeta
         initialPromise?: Promise<{ value: string }>
-        [hydration]?: number
+        [hydration]?: Promise<unknown>
       }>()
     })
 
