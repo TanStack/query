@@ -12,8 +12,8 @@ function mutationOptions<TData = unknown, TError = Error, TVariables = void, TOn
 function mutationOptions<TData = unknown, TError = Error, TVariables = void, TOnMutateResult = unknown>(options: Omit<CreateMutationOptions<TData, TError, TVariables, TOnMutateResult>, "mutationKey">): Omit<CreateMutationOptions<TData, TError, TVariables, TOnMutateResult>, "mutationKey">;
 ```
 
-- [`WithRequired` → `WithRequired`](#call-signature-1): Preserves and types mutation options for reuse across Lit Query APIs. A `mutationKey` is required on this overload so the options can also be passed as filters, e.g. to `useIsMutating` or `useMutationState`.
-- [`Omit` → `Omit`](#call-signature-2): Preserves and types mutation options for reuse across Lit Query APIs. Options without a `mutationKey` can't be passed as filters, e.g. to `useIsMutating` or `useMutationState`.
+- [`WithRequired<CreateMutationOptions>` → `WithRequired<CreateMutationOptions>`](#call-signature-1): Preserves and types mutation options for reuse across Lit Query APIs. A `mutationKey` is required on this overload so the options can also be passed as filters, e.g. to `useIsMutating` or `useMutationState`.
+- [`Omit<CreateMutationOptions>` → `Omit<CreateMutationOptions>`](#call-signature-2): Preserves and types mutation options for reuse across Lit Query APIs. Options without a `mutationKey` can't be passed as filters, e.g. to `useIsMutating` or `useMutationState`.
 
 See also: [Parameters](#parameters-summary) · [Returns](#returns-summary)
 
