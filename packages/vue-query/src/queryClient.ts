@@ -89,6 +89,16 @@ export class QueryClient extends QC {
     return super.isFetching(cloneDeepUnref(filters))
   }
 
+  override isMutating<
+    TMutationFilters extends MutationFilters<any, any> = MutationFilters<
+      any,
+      any
+    >,
+  >(filters?: NoInfer<Omit<TMutationFilters, 'status'>>): number
+  /** Counts pending mutations and accepts refs in the filters. */
+  override isMutating(
+    filters?: MaybeRefDeep<Omit<MutationFilters, 'status'>>,
+  ): number
   override isMutating(
     filters: MaybeRefDeep<Omit<MutationFilters, 'status'>> = {},
   ): number {
