@@ -184,6 +184,64 @@ ruleTester.run('stable-query-client', rule, {
       `,
       errors: [{ messageId: 'unstable' }],
     },
+    {
+      name: 'fix an aliased client with a default React import',
+      code: normalizeIndent`
+        import React from "react";
+        import { QueryClient as Client } from "@tanstack/react-query";
+
+        function Component() {
+          const client = new Client();
+        }
+      `,
+      output: normalizeIndent`
+        import React from "react";
+        import { QueryClient as Client } from "@tanstack/react-query";
+
+        function Component() {
+          const [client] = React.useState(() => new Client());
+        }
+      `,
+      errors: [{ messageId: 'unstable' }],
+    },
+    {
+      name: 'report an aliased client without inserting an unbound React',
+      code: normalizeIndent`
+        import { QueryClient as Client } from "@tanstack/react-query";
+
+        function Component() {
+          const client = new Client();
+        }
+      `,
+      output: null,
+      errors: [{ messageId: 'unstable' }],
+    },
+    {
+      name: 'do not use a type-only React import for the fix',
+      code: normalizeIndent`
+        import type * as React from "react";
+        import { QueryClient as Client } from "@tanstack/react-query";
+
+        function Component() {
+          const client = new Client();
+        }
+      `,
+      output: null,
+      errors: [{ messageId: 'unstable' }],
+    },
+    {
+      name: 'do not use a shadowed React import for the fix',
+      code: normalizeIndent`
+        import React from "react";
+        import { QueryClient as Client } from "@tanstack/react-query";
+
+        function Component({ React }) {
+          const client = new Client();
+        }
+      `,
+      output: null,
+      errors: [{ messageId: 'unstable' }],
+    },
     ...['Component', 'useClient'].flatMap((name) =>
       ['() =>', 'function()'].map((fn) => ({
         code: `import { QueryClient } from "@tanstack/react-query";
