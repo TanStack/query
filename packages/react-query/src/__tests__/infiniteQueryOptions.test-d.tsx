@@ -57,10 +57,7 @@ describe('infiniteQueryOptions', () => {
 
     const { data } = useInfiniteQuery(options)
 
-    // known issue: type of pageParams is unknown when returned from useInfiniteQuery
-    expectTypeOf(data).toEqualTypeOf<
-      InfiniteData<string, unknown> | undefined
-    >()
+    expectTypeOf(data).toEqualTypeOf<InfiniteData<string, number> | undefined>()
   })
 
   it('should work when passed to useInfiniteQuery with select', () => {
@@ -74,7 +71,6 @@ describe('infiniteQueryOptions', () => {
 
     const { data } = useInfiniteQuery(options)
 
-    // known issue: type of pageParams is unknown when returned from useInfiniteQuery
     expectTypeOf(data).toEqualTypeOf<Array<string> | undefined>()
   })
 
@@ -88,7 +84,7 @@ describe('infiniteQueryOptions', () => {
 
     const { data } = useSuspenseInfiniteQuery(options)
 
-    expectTypeOf(data).toEqualTypeOf<InfiniteData<string, unknown>>()
+    expectTypeOf(data).toEqualTypeOf<InfiniteData<string, number>>()
   })
 
   it('should work when passed to useSuspenseInfiniteQuery with select', () => {
@@ -269,7 +265,7 @@ describe('infiniteQueryOptions', () => {
     })
     // @ts-expect-error TS2345
     const { data } = useSuspenseInfiniteQuery(options)
-    expectTypeOf(data).toEqualTypeOf<InfiniteData<string, unknown>>()
+    expectTypeOf(data).toEqualTypeOf<InfiniteData<string, number>>()
   })
 
   it('should not be allowed to be passed to non-infinite query functions', () => {
@@ -357,7 +353,7 @@ describe('infiniteQueryOptions', () => {
 
     const { data } = useInfiniteQuery(options)
     expectTypeOf(data).toEqualTypeOf<
-      InfiniteData<{ example: boolean }, unknown> | undefined
+      InfiniteData<{ example: boolean }, number> | undefined
     >()
   })
 

@@ -1,0 +1,5 @@
+---
+'@tanstack/react-query': patch
+---
+
+Infer the type of `data.pageParams` from `initialPageParam` in `useInfiniteQuery` and `useSuspenseInfiniteQuery`, including when using `infiniteQueryOptions`.
