@@ -2,19 +2,29 @@ import { QueryClient } from '@tanstack/vue-query'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createApp, h, nextTick, shallowRef } from 'vue'
 import DevtoolsPanel from '../devtoolsPanel.vue'
-import type { TanstackQueryDevtoolsPanel } from '@tanstack/query-devtools'
+import type {
+  TanstackQueryDevtoolsPanel,
+  TanstackQueryDevtoolsPanelConfig,
+} from '@tanstack/query-devtools'
 import type { App } from 'vue'
 import type { DevtoolsPanelOptions } from '../types'
 
-const { setOnCloseMock, setErrorTypesMock, setThemeMock } = vi.hoisted(() => ({
-  setOnCloseMock: vi.fn<TanstackQueryDevtoolsPanel['setOnClose']>(),
-  setErrorTypesMock: vi.fn<TanstackQueryDevtoolsPanel['setErrorTypes']>(),
-  setThemeMock: vi.fn<TanstackQueryDevtoolsPanel['setTheme']>(),
-}))
+const { constructorMock, setOnCloseMock, setErrorTypesMock, setThemeMock } =
+  vi.hoisted(() => ({
+    constructorMock:
+      vi.fn<(config: TanstackQueryDevtoolsPanelConfig) => void>(),
+    setOnCloseMock: vi.fn<TanstackQueryDevtoolsPanel['setOnClose']>(),
+    setErrorTypesMock: vi.fn<TanstackQueryDevtoolsPanel['setErrorTypes']>(),
+    setThemeMock: vi.fn<TanstackQueryDevtoolsPanel['setTheme']>(),
+  }))
 
 // oxlint-disable-next-line vitest/prefer-import-in-mock -- the mocked devtools classes have '#private' fields, and this environment cannot load the real Solid module
 vi.mock('@tanstack/query-devtools', () => {
   class MockDevtoolsPanel {
+    constructor(config: TanstackQueryDevtoolsPanelConfig) {
+      constructorMock(config)
+    }
+
     setClient = vi.fn<TanstackQueryDevtoolsPanel['setClient']>()
     mount = vi.fn<TanstackQueryDevtoolsPanel['mount']>()
     unmount = vi.fn<TanstackQueryDevtoolsPanel['unmount']>()
@@ -90,6 +100,36 @@ describe('VueQueryDevtoolsPanel', () => {
     renderDevtoolsPanel({ client: queryClient })
 
     expect(setThemeMock).toHaveBeenCalledWith(undefined)
+  })
+
+  it('should forward "shadowDOMTarget" to the devtools constructor', () => {
+    const shadowDOMTarget = document
+      .createElement('div')
+      .attachShadow({ mode: 'open' })
+
+    renderDevtoolsPanel({ client: queryClient, shadowDOMTarget })
+
+    expect(constructorMock).toHaveBeenCalledWith(
+      expect.objectContaining({ shadowDOMTarget }),
+    )
+  })
+
+  it('should forward "hideDisabledQueries" to the devtools constructor', () => {
+    renderDevtoolsPanel({ client: queryClient, hideDisabledQueries: true })
+
+    expect(constructorMock).toHaveBeenCalledWith(
+      expect.objectContaining({ hideDisabledQueries: true }),
+    )
+  })
+
+  it('should forward "trustedTypesPolicy" to the devtools constructor', () => {
+    const trustedTypesPolicy = { createHTML: (html: string) => html }
+
+    renderDevtoolsPanel({ client: queryClient, trustedTypesPolicy })
+
+    expect(constructorMock).toHaveBeenCalledWith(
+      expect.objectContaining({ trustedTypesPolicy }),
+    )
   })
 
   it('should forward an "onClose" change to the devtools instance after mount', async () => {
