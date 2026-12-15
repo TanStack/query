@@ -35,10 +35,10 @@ export const rule = createRule({
       NewExpression: (node) => {
         if (
           node.callee.type !== AST_NODE_TYPES.Identifier ||
-          node.callee.name !== 'QueryClient' ||
           !helpers.isSpecificTanstackQueryImport(
             node.callee,
             '@tanstack/react-query',
+            'QueryClient',
           )
         ) {
           return

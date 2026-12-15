@@ -6,6 +6,26 @@ const ruleTester = new RuleTester()
 
 ruleTester.run('stable-query-client', rule, {
   valid: [
+    {
+      name: 'another export imported as QueryClient',
+      code: normalizeIndent`
+        import { QueryCache as QueryClient } from "@tanstack/react-query";
+
+        function Component() {
+          const cache = new QueryClient();
+        }
+      `,
+    },
+    {
+      name: 'a local parameter shadows the QueryClient import',
+      code: normalizeIndent`
+        import { QueryClient } from "@tanstack/react-query";
+
+        function Component({ QueryClient }) {
+          const client = new QueryClient();
+        }
+      `,
+    },
     ...[
       'const Component = () => { const [client] = React.useState(() => new QueryClient()); return client; }',
       'const useClient = () => React.useState(() => new QueryClient());',
@@ -132,6 +152,26 @@ ruleTester.run('stable-query-client', rule, {
     },
   ],
   invalid: [
+    {
+      name: 'preserve the local alias when fixing a QueryClient import',
+      code: normalizeIndent`
+        import * as React from "react";
+        import { QueryClient as Client } from "@tanstack/react-query";
+
+        function Component() {
+          const client = new Client();
+        }
+      `,
+      output: normalizeIndent`
+        import * as React from "react";
+        import { QueryClient as Client } from "@tanstack/react-query";
+
+        function Component() {
+          const [client] = React.useState(() => new Client());
+        }
+      `,
+      errors: [{ messageId: 'unstable' }],
+    },
     ...['Component', 'useClient'].flatMap((name) =>
       ['() =>', 'function()'].map((fn) => ({
         code: `import { QueryClient } from "@tanstack/react-query";
