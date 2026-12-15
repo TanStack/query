@@ -11,6 +11,8 @@ The QueryClient contains the QueryCache, so you'd only want to create one instan
 
 This rule checks function declarations, function expressions, and arrow functions used as React components or custom hooks. It also reports clients created directly in JSX. Automatic fixes are available when the client is assigned to a variable.
 
+The rule follows named imports from `@tanstack/react-query`, including aliases such as `import { QueryClient as Client }`. A local variable that shadows the import is ignored.
+
 Examples of **incorrect** code for this rule:
 
 ```tsx
