@@ -149,7 +149,9 @@ describe('infiniteQueryOptions', () => {
       initialPageParam: 1,
     })
 
-    expectTypeOf(tagged[dataTagSymbol]).toEqualTypeOf<InfiniteData<string>>()
+    expectTypeOf(tagged[dataTagSymbol]).toEqualTypeOf<
+      InfiniteData<string, number>
+    >()
   })
 
   it('should tag the queryKey even if no promise is returned', () => {
@@ -160,7 +162,9 @@ describe('infiniteQueryOptions', () => {
       initialPageParam: 1,
     })
 
-    expectTypeOf(tagged[dataTagSymbol]).toEqualTypeOf<InfiniteData<string>>()
+    expectTypeOf(tagged[dataTagSymbol]).toEqualTypeOf<
+      InfiniteData<string, number>
+    >()
   })
 
   it('should tag the queryKey with the result type of the QueryFn if select is used', () => {
@@ -168,11 +172,13 @@ describe('infiniteQueryOptions', () => {
       queryKey: createKey(),
       queryFn: () => Promise.resolve('string'),
       select: (data) => data.pages,
-      getNextPageParam: () => 1,
-      initialPageParam: 1,
+      getNextPageParam: () => 'next',
+      initialPageParam: 'start',
     })
 
-    expectTypeOf(tagged[dataTagSymbol]).toEqualTypeOf<InfiniteData<string>>()
+    expectTypeOf(tagged[dataTagSymbol]).toEqualTypeOf<
+      InfiniteData<string, string>
+    >()
   })
 
   it('should return the proper type when passed to getQueryData', () => {
@@ -186,9 +192,7 @@ describe('infiniteQueryOptions', () => {
     const queryClient = new QueryClient()
     const data = queryClient.getQueryData(tagged)
 
-    expectTypeOf(data).toEqualTypeOf<
-      InfiniteData<string, unknown> | undefined
-    >()
+    expectTypeOf(data).toEqualTypeOf<InfiniteData<string, number> | undefined>()
   })
 
   it('should properly type when passed to setQueryData', () => {
@@ -200,16 +204,18 @@ describe('infiniteQueryOptions', () => {
     })
 
     const queryClient = new QueryClient()
+    queryClient.setQueryData(tagged, { pages: ['page'], pageParams: [1] })
+    // @ts-expect-error pageParams must match the numeric initialPageParam
+    queryClient.setQueryData(tagged, { pages: ['page'], pageParams: ['bad'] })
+
     const data = queryClient.setQueryData(tagged, (prev) => {
       expectTypeOf(prev).toEqualTypeOf<
-        InfiniteData<string, unknown> | undefined
+        InfiniteData<string, number> | undefined
       >()
       return prev
     })
 
-    expectTypeOf(data).toEqualTypeOf<
-      InfiniteData<string, unknown> | undefined
-    >()
+    expectTypeOf(data).toEqualTypeOf<InfiniteData<string, number> | undefined>()
   })
 
   it('should throw a type error when using queryFn with skipToken in a suspense query', () => {
@@ -325,7 +331,7 @@ describe('infiniteQueryOptions', () => {
     })
 
     expectTypeOf(options.queryKey).toEqualTypeOf<
-      DataTag<MyQueryKey, InfiniteData<number>, Error>
+      DataTag<MyQueryKey, InfiniteData<number, number>, Error>
     >()
   })
 
@@ -344,7 +350,11 @@ describe('infiniteQueryOptions', () => {
     })
 
     expectTypeOf(options.queryKey).toEqualTypeOf<
-      DataTag<MyQueryKey, InfiniteData<number>, Error & { myMessage: string }>
+      DataTag<
+        MyQueryKey,
+        InfiniteData<number, number>,
+        Error & { myMessage: string }
+      >
     >()
   })
 })

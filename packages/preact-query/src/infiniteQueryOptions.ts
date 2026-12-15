@@ -135,8 +135,8 @@ export type DefinedInitialDataInfiniteOptions<
  *
  * This overload is selected when `initialData` is known to be defined.
  * @param options - The {@link DefinedInitialDataInfiniteOptions} to use — everything you can pass to `useInfiniteQuery`, with `initialData` known to be defined.
- * @returns The same options object, typed so that `queryKey` carries the inferred data type.
- * When passed to `useInfiniteQuery`, the default result preserves the type of `initialPageParam`.
+ * @returns The same options object. Its `queryKey` carries the types of the cached pages and page
+ * parameters, even when `select` transforms the data returned by the hook.
  * @remarks See {@link useInfiniteQuery} for examples that fetch further pages, from a button click or
  * automatically as the user scrolls.
  * @see {@link useInfiniteQuery} to run an infinite query with these options.
@@ -192,7 +192,7 @@ export function infiniteQueryOptions<
   TQueryKey,
   TPageParam
 > &
-  QueryKeyWithDataTag<TQueryKey, InfiniteData<TQueryFnData>, TError>
+  QueryKeyWithDataTag<TQueryKey, InfiniteData<TQueryFnData, TPageParam>, TError>
 export function infiniteQueryOptions<
   TQueryFnData,
   TError = DefaultError,
@@ -214,15 +214,15 @@ export function infiniteQueryOptions<
   TQueryKey,
   TPageParam
 > &
-  QueryKeyWithDataTag<TQueryKey, InfiniteData<TQueryFnData>, TError>
+  QueryKeyWithDataTag<TQueryKey, InfiniteData<TQueryFnData, TPageParam>, TError>
 
 /**
  * You can generally pass everything to `infiniteQueryOptions` that you can also pass to `useInfiniteQuery`.
  * These options can be shared across hooks and imperative APIs such as `queryClient.infiniteQuery`.
  * `options.queryKey` is required and is the query key to generate options for.
  * @param options - The {@link UnusedSkipTokenInfiniteOptions} to use — everything you can pass to `useInfiniteQuery`.
- * @returns The same options object, typed so that `queryKey` carries the inferred data type.
- * When passed to `useInfiniteQuery`, the default result preserves the type of `initialPageParam`.
+ * @returns The same options object. Its `queryKey` carries the types of the cached pages and page
+ * parameters, even when `select` transforms the data returned by the hook.
  * @remarks See {@link useInfiniteQuery} for examples that fetch further pages, from a button click or
  * automatically as the user scrolls.
  * @see {@link useInfiniteQuery} to run an infinite query with these options.
@@ -277,7 +277,7 @@ export function infiniteQueryOptions<
   TQueryKey,
   TPageParam
 > &
-  QueryKeyWithDataTag<TQueryKey, InfiniteData<TQueryFnData>, TError>
+  QueryKeyWithDataTag<TQueryKey, InfiniteData<TQueryFnData, TPageParam>, TError>
 export function infiniteQueryOptions<
   TQueryFnData,
   TError = DefaultError,
@@ -299,15 +299,15 @@ export function infiniteQueryOptions<
   TQueryKey,
   TPageParam
 > &
-  QueryKeyWithDataTag<TQueryKey, InfiniteData<TQueryFnData>, TError>
+  QueryKeyWithDataTag<TQueryKey, InfiniteData<TQueryFnData, TPageParam>, TError>
 
 /**
  * You can generally pass everything to `infiniteQueryOptions` that you can also pass to `useInfiniteQuery`.
  * These options can be shared across hooks and imperative APIs such as `queryClient.infiniteQuery`.
  * `options.queryKey` is required and is the query key to generate options for.
  * @param options - The {@link UndefinedInitialDataInfiniteOptions} to use — everything you can pass to `useInfiniteQuery`.
- * @returns The same options object, typed so that `queryKey` carries the inferred data type.
- * When passed to `useInfiniteQuery`, the default result preserves the type of `initialPageParam`.
+ * @returns The same options object. Its `queryKey` carries the types of the cached pages and page
+ * parameters, even when `select` transforms the data returned by the hook.
  * @remarks See {@link useInfiniteQuery} for examples that fetch further pages (from a button click or
  * automatically as the user scrolls) and that use `skipToken` to disable the query until `postId` is set.
  * @see {@link useInfiniteQuery} to run an infinite query with these options.
@@ -362,7 +362,7 @@ export function infiniteQueryOptions<
   TQueryKey,
   TPageParam
 > &
-  QueryKeyWithDataTag<TQueryKey, InfiniteData<TQueryFnData>, TError>
+  QueryKeyWithDataTag<TQueryKey, InfiniteData<TQueryFnData, TPageParam>, TError>
 export function infiniteQueryOptions<
   TQueryFnData,
   TError = DefaultError,
@@ -384,7 +384,7 @@ export function infiniteQueryOptions<
   TQueryKey,
   TPageParam
 > &
-  QueryKeyWithDataTag<TQueryKey, InfiniteData<TQueryFnData>, TError>
+  QueryKeyWithDataTag<TQueryKey, InfiniteData<TQueryFnData, TPageParam>, TError>
 
 export function infiniteQueryOptions(options: unknown) {
   return options
