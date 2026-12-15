@@ -60,6 +60,20 @@ const { data } = useQuery({ queryKey: ['groups'], queryFn: fetchGroups })
 
 [//]: # 'TypeInference3'
 
+With `useInfiniteQuery`, TypeScript infers the type of `data.pageParams` from `initialPageParam`. If you provide a `select` function, its return type determines the type of `data`.
+
+```tsx
+const { data } = useInfiniteQuery({
+  queryKey: ['projects'],
+  queryFn: ({ pageParam }) => fetchProjects(pageParam),
+  initialPageParam: 0,
+  getNextPageParam: (lastPage) => lastPage.nextId,
+})
+
+const pageParams = data?.pageParams
+//    ^? const pageParams: number[] | undefined
+```
+
 ## Type Narrowing
 
 React Query uses a [discriminated union type](https://www.typescriptlang.org/docs/handbook/typescript-in-5-minutes-func.html#discriminated-unions) for the query result, discriminated by the `status` field and the derived status boolean flags. This will allow you to check for e.g. `success` status to make `data` defined:
