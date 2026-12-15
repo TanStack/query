@@ -167,6 +167,12 @@ describe('dehydration and rehydration', () => {
       const removed = createKey()
       const overwritten = createKey()
       const failed = createKey()
+      const reset = createKey()
+      client.setQueryDefaults(reset, {
+        initialData: 0,
+        initialDataUpdatedAt: 1,
+      })
+      server.setQueryData(reset, 0, { updatedAt: 2 })
       server.setQueryData(removed, 'removed')
       server.setQueryData(overwritten, 'overwritten')
       server.setQueryData(failed, 'fallback')
@@ -182,6 +188,8 @@ describe('dehydration and rehydration', () => {
         if (event.type === 'added') {
           if (event.query.state.data === 'removed') {
             client.removeQueries({ queryKey: removed })
+          } else if (event.query.state.data === 0) {
+            event.query.reset()
           } else {
             client.setQueryData(event.query.queryKey, 'fallback')
           }
@@ -189,6 +197,7 @@ describe('dehydration and rehydration', () => {
       })
 
       hydrate(client, dehydrate(server))
+      expect(client.getQueryState(reset)?.dataUpdatedAt).toBe(1)
       expect(received).toStrictEqual([])
       unsubscribe()
     })
@@ -218,14 +227,17 @@ describe('dehydration and rehydration', () => {
       log.mockRestore()
     })
 
-    it('skips a deferred result reset by the cache success callback', async () => {
+    it('skips a deferred result rolled back to equal data by the cache success callback', async () => {
       const key = createKey()
-      client.getQueryCache().config.onSuccess = (_, query) => query.reset()
-      const pending = server.query({ queryKey: key, queryFn: () => 'server' })
+      client.setQueryData(key, 0, { updatedAt: 1 })
+      const previous = client.getQueryState(key)!
+      client.getQueryCache().config.onSuccess = (_, query) =>
+        query.setState(previous)
+      const pending = server.query({ queryKey: key, queryFn: () => 0 })
       hydrate(client, dehydrate(server))
       await pending
       await vi.advanceTimersByTimeAsync(0)
-      expect(client.getQueryState(key)?.status).toBe('pending')
+      expect(client.getQueryState(key)?.dataUpdatedAt).toBe(1)
       expect(received).toStrictEqual([])
     })
 

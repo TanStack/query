@@ -209,7 +209,7 @@ export interface FetchOptions<TData = unknown> {
    * Called after the result of `initialPromise` is stored, never for a retry.
    * @internal
    */
-  onInitialPromiseSuccess?: (data: unknown) => void
+  onHydrated?: (query: Query, data: unknown, dataUpdateCount: number) => void
 }
 
 interface FailedAction<TError> {
@@ -892,6 +892,7 @@ export class Query<
           throw new Error(`${this.queryHash} data is undefined`)
         }
 
+        const previousState = this.state
         const cachedData = this.setData(data)
 
         // Notify cache callback
@@ -902,7 +903,11 @@ export class Query<
           this as Query<any, any, any, any>,
         )
         if (initialPromise) {
-          fetchOptions?.onInitialPromiseSuccess?.(cachedData)
+          fetchOptions?.onHydrated?.(
+            this as Query<any, any, any, any>,
+            cachedData,
+            previousState.dataUpdateCount + 1,
+          )
         }
         return data
       } catch (error) {
