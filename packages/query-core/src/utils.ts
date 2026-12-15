@@ -701,6 +701,7 @@ export function shouldThrowError<T extends (...args: Array<any>) => boolean>(
 }
 
 export const fetchSignal = Symbol()
+export const hydration = Symbol()
 
 /** Internal view of a context that can expose its signal without consuming it. */
 export type FetchSignalContext = {
