@@ -149,14 +149,14 @@ export const HydrationBoundary = ({
         if (newQueries.length > 0) {
           // It's actually fine to call this with queries/state that already exists
           // in the cache, or is older. hydrate() is idempotent for queries.
-          // oxlint-disable-next-line react/refs -- new queries are hydrated during render on purpose, and 'options' is read through a ref so that a new 'options' object does not rerun this memo
-          hydrate(client, { queries: newQueries }, optionsRef.current)
+          hydrate(client, { queries: newQueries }, options)
         }
         if (existingQueries.length > 0) {
           return existingQueries
         }
       }
       return undefined
+      // oxlint-disable-next-line react/exhaustive-deps -- use the current options for new state without replaying hydration when only options change
     }, [client, state])
 
   React.useEffect(() => {

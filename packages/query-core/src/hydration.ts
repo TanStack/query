@@ -70,6 +70,12 @@ export interface HydrateOptions {
   defaultOptions?: {
     /** Transforms a query's `data` after it is read from the dehydrated state, reversing `serializeData`. */
     deserializeData?: TransformerFn
+    /**
+     * Called after successful data is restored to the cache, either during `hydrate` or when a
+     * pending dehydrated promise fulfills. Skipped snapshots and client retries do not trigger it.
+     * This can run during render. Hydration does not wait for the callback and logs callback errors.
+     */
+    onQueryHydrated?: (query: Query) => void | Promise<void>
     /** Default options merged into every query restored from the dehydrated state. */
     queries?: QueryOptions
     /** Default options merged into every mutation restored from the dehydrated state. */
@@ -293,7 +299,8 @@ export function dehydrate(
  * @param client - The client whose cache is restored into.
  * @param dehydratedState - The dehydrated state, e.g. produced by `dehydrate` on the server.
  * @param options - `defaultOptions` merged into every restored query and mutation (on top of the
- * client's `defaultOptions.hydrate`), and `deserializeData` to reverse `serializeData`.
+ * client's `defaultOptions.hydrate`), `deserializeData` to reverse `serializeData`, and
+ * `onQueryHydrated` to observe successful restores.
  * @example
  * ```ts
  * // dehydratedState was produced by `dehydrate` on the server
@@ -313,6 +320,28 @@ export function hydrate(
   const deserializeData =
     options?.defaultOptions?.deserializeData ??
     client.getDefaultOptions().hydrate?.deserializeData
+  const onQueryHydrated =
+    options?.defaultOptions?.onQueryHydrated ??
+    client.getDefaultOptions().hydrate?.onQueryHydrated
+  const notifyHydrated =
+    onQueryHydrated &&
+    ((query: Query, data: unknown) => {
+      // Cache listeners can synchronously remove the query or replace its data.
+      if (
+        query.state.status === 'success' &&
+        Object.is(query.state.data, data) &&
+        queryCache.get(query.queryHash) === query
+      ) {
+        try {
+          const result = onQueryHydrated(query)
+          if (result !== undefined) {
+            Promise.resolve(result).catch(console.error)
+          }
+        } catch (error) {
+          console.error(error)
+        }
+      }
+    })
 
   dehydratedState.mutations?.forEach(({ state, ...mutationOptions }) => {
     mutationCache.build(
@@ -346,6 +375,7 @@ export function hydrate(
             : rawData
 
       let query = queryCache.get(queryHash)
+      let applied = !query
       const existingQueryIsPending = query?.state.status === 'pending'
       const existingQueryIsFetching = query?.state.fetchStatus === 'fetching'
 
@@ -357,6 +387,7 @@ export function hydrate(
           state.dataUpdatedAt > query.state.dataUpdatedAt ||
           hasNewerSyncData
         ) {
+          applied = true
           // Omit fetchStatus from dehydrated state so that query stays in its current fetchStatus
           const { fetchStatus: _ignored, ...serializedState } = state
           query.setState({
@@ -427,9 +458,12 @@ export function hydrate(
           .fetch(undefined, {
             // RSC transformed promises are not thenable
             initialPromise: Promise.resolve(promise).then(deserializeData),
+            onInitialPromiseSuccess: notifyHydrated?.bind(undefined, query),
           })
           // Avoid unhandled promise rejections
           .catch(noop)
+      } else if (applied && state.status !== 'error' && data !== undefined) {
+        notifyHydrated?.(query, data)
       }
     },
   )

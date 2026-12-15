@@ -148,9 +148,13 @@ describe('React hydration', () => {
       const dehydrated = dehydrate(intermediateClient)
       intermediateClient.clear()
 
+      const onQueryHydrated = vi.fn<() => void>()
       rendered.rerender(
         <QueryClientProvider client={queryClient}>
-          <HydrationBoundary state={dehydrated}>
+          <HydrationBoundary
+            state={dehydrated}
+            options={{ defaultOptions: { onQueryHydrated } }}
+          >
             <Page queryKey={['string']} />
             <Page queryKey={['added']} />
           </HydrationBoundary>
@@ -166,6 +170,7 @@ describe('React hydration', () => {
       // After effects phase has had time to run, the observer should have updated
       expect(rendered.queryByText('string')).not.toBeInTheDocument()
       expect(rendered.getByText('should change')).toBeInTheDocument()
+      expect(onQueryHydrated).toHaveBeenCalledTimes(2)
 
       queryClient.clear()
     })

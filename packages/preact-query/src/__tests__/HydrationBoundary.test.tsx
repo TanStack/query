@@ -151,9 +151,13 @@ describe('Preact hydration', () => {
       const dehydrated = dehydrate(intermediateClient)
       intermediateClient.clear()
 
+      const onQueryHydrated = vi.fn<() => void>()
       rendered.rerender(
         <QueryClientProvider client={queryClient}>
-          <HydrationBoundary state={dehydrated}>
+          <HydrationBoundary
+            state={dehydrated}
+            options={{ defaultOptions: { onQueryHydrated } }}
+          >
             <Page queryKey={stringKey} />
             <Page queryKey={addedKey} />
           </HydrationBoundary>
@@ -169,6 +173,7 @@ describe('Preact hydration', () => {
       // After effects phase has had time to run, the observer should have updated
       expect(rendered.queryByText(stringKey[0]!)).not.toBeInTheDocument()
       expect(rendered.getByText('should change')).toBeInTheDocument()
+      expect(onQueryHydrated).toHaveBeenCalledTimes(2)
 
       queryClient.clear()
     })

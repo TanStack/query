@@ -205,6 +205,11 @@ export interface FetchOptions<TData = unknown> {
    * restored by `hydrate`.
    */
   initialPromise?: Promise<TData>
+  /**
+   * Called after the result of `initialPromise` is stored, never for a retry.
+   * @internal
+   */
+  onInitialPromiseSuccess?: (data: unknown) => void
 }
 
 interface FailedAction<TError> {
@@ -845,6 +850,8 @@ export class Query<
     }
 
     // Try to fetch the data
+    let onInitialPromiseSuccess =
+      fetchOptions?.initialPromise && fetchOptions.onInitialPromiseSuccess
     const retryer = (this.#retryer = createRetryer({
       initialPromise: fetchOptions?.initialPromise as
         | Promise<TData>
@@ -860,6 +867,7 @@ export class Query<
         abortController.abort()
       },
       onFail: (failureCount, error) => {
+        onInitialPromiseSuccess = undefined
         this.#dispatch({ type: 'failed', failureCount, error })
       },
       onPause: () => {
@@ -887,7 +895,8 @@ export class Query<
           throw new Error(`${this.queryHash} data is undefined`)
         }
 
-        this.setData(data)
+        const cachedData = this.setData(data)
+        onInitialPromiseSuccess?.(cachedData)
 
         // Notify cache callback
         this.#cache.config.onSuccess?.(data, this as Query<any, any, any, any>)

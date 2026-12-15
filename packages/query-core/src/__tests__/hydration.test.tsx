@@ -84,6 +84,162 @@ describe('dehydration and rehydration', () => {
     })
   })
 
+  describe('onQueryHydrated', () => {
+    it('reports only accepted snapshots after deserialization', () => {
+      const key = createKey()
+      const server = new QueryClient()
+      const received: Array<unknown> = []
+      const client = new QueryClient({
+        defaultOptions: {
+          hydrate: {
+            deserializeData: (data) => Number(data),
+            onQueryHydrated: (query) => {
+              received.push(query.state.data)
+            },
+          },
+        },
+      })
+
+      server.setQueryData(key, '1', { updatedAt: 1 })
+      const first = dehydrate(server)
+      hydrate(client, first)
+      expect(received).toStrictEqual([1])
+
+      server.setQueryData(key, '2', { updatedAt: 2 })
+      const second = dehydrate(server)
+      hydrate(client, second)
+      hydrate(client, second)
+      hydrate(client, first)
+      client.setQueryData(key, 3)
+      expect(received).toStrictEqual([1, 2])
+
+      server.clear()
+      client.clear()
+    })
+
+    it('ignores removals and fallback writes by cache listeners', async () => {
+      const server = new QueryClient()
+      const client = new QueryClient()
+      const removed = createKey()
+      const overwritten = createKey()
+      const failed = createKey()
+      server.setQueryData(removed, 'removed')
+      server.setQueryData(overwritten, 'overwritten')
+      server.setQueryData(failed, 'fallback')
+      await server
+        .query({
+          queryKey: failed,
+          queryFn: () => Promise.reject(new Error('refetch failed')),
+          retry: false,
+        })
+        .catch(noop)
+      expect(server.getQueryState(failed)?.status).toBe('error')
+      const state = dehydrate(server, { shouldDehydrateQuery: () => true })
+      const unsubscribe = client.getQueryCache().subscribe((event) => {
+        if (event.type === 'added') {
+          if (event.query.state.data === 'removed') {
+            client.removeQueries({ queryKey: removed })
+          } else {
+            client.setQueryData(event.query.queryKey, 'fallback')
+          }
+        }
+      })
+
+      const onQueryHydrated = vi.fn<() => void>()
+      hydrate(client, state, { defaultOptions: { onQueryHydrated } })
+      expect(onQueryHydrated).not.toHaveBeenCalled()
+
+      unsubscribe()
+      server.clear()
+      client.clear()
+    })
+
+    it('continues hydration when callbacks throw or reject', async () => {
+      const server = new QueryClient()
+      const client = new QueryClient()
+      const key = createKey()
+      server.setQueryData(createKey(), 'first')
+      server.setQueryData(key, 'second')
+      const error = new Error('storage failed')
+      const log = vi.spyOn(console, 'error').mockImplementation(noop)
+
+      hydrate(client, dehydrate(server), {
+        defaultOptions: {
+          onQueryHydrated: (query) => {
+            if (query.state.data === 'first') {
+              throw error
+            }
+            return Promise.reject(error)
+          },
+        },
+      })
+      expect(client.getQueryData(key)).toBe('second')
+      await vi.advanceTimersByTimeAsync(0)
+      expect(log).toHaveBeenCalledTimes(2)
+      expect(log).toHaveBeenCalledWith(error)
+
+      log.mockRestore()
+      server.clear()
+      client.clear()
+    })
+
+    it('does not report cached data restored by cancellation', async () => {
+      const key = createKey()
+      const server = new QueryClient()
+      const pending = server.query({
+        queryKey: key,
+        queryFn: () => sleep(10).then(() => 'streamed'),
+      })
+      const state = dehydrate(server, { shouldDehydrateQuery: () => true })
+      const onQueryHydrated = vi.fn<() => void>()
+      const client = new QueryClient()
+      client.setQueryData(key, 'old', { updatedAt: 1 })
+      hydrate(client, state, { defaultOptions: { onQueryHydrated } })
+      expect(client.getQueryState(key)?.fetchStatus).toBe('fetching')
+
+      await client.cancelQueries()
+      await vi.advanceTimersByTimeAsync(10)
+      await pending
+      expect(client.getQueryData(key)).toBe('old')
+      expect(onQueryHydrated).not.toHaveBeenCalled()
+
+      server.clear()
+      client.clear()
+    })
+
+    it('does not report a successful client retry', async () => {
+      const key = createKey()
+      const server = new QueryClient()
+      const pending = server
+        .query({
+          queryKey: key,
+          queryFn: () => Promise.reject(new Error('server error')),
+          retry: false,
+        })
+        .catch(noop)
+      const state = dehydrate(server, {
+        shouldDehydrateQuery: () => true,
+        shouldRedactErrors: () => false,
+      })
+      const onQueryHydrated = vi.fn<() => void>()
+      const client = new QueryClient()
+      hydrate(client, state, {
+        defaultOptions: {
+          onQueryHydrated,
+          queries: { queryFn: () => 'client', retry: 1, retryDelay: 0 },
+        },
+      })
+
+      await vi.advanceTimersByTimeAsync(1)
+      await pending
+      expect(client.getQueryData(key)).toBe('client')
+      expect(onQueryHydrated).not.toHaveBeenCalled()
+
+      server.clear()
+      client.clear()
+    })
+  })
+
   it('should work with serializable values', async () => {
     const stringKey = createKey()
     const numberKey = createKey()
@@ -1060,11 +1216,21 @@ describe('dehydration and rehydration', () => {
     // but nextJs still can do it
 
     const hydrationCache = new QueryCache()
+    const fallback = vi.fn<() => void>()
     const hydrationClient = new QueryClient({
       queryCache: hydrationCache,
+      defaultOptions: { hydrate: { onQueryHydrated: fallback } },
     })
 
-    hydrate(hydrationClient, dehydrated)
+    const received: Array<unknown> = []
+    hydrate(hydrationClient, dehydrated, {
+      defaultOptions: {
+        onQueryHydrated: (query) => {
+          received.push(query.state.data)
+        },
+      },
+    })
+    expect(received).toStrictEqual(['success'])
     expect(hydrationCache.find({ queryKey: successKey })?.state.data).toBe(
       'success',
     )
@@ -1084,6 +1250,8 @@ describe('dehydration and rehydration', () => {
       status: 'pending',
     })
     await vi.advanceTimersByTimeAsync(20)
+    expect(received).toStrictEqual(['success', 'pending'])
+    expect(fallback).not.toHaveBeenCalled()
     expect(hydrationCache.find({ queryKey: pendingKey })?.state).toMatchObject({
       data: 'pending',
       dataUpdateCount: 1,
@@ -1311,6 +1479,7 @@ describe('dehydration and rehydration', () => {
 
   it('should overwrite data when a new promise is streamed in', async () => {
     const key = createKey()
+    const received: Array<unknown> = []
     const serializeDataMock = vi.fn<(data: unknown) => unknown>((data) => data)
     const deserializeDataMock = vi.fn<(data: unknown) => unknown>(
       (data) => data,
@@ -1342,6 +1511,9 @@ describe('dehydration and rehydration', () => {
       defaultOptions: {
         hydrate: {
           deserializeData: deserializeDataMock,
+          onQueryHydrated: (query) => {
+            received.push(query.state.data)
+          },
         },
       },
     })
@@ -1371,6 +1543,7 @@ describe('dehydration and rehydration', () => {
     await vi.advanceTimersByTimeAsync(10)
     await promise2
     expect(clientQueryClient.getQueryData(query.queryKey)).toBe(1)
+    expect(received).toStrictEqual([0, 1])
 
     expect(serializeDataMock).toHaveBeenCalledTimes(2)
     expect(serializeDataMock).toHaveBeenCalledWith(1)
@@ -1524,10 +1697,14 @@ describe('dehydration and rehydration', () => {
     // --- client ---
 
     const clientQueryClient = new QueryClient()
-    hydrate(clientQueryClient, dehydrated)
+    const onQueryHydrated = vi.fn<() => void>()
+    hydrate(clientQueryClient, dehydrated, {
+      defaultOptions: { onQueryHydrated },
+    })
 
     // If data is already resolved, it should end up in the cache immediately
     expect(clientQueryClient.getQueryData(key)).toBe('server data')
+    expect(onQueryHydrated).toHaveBeenCalledTimes(1)
 
     // Need to await the original promise or else it will get a cancellation
     // error and test will fail
