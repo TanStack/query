@@ -112,6 +112,33 @@ describe('injectDevtoolsPanel', () => {
     )
   })
 
+  it('should pass construction-only options to the devtools panel', async () => {
+    const shadowDOMTarget = document
+      .createElement('div')
+      .attachShadow({ mode: 'open' })
+    const trustedTypesPolicy = { createHTML: (html: string) => html }
+
+    TestBed.runInInjectionContext(() => {
+      injectDevtoolsPanel(() => ({
+        hostElement: mockElementRef,
+        shadowDOMTarget,
+        trustedTypesPolicy,
+        hideDisabledQueries: true,
+      }))
+    })
+
+    await TestBed.inject(ApplicationRef).whenStable()
+    await waitForDevtoolsToBeCreated()
+
+    expect(mocks.mockTanstackQueryDevtoolsPanel).toHaveBeenCalledWith(
+      expect.objectContaining({
+        shadowDOMTarget,
+        trustedTypesPolicy,
+        hideDisabledQueries: true,
+      }),
+    )
+  })
+
   it('should update the theme and restore the saved preference when it is removed', async () => {
     const theme = signal<Theme | undefined>('dark')
 

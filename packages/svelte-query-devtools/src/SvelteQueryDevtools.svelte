@@ -84,7 +84,11 @@
 
   if (BROWSER) {
     onMount(() => {
+      let destroyed = false
+
       import('@tanstack/query-devtools').then((m) => {
+        if (destroyed) return
+
         const QueryDevtools = m.TanstackQueryDevtools
 
         devtools = new QueryDevtools({
@@ -104,7 +108,10 @@
 
         devtools.mount(ref)
       })
-      return () => devtools?.unmount()
+      return () => {
+        destroyed = true
+        devtools?.unmount()
+      }
     })
 
     $effect(() => {

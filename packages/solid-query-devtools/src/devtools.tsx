@@ -106,17 +106,11 @@ export default function SolidQueryDevtools(props: DevtoolsOptions) {
   })
 
   createEffect(() => {
-    const buttonPos = props.buttonPosition
-    if (buttonPos) {
-      devtools.setButtonPosition(buttonPos)
-    }
+    devtools.setButtonPosition(props.buttonPosition || 'bottom-right')
   })
 
   createEffect(() => {
-    const pos = props.position
-    if (pos) {
-      devtools.setPosition(pos)
-    }
+    devtools.setPosition(props.position || 'bottom')
   })
 
   createEffect(() => {
