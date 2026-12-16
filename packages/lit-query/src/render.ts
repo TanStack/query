@@ -8,11 +8,11 @@ export type RendererResult<
   TResult extends { status: string },
   TRenderers extends ResultRenderers<TResult>,
 > = {
-  [K in TResult['status']]: TRenderers[K] extends (
-    result: Extract<TResult, { status: K }>,
-  ) => infer R
-    ? R
-    : undefined
+  [K in TResult['status']]: TRenderers[K] extends infer TRenderer
+    ? TRenderer extends (result: Extract<TResult, { status: K }>) => infer R
+      ? R
+      : undefined
+    : never
 }[TResult['status']]
 
 /**

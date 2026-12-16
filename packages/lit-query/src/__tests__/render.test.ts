@@ -1,5 +1,6 @@
 import { describe, expect, expectTypeOf, it } from 'vitest'
 import { renderResult } from '../render.js'
+import type { ResultRenderers } from '../render.js'
 
 type ExampleResult =
   | {
@@ -50,5 +51,28 @@ describe('renderResult', () => {
     })
     expectTypeOf(output).toEqualTypeOf<1 | 2 | undefined>()
     expect(output).toBeUndefined()
+  })
+
+  it('should include the renderer return type when the renderer may be undefined', () => {
+    const result = { status: 'success', data: 'test' } as ExampleResult
+    const renderers: {
+      pending: (() => 0) | undefined
+      success?: (query: { data: string }) => string
+    } = { pending: undefined, success: ({ data }) => data }
+    const output = renderResult(result, renderers)
+
+    expectTypeOf(output).toEqualTypeOf<0 | string | undefined>()
+    expect(output).toBe('test')
+  })
+
+  it('should return unknown when the renderers are annotated as ResultRenderers', () => {
+    const result = { status: 'success', data: 'test' } as ExampleResult
+    const renderers: ResultRenderers<ExampleResult> = {
+      success: ({ data }) => data,
+    }
+    const output = renderResult(result, renderers)
+
+    expectTypeOf(output).toEqualTypeOf<unknown>()
+    expect(output).toBe('test')
   })
 })
