@@ -84,7 +84,7 @@ Rejects if no `QueryClient` can be resolved.
 render: <TRenderers>(renderers: TRenderers) => RendererResult<MutationObserverResult<TData, TError, TVariables, TOnMutateResult>, TRenderers>;
 ```
 
-Renders the mutation result using the appropriate renderer from the given set, based on the result's `status`.
+Renders the mutation result using the appropriate renderer from the given set, based on the result's `status`. Returns `undefined` if no renderer matches.
 
 #### Type Parameters
 

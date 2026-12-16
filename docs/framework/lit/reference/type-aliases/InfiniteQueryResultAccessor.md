@@ -71,7 +71,7 @@ Refetches the current infinite query.
 render: <TRenderers>(renderers: TRenderers) => RendererResult<InfiniteQueryObserverResult<TData, TError>, TRenderers>;
 ```
 
-Renders the query result using the appropriate renderer from the given set, based on the result's `status`.
+Renders the query result using the appropriate renderer from the given set, based on the result's `status`. Returns `undefined` if no renderer matches.
 
 #### Type Parameters
 

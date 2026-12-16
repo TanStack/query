@@ -9,7 +9,12 @@ title: ResultRenderers
 type ResultRenderers<TResult extends object> = { [K in TResult["status"]]?: (result: Extract<TResult, { status: K }>) => unknown };
 ```
 
-Defined in: [packages/lit-query/src/render.ts:1](https://github.com/TanStack/query/blob/main/packages/lit-query/src/render.ts#L1)
+Defined in: [packages/lit-query/src/render.ts:7](https://github.com/TanStack/query/blob/main/packages/lit-query/src/render.ts#L7)
+
+An object of optional render functions, keyed by the `status` values of `TResult`.
+
+Each renderer receives the result narrowed to its status, so `data` is defined in `success` and `error` is set in
+`error`. Mutation results also support an `idle` renderer.
 
 ## Type Parameters
 

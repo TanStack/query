@@ -9,10 +9,10 @@ title: renderResult
 function renderResult<TResult extends object, TRenderers extends ResultRenderers<TResult>>(result: TResult, renderers: TRenderers): RendererResult<TResult, TRenderers>;
 ```
 
-Defined in: [packages/lit-query/src/render.ts:44](https://github.com/TanStack/query/blob/main/packages/lit-query/src/render.ts#L44)
+Defined in: [packages/lit-query/src/render.ts:54](https://github.com/TanStack/query/blob/main/packages/lit-query/src/render.ts#L54)
 
 Based on the `status` property of the given `result`, renders the appropriate content using the provided `renderers`. If no renderer is found for the
-current status, renders nothing.
+current status, returns `undefined`.
 
 This function is useful for rendering the state of a query result, such as loading, error, or success states, in a declarative way.
 
@@ -44,7 +44,7 @@ An object mapping possible `status` values to their corresponding rendering func
 
 [`RendererResult`](../type-aliases/RendererResult.md)\<`TResult`, `TRenderers`\>
 
-The content returned by the appropriate renderer based on the `status` of the result, or nothing if no renderer is found for that status.
+The content returned by the appropriate renderer based on the `status` of the result, or `undefined` if no renderer is found for that status.
 
 ## Example
 

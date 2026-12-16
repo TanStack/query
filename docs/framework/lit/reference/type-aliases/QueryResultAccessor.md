@@ -54,7 +54,7 @@ Refetches the current query.
 render: <TRenderers>(renderers: TRenderers) => RendererResult<QueryObserverResult<TData, TError>, TRenderers>;
 ```
 
-Renders the query result using the appropriate renderer from the given set, based on the result's `status`.
+Renders the query result using the appropriate renderer from the given set, based on the result's `status`. Returns `undefined` if no renderer matches.
 
 #### Type Parameters
 
