@@ -1118,65 +1118,72 @@ describe('createPersister', () => {
       await expect(persister.retrieveQuery('["p",2]')).resolves.toBe('fresh')
     })
 
+    function createGatedStorage(
+      storage: ReturnType<typeof getFreshStorage>,
+      opts: {
+        beforeSet?: () => Promise<void>
+        afterSet?: () => Promise<void>
+        beforeRemove?: () => Promise<void>
+      },
+    ) {
+      return {
+        ...storage,
+        setItem: async (key: string, val: unknown) => {
+          if (opts.beforeSet) await opts.beforeSet()
+          await storage.setItem(key, val)
+          if (opts.afterSet) await opts.afterSet()
+        },
+        removeItem: async (key: string) => {
+          if (opts.beforeRemove) await opts.beforeRemove()
+          await storage.removeItem(key)
+        },
+      }
+    }
+
     it('should still clean up cancelled save when a replacement save fails to serialize', async () => {
       const storage = getFreshStorage()
       const gate = createBarrier(1)
-      let shouldFailSerialize = false
+      let failSer = false
       const { client, persister, queryKey } = setupPersister(['p'], {
-        storage: {
-          ...storage,
-          setItem: async (key, val) => {
-            await gate.wait()
-            await storage.setItem(key, val)
-          },
-        },
-        serialize: (pq) => {
-          if (shouldFailSerialize) {
-            return Promise.reject(new Error('serialize failed'))
-          }
-          return JSON.stringify(pq)
-        },
+        storage: createGatedStorage(storage, { beforeSet: () => gate.wait() }),
+        serialize: (pq) =>
+          failSer
+            ? Promise.reject(new Error('serialize failed'))
+            : JSON.stringify(pq),
       })
       client.setQueryData(queryKey, 'stale')
-      const cancelledSave = persister.persistQueryByKey(queryKey, client)
+      const save = persister.persistQueryByKey(queryKey, client)
       await gate.entered
       await persister.removeQueries({ queryKey, exact: true })
-      shouldFailSerialize = true
+      failSer = true
       client.setQueryData(queryKey, 'bad-replacement')
-      const failedReplacement = persister
-        .persistQueryByKey(queryKey, client)
-        .catch(() => undefined)
-      await failedReplacement
+      await persister.persistQueryByKey(queryKey, client).catch(() => undefined)
       gate.release()
-      await cancelledSave
+      await save
       await expect(storage.entries()).resolves.toHaveLength(0)
     })
 
     it('should preserve earlier save when a non-cancelled replacement save fails to serialize', async () => {
       const storage = getFreshStorage()
-      const serializeGate = createBarrier(1)
-      let callCount = 0
+      const gate = createBarrier(1)
+      let calls = 0
       const { client, persister, queryKey, queryHash } = setupPersister(['p'], {
         storage,
         serialize: async (pq) => {
-          callCount++
-          if (callCount === 1) {
-            await serializeGate.wait()
+          if (++calls === 1) {
+            await gate.wait()
             return JSON.stringify(pq)
           }
           throw new Error('replacement serialize failed')
         },
       })
       client.setQueryData(queryKey, 'first')
-      const firstSave = persister.persistQueryByKey(queryKey, client)
-      await serializeGate.entered
+      const first = persister.persistQueryByKey(queryKey, client)
+      await gate.entered
       client.setQueryData(queryKey, 'second-invalid')
-      const secondSave = persister
-        .persistQueryByKey(queryKey, client)
-        .catch(() => undefined)
-      await secondSave
-      serializeGate.release()
-      await firstSave
+      await persister.persistQueryByKey(queryKey, client).catch(() => undefined)
+      gate.release()
+      await first
       await expect(persister.retrieveQuery(queryHash)).resolves.toBe('first')
     })
 
@@ -1184,33 +1191,26 @@ describe('createPersister', () => {
       const storage = getFreshStorage()
       const setGate = createBarrier(1)
       const removeGate = createBarrier(1)
-      let armedRemoveGate = false
+      let armed = false
       const { client, persister, queryKey, queryHash } = setupPersister(['p'], {
-        storage: {
-          ...storage,
-          setItem: async (key, val) => {
-            await storage.setItem(key, val)
-            await setGate.wait()
+        storage: createGatedStorage(storage, {
+          afterSet: () => setGate.wait(),
+          beforeRemove: async () => {
+            if (armed) await removeGate.wait()
           },
-          removeItem: async (key) => {
-            if (armedRemoveGate) {
-              await removeGate.wait()
-            }
-            await storage.removeItem(key)
-          },
-        },
+        }),
       })
       client.setQueryData(queryKey, 'stale')
-      const cancelledSave = persister.persistQueryByKey(queryKey, client)
+      const cancelled = persister.persistQueryByKey(queryKey, client)
       await setGate.entered
       await persister.removeQueries({ queryKey, exact: true })
-      armedRemoveGate = true
+      armed = true
       setGate.release()
       await removeGate.entered
       client.setQueryData(queryKey, 'fresh')
-      const freshSave = persister.persistQueryByKey(queryKey, client)
+      const fresh = persister.persistQueryByKey(queryKey, client)
       removeGate.release()
-      await Promise.all([cancelledSave, freshSave])
+      await Promise.all([cancelled, fresh])
       await expect(persister.retrieveQuery(queryHash)).resolves.toBe('fresh')
     })
 
@@ -1219,27 +1219,20 @@ describe('createPersister', () => {
       const writeDone = createBarrier(1)
       const cleanupGate = createBarrier(1)
       const { client, persister, queryKey, queryHash } = setupPersister(['p'], {
-        storage: {
-          ...storage,
-          setItem: async (key, val) => {
-            await writeDone.wait()
-            await storage.setItem(key, val)
-          },
-          removeItem: async (key) => {
-            await cleanupGate.wait()
-            await storage.removeItem(key)
-          },
-        },
+        storage: createGatedStorage(storage, {
+          beforeSet: () => writeDone.wait(),
+          beforeRemove: () => cleanupGate.wait(),
+        }),
       })
       client.setQueryData(queryKey, 'stale')
-      const cancelledSave = persister.persistQueryByKey(queryKey, client)
+      const cancelled = persister.persistQueryByKey(queryKey, client)
       await writeDone.entered
       await persister.removeQueries({ queryKey, exact: true })
       writeDone.release()
       await cleanupGate.entered
       await expect(persister.retrieveQuery(queryHash)).resolves.toBeUndefined()
       cleanupGate.release()
-      await cancelledSave
+      await cancelled
       await expect(storage.entries()).resolves.toHaveLength(0)
     })
 
@@ -1250,24 +1243,14 @@ describe('createPersister', () => {
       const replaceSerializeGate = createBarrier(1)
       let serializeCount = 0
       const { client, persister, queryKey, queryHash } = setupPersister(['p'], {
-        storage: {
-          ...storage,
-          setItem: async (key, val) => {
-            if (serializeCount === 1) {
-              await writeDone.wait()
-            }
-            await storage.setItem(key, val)
+        storage: createGatedStorage(storage, {
+          beforeSet: async () => {
+            if (serializeCount === 1) await writeDone.wait()
           },
-          removeItem: async (key) => {
-            await cleanupGate.wait()
-            await storage.removeItem(key)
-          },
-        },
+          beforeRemove: () => cleanupGate.wait(),
+        }),
         serialize: async (pq) => {
-          serializeCount++
-          if (serializeCount === 2) {
-            await replaceSerializeGate.wait()
-          }
+          if (++serializeCount === 2) await replaceSerializeGate.wait()
           return JSON.stringify(pq)
         },
       })
@@ -1277,15 +1260,12 @@ describe('createPersister', () => {
       await persister.removeQueries({ queryKey, exact: true })
       writeDone.release()
       await cleanupGate.entered
-
       client.setQueryData(queryKey, 'fresh')
       const freshSave = persister.persistQueryByKey(queryKey, client)
       await replaceSerializeGate.entered
       replaceSerializeGate.release()
       await Promise.resolve()
-
       await expect(persister.retrieveQuery(queryHash)).resolves.toBeUndefined()
-
       cleanupGate.release()
       await Promise.all([cancelledSave, freshSave])
       await expect(persister.retrieveQuery(queryHash)).resolves.toBe('fresh')
@@ -1296,29 +1276,21 @@ describe('createPersister', () => {
       const setGate = createBarrier(1)
       let setCall = 0
       const { client, persister, queryKey } = setupPersister(['p'], {
-        storage: {
-          ...storage,
-          setItem: async (key, val) => {
-            setCall++
-            if (setCall === 1) {
-              await setGate.wait()
-              await storage.setItem(key, val)
-              return
-            }
-            throw new Error('storage write failed')
+        storage: createGatedStorage(storage, {
+          beforeSet: async () => {
+            if (++setCall === 1) await setGate.wait()
+            else throw new Error('storage write failed')
           },
-        },
+        }),
       })
       client.setQueryData(queryKey, 'stale')
       const cancelledSave = persister.persistQueryByKey(queryKey, client)
       await setGate.entered
       await persister.removeQueries({ queryKey, exact: true })
-
       client.setQueryData(queryKey, 'failed-replacement')
       const replacementSave = persister
         .persistQueryByKey(queryKey, client)
         .catch(() => undefined)
-
       setGate.release()
       await Promise.all([cancelledSave, replacementSave])
       await expect(storage.entries()).resolves.toHaveLength(0)
@@ -1542,6 +1514,113 @@ describe('createPersister', () => {
       await save
 
       await expect(storage.entries()).resolves.toHaveLength(0)
+    })
+
+    it('should discard pre-removal read snapshot even after a later replacement commits', async () => {
+      const storage = getFreshStorage()
+      const gate = createBarrier(1)
+      let calls = 0
+      const { client, persister, queryKey, queryHash } = setupPersister(['p'], {
+        storage,
+        deserialize: async (val) => {
+          if (++calls === 1) await gate.wait()
+          return JSON.parse(val)
+        },
+      })
+      client.setQueryData(queryKey, 'stale')
+      await persister.persistQueryByKey(queryKey, client)
+      const staleRead = persister.retrieveQuery(queryHash)
+      await gate.entered
+      await persister.removeQueries({ queryKey, exact: true })
+      client.setQueryData(queryKey, 'fresh')
+      await persister.persistQueryByKey(queryKey, client)
+      gate.release()
+      await expect(staleRead).resolves.toBeUndefined()
+      await expect(persister.retrieveQuery(queryHash)).resolves.toBe('fresh')
+    })
+
+    it('should keep key blocked from restoration when deferred cleanup removeItem fails', async () => {
+      const storage = getFreshStorage()
+      const setGate = createBarrier(1)
+      let failRemove = false
+      const { client, persister, queryKey, queryHash } = setupPersister(['p'], {
+        storage: createGatedStorage(storage, {
+          beforeSet: () => setGate.wait(),
+          beforeRemove: () =>
+            failRemove
+              ? Promise.reject(new Error('remove failed'))
+              : Promise.resolve(),
+        }),
+      })
+      client.setQueryData(queryKey, 'stale')
+      const save = persister.persistQueryByKey(queryKey, client)
+      await setGate.entered
+      await persister.removeQueries({ queryKey, exact: true })
+      failRemove = true
+      setGate.release()
+      await expect(save).rejects.toThrow('remove failed')
+      await expect(persister.retrieveQuery(queryHash)).resolves.toBeUndefined()
+      failRemove = false
+      await persister.removeQueries({ queryKey, exact: true })
+      await expect(storage.entries()).resolves.toHaveLength(0)
+    })
+
+    it('should allow older non-cancelled save to write when a newer save fails in setItem', async () => {
+      const storage = getFreshStorage()
+      const gate = createBarrier(1)
+      let serCalls = 0
+      let setCalls = 0
+      const { client, persister, queryKey, queryHash } = setupPersister(['p'], {
+        storage: createGatedStorage(storage, {
+          beforeSet: () =>
+            ++setCalls === 1
+              ? Promise.reject(new Error('newer write failed'))
+              : Promise.resolve(),
+        }),
+        serialize: async (pq) => {
+          if (++serCalls === 1) await gate.wait()
+          return JSON.stringify(pq)
+        },
+      })
+      client.setQueryData(queryKey, 'first')
+      const older = persister.persistQueryByKey(queryKey, client)
+      await gate.entered
+      client.setQueryData(queryKey, 'second-fails')
+      await expect(
+        persister.persistQueryByKey(queryKey, client),
+      ).rejects.toThrow('newer write failed')
+      gate.release()
+      await older
+      await expect(persister.retrieveQuery(queryHash)).resolves.toBe('first')
+    })
+
+    it('should handle deferred cleanup rejection in the automatic timer save path', async () => {
+      const storage = getFreshStorage()
+      const setGate = createBarrier(1)
+      let failRemove = false
+      const { client, persister, queryKey, queryHash } = setupPersister(['p'], {
+        storage: createGatedStorage(storage, {
+          beforeSet: () => setGate.wait(),
+          beforeRemove: () =>
+            failRemove
+              ? Promise.reject(new Error('deferred timer remove failed'))
+              : Promise.resolve(),
+        }),
+      })
+      await expect(
+        client.query({
+          queryKey,
+          queryFn: () => 'stale',
+          persister: persister.persisterFn,
+        }),
+      ).resolves.toBe('stale')
+      await vi.advanceTimersByTimeAsync(0)
+      await setGate.entered
+      await persister.removeQueries({ queryKey, exact: true })
+      failRemove = true
+      setGate.release()
+      await vi.runAllTicks()
+      await expect(persister.retrieveQuery(queryHash)).resolves.toBeUndefined()
     })
   })
 })
