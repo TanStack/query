@@ -13,6 +13,7 @@ import {
   prepareErrorBoundaryOptions,
   useClearResetErrorBoundary,
 } from './errorBoundaryUtils'
+import { useObserver } from './useObserver'
 import type {
   DefaultError,
   OmitKeyof,
@@ -435,7 +436,8 @@ export function useBaseQueries<
 
   const observerOptions = options as QueriesObserverOptions<TCombinedResult>
 
-  const [observer] = React.useState(
+  const observer = useObserver(
+    client,
     () =>
       new QueriesObserver<TCombinedResult>(
         client,
