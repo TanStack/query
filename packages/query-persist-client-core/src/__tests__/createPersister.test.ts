@@ -1104,15 +1104,14 @@ describe('createPersister', () => {
           },
         },
       })
-      const save = (key: QueryKey, val: string) => {
-        client.setQueryData(key, val)
-        return persister.persistQueryByKey(key, client)
-      }
-      const p1 = save(['p', 1], 'stale')
-      const p2 = save(['p', 2], 'old')
+      client.setQueryData(['p', 1], 'stale')
+      client.setQueryData(['p', 2], 'old')
+      const p1 = persister.persistQueryByKey(['p', 1], client)
+      const p2 = persister.persistQueryByKey(['p', 2], client)
       await gate.entered
       await persister.removeQueries({ queryKey: ['p'] })
-      await save(['p', 2], 'fresh')
+      client.setQueryData(['p', 2], 'fresh')
+      await persister.persistQueryByKey(['p', 2], client)
       gate.release()
       await Promise.all([p1, p2])
       await expect(storage.entries()).resolves.toHaveLength(1)

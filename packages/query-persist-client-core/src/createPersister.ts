@@ -155,7 +155,14 @@ export function experimental_createQueryPersister<TStorageValue = string>({
 
   const cancelPending = (filters: Pick<QueryFilters, 'queryKey' | 'exact'>) => {
     for (const entry of pendingPersists) {
-      if (!matchQuery(filters, entry.query)) continue
+      if (
+        filters.queryKey &&
+        !(filters.exact
+          ? entry.query.queryHash === hashKey(filters.queryKey)
+          : partialMatchKey(entry.query.queryKey, filters.queryKey))
+      ) {
+        continue
+      }
       if (entry.timeoutId !== undefined) {
         clearTimeout(entry.timeoutId)
         pendingPersists.delete(entry)
@@ -296,27 +303,31 @@ export function experimental_createQueryPersister<TStorageValue = string>({
    * @returns A promise that resolves once the entry is serialized and written.
    */
   async function persistQuery(query: Query) {
-    if (storage == null) return
-    const storageKey = `${prefix}-${query.queryHash}`
-    for (const active of pendingPersists) {
-      if (active.query.queryHash === query.queryHash) {
-        active.status = 'superseded'
+    if (storage != null) {
+      const storageKey = `${prefix}-${query.queryHash}`
+      for (const active of pendingPersists) {
+        if (
+          active.timeoutId === undefined &&
+          active.query.queryHash === query.queryHash
+        ) {
+          active.status = 'superseded'
+        }
       }
-    }
-    const pending: PendingPersist = { query }
-    pendingPersists.add(pending)
-    try {
-      const serialized = await serialize({
-        state: query.state,
-        queryKey: query.queryKey,
-        queryHash: query.queryHash,
-        buster: buster,
-      })
-      if (pending.status !== undefined) return
-      await storage.setItem(storageKey, serialized)
-      if (isCancelled(pending)) await storage.removeItem(storageKey)
-    } finally {
-      pendingPersists.delete(pending)
+      const pending: PendingPersist = { query }
+      pendingPersists.add(pending)
+      try {
+        const serialized = await serialize({
+          state: query.state,
+          queryKey: query.queryKey,
+          queryHash: query.queryHash,
+          buster: buster,
+        })
+        if (pending.status !== undefined) return
+        await storage.setItem(storageKey, serialized)
+        if (isCancelled(pending)) await storage.removeItem(storageKey)
+      } finally {
+        pendingPersists.delete(pending)
+      }
     }
   }
 
