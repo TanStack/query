@@ -28,12 +28,12 @@ export type RendererResult<
 
 /**
  * Based on the `status` property of the given `result`, renders the appropriate content using the provided `renderers`. If no renderer is found for the
- * current status, renders nothing.
+ * current status, returns `undefined`.
  *
  * This function is useful for rendering the state of a query result, such as loading, error, or success states, in a declarative way.
  * @param result - The result object containing a `status` property that indicates the current state of the query.
  * @param renderers - An object mapping possible `status` values to their corresponding rendering functions. Each function receives the result object as an argument and returns the content to be rendered for that status.
- * @returns The content returned by the appropriate renderer based on the `status` of the result, or nothing if no renderer is found for that status.
+ * @returns The content returned by the appropriate renderer based on the `status` of the result, or `undefined` if no renderer is found for that status.
  * @example
  * class TodosView extends LitElement {
  *   private readonly todos = createQueryController(this, {

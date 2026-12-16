@@ -58,7 +58,7 @@ export type InfiniteQueryResultAccessor<TData, TError> = ValueAccessor<
   >['fetchPreviousPage']
   /** Removes the controller from its Lit host and unsubscribes observers. */
   destroy: () => void
-  /** Renders the query result using the appropriate renderer from the given set, based on the result's `status`. */
+  /** Renders the query result using the appropriate renderer from the given set, based on the result's `status`. Returns `undefined` if no renderer matches. */
   render: <
     TRenderers extends ResultRenderers<
       InfiniteQueryObserverResult<TData, TError>

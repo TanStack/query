@@ -160,4 +160,4 @@ render() {
 }
 ```
 
-The render is provided with the query result, narrowed to the matching state. If no renderer matches, `render` returns [`nothing`](https://lit.dev/docs/templates/conditionals/#conditionally-rendering-nothing).
+Each renderer receives the query result, narrowed to the matching status. If no renderer matches, `render` returns `undefined`, which Lit renders as empty content in a child position.
