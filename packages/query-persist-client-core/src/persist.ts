@@ -1,4 +1,4 @@
-import { dehydrate, hydrate } from '@tanstack/query-core'
+import { dehydrate, hydrate, notifyManager } from '@tanstack/query-core'
 import type {
   DehydrateOptions,
   DehydratedState,
@@ -183,6 +183,7 @@ export async function persistQueryClientSave({
 
 /**
  * Subscribe to QueryCache and MutationCache updates (for persisting).
+ * Changes are saved when the notify manager flushes, so several changes in a row lead to one save.
  * @param props - The `queryClient` to monitor, the `persister`, the `buster`, and the
  * `dehydrateOptions` used for each save.
  * @returns an unsubscribe function (to discontinue monitoring)
@@ -201,21 +202,27 @@ export function persistQueryClientSubscribe(
     })
   }
 
+  // `dehydrate` walks the whole cache, so a burst of cache events (e.g. a
+  // `setQueryData` loop) is saved once, with the state after the burst.
+  let saveQueued = false
+  const flushSave = notifyManager.batchCalls(() => {
+    saveQueued = false
+    save()
+  })
+  const queueSave = (eventType: NotifyEventType) => {
+    if (isCacheEventType(eventType) && !saveQueued) {
+      saveQueued = true
+      flushSave()
+    }
+  }
+
   const unsubscribeQueryCache = props.queryClient
     .getQueryCache()
-    .subscribe((event) => {
-      if (isCacheEventType(event.type)) {
-        save()
-      }
-    })
+    .subscribe((event) => queueSave(event.type))
 
   const unsubscribeMutationCache = props.queryClient
     .getMutationCache()
-    .subscribe((event) => {
-      if (isCacheEventType(event.type)) {
-        save()
-      }
-    })
+    .subscribe((event) => queueSave(event.type))
 
   return () => {
     unsubscribeQueryCache()
