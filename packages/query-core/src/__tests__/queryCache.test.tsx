@@ -192,6 +192,36 @@ describe('queryCache', () => {
       const query = queryCache.find({ queryKey: key, exact: false })!
       expect(query.state.data).toBe('data1')
     })
+
+    it('should hash an exact filter key once instead of once per query', () => {
+      queryClient.setQueryData(createKey(), 'data1')
+      queryClient.setQueryData(createKey(), 'data2')
+      queryClient.setQueryData(createKey(), 'data3')
+
+      const toJSON = vi.fn<() => string>(() => 'filter')
+      const query = queryCache.find({ queryKey: [{ toJSON }] })
+
+      expect(query).toBeUndefined()
+      expect(toJSON).toHaveBeenCalledTimes(1)
+    })
+
+    it('should find a query with a custom queryKeyHashFn by its exact key', () => {
+      const key = createKey()
+      const customKey = ['custom', 1]
+      queryClient.setQueryData(key, 'data1')
+      queryCache.build(queryClient, {
+        queryKey: customKey,
+        queryKeyHashFn: (queryKey) => `custom-${String(queryKey[1])}`,
+      })
+
+      expect(queryCache.find({ queryKey: customKey })?.queryHash).toBe(
+        'custom-1',
+      )
+      expect(queryCache.find({ queryKey: key })?.state.data).toBe('data1')
+      expect(
+        queryCache.findAll({ queryKey: customKey, exact: true }),
+      ).toStrictEqual([queryCache.get('custom-1')])
+    })
   })
 
   describe('findAll', () => {

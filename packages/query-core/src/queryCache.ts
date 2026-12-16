@@ -1,7 +1,7 @@
 import { notifyManager } from './notifyManager'
 import { Query } from './query'
 import { Subscribable } from './subscribable'
-import { hashQueryKeyByOptions, matchQuery } from './utils'
+import { hashKey, hashQueryKeyByOptions, matchQuery } from './utils'
 import type { Action, QueryState } from './query'
 import type { QueryClient } from './queryClient'
 import type { QueryObserver } from './queryObserver'
@@ -326,9 +326,9 @@ export class QueryCache extends Subscribable<QueryCacheListener> {
   ): Query<TQueryFnData, TError, TData> | undefined {
     const defaultedFilters = { exact: true, ...filters }
 
-    return this.getAll().find((query) =>
-      matchQuery(defaultedFilters, query),
-    ) as Query<TQueryFnData, TError, TData> | undefined
+    return this.getAll().find(createMatcher(defaultedFilters)) as
+      | Query<TQueryFnData, TError, TData>
+      | undefined
   }
 
   /**
@@ -350,7 +350,7 @@ export class QueryCache extends Subscribable<QueryCacheListener> {
   findAll(filters: QueryFilters<any> = {}): Array<Query> {
     const queries = this.getAll()
     return Object.keys(filters).length > 0
-      ? queries.filter((query) => matchQuery(filters, query))
+      ? queries.filter(createMatcher(filters))
       : queries
   }
 
@@ -390,4 +390,32 @@ export class QueryCache extends Subscribable<QueryCacheListener> {
       })
     })
   }
+}
+
+/**
+ * Creates the function that `find` and `findAll` use to check each query against the filters.
+ * @param filters - The filters to match.
+ * @returns A function that returns whether a query matches the filters, like {@link matchQuery}.
+ */
+function createMatcher(
+  filters: QueryFilters<any>,
+): (query: Query<any, any, any, any>) => boolean {
+  const { exact, queryKey } = filters
+  if (exact && queryKey) {
+    // `matchQuery` hashes the filter key for every query. Hash it once for
+    // the queries that use the default `hashKey`, and skip those that don't
+    // have that hash. It's lazy, as only a custom `queryKeyHashFn` might
+    // support the key.
+    let queryHash: string | undefined
+    return (query) => {
+      if (!query.options.queryKeyHashFn) {
+        queryHash ??= hashKey(queryKey)
+        if (query.queryHash !== queryHash) {
+          return false
+        }
+      }
+      return matchQuery(filters, query)
+    }
+  }
+  return (query) => matchQuery(filters, query)
 }
