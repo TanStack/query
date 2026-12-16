@@ -110,6 +110,13 @@ export interface StoragePersisterOptions<TStorageValue = string> {
 
 export const PERSISTER_KEY_PREFIX = 'tanstack-query'
 
+type PendingPersist = {
+  query: Query
+  timeoutId?: ReturnType<typeof setTimeout>
+  cancelled?: boolean
+  superseded?: boolean
+}
+
 /**
  * Warning: experimental feature.
  * This utility function enables fine-grained query persistence.
@@ -143,6 +150,29 @@ export function experimental_createQueryPersister<TStorageValue = string>({
   refetchOnRestore = true,
   filters: persistFilters,
 }: StoragePersisterOptions<TStorageValue>) {
+  const pendingPersists = new Set<PendingPersist>()
+
+  const isStale = (p: PendingPersist) => Boolean(p.cancelled && !p.superseded)
+
+  const cancelPending = (f: Pick<QueryFilters, 'queryKey' | 'exact'>) => {
+    for (const p of pendingPersists) {
+      if (
+        !f.queryKey ||
+        (f.exact
+          ? p.query.queryHash === hashKey(f.queryKey)
+          : partialMatchKey(p.query.queryKey, f.queryKey))
+      ) {
+        if (p.timeoutId !== undefined) {
+          clearTimeout(p.timeoutId)
+          pendingPersists.delete(p)
+        } else {
+          p.cancelled = true
+          p.superseded = false
+        }
+      }
+    }
+  }
+
   /**
    * Checks the fields used to filter, expire, and restore a deserialized query.
    * @param value - The deserialized value to check.
@@ -274,17 +304,26 @@ export function experimental_createQueryPersister<TStorageValue = string>({
    * @returns A promise that resolves once the entry is serialized and written.
    */
   async function persistQuery(query: Query) {
-    if (storage != null) {
-      const storageKey = `${prefix}-${query.queryHash}`
-      await storage.setItem(
-        storageKey,
-        await serialize({
-          state: query.state,
-          queryKey: query.queryKey,
-          queryHash: query.queryHash,
-          buster: buster,
-        }),
-      )
+    if (storage == null) return
+    const storageKey = `${prefix}-${query.queryHash}`
+    for (const a of pendingPersists) {
+      if (a.timeoutId == null && a.query.queryHash === query.queryHash)
+        a.superseded = true
+    }
+    const p: PendingPersist = { query }
+    pendingPersists.add(p)
+    try {
+      const serialized = await serialize({
+        state: query.state,
+        queryKey: query.queryKey,
+        queryHash: query.queryHash,
+        buster: buster,
+      })
+      if (p.cancelled || p.superseded) return
+      await storage.setItem(storageKey, serialized)
+      if (isStale(p)) await storage.removeItem(storageKey)
+    } finally {
+      pendingPersists.delete(p)
     }
   }
 
@@ -335,9 +374,14 @@ export function experimental_createQueryPersister<TStorageValue = string>({
 
     if (matchesFilter && storage != null) {
       // Wait for the query to apply the fetched data before persisting its state.
-      setTimeout(() => {
-        persistQuery(query)
-      }, 0)
+      const pending = {
+        query,
+        timeoutId: setTimeout(() => {
+          pendingPersists.delete(pending)
+          void persistQuery(query)
+        }, 0),
+      }
+      pendingPersists.add(pending)
     }
 
     return Promise.resolve(queryFnResult)
@@ -449,6 +493,7 @@ export function experimental_createQueryPersister<TStorageValue = string>({
     const { exact, queryKey } = filters
 
     if (storage?.entries) {
+      cancelPending(filters)
       const entries = await storage.entries()
       const storageKeyPrefix = `${prefix}-`
       for (const [key, value] of entries) {

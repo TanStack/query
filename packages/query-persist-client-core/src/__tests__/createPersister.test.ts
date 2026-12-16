@@ -1039,5 +1039,77 @@ describe('createPersister', () => {
       await persister.removeQueries({ queryKey: ['foo'] })
       await expect(storage.entries()).resolves.toHaveLength(0)
     })
+
+    it('should not persist a pending save scheduled before removeQueries', async () => {
+      const s = getFreshStorage()
+      const t = setupPersister(['posts'], { storage: s })
+      t.client.setQueryData(t.queryKey, 1)
+      await t.persister.persistQueryByKey(t.queryKey, t.client)
+      await t.client.query({
+        queryKey: t.queryKey,
+        queryFn: () => 42,
+        persister: t.persister.persisterFn,
+      })
+      await t.persister.removeQueries({ queryKey: t.queryKey, exact: true })
+      await expect(s.entries()).resolves.toHaveLength(0)
+      await vi.advanceTimersByTimeAsync(0)
+      await expect(s.entries()).resolves.toHaveLength(0)
+    })
+
+    it('should cancel pending saves by filter and allow fresh fetches', async () => {
+      const s = getFreshStorage()
+      const { client, persister } = setupPersister(['posts'], { storage: s })
+      const { persisterFn, removeQueries, retrieveQuery } = persister
+      const run = (q: QueryKey, v: unknown) =>
+        client.query({ queryKey: q, queryFn: () => v, persister: persisterFn })
+      await run(['posts', 1], 'p1')
+      await run(['posts', 2], 'p2')
+      await run(['users'], 'u1')
+      await removeQueries({ queryKey: ['posts'] })
+      await run(['posts', 1], 'p1-fresh')
+      await vi.advanceTimersByTimeAsync(0)
+      await expect(s.entries()).resolves.toHaveLength(2)
+      await expect(retrieveQuery('["posts",1]')).resolves.toBe('p1-fresh')
+      await expect(retrieveQuery('["users"]')).resolves.toBe('u1')
+      await run(['users'], 'u2')
+      await removeQueries()
+      await vi.advanceTimersByTimeAsync(0)
+      await expect(s.entries()).resolves.toHaveLength(0)
+    })
+
+    it('should prevent in-flight writes from resurrecting removed queries', async () => {
+      const s = getFreshStorage()
+      let r!: () => void
+      let g = Promise.resolve()
+      let b = ''
+      const w = (k: string) => (b === k ? ((b = ''), g) : undefined)
+      const t = setupPersister(['posts'], {
+        storage: {
+          ...s,
+          setItem: async (k, v) => (
+            await w('set'),
+            await s.setItem(k, v),
+            await w('ack')
+          ),
+        },
+        serialize: async (pq) => (await w('ser'), JSON.stringify(pq)),
+      })
+      const save = () => t.persister.persistQueryByKey(t.queryKey, t.client)
+      const run = async (k: string, exp?: string) => {
+        t.client.setQueryData(t.queryKey, 'stale')
+        b = k
+        g = new Promise<void>((res) => (r = res))
+        const p = save()
+        if (k !== 'ser') await vi.advanceTimersByTimeAsync(0)
+        await t.persister.removeQueries({ queryKey: t.queryKey, exact: true })
+        if (exp) await (t.client.setQueryData(t.queryKey, exp), save())
+        r()
+        await p
+        await expect(t.persister.retrieveQuery('["posts"]')).resolves.toBe(exp)
+      }
+      await run('ser')
+      await run('set')
+      await run('ack', 'fresh')
+    })
   })
 })
