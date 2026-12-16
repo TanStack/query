@@ -145,18 +145,28 @@ For multiple queries that should run at the same time, see [Parallel Queries](./
 For convenience, the query accessor includes a `render` method, based on the [Task API](https://lit.dev/docs/data/task/#rendering-tasks). It takes an object of renderers for each status, and returns the output of the matching renderer:
 
 ```ts
-render() {
-  return html`
-   ${this.todos.render({
-    pending: ({ fetchStatus }) =>
-      html`<p>${fetchStatus === 'fetching' ? 'Loading...' : 'Idle'}</p>`,
-    error: ({ error }) => html`<p>Oops, something went wrong: ${error.message}</p>`,
-    success: ({ data }) => html`
-      <ul>
-        ${data.map((todo) => html`<li>${todo.title}</li>`)}
-      </ul>
-    `,
-  })}`
+import { createQueryController } from '@tanstack/lit-query'
+import { LitElement, html } from 'lit'
+
+class TodosView extends LitElement {
+  private readonly todos = createQueryController(this, {
+    queryKey: ['todos'],
+    queryFn: fetchTodos,
+  })
+
+  render() {
+    return html`
+      ${this.todos.render({
+        pending: () => html`<p>Loading...</p>`,
+        error: ({ error }) => html`<p>Error: ${error.message}</p>`,
+        success: ({ data }) => html`
+          <ul>
+            ${data.map((todo) => html`<li>${todo.title}</li>`)}
+          </ul>
+        `,
+      })}
+    `
+  }
 }
 ```
 

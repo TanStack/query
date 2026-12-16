@@ -168,17 +168,27 @@ For the exact runnable flow, see the [Pagination example](../examples/pagination
 For convenience, the mutation accessor also includes a `render` method, based on the [Task API](https://lit.dev/docs/data/task/#rendering-tasks). It takes an object of renderers for each status, and returns the output of the matching renderer:
 
 ```ts
-render() {
-  return html`
-    <button @click=${() => this.addTodo.mutate({ title: 'New todo' })}>
-      Add Todo
-    </button>
-    ${this.addTodo.render({
-      idle: () => html`<p>No todo added yet</p>`,
-      pending: () => html`<p>Adding...</p>`,
-      error: ({ error }) => html`<p>Oops, something went wrong: ${error.message}</p>`,
-      success: ({ data }) => html`<p>Added todo: ${data.title}</p>`,
-    })}`
+import { createMutationController } from '@tanstack/lit-query'
+import { LitElement, html } from 'lit'
+
+class AddTodo extends LitElement {
+  private readonly addTodo = createMutationController(this, {
+    mutationFn: createTodo,
+  })
+
+  render() {
+    return html`
+      <button @click=${() => this.addTodo.mutate({ title: 'New todo' })}>
+        Add Todo
+      </button>
+      ${this.addTodo.render({
+        idle: () => html`<p>No todo added yet</p>`,
+        pending: () => html`<p>Adding...</p>`,
+        error: ({ error }) => html`<p>Error: ${error.message}</p>`,
+        success: ({ data }) => html`<p>Added todo: ${data.title}</p>`,
+      })}
+    `
+  }
 }
 ```
 

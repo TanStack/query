@@ -100,21 +100,39 @@ The order of the results matches the order of the input queries.
 
 ### Rendering Each Result
 
-The `createQueriesController` accessor has no `render` method because it holds several results, each with its own status. Pass each result to [`renderResult`](../reference/functions/renderResult.md) instead. Import it from `@tanstack/lit-query`:
+The `createQueriesController` accessor has no `render` method because it holds several results, each with its own status. Pass each result to [`renderResult`](../reference/functions/renderResult.md) instead:
 
 ```ts
-render() {
-  return html`
-    <ul>
-      ${this.users().map((query) =>
-        renderResult(query, {
-          pending: () => html`<li>Loading...</li>`,
-          error: ({ error }) => html`<li>Error: ${error.message}</li>`,
-          success: ({ data }) => html`<li>${data.name}</li>`,
-        }),
-      )}
-    </ul>
-  `
+import { createQueriesController, renderResult } from '@tanstack/lit-query'
+import { LitElement, html } from 'lit'
+
+class UsersDetails extends LitElement {
+  static properties = {
+    userIds: { attribute: false },
+  }
+
+  userIds: Array<string> = []
+
+  private readonly users = createQueriesController(this, () => ({
+    queries: this.userIds.map((id) => ({
+      queryKey: ['user', id],
+      queryFn: () => fetchUserById(id),
+    })),
+  }))
+
+  render() {
+    return html`
+      <ul>
+        ${this.users().map((query) =>
+          renderResult(query, {
+            pending: () => html`<li>Loading...</li>`,
+            error: ({ error }) => html`<li>Error: ${error.message}</li>`,
+            success: ({ data }) => html`<li>${data.name}</li>`,
+          }),
+        )}
+      </ul>
+    `
+  }
 }
 ```
 
