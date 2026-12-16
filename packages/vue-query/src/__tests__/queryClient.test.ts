@@ -336,6 +336,34 @@ describe('QueryCache', () => {
       await vi.advanceTimersByTimeAsync(0)
       expect(refetchQueries).not.toHaveBeenCalled()
     })
+
+    it('should resolve getter filters and options', async () => {
+      const invalidateQueries = vi.spyOn(
+        QueryClientOrigin.prototype,
+        'invalidateQueries',
+      )
+      const refetchQueries = vi.spyOn(
+        QueryClientOrigin.prototype,
+        'refetchQueries',
+      )
+
+      const queryClient = new QueryClient()
+
+      queryClient.invalidateQueries(
+        () => ({ queryKey: queryKeyUnref }),
+        () => ({ cancelRefetch: false }),
+      )
+
+      expect(invalidateQueries).toHaveBeenCalledWith(
+        { queryKey: queryKeyUnref, refetchType: 'none' },
+        { cancelRefetch: false },
+      )
+      await vi.advanceTimersByTimeAsync(0)
+      expect(refetchQueries).toHaveBeenCalledWith(
+        { queryKey: queryKeyUnref, type: 'active' },
+        { cancelRefetch: false },
+      )
+    })
   })
 
   describe('refetchQueries', () => {
