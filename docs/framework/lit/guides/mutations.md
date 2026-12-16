@@ -174,9 +174,12 @@ render() {
       Add Todo
     </button>
     ${this.addTodo.render({
+      idle: () => html`<p>No todo added yet</p>`,
       pending: () => html`<p>Adding...</p>`,
       error: ({ error }) => html`<p>Oops, something went wrong: ${error.message}</p>`,
       success: ({ data }) => html`<p>Added todo: ${data.title}</p>`,
     })}`
 }
 ```
+
+Unlike queries, mutations have an `idle` status, which applies before the mutation runs and after `reset()`. Each renderer receives the mutation result, narrowed to the matching status. If no renderer matches, `render` returns `undefined`, so you can omit `idle` when there is nothing to show.

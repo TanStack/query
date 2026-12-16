@@ -98,6 +98,28 @@ class UsersDetails extends LitElement {
 
 The order of the results matches the order of the input queries.
 
+### Rendering Each Result
+
+The `createQueriesController` accessor has no `render` method because it holds several results, each with its own status. Pass each result to [`renderResult`](../reference/functions/renderResult.md) instead. Import it from `@tanstack/lit-query`:
+
+```ts
+render() {
+  return html`
+    <ul>
+      ${this.users().map((query) =>
+        renderResult(query, {
+          pending: () => html`<li>Loading...</li>`,
+          error: ({ error }) => html`<li>Error: ${error.message}</li>`,
+          success: ({ data }) => html`<li>${data.name}</li>`,
+        }),
+      )}
+    </ul>
+  `
+}
+```
+
+`renderResult` works the same way as the [`render` method on single queries](./queries.md#rendering).
+
 ## Combining Results
 
 Use `combine` when a component wants one derived value instead of an array of query results:
