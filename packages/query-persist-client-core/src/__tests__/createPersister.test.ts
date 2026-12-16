@@ -1101,4 +1101,101 @@ describe('createPersister', () => {
       a: 1,
     })
   })
+
+  async function storedEntry(
+    storage: ReturnType<typeof getFreshStorage>,
+    queryKey: QueryKey,
+  ) {
+    const stored = await storage.getItem(
+      `${PERSISTER_KEY_PREFIX}-${hashKey(queryKey)}`,
+    )
+    return JSON.parse(stored as string) as PersistedQuery
+  }
+
+  it('persists the fetched result when an earlier cache subscriber writes during the fetch success', async () => {
+    const client = new QueryClient()
+    const storage = getFreshStorage()
+    const persister = experimental_createQueryPersister({ storage })
+    const queryKey = ['posts']
+    const options = {
+      queryKey,
+      persister: persister.persisterFn as QueryPersister<
+        unknown,
+        typeof queryKey
+      >,
+    }
+
+    // Registered before the persister subscribes, so it runs first and the
+    // persister sees the success event after this manual write.
+    const unsubscribe = client.getQueryCache().subscribe((event) => {
+      if (
+        event.type === 'updated' &&
+        event.action.type === 'success' &&
+        !event.action.manual &&
+        event.query.queryHash === hashKey(queryKey)
+      ) {
+        client.setQueryData(queryKey, 99)
+      }
+    })
+
+    await client.query({
+      ...options,
+      queryFn: () => 42,
+    })
+    unsubscribe()
+    expect(client.getQueryData(queryKey)).toBe(99)
+    await vi.advanceTimersByTimeAsync(0)
+
+    await expect(persister.retrieveQuery(hashKey(queryKey))).resolves.toBe(42)
+  })
+
+  it('keeps the fetch timestamp when a manual write sets the same data before the save timer runs', async () => {
+    const client = new QueryClient()
+    const storage = getFreshStorage()
+    const persister = experimental_createQueryPersister({ storage })
+    const queryKey = ['posts']
+    const options = {
+      queryKey,
+      persister: persister.persisterFn as QueryPersister<
+        unknown,
+        typeof queryKey
+      >,
+    }
+
+    await client.query({
+      ...options,
+      queryFn: () => 42,
+    })
+    const fetchedAt = client.getQueryState(queryKey)!.dataUpdatedAt
+    client.setQueryData(queryKey, 42, { updatedAt: 1 })
+    await vi.advanceTimersByTimeAsync(0)
+
+    const entry = await storedEntry(storage, queryKey)
+    expect(entry.state.data).toBe(42)
+    expect(entry.state.dataUpdatedAt).toBe(fetchedAt)
+  })
+
+  it('does not overwrite an explicit persistQueryByKey made before the save timer runs', async () => {
+    const client = new QueryClient()
+    const storage = getFreshStorage()
+    const persister = experimental_createQueryPersister({ storage })
+    const queryKey = ['posts']
+    const options = {
+      queryKey,
+      persister: persister.persisterFn as QueryPersister<
+        unknown,
+        typeof queryKey
+      >,
+    }
+
+    await client.query({
+      ...options,
+      queryFn: () => 42,
+    })
+    client.setQueryData(queryKey, 99)
+    await persister.persistQueryByKey(queryKey, client)
+    await vi.advanceTimersByTimeAsync(0)
+
+    await expect(persister.retrieveQuery(hashKey(queryKey))).resolves.toBe(99)
+  })
 })

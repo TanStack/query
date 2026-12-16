@@ -257,6 +257,10 @@ export function experimental_createQueryPersister<TStorageValue = string>({
     if (storage != null) {
       const query = queryClient.getQueryCache().find({ queryKey })
       if (query) {
+        const pendingSave = pendingFetchSaves.get(query.queryHash)
+        if (pendingSave) {
+          pendingSave.explicitPersist = true
+        }
         await persistQuery(query)
       } else {
         if (process.env.NODE_ENV === 'development') {
@@ -268,6 +272,9 @@ export function experimental_createQueryPersister<TStorageValue = string>({
       }
     }
   }
+
+  // Fetch saves that are scheduled but have not run yet, keyed by query hash.
+  const pendingFetchSaves = new Map<string, { explicitPersist: boolean }>()
 
   /**
    * Writes a query's state, key, hash, and `buster` to storage.
@@ -345,9 +352,14 @@ export function experimental_createQueryPersister<TStorageValue = string>({
 
     if (matchesFilter && storage != null) {
       // The query applies the fetched result after `persisterFn` returns, as a
-      // non-manual success. Remember that state, so a manual write such as an
-      // optimistic update made before the save timer runs is not stored instead.
-      let fetchedState: QueryState | undefined
+      // non-manual success. Remember the data and timestamp of that success, so
+      // a manual write such as an optimistic update made before the save timer
+      // runs is not stored instead. They are read from the action, because an
+      // earlier cache subscriber may already have written other data by the
+      // time this listener sees the event.
+      let fetched:
+        | { data: QueryState['data']; dataUpdatedAt: number }
+        | undefined
       const stopWatchingFetch = ctx.client
         .getQueryCache()
         .subscribe((event: QueryCacheNotifyEvent) => {
@@ -357,18 +369,32 @@ export function experimental_createQueryPersister<TStorageValue = string>({
             event.action.type === 'success' &&
             !event.action.manual
           ) {
-            fetchedState = query.state
+            fetched = {
+              data: event.action.data,
+              dataUpdatedAt: event.action.dataUpdatedAt ?? Date.now(),
+            }
           }
         })
+
+      const pendingSave = { explicitPersist: false }
+      pendingFetchSaves.set(query.queryHash, pendingSave)
 
       // Wait for the query to apply the fetched data before persisting its state.
       setTimeout(() => {
         stopWatchingFetch()
-        if (fetchedState && !Object.is(query.state.data, fetchedState.data)) {
+        if (pendingFetchSaves.get(query.queryHash) === pendingSave) {
+          pendingFetchSaves.delete(query.queryHash)
+        }
+        // The application saved this query itself, for example an optimistic
+        // update with `persistQueryByKey`. Do not overwrite that write.
+        if (pendingSave.explicitPersist) {
+          return
+        }
+        if (fetched) {
           void persistState(query, {
             ...query.state,
-            data: fetchedState.data,
-            dataUpdatedAt: fetchedState.dataUpdatedAt,
+            data: fetched.data,
+            dataUpdatedAt: fetched.dataUpdatedAt,
           })
           return
         }
