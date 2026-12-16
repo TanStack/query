@@ -18,13 +18,15 @@ export type ResultRenderers<TResult extends { status: string }> = {
 export type RendererResult<
   TResult extends { status: string },
   TRenderers extends ResultRenderers<TResult>,
-> = {
-  [K in TResult['status']]: TRenderers[K] extends infer TRenderer
-    ? TRenderer extends (result: Extract<TResult, { status: K }>) => infer R
-      ? R
-      : undefined
-    : never
-}[TResult['status']]
+> = TRenderers extends unknown
+  ? {
+      [K in TResult['status']]: TRenderers[K] extends infer TRenderer
+        ? TRenderer extends (result: Extract<TResult, { status: K }>) => infer R
+          ? R
+          : undefined
+        : never
+    }[TResult['status']]
+  : never
 
 /**
  * Based on the `status` property of the given `result`, renders the appropriate content using the provided `renderers`. If no renderer is found for the

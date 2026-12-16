@@ -9,7 +9,7 @@ title: renderResult
 function renderResult<TResult extends object, TRenderers extends ResultRenderers<TResult>>(result: TResult, renderers: TRenderers): RendererResult<TResult, TRenderers>;
 ```
 
-Defined in: [packages/lit-query/src/render.ts:54](https://github.com/TanStack/query/blob/main/packages/lit-query/src/render.ts#L54)
+Defined in: [packages/lit-query/src/render.ts:56](https://github.com/TanStack/query/blob/main/packages/lit-query/src/render.ts#L56)
 
 Based on the `status` property of the given `result`, renders the appropriate content using the provided `renderers`. If no renderer is found for the
 current status, returns `undefined`.

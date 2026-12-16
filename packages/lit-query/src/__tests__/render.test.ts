@@ -65,6 +65,21 @@ describe('renderResult', () => {
     expect(output).toBe('test')
   })
 
+  it('should include the return types of every renderers object in a union', () => {
+    const result = { status: 'success', data: 'test' } as ExampleResult
+    const pendingRenderers = { pending: () => 0 as const }
+    const successRenderers = { success: () => 1 as const }
+    const renderers: Array<typeof pendingRenderers | typeof successRenderers> =
+      [pendingRenderers, successRenderers]
+    const outputs = renderers.map((item) => {
+      const output = renderResult(result, item)
+      expectTypeOf(output).toEqualTypeOf<0 | 1 | undefined>()
+      return output
+    })
+
+    expect(outputs).toStrictEqual([undefined, 1])
+  })
+
   it('should return unknown when the renderers are annotated as ResultRenderers', () => {
     const result = { status: 'success', data: 'test' } as ExampleResult
     const renderers: ResultRenderers<ExampleResult> = {
