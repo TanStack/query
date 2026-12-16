@@ -113,7 +113,8 @@ export const PERSISTER_KEY_PREFIX = 'tanstack-query'
 type PendingPersist = {
   query: Query
   timeoutId?: ReturnType<typeof setTimeout>
-  status?: 'cancelled' | 'superseded'
+  cancelled?: boolean
+  superseded?: boolean
 }
 
 /**
@@ -150,8 +151,47 @@ export function experimental_createQueryPersister<TStorageValue = string>({
   filters: persistFilters,
 }: StoragePersisterOptions<TStorageValue>) {
   const pendingPersists = new Set<PendingPersist>()
+  const activeSavesByHash = new Map<string, Set<PendingPersist>>()
+  const pendingCleanups = new Map<string, Promise<void>>()
 
-  const isCancelled = (entry: PendingPersist) => entry.status === 'cancelled'
+  const isInactive = (entry: PendingPersist) =>
+    Boolean(entry.cancelled || entry.superseded)
+
+  const shouldCleanup = (entry: PendingPersist) =>
+    Boolean(entry.cancelled && !entry.superseded)
+
+  const hasCancelledActiveSave = (queryHash: string) => {
+    if (pendingCleanups.has(`${prefix}-${queryHash}`)) {
+      return true
+    }
+    const active = activeSavesByHash.get(queryHash)
+    if (!active) return false
+    for (const entry of active) {
+      if (shouldCleanup(entry)) {
+        return true
+      }
+    }
+    return false
+  }
+
+  const enqueueCleanup = (storageKey: string) => {
+    if (storage == null) return Promise.resolve()
+    const prev = pendingCleanups.get(storageKey)
+    const run = async () => {
+      if (prev) await prev
+      await storage.removeItem(storageKey)
+    }
+    const op = run()
+    const settled = op
+      .catch(() => undefined)
+      .finally(() => {
+        if (pendingCleanups.get(storageKey) === settled) {
+          pendingCleanups.delete(storageKey)
+        }
+      })
+    pendingCleanups.set(storageKey, settled)
+    return op
+  }
 
   const cancelPending = (filters: Pick<QueryFilters, 'queryKey' | 'exact'>) => {
     for (const entry of pendingPersists) {
@@ -168,7 +208,7 @@ export function experimental_createQueryPersister<TStorageValue = string>({
         pendingPersists.delete(entry)
         continue
       }
-      entry.status = 'cancelled'
+      entry.cancelled = true
     }
   }
 
@@ -232,6 +272,9 @@ export function experimental_createQueryPersister<TStorageValue = string>({
     afterRestoreMacroTask?: (persistedQuery: PersistedQuery) => void,
   ) {
     if (storage != null) {
+      if (hasCancelledActiveSave(queryHash)) {
+        return
+      }
       const storageKey = `${prefix}-${queryHash}`
       try {
         const storedData = await storage.getItem(storageKey)
@@ -244,6 +287,10 @@ export function experimental_createQueryPersister<TStorageValue = string>({
             }
           } catch {
             await storage.removeItem(storageKey)
+            return
+          }
+
+          if (hasCancelledActiveSave(queryHash)) {
             return
           }
 
@@ -305,16 +352,14 @@ export function experimental_createQueryPersister<TStorageValue = string>({
   async function persistQuery(query: Query) {
     if (storage != null) {
       const storageKey = `${prefix}-${query.queryHash}`
-      for (const active of pendingPersists) {
-        if (
-          active.timeoutId === undefined &&
-          active.query.queryHash === query.queryHash
-        ) {
-          active.status = 'superseded'
-        }
+      let activeForHash = activeSavesByHash.get(query.queryHash)
+      if (!activeForHash) {
+        activeForHash = new Set()
+        activeSavesByHash.set(query.queryHash, activeForHash)
       }
       const pending: PendingPersist = { query }
       pendingPersists.add(pending)
+      activeForHash.add(pending)
       try {
         const serialized = await serialize({
           state: query.state,
@@ -322,11 +367,49 @@ export function experimental_createQueryPersister<TStorageValue = string>({
           queryHash: query.queryHash,
           buster: buster,
         })
-        if (pending.status !== undefined) return
-        await storage.setItem(storageKey, serialized)
-        if (isCancelled(pending)) await storage.removeItem(storageKey)
+        if (isInactive(pending)) return
+        let cleanup = pendingCleanups.get(storageKey)
+        while (cleanup) {
+          await cleanup
+          cleanup = pendingCleanups.get(storageKey)
+        }
+        if (isInactive(pending)) return
+        const supersededCancelled: Array<PendingPersist> = []
+        for (const active of activeForHash) {
+          if (active !== pending) {
+            if (active.cancelled && !active.superseded) {
+              supersededCancelled.push(active)
+            }
+            active.superseded = true
+          }
+        }
+        try {
+          await storage.setItem(storageKey, serialized)
+        } catch (err) {
+          if (!isInactive(pending) && supersededCancelled.length > 0) {
+            let needsCleanup = false
+            for (const entry of supersededCancelled) {
+              if (activeForHash.has(entry)) {
+                entry.superseded = false
+              } else {
+                needsCleanup = true
+              }
+            }
+            if (needsCleanup) {
+              await enqueueCleanup(storageKey).catch(() => undefined)
+            }
+          }
+          throw err
+        }
+        if (shouldCleanup(pending)) {
+          await enqueueCleanup(storageKey)
+        }
       } finally {
         pendingPersists.delete(pending)
+        activeForHash.delete(pending)
+        if (activeForHash.size === 0) {
+          activeSavesByHash.delete(query.queryHash)
+        }
       }
     }
   }
@@ -455,6 +538,10 @@ export function experimental_createQueryPersister<TStorageValue = string>({
           }
           if (isExpiredOrBusted(persistedQuery)) {
             await storage.removeItem(key)
+            continue
+          }
+
+          if (hasCancelledActiveSave(persistedQuery.queryHash)) {
             continue
           }
 
