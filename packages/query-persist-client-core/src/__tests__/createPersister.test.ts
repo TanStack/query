@@ -8,6 +8,7 @@ import type {
   QueryFunction,
   QueryFunctionContext,
   QueryKey,
+  QueryPersister,
   QueryState,
 } from '@tanstack/query-core'
 import type {
@@ -1038,6 +1039,66 @@ describe('createPersister', () => {
 
       await persister.removeQueries({ queryKey: ['foo'] })
       await expect(storage.entries()).resolves.toHaveLength(0)
+    })
+  })
+
+  it('does not persist an optimistic update made before the save timer runs', async () => {
+    const client = new QueryClient()
+    const storage = getFreshStorage()
+    const persister = experimental_createQueryPersister({ storage })
+    const queryKey = ['posts']
+    const options = {
+      queryKey,
+      persister: persister.persisterFn as QueryPersister<
+        unknown,
+        typeof queryKey
+      >,
+    }
+
+    await client.query({
+      ...options,
+      queryFn: () => 42,
+    })
+    client.setQueryData(queryKey, 99)
+    await vi.advanceTimersByTimeAsync(0)
+
+    await expect(persister.retrieveQuery(hashKey(queryKey))).resolves.toBe(42)
+  })
+
+  it('does not persist an optimistic update after a refetch with structurally shared data', async () => {
+    const client = new QueryClient()
+    const storage = getFreshStorage()
+    const persister = experimental_createQueryPersister({ storage })
+    const queryKey = ['posts']
+    const options = {
+      queryKey,
+      persister: persister.persisterFn as QueryPersister<
+        unknown,
+        typeof queryKey
+      >,
+    }
+
+    client.setQueryData(queryKey, { a: 1 })
+    await client.query({
+      ...options,
+      queryFn: () => ({ a: 1 }),
+    })
+    await vi.advanceTimersByTimeAsync(0)
+
+    // The refetch returns deeply equal data, so structural sharing keeps the
+    // previous object instead of the object returned by the query function.
+    await client.query({
+      ...options,
+      queryFn: () => ({ a: 1 }),
+      staleTime: 0,
+    })
+    client.setQueryData(queryKey, { a: 99 })
+    await vi.advanceTimersByTimeAsync(0)
+
+    await expect(
+      persister.retrieveQuery(hashKey(queryKey)),
+    ).resolves.toStrictEqual({
+      a: 1,
     })
   })
 })

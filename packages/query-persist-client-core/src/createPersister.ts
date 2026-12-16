@@ -1,6 +1,7 @@
 import { hashKey, matchQuery, partialMatchKey } from '@tanstack/query-core'
 import type {
   Query,
+  QueryCacheNotifyEvent,
   QueryClient,
   QueryFilters,
   QueryFunctionContext,
@@ -274,12 +275,21 @@ export function experimental_createQueryPersister<TStorageValue = string>({
    * @returns A promise that resolves once the entry is serialized and written.
    */
   async function persistQuery(query: Query) {
+    await persistState(query, query.state)
+  }
+
+  /**
+   * Writes the given state of a query to storage.
+   * @param query - The query whose key identifies the stored entry.
+   * @param state - The state to store.
+   */
+  async function persistState(query: Query, state: QueryState) {
     if (storage != null) {
       const storageKey = `${prefix}-${query.queryHash}`
       await storage.setItem(
         storageKey,
         await serialize({
-          state: query.state,
+          state,
           queryKey: query.queryKey,
           queryHash: query.queryHash,
           buster: buster,
@@ -334,8 +344,34 @@ export function experimental_createQueryPersister<TStorageValue = string>({
     const queryFnResult = await queryFn(ctx)
 
     if (matchesFilter && storage != null) {
+      // The query applies the fetched result after `persisterFn` returns, as a
+      // non-manual success. Remember that state, so a manual write such as an
+      // optimistic update made before the save timer runs is not stored instead.
+      let fetchedState: QueryState | undefined
+      const stopWatchingFetch = ctx.client
+        .getQueryCache()
+        .subscribe((event: QueryCacheNotifyEvent) => {
+          if (
+            event.query === query &&
+            event.type === 'updated' &&
+            event.action.type === 'success' &&
+            !event.action.manual
+          ) {
+            fetchedState = query.state
+          }
+        })
+
       // Wait for the query to apply the fetched data before persisting its state.
       setTimeout(() => {
+        stopWatchingFetch()
+        if (fetchedState && !Object.is(query.state.data, fetchedState.data)) {
+          void persistState(query, {
+            ...query.state,
+            data: fetchedState.data,
+            dataUpdatedAt: fetchedState.dataUpdatedAt,
+          })
+          return
+        }
         persistQuery(query)
       }, 0)
     }
