@@ -1,9 +1,20 @@
+/**
+ * An object of optional render functions, keyed by the `status` values of `TResult`.
+ *
+ * Each renderer receives the result narrowed to its status, so `data` is defined in `success` and `error` is set in
+ * `error`. Mutation results also support an `idle` renderer.
+ */
 export type ResultRenderers<TResult extends { status: string }> = {
   [K in TResult['status']]?: (
     result: Extract<TResult, { status: K }>,
   ) => unknown
 }
 
+/**
+ * The return type of `renderResult` and of the `render` method on controller accessors.
+ *
+ * A union of the return types of all renderers in `TRenderers`. It includes `undefined` when a status has no renderer.
+ */
 export type RendererResult<
   TResult extends { status: string },
   TRenderers extends ResultRenderers<TResult>,
@@ -23,7 +34,6 @@ export type RendererResult<
  * @param result - The result object containing a `status` property that indicates the current state of the query.
  * @param renderers - An object mapping possible `status` values to their corresponding rendering functions. Each function receives the result object as an argument and returns the content to be rendered for that status.
  * @returns The content returned by the appropriate renderer based on the `status` of the result, or nothing if no renderer is found for that status.
- *
  * @example
  * class TodosView extends LitElement {
  *   private readonly todos = createQueryController(this, {
