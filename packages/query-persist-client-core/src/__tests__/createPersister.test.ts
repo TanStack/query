@@ -411,9 +411,14 @@ describe('createPersister', () => {
   })
 
   it('should not cause an unhandled rejection when persisting after fetch fails', async () => {
+    const consoleErrorMock = vi
+      .spyOn(console, 'error')
+      .mockReturnValue(undefined)
+    const consoleWarnMock = vi.spyOn(console, 'warn').mockReturnValue(undefined)
+    const persistError = new Error('QuotaExceededError')
     const storage = {
       ...getFreshStorage(),
-      setItem: () => Promise.reject(new Error('QuotaExceededError')),
+      setItem: () => Promise.reject(persistError),
     }
     const { context, persister, query, queryFn } = setupPersister(['foo'], {
       storage,
@@ -431,17 +436,26 @@ describe('createPersister', () => {
       await vi.advanceTimersByTimeAsync(0)
       expect(result).toBe('baz')
       expect(unhandled).toStrictEqual([])
+      expect(consoleErrorMock).toHaveBeenCalledExactlyOnceWith(persistError)
+      expect(consoleWarnMock).toHaveBeenCalledTimes(1)
     } finally {
       process.off('unhandledRejection', onUnhandled)
+      consoleErrorMock.mockRestore()
+      consoleWarnMock.mockRestore()
     }
   })
 
   it('should not cause an unhandled rejection when serialize throws after fetch', async () => {
+    const consoleErrorMock = vi
+      .spyOn(console, 'error')
+      .mockReturnValue(undefined)
+    const consoleWarnMock = vi.spyOn(console, 'warn').mockReturnValue(undefined)
+    const serializeError = new Error('DataCloneError')
     const storage = getFreshStorage()
     const { context, persister, query, queryFn } = setupPersister(['foo'], {
       storage,
       serialize: () => {
-        throw new Error('DataCloneError')
+        throw serializeError
       },
     })
     queryFn.mockResolvedValue('baz')
@@ -457,8 +471,12 @@ describe('createPersister', () => {
       await vi.advanceTimersByTimeAsync(0)
       expect(result).toBe('baz')
       expect(unhandled).toStrictEqual([])
+      expect(consoleErrorMock).toHaveBeenCalledExactlyOnceWith(serializeError)
+      expect(consoleWarnMock).toHaveBeenCalledTimes(1)
     } finally {
       process.off('unhandledRejection', onUnhandled)
+      consoleErrorMock.mockRestore()
+      consoleWarnMock.mockRestore()
     }
   })
 

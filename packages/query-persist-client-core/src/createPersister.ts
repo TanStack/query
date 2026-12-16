@@ -351,7 +351,14 @@ export function experimental_createQueryPersister<TStorageValue = string>({
     if (matchesFilter && storage != null) {
       // Wait for the query to apply the fetched data before persisting its state.
       setTimeout(() => {
-        persistQuery(query).catch(noop)
+        persistQuery(query).catch((err) => {
+          if (process.env.NODE_ENV !== 'production') {
+            console.error(err)
+            console.warn(
+              'Encountered an error attempting to persist query cache to persisted location.',
+            )
+          }
+        })
       }, 0)
     }
 
