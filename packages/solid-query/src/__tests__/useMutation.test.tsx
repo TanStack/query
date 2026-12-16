@@ -1499,4 +1499,137 @@ describe('useMutation', () => {
     await vi.advanceTimersByTimeAsync(10)
     expect(queryClient.getQueryState(key)?.isInvalidated).toBe(true)
   })
+
+  it('should run callbacks from setMutationDefaults on success', async () => {
+    const calls: Array<string> = []
+
+    queryClient.setMutationDefaults(['addTodo'], {
+      mutationFn: (text: string) => sleep(10).then(() => `saved:${text}`),
+      meta: { source: 'defaults' },
+      onMutate: (variables, context) => {
+        calls.push(
+          `onMutate:${String(variables)}:${String(context.meta?.source)}`,
+        )
+      },
+      onSuccess: (data, variables, _onMutateResult, context) => {
+        calls.push(
+          `onSuccess:${String(data)}:${String(variables)}:${String(context.meta?.source)}`,
+        )
+      },
+      onSettled: (data, error) => {
+        calls.push(`onSettled:${String(data)}:${String(error)}`)
+      },
+    })
+
+    function Page() {
+      const mutation = useMutation<string, Error, string>(() => ({
+        mutationKey: ['addTodo'],
+      }))
+
+      return (
+        <div>
+          <div>status: {mutation.status}</div>
+          <button onClick={() => mutation.mutate('milk')}>mutate</button>
+        </div>
+      )
+    }
+
+    const rendered = renderWithClient(queryClient, () => <Page />)
+
+    fireEvent.click(rendered.getByRole('button', { name: /mutate/i }))
+    await vi.advanceTimersByTimeAsync(10)
+
+    expect(rendered.getByText('status: success')).toBeInTheDocument()
+    expect(calls).toStrictEqual([
+      'onMutate:milk:defaults',
+      'onSuccess:saved:milk:milk:defaults',
+      'onSettled:saved:milk:null',
+    ])
+  })
+
+  it('should run callbacks from defaultOptions.mutations on error', async () => {
+    const calls: Array<string> = []
+    const clientWithDefaults = new QueryClient({
+      queryCache,
+      mutationCache,
+      defaultOptions: {
+        mutations: {
+          onMutate: (variables) => {
+            calls.push(`default:onMutate:${String(variables)}`)
+          },
+          onError: (error, variables) => {
+            calls.push(`default:onError:${error.message}:${String(variables)}`)
+          },
+          onSettled: (_data, error) => {
+            calls.push(`default:onSettled:${(error as Error).message}`)
+          },
+        },
+      },
+    })
+
+    function Page() {
+      const mutation = useMutation<string, Error, string>(() => ({
+        mutationFn: () =>
+          sleep(10).then(() => Promise.reject(new Error('boom'))),
+      }))
+
+      return (
+        <div>
+          <div>status: {mutation.status}</div>
+          <button onClick={() => mutation.mutate('bad')}>mutate</button>
+        </div>
+      )
+    }
+
+    const rendered = renderWithClient(clientWithDefaults, () => <Page />)
+
+    fireEvent.click(rendered.getByRole('button', { name: /mutate/i }))
+    await vi.advanceTimersByTimeAsync(10)
+
+    expect(rendered.getByText('status: error')).toBeInTheDocument()
+    expect(calls).toStrictEqual([
+      'default:onMutate:bad',
+      'default:onError:boom:bad',
+      'default:onSettled:boom',
+    ])
+  })
+
+  it('should prefer hook-level callbacks over mutation defaults without double-firing', async () => {
+    const calls: Array<string> = []
+
+    queryClient.setMutationDefaults(['overrideTodo'], {
+      mutationFn: () => sleep(10).then(() => 'ok'),
+      onMutate: () => {
+        calls.push('default:onMutate')
+      },
+      onSuccess: () => {
+        calls.push('default:onSuccess')
+      },
+      onSettled: () => {
+        calls.push('default:onSettled')
+      },
+    })
+
+    function Page() {
+      const mutation = useMutation<string, Error>(() => ({
+        mutationKey: ['overrideTodo'],
+        onSuccess: () => {
+          calls.push('hook:onSuccess')
+        },
+      }))
+
+      return <button onClick={() => mutation.mutate()}>mutate</button>
+    }
+
+    const rendered = renderWithClient(queryClient, () => <Page />)
+
+    fireEvent.click(rendered.getByRole('button', { name: /mutate/i }))
+    await vi.advanceTimersByTimeAsync(10)
+
+    expect(calls).toStrictEqual([
+      'default:onMutate',
+      'hook:onSuccess',
+      'default:onSettled',
+    ])
+  })
 })
