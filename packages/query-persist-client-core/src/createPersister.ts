@@ -1,6 +1,7 @@
 import { hashKey, matchQuery, partialMatchKey } from '@tanstack/query-core'
 import type {
   Query,
+  QueryCacheNotifyEvent,
   QueryClient,
   QueryFilters,
   QueryFunctionContext,
@@ -307,10 +308,28 @@ export function experimental_createQueryPersister<TStorageValue = string>({
 
     // Try to restore only if we do not have any data in the cache and we have persister defined
     if (matchesFilter && query.state.data === undefined && storage != null) {
+      // The restore callback runs in a later task. Remember if the query is
+      // removed from the cache before then, so the callback does not refetch it.
+      let removedAfterRestore = false
+      const stopWatchingRemoval = ctx.client
+        .getQueryCache()
+        .subscribe((event: QueryCacheNotifyEvent) => {
+          if (event.type === 'removed' && event.query === query) {
+            removedAfterRestore = true
+          }
+        })
+
       const restoredData = await retrieveQuery(
         query.queryHash,
         (persistedQuery: PersistedQuery) => {
+          stopWatchingRemoval()
           // Set proper updatedAt, since resolving in the first pass overrides those values
+          // Skip it when the query was removed from the cache, so a removed
+          // query is not refetched.
+          if (removedAfterRestore) {
+            return
+          }
+
           query.setState({
             dataUpdatedAt: persistedQuery.state.dataUpdatedAt,
             errorUpdatedAt: persistedQuery.state.errorUpdatedAt,
@@ -328,6 +347,7 @@ export function experimental_createQueryPersister<TStorageValue = string>({
       if (restoredData !== undefined) {
         return Promise.resolve(restoredData as T)
       }
+      stopWatchingRemoval()
     }
 
     // If we did not restore, or restoration failed - fetch

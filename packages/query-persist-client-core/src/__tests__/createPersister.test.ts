@@ -8,6 +8,7 @@ import type {
   QueryFunction,
   QueryFunctionContext,
   QueryKey,
+  QueryPersister,
   QueryState,
 } from '@tanstack/query-core'
 import type {
@@ -1039,5 +1040,35 @@ describe('createPersister', () => {
       await persister.removeQueries({ queryKey: ['foo'] })
       await expect(storage.entries()).resolves.toHaveLength(0)
     })
+  })
+
+  it('does not refetch a query removed after it was restored', async () => {
+    const client = new QueryClient()
+    const persister = experimental_createQueryPersister({
+      storage: getFreshStorage(),
+      refetchOnRestore: 'always',
+    })
+    const queryKey = ['posts']
+    const options = {
+      queryKey,
+      persister: persister.persisterFn as QueryPersister<
+        unknown,
+        typeof queryKey
+      >,
+    }
+
+    client.setQueryData(queryKey, 42)
+    await persister.persistQueryByKey(queryKey, client)
+    client.clear()
+
+    const queryFn = vi.fn<() => number>(() => 99)
+    await client.query({
+      ...options,
+      queryFn,
+    })
+    client.removeQueries({ queryKey })
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(queryFn).not.toHaveBeenCalled()
   })
 })
