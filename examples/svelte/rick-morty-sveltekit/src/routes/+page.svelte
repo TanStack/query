@@ -7,8 +7,10 @@
 <p>
   (Built by <a
     class="text-blue-500 hover:underline"
-    href="https://twitter.com/axelfuh">@axelfuh</a
-  >)
+    href="https://twitter.com/axelfuh"
+  >
+    @axelfuh
+  </a>)
 </p>
 
 <h5 class="text-2xl pt-4">Why TanStack Query?</h5>
@@ -28,12 +30,12 @@
 <h5 class="text-2xl pt-4">Ready to get started?</h5>
 <p>
   Check out the
-  <a href={resolve('/episodes')} class="text-blue-500 hover:underline"
-    >Episodes</a
-  >
+  <a href={resolve('/episodes')} class="text-blue-500 hover:underline">
+    Episodes
+  </a>
   and
-  <a href={resolve('/characters')} class="text-blue-500 hover:underline"
-    >Characters</a
-  >
+  <a href={resolve('/characters')} class="text-blue-500 hover:underline">
+    Characters
+  </a>
   !
 </p>
