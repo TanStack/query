@@ -239,6 +239,12 @@ export function experimental_createQueryPersister<TStorageValue = string>({
     return result
   }
 
+  const clearFailedGen = (key: string, gen?: number) => {
+    if (gen !== undefined && failedCleanupGenByKey.get(key) === gen) {
+      failedCleanupGenByKey.delete(key)
+    }
+  }
+
   const runCleanup = (storageKey: string) => {
     if (storage == null) return Promise.resolve()
     const op = Promise.resolve().then(async () => {
@@ -246,12 +252,7 @@ export function experimental_createQueryPersister<TStorageValue = string>({
       try {
         await storage.removeItem(storageKey)
         bumpInvalidation(storageKey)
-        if (
-          genBefore !== undefined &&
-          failedCleanupGenByKey.get(storageKey) === genBefore
-        ) {
-          failedCleanupGenByKey.delete(storageKey)
-        }
+        clearFailedGen(storageKey, genBefore)
       } catch (err) {
         failedCleanupGenByKey.set(storageKey, nextPersistSeq++)
         throw err
@@ -271,25 +272,21 @@ export function experimental_createQueryPersister<TStorageValue = string>({
     const genBefore = failedCleanupGenByKey.get(storageKey)
     await storage.removeItem(storageKey)
     bumpInvalidation(storageKey)
-    if (
-      genBefore !== undefined &&
-      failedCleanupGenByKey.get(storageKey) === genBefore
-    ) {
-      failedCleanupGenByKey.delete(storageKey)
-    }
+    clearFailedGen(storageKey, genBefore)
   }
+
+  const matchesKeyFilter = (
+    candidateKey: QueryKey,
+    filters: Pick<QueryFilters, 'queryKey' | 'exact'>,
+  ) =>
+    !filters.queryKey ||
+    (filters.exact
+      ? hashKey(candidateKey) === hashKey(filters.queryKey)
+      : partialMatchKey(candidateKey, filters.queryKey))
 
   const cancelPending = (filters: Pick<QueryFilters, 'queryKey' | 'exact'>) => {
     for (const entry of pendingPersists) {
-      if (
-        filters.queryKey &&
-        !(filters.exact
-          ? entry.query.queryHash ===
-            (entry.query.options.queryKeyHashFn ?? hashKey)(filters.queryKey)
-          : partialMatchKey(entry.query.queryKey, filters.queryKey))
-      ) {
-        continue
-      }
+      if (!matchesKeyFilter(entry.query.queryKey, filters)) continue
       bumpInvalidation(`${prefix}-${entry.query.queryHash}`)
       if (entry.timeoutId !== undefined) {
         clearTimeout(entry.timeoutId)
@@ -477,18 +474,20 @@ export function experimental_createQueryPersister<TStorageValue = string>({
             throw err
           }
           if (!pending.cancelled) {
+            const wasBlocked = hasCancelledActiveSave(query.queryHash)
             for (const active of activeForHash) {
               if (active !== pending && active.seq < pending.seq) {
                 active.superseded = true
               }
             }
-            if (failedCleanupGenByKey.delete(storageKey)) {
-              bumpInvalidation(storageKey)
-            }
+            failedCleanupGenByKey.delete(storageKey)
             const prevCommitted =
               lastCommittedSeqByHash.get(query.queryHash) ?? -1
             if (pending.seq > prevCommitted) {
               lastCommittedSeqByHash.set(query.queryHash, pending.seq)
+            }
+            if (wasBlocked) {
+              bumpInvalidation(storageKey)
             }
           }
           if (shouldCleanup(pending)) {
@@ -692,7 +691,7 @@ export function experimental_createQueryPersister<TStorageValue = string>({
   async function removeQueries(
     filters: Pick<QueryFilters, 'queryKey' | 'exact'> = {},
   ): Promise<void> {
-    const { exact, queryKey } = filters
+    const { queryKey } = filters
 
     if (storage?.entries) {
       cancelPending(filters)
@@ -716,13 +715,7 @@ export function experimental_createQueryPersister<TStorageValue = string>({
             continue
           }
 
-          if (exact) {
-            if (persistedQuery.queryHash !== hashKey(queryKey)) {
-              continue
-            }
-          } else if (!partialMatchKey(persistedQuery.queryKey, queryKey)) {
-            continue
-          }
+          if (!matchesKeyFilter(persistedQuery.queryKey, filters)) continue
 
           await removeStoredKey(key)
         }
