@@ -113,8 +113,7 @@ export const PERSISTER_KEY_PREFIX = 'tanstack-query'
 type PendingPersist = {
   query: Query
   timeoutId?: ReturnType<typeof setTimeout>
-  cancelled?: boolean
-  superseded?: boolean
+  status?: 'cancelled' | 'superseded'
 }
 
 /**
@@ -152,24 +151,17 @@ export function experimental_createQueryPersister<TStorageValue = string>({
 }: StoragePersisterOptions<TStorageValue>) {
   const pendingPersists = new Set<PendingPersist>()
 
-  const isStale = (p: PendingPersist) => Boolean(p.cancelled && !p.superseded)
+  const isCancelled = (entry: PendingPersist) => entry.status === 'cancelled'
 
-  const cancelPending = (f: Pick<QueryFilters, 'queryKey' | 'exact'>) => {
-    for (const p of pendingPersists) {
-      if (
-        !f.queryKey ||
-        (f.exact
-          ? p.query.queryHash === hashKey(f.queryKey)
-          : partialMatchKey(p.query.queryKey, f.queryKey))
-      ) {
-        if (p.timeoutId !== undefined) {
-          clearTimeout(p.timeoutId)
-          pendingPersists.delete(p)
-        } else {
-          p.cancelled = true
-          p.superseded = false
-        }
+  const cancelPending = (filters: Pick<QueryFilters, 'queryKey' | 'exact'>) => {
+    for (const entry of pendingPersists) {
+      if (!matchQuery(filters, entry.query)) continue
+      if (entry.timeoutId !== undefined) {
+        clearTimeout(entry.timeoutId)
+        pendingPersists.delete(entry)
+        continue
       }
+      entry.status = 'cancelled'
     }
   }
 
@@ -306,12 +298,13 @@ export function experimental_createQueryPersister<TStorageValue = string>({
   async function persistQuery(query: Query) {
     if (storage == null) return
     const storageKey = `${prefix}-${query.queryHash}`
-    for (const a of pendingPersists) {
-      if (a.timeoutId == null && a.query.queryHash === query.queryHash)
-        a.superseded = true
+    for (const active of pendingPersists) {
+      if (active.query.queryHash === query.queryHash) {
+        active.status = 'superseded'
+      }
     }
-    const p: PendingPersist = { query }
-    pendingPersists.add(p)
+    const pending: PendingPersist = { query }
+    pendingPersists.add(pending)
     try {
       const serialized = await serialize({
         state: query.state,
@@ -319,11 +312,11 @@ export function experimental_createQueryPersister<TStorageValue = string>({
         queryHash: query.queryHash,
         buster: buster,
       })
-      if (p.cancelled || p.superseded) return
+      if (pending.status !== undefined) return
       await storage.setItem(storageKey, serialized)
-      if (isStale(p)) await storage.removeItem(storageKey)
+      if (isCancelled(pending)) await storage.removeItem(storageKey)
     } finally {
-      pendingPersists.delete(p)
+      pendingPersists.delete(pending)
     }
   }
 
