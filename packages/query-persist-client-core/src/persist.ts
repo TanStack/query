@@ -205,10 +205,13 @@ export function persistQueryClientSubscribe(
   // `dehydrate` walks the whole cache, so a burst of cache events (e.g. a
   // `setQueryData` loop) is saved once, with the state after the burst.
   let saveQueued = false
-  const flushSave = notifyManager.batchCalls(() => {
-    saveQueued = false
-    save()
-  })
+  const saveQueuedChanges = () => {
+    if (saveQueued) {
+      saveQueued = false
+      save()
+    }
+  }
+  const flushSave = notifyManager.batchCalls(saveQueuedChanges)
   const queueSave = (eventType: NotifyEventType) => {
     if (isCacheEventType(eventType) && !saveQueued) {
       saveQueued = true
@@ -227,6 +230,9 @@ export function persistQueryClientSubscribe(
   return () => {
     unsubscribeQueryCache()
     unsubscribeMutationCache()
+    // Save the changes made before unsubscribing now, so that the queued save
+    // does nothing later, e.g. after the persisted client is removed.
+    saveQueuedChanges()
   }
 }
 

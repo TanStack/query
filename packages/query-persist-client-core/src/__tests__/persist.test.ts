@@ -139,6 +139,32 @@ describe('persist', () => {
 
       unsubscribe()
     })
+
+    it('should save queued changes when unsubscribing, and nothing after that', async () => {
+      const persister = createSpyPersister()
+
+      const unsubscribe = persistQueryClientSubscribe({
+        queryClient,
+        persister,
+      })
+
+      queryClient.setQueryData(['key'], 'data')
+      unsubscribe()
+      expect(persister.persistClient).toHaveBeenCalledTimes(1)
+      expect(persister.persistClient).toHaveBeenCalledWith(
+        expect.objectContaining({
+          clientState: expect.objectContaining({
+            queries: [expect.objectContaining({ queryKey: ['key'] })],
+          }),
+        }),
+      )
+
+      await persister.removeClient()
+      queryClient.setQueryData(['key'], 'other data')
+      await sleep(10)
+
+      expect(persister.persistClient).toHaveBeenCalledTimes(1)
+    })
   })
 
   describe('persistQueryClientSave', () => {
