@@ -10,6 +10,7 @@ import {
   useQuery,
   useSuspenseQuery,
 } from '..'
+import type { QueryFunction } from '..'
 
 describe('changing the QueryClient', () => {
   beforeEach(() => {
@@ -60,6 +61,22 @@ describe('changing the QueryClient', () => {
       })
     }
     expect(queryFn).not.toHaveBeenCalled()
+  })
+
+  it('should pass the new client to queryFn when the client changes', () => {
+    const a = new QueryClient()
+    const b = new QueryClient()
+    const queryKey = createKey()
+    const queryFn = vi.fn<QueryFunction<string>>(() => 'data')
+
+    const { rerender } = renderHook(
+      (client: QueryClient) => useQuery({ queryKey, queryFn }, client),
+      { initialProps: a },
+    )
+    expect(queryFn.mock.lastCall?.[0].client).toBe(a)
+
+    rerender(b)
+    expect(queryFn.mock.lastCall?.[0].client).toBe(b)
   })
 
   it.each(['useQuery', 'useQueries'])(
