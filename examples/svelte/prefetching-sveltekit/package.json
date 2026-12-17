@@ -20,15 +20,15 @@
     }
   },
   "dependencies": {
-    "@tanstack/svelte-query": "^6.4.10",
-    "@tanstack/svelte-query-devtools": "^6.4.10"
+    "@tanstack/svelte-query": "^6.4.11",
+    "@tanstack/svelte-query-devtools": "^6.4.11"
   },
   "devDependencies": {
     "@sveltejs/adapter-auto": "^7.0.1",
     "@sveltejs/kit": "^2.70.3",
     "@sveltejs/vite-plugin-svelte": "^7.3.1",
     "@tanstack/eslint-config": "^0.5.0",
-    "@tanstack/eslint-plugin-query": "^5.108.7",
+    "@tanstack/eslint-plugin-query": "^5.108.8",
     "@typescript-eslint/parser": "^8.72.1",
     "eslint": "^9.39.5",
     "eslint-plugin-svelte": "^3.23.0",

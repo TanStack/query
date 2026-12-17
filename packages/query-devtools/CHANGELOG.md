@@ -1,5 +1,13 @@
 # @tanstack/query-devtools
 
+## 5.108.8
+
+### Patch Changes
+
+- [#12803](https://github.com/TanStack/query/pull/12803) [`95d6c5e`](https://github.com/TanStack/query/commit/95d6c5ed5ab0ba2971ab92848be6669d148cdd3e) - Apply the query details actions and data explorer edits to the current `QueryClient` after the devtools client changes, instead of the client the details were opened with.
+- Updated dependencies []:
+  - @tanstack/query-core@5.108.8
+
 ## 5.108.7
 
 ### Patch Changes
