@@ -1008,8 +1008,7 @@ describe('createInfiniteQueryController', () => {
         {
           queryKey: key,
           initialPageParam: 0,
-          queryFn: ({ pageParam }) =>
-            sleep(10).then(() => Number(pageParam)),
+          queryFn: ({ pageParam }) => sleep(10).then(() => Number(pageParam)),
           getNextPageParam: (lastPage) =>
             lastPage < 1 ? lastPage + 1 : undefined,
           retry: false,
@@ -1093,8 +1092,7 @@ describe('createInfiniteQueryController', () => {
         {
           queryKey: key,
           initialPageParam: 0,
-          queryFn: ({ pageParam }) =>
-            sleep(10).then(() => Number(pageParam)),
+          queryFn: ({ pageParam }) => sleep(10).then(() => Number(pageParam)),
           getNextPageParam: (lastPage) =>
             lastPage < 1 ? lastPage + 1 : undefined,
           retry: false,
