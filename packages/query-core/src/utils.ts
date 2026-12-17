@@ -347,15 +347,7 @@ function hasObjectItem(value: unknown): boolean {
   if (typeof value !== 'object' || value === null) {
     return false
   }
-  if (!Array.isArray(value)) {
-    return true
-  }
-  for (const item of value) {
-    if (hasObjectItem(item)) {
-      return true
-    }
-  }
-  return false
+  return !Array.isArray(value) || value.some(hasObjectItem)
 }
 
 /**
