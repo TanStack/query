@@ -268,6 +268,13 @@ export function experimental_createQueryPersister<TStorageValue = string>({
     }
   }
 
+  // Saves queued after a fetch resolves. An explicit removal must cancel these
+  // so a save that has not run yet cannot recreate a removed record.
+  const pendingSaves = new Map<
+    string,
+    { timer: ReturnType<typeof setTimeout>; query: Query }
+  >()
+
   /**
    * Writes a query's state, key, hash, and `buster` to storage.
    * @param query - The query to persist.
@@ -335,9 +342,19 @@ export function experimental_createQueryPersister<TStorageValue = string>({
 
     if (matchesFilter && storage != null) {
       // Wait for the query to apply the fetched data before persisting its state.
-      setTimeout(() => {
+      const queryHash = query.queryHash
+      const previous = pendingSaves.get(queryHash)
+      if (previous) {
+        clearTimeout(previous.timer)
+      }
+      const timer = setTimeout(() => {
+        if (pendingSaves.get(queryHash)?.timer !== timer) {
+          return
+        }
+        pendingSaves.delete(queryHash)
         persistQuery(query)
       }, 0)
+      pendingSaves.set(queryHash, { timer, query })
     }
 
     return Promise.resolve(queryFnResult)
@@ -448,6 +465,21 @@ export function experimental_createQueryPersister<TStorageValue = string>({
   ): Promise<void> {
     const { exact, queryKey } = filters
 
+    // A fetch may have queued a save that has not run yet. Cancel every queued
+    // save matching this filter so it cannot resurrect a removed record.
+    for (const [queryHash, { timer, query }] of pendingSaves) {
+      if (
+        !queryKey ||
+        matchQuery({ queryKey, exact }, query) ||
+        (exact &&
+          (hashKey(query.queryKey) === hashKey(queryKey) ||
+            query.queryHash === hashKey(queryKey)))
+      ) {
+        clearTimeout(timer)
+        pendingSaves.delete(queryHash)
+      }
+    }
+
     if (storage?.entries) {
       const entries = await storage.entries()
       const storageKeyPrefix = `${prefix}-`
@@ -470,7 +502,10 @@ export function experimental_createQueryPersister<TStorageValue = string>({
           }
 
           if (exact) {
-            if (persistedQuery.queryHash !== hashKey(queryKey)) {
+            if (
+              persistedQuery.queryHash !== hashKey(queryKey) &&
+              hashKey(persistedQuery.queryKey) !== hashKey(queryKey)
+            ) {
               continue
             }
           } else if (!partialMatchKey(persistedQuery.queryKey, queryKey)) {
