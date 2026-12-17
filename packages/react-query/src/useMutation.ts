@@ -2,6 +2,7 @@
 import { MutationObserver, noop, notifyManager } from '@tanstack/query-core'
 import * as React from 'react'
 import { useQueryClient } from './QueryClientProvider'
+import { useObserver } from './useObserver'
 import { shouldThrowError } from './utils'
 import type { DefaultError, QueryClient } from '@tanstack/query-core'
 import type {
@@ -16,13 +17,13 @@ import type {
  * Unlike queries, mutations are typically used to create/update/delete data or perform server side-effects.
  * `useMutation` is the hook for that.
  * @param options - The {@link UseMutationOptions} to use — everything you can pass to `useMutation`.
- * @param queryClient - Use this to use a custom `QueryClient`. Otherwise, the one from the nearest context will
- * be used.
+ * @param queryClient - Defaults to the nearest provider's client. Changing clients resets the hook to
+ * `idle` without cancelling a pending mutation on the previous client.
  * @returns `mutate`/`mutateAsync` also accept per-call `onSuccess`/`onError`/`onSettled` callbacks as a second
  * argument, useful for triggering call-site side effects (e.g. navigation) without coupling them to the shared
  * mutation definition. Hook-level callbacks (passed to `options`) fire for every mutation; per-call callbacks
- * fire only for the latest call you've made, and only while the component is still mounted — unmounting before
- * the mutation settles removes the subscription and prevents them from firing.
+ * fire only for the latest call you've made, and only while subscribed — unmounting or changing clients
+ * before the mutation settles removes the subscription and prevents them from firing.
  * @throws {Error} The mutation error, when `throwOnError` is `true` or returns `true` for it, so that it is
  * thrown to the nearest error boundary.
  * @see {@link mutationOptions} to share these options across multiple `useMutation` call sites, or to look
@@ -191,7 +192,8 @@ export function useMutation<
 ): UseMutationResult<TData, TError, TVariables, TOnMutateResult> {
   const client = useQueryClient(queryClient)
 
-  const [observer] = React.useState(
+  const observer = useObserver(
+    client,
     () =>
       new MutationObserver<TData, TError, TVariables, TOnMutateResult>(
         client,
