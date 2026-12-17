@@ -38,6 +38,9 @@ export default {
       entry: ['src/v4/**/*.cjs', 'src/v5/**/*.cjs'],
       ignore: ['**/__testfixtures__/**'],
     },
+    'packages/query-core': {
+      vitest: { config: ['vitest.oracle.config.ts'] },
+    },
     'packages/react-query': {
       ignoreDependencies: optionalPeerDependencies(reactQuery),
     },

@@ -27,6 +27,7 @@
     "test:types:ts71": "node ../../node_modules/typescript71/lib/tsc.js --project tsconfig.legacy.json --outDir .cache/test-types/ts71 --tsBuildInfoFile .cache/test-types/ts71.tsbuildinfo",
     "test:lib": "vitest",
     "test:lib:dev": "pnpm run test:lib --watch",
+    "test:oracle": "vitest run --config vitest.oracle.config.ts",
     "test:build": "publint --strict && attw --pack --profile esm-only",
     "build": "tsdown --tsconfig tsconfig.prod.json"
   },
