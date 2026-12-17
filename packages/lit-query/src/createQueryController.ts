@@ -169,7 +169,7 @@ class QueryController<
   }
 
   protected override onHostUpdate(): void {
-    if (typeof this.options !== 'function') {
+    if (typeof this.options !== 'function' && this.observer) {
       return
     }
 
@@ -330,8 +330,11 @@ class QueryController<
  *
  * This overload is selected when `initialData` is known to be defined, so the
  * resulting `data` is typed as never `undefined` (unless a `select` changes
- * `TData` to include `undefined`). At runtime, `data` is still `undefined` if
- * `select` throws on its first call.
+ * `TData` to include `undefined`). At runtime, `data` is defined from the
+ * host's first render, including when the client comes from a
+ * `QueryClientProvider`. It is still `undefined` if `select` throws on its
+ * first call, or if the accessor is read before the host connects to a
+ * `QueryClientProvider`.
  * @param host - The Lit reactive controller host that owns the query
  * subscription.
  * @param options - The {@link DefinedInitialDataOptions} to use, with
