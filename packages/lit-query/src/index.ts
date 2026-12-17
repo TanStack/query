@@ -37,6 +37,7 @@ export { createQueriesController } from './createQueriesController.js'
 
 export type {
   CreateQueryOptions,
+  DefinedQueryResultAccessor,
   QueryResultAccessor,
 } from './createQueryController.js'
 export { createQueryController } from './createQueryController.js'

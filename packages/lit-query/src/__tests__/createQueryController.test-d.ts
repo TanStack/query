@@ -241,6 +241,65 @@ describe('createQueryController', () => {
 
   describe('initialData', () => {
     describe('Config object overload', () => {
+      it('should always define TData when initialData is provided as an object', () => {
+        const query = createQueryController(
+          new Host(),
+          {
+            queryKey: createKey(),
+            queryFn: () => ({ wow: true }),
+            initialData: { wow: true },
+          },
+          new QueryClient(),
+        )
+
+        expectTypeOf(query().data).toEqualTypeOf<{ wow: boolean }>()
+        expectTypeOf(query.current.data).toEqualTypeOf<{ wow: boolean }>()
+      })
+
+      it('should always define TData when initialData is provided as an object through a getter', () => {
+        const query = createQueryController(
+          new Host(),
+          () => ({
+            queryKey: createKey(),
+            queryFn: () => ({ wow: true }),
+            initialData: { wow: true },
+          }),
+          new QueryClient(),
+        )
+
+        expectTypeOf(query().data).toEqualTypeOf<{ wow: boolean }>()
+      })
+
+      it('should define TData when passed through queryOptions', () => {
+        const options = queryOptions({
+          queryKey: createKey(),
+          queryFn: () => ({ wow: true }),
+          initialData: { wow: true },
+        })
+        const query = createQueryController(
+          new Host(),
+          options,
+          new QueryClient(),
+        )
+
+        expectTypeOf(query().data).toEqualTypeOf<{ wow: boolean }>()
+      })
+
+      it('should define TData when passed through queryOptions from a getter', () => {
+        const options = queryOptions({
+          queryKey: createKey(),
+          queryFn: () => ({ wow: true }),
+          initialData: { wow: true },
+        })
+        const query = createQueryController(
+          new Host(),
+          () => options,
+          new QueryClient(),
+        )
+
+        expectTypeOf(query().data).toEqualTypeOf<{ wow: boolean }>()
+      })
+
       it('should be possible to define a different TData than TQueryFnData using select with queryOptions spread into createQueryController', () => {
         const options = queryOptions({
           queryKey: createKey(),
@@ -253,6 +312,20 @@ describe('createQueryController', () => {
         )
 
         expectTypeOf(query().data).toEqualTypeOf<boolean | undefined>()
+      })
+
+      it('should always define TData when initialData is provided as a function which ALWAYS returns the data', () => {
+        const query = createQueryController(
+          new Host(),
+          {
+            queryKey: createKey(),
+            queryFn: () => ({ wow: true }),
+            initialData: () => ({ wow: true }),
+          },
+          new QueryClient(),
+        )
+
+        expectTypeOf(query().data).toEqualTypeOf<{ wow: boolean }>()
       })
 
       it('should have undefined in the TData union when initialData is NOT provided', () => {
@@ -316,6 +389,16 @@ describe('createQueryController', () => {
         expectTypeOf(second).toEqualTypeOf<
           { type: 'second'; second: string } | undefined
         >()
+      })
+
+      it('should not have undefined in data when initialData is provided', () => {
+        const query = createQueryController(
+          new Host(),
+          { queryKey: createKey(), initialData: 42 },
+          new QueryClient(),
+        )
+
+        expectTypeOf(query().data).toEqualTypeOf<number>()
       })
     })
 
