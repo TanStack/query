@@ -293,8 +293,9 @@ export function dehydrate(
  * promise, it is resumed via `query.fetch()` (reusing that promise as `initialPromise`) rather than re-invoking
  * `queryFn`.
  * A newly built query keeps the dehydrated key, as the transport returned it, until the app first builds the
- * query with its own key (for example when a component mounts): from then on the query and its `queryFn` get
- * that key, so a `Date` in it is a `Date` again, not its ISO string.
+ * query with its own key (for example when a component mounts). Updating data with `setQueriesData` reuses
+ * the stored key. The app can still supply its key afterward so that the query and its `queryFn` receive
+ * the original types, such as a `Date`.
  * @param client - The client whose cache is restored into.
  * @param dehydratedState - The dehydrated state, e.g. produced by `dehydrate` on the server.
  * @param options - `defaultOptions` merged into every restored query and mutation (on top of the

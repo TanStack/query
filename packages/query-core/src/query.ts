@@ -328,7 +328,8 @@ export class Query<
    * @param queryKey - A key with the query's hash.
    */
   adoptKey(queryKey: TQueryKey): void {
-    if (this.#hydratedKey) {
+    // setQueriesData builds with the stored key before the app supplies its own.
+    if (this.#hydratedKey && queryKey !== this.queryKey) {
       this.#hydratedKey = false
       this.queryKey = queryKey
     }

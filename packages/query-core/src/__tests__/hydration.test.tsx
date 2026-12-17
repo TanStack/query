@@ -2079,6 +2079,29 @@ describe('dehydration and rehydration', () => {
     serverQueryClient.clear()
   })
 
+  it('should preserve Date keys after a bulk update between hydration and the first observer', async () => {
+    const server = new QueryClient()
+    server.setQueryData(['events', new Date(0)], 0)
+    const client = new QueryClient()
+    hydrate(client, JSON.parse(JSON.stringify(dehydrate(server))))
+    const restored = client.getQueryCache().getAll()[0]!
+
+    client.setQueriesData({ queryKey: ['events'] }, () => 1)
+
+    const observer = new QueryObserver(client, {
+      queryKey: ['events', new Date(0)] as const,
+      queryFn: ({ queryKey }) => queryKey[1].getTime(),
+      retry: false,
+    })
+    expect(observer.getCurrentQuery()).toBe(restored)
+    expect(observer.getCurrentResult().data).toBe(1)
+    const result = await observer.refetch({ throwOnError: true })
+    expect(result.data).toBe(0)
+
+    client.clear()
+    server.clear()
+  })
+
   it('should keep Date and Temporal values in the query key after hydration', async () => {
     const since = new Date('2026-01-01T00:00:00.000Z')
     const day = Temporal.PlainDate.from('2026-01-01')

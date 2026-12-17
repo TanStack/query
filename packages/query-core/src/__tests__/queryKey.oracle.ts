@@ -91,10 +91,10 @@ with a key built anew must find the hydrated entry and add none.
 
 ### Law 9: the client's key types
 
-Serialization is not the user's concern. Once the client builds a hydrated
-query with its own key, `query.queryKey` and the `queryKey` its `queryFn`
-receives hold the client's values with their types: a Date stays a Date
-and a Temporal value keeps its Temporal type. Decision by Ciarán Curley,
+Once the app builds a hydrated query with its own key, both the query
+and its `queryFn` receive the app's key types, even after a bulk update
+with the stored key. A Date stays a Date and a Temporal value keeps
+its Temporal type. Decision by Ciarán Curley,
 2026-12-11; TanStack/query#9308 tried serializing keys instead.
 
 ## Model and histories
@@ -1523,6 +1523,9 @@ function hydratedDriver(
     )
   observe('hydratedExact', find(true))
   observe('hydratedPartial', find(false))
+  // A bulk update reuses the transported keys of matching entries. The app
+  // must still supply the key types on mount, just as for untouched entries.
+  client.setQueriesData({ queryKey: buildKey(plan.filter) }, () => -1)
   // Components mount with keys built in the browser, as an observer builds
   // its query: each must find the hydrated entry rather than add one.
   plan.keys.forEach((key) =>
@@ -1612,11 +1615,11 @@ oracleProperty({
   owns: ['src/query.ts#Query.adoptKey'],
   law: {
     statement:
-      'For every key, after dehydrate, a JSON round trip and hydrate, the first query the client builds for an entry adopts the key it was built with: query.queryKey and the queryKey its queryFn receives hold that key, value for value and type for type, so a Date is a Date and a Temporal value keeps its Temporal type.',
+      'After a JSON round trip and hydration, query.queryKey and the key its queryFn receives preserve the values and types of the first key the app supplies, even if setQueriesData updated the entry before mount.',
     authority:
       'Decision by Ciarán Curley (GitHub DogPawHat), 2026-12-11: serialization is an implementation detail; code that puts a Date in a key works with a Date. TanStack/query#9308 (KATT) proposed serializing keys with serializeData and was closed unmerged; trpc/trpc#6802 reports Date and ObjectId inputs breaking after hydration.',
     limits:
-      'Default hashFn and JSON as the wire format. Only the first client build adopts a key; a later build with an equal key keeps the adopted one, as on the server. Same key domain as Laws 1 to 5.',
+      'Default hashFn and JSON as the wire format. Bulk updates with the stored key leave the first app build free to supply its key. Later builds with equal keys keep that key. Same key domain as Laws 1 to 5.',
   },
   histories,
   resolve,
