@@ -100,7 +100,7 @@ export type UndefinedInitialDataOptions<
  * and is the query key to generate options for.
  *
  * This overload is selected when `initialData` is known to be defined, so the
- * query starts out `success` with `initialData` as its `data`.
+ * query is seeded in the cache with `initialData` and starts out `success`.
  * @param options - The {@link DefinedInitialDataOptions} to use — everything
  * you can pass to `createQueryController`, with `initialData` known to be
  * defined.
@@ -122,8 +122,7 @@ export type UndefinedInitialDataOptions<
  *   private readonly todos = createQueryController(this, todosOptions)
  *
  *   render() {
- *     // `initialData` renders right away, and the list stays visible
- *     // alongside the error even if a refetch fails.
+ *     // The list stays visible alongside the error even if a refetch fails.
  *     const query = this.todos()
  *
  *     return html`
