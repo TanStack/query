@@ -1,0 +1,11 @@
+{
+  "extends": "../../tsconfig.json",
+  "compilerOptions": {
+    "composite": false,
+    "customConditions": [],
+    "exactOptionalPropertyTypes": true,
+    "incremental": false,
+    "noEmit": true
+  },
+  "include": ["tests/queryClient.test-d.ts"]
+}
