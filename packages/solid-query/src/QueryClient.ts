@@ -40,7 +40,9 @@ export interface QueryObserverOptions<
   /**
    * Set this to a reconciliation key to enable reconciliation between query results.
    * Set this to `false` to disable reconciliation between query results.
-   * Set this to a function which accepts the old and new data and returns resolved data of the same type to implement custom reconciliation logic.
+   * Set this to a function that receives the previous stored data and incoming observer data
+   * and returns the data to store. For the same query and callback, updates carrying the
+   * same defined value or reference reuse the stored data.
    * Defaults reconciliation to false.
    */
   reconcile?:
@@ -76,7 +78,9 @@ export interface InfiniteQueryObserverOptions<
   /**
    * Set this to a reconciliation key to enable reconciliation between query results.
    * Set this to `false` to disable reconciliation between query results.
-   * Set this to a function which accepts the old and new data and returns resolved data of the same type to implement custom reconciliation logic.
+   * Set this to a function that receives the previous stored data and incoming observer data
+   * and returns the data to store. For the same query and callback, updates carrying the
+   * same defined value or reference reuse the stored data.
    * Defaults reconciliation to false.
    */
   reconcile?:

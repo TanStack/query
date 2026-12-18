@@ -915,6 +915,89 @@ describe('useQuery', () => {
     return null
   })
 
+  it('should only reconcile changed data during a refetch', async () => {
+    const key = createKey()
+    const reconcileData = vi.fn<
+      (oldData: number | undefined, newData: number) => number
+    >((_oldData, newData) => newData * 10)
+
+    queryClient.setQueryData(key, 1)
+
+    function Page() {
+      const query = useQuery(() => ({
+        queryKey: key,
+        queryFn: () => sleep(10).then(() => 2),
+        staleTime: Infinity,
+        reconcile: reconcileData,
+      }))
+
+      return (
+        <div>
+          <button onClick={() => query.refetch()}>refetch</button>
+          <span>data: {query.data}</span>
+          <span>{query.isFetching ? 'fetching' : 'idle'}</span>
+        </div>
+      )
+    }
+
+    const rendered = renderWithClient(queryClient, () => <Page />)
+
+    await vi.advanceTimersByTimeAsync(0)
+    expect(rendered.getByText('data: 10')).toBeInTheDocument()
+    reconcileData.mockClear()
+
+    fireEvent.click(rendered.getByRole('button', { name: 'refetch' }))
+    await vi.advanceTimersByTimeAsync(0)
+    expect(rendered.getByText('fetching')).toBeInTheDocument()
+    expect(rendered.getByText('data: 10')).toBeInTheDocument()
+    expect(reconcileData).toHaveBeenCalledTimes(0)
+
+    await vi.advanceTimersByTimeAsync(10)
+    expect(rendered.getByText('data: 20')).toBeInTheDocument()
+    expect(rendered.getByText('idle')).toBeInTheDocument()
+    expect(reconcileData).toHaveBeenCalledExactlyOnceWith(10, 2)
+  })
+
+  it('should reconcile when a different query key has the same data', async () => {
+    const key = createKey()
+    const [page, setPage] = createSignal(1)
+    const reconcileData = vi.fn<
+      (
+        oldData: number | undefined,
+        newData: number | undefined,
+      ) => number | undefined
+    >((_oldData, newData) => newData)
+
+    queryClient.setQueryData([key, 1], 1)
+    queryClient.setQueryData([key, 2], 1)
+
+    function Page() {
+      const query = useQuery(() => ({
+        queryKey: [key, page()],
+        enabled: false,
+        reconcile: reconcileData,
+      }))
+
+      return <span>data: {query.data ?? 'none'}</span>
+    }
+
+    const rendered = renderWithClient(queryClient, () => <Page />)
+
+    await vi.advanceTimersByTimeAsync(0)
+    expect(rendered.getByText('data: 1')).toBeInTheDocument()
+    reconcileData.mockClear()
+
+    setPage(2)
+    await vi.advanceTimersByTimeAsync(0)
+    expect(reconcileData).toHaveBeenCalledWith(1, 1)
+    expect(rendered.getByText('data: 1')).toBeInTheDocument()
+
+    setPage(3)
+    await vi.advanceTimersByTimeAsync(0)
+    expect(reconcileData).toHaveBeenCalledWith(1, undefined)
+    expect(rendered.getByText('data: none')).toBeInTheDocument()
+  })
+
   it('should use query function from hook when the existing query does not have a query function', async () => {
     const key = createKey()
     const results: Array<UseQueryResult<string>> = []
