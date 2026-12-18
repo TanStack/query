@@ -16,7 +16,7 @@ import type { FetchSignalContext } from './utils'
  * Creates the fetch function for an infinite query. It fetches the next or previous page for
  * `fetchNextPage` or `fetchPreviousPage`. Otherwise it starts from the first page.
  * @param context - The query state, fetch options, and cancellation signal.
- * @param query - The query passed to the persister, if configured.
+ * @param query - Supplies the current key for each page and retry, and is passed to the persister.
  * @param pages - The number of pages to fetch from the start. Defaults to the cached page count.
  * @param setDataUpdatedAt - Passed to the persister, if configured.
  * @returns The function that fetches the pages.
@@ -62,7 +62,7 @@ export function createInfiniteFetch<
       const queryFnContext = addConsumeAwareSignal(
         {
           client: context.client,
-          queryKey: context.queryKey,
+          queryKey: query.queryKey,
           pageParam: param,
           meta: context.options.meta,
         },
@@ -118,7 +118,7 @@ export function createInfiniteFetch<
         fetchFn as any,
         {
           client: context.client,
-          queryKey: context.queryKey,
+          queryKey: query.queryKey,
           meta: context.options.meta,
           signal: context.signal,
         },

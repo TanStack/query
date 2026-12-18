@@ -292,6 +292,12 @@ export function dehydrate(
  * to `'idle'` so they don't hydrate stuck in a fetching state. If a dehydrated query still had an in-flight
  * promise, it is resumed via `query.fetch()` (reusing that promise as `initialPromise`) rather than re-invoking
  * `queryFn`.
+ * A newly built query keeps the dehydrated key, as the transport returned it, until the app first builds the
+ * query with its own key (for example when a component mounts). Updating data with `setQueriesData` reuses
+ * the stored key. The app can still supply its key afterward so that the query and its `queryFn` receive
+ * the original types, such as a `Date`. Reapplying the hydration options keeps the app's key.
+ * If a pending infinite query retries after the app supplies its key, the page function and persister
+ * receive that key on retry.
  * @param client - The client whose cache is restored into.
  * @param dehydratedState - The dehydrated state, e.g. produced by `dehydrate` on the server.
  * @param options - `defaultOptions` merged into every restored query and mutation (on top of the
@@ -445,6 +451,7 @@ function restoreQueries(
             queryHash,
             meta,
             _type: queryType,
+            _hydrated: true,
           },
           // Reset fetch status to idle to avoid
           // query being stuck in fetching state upon hydration

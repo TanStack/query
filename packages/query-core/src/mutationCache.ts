@@ -25,7 +25,9 @@ import type { MutationFilters } from './utils'
 export interface MutationCacheConfig {
   /**
    * Configures mutation key comparison and hashing globally.
-   * `equalityFn` compares individual values during partial matching and defaults to strict equality.
+   * Partial matching uses JSON values by default, including `toJSON` results.
+   * A custom `equalityFn` receives the original values. With a custom
+   * `hashFn` alone, partial filters compare values by strict equality.
    * `hashFn` hashes mutation keys for exact matching and mutation defaults.
    */
   mutationKey?: CacheKeyConfig<MutationKey>

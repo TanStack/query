@@ -268,6 +268,7 @@ export class Query<
   options!: QueryOptions<TQueryFnData, TError, TData, TQueryKey>
   state: QueryState<TData, TError>
   #queryType?: 'infinite'
+  #hydratedKey: boolean
 
   #initialState: QueryState<TData, TError>
   #revertState?: QueryState<TData, TError>
@@ -289,6 +290,7 @@ export class Query<
     this.#client = config.client
     this.#cache = this.#client.getQueryCache()
     this.queryKey = config.queryKey
+    this.#hydratedKey = config.options?._hydrated ?? false
     this.queryHash = config.queryHash
     this.#initialState = getDefaultState(this.options)
     this.state = config.state ?? this.#initialState
@@ -318,6 +320,21 @@ export class Query<
    */
   get promise(): Promise<TData> | undefined {
     return this.#retryer?.promise
+  }
+
+  /**
+   * Gives a query that `hydrate` restored the first key the app builds it with, so that the query
+   * and its `queryFn` hold the app's values (a `Date`, not its ISO string). Other queries keep their key.
+   * @internal
+   * @param queryKey - A key with the query's hash.
+   */
+  adoptKey(queryKey: TQueryKey): void {
+    // setQueriesData builds with the stored key before the app supplies its own.
+    if (this.#hydratedKey && queryKey !== this.queryKey) {
+      this.#hydratedKey = false
+      this.queryKey = queryKey
+      this.#cache.notify({ type: 'queryKeyChanged', query: this })
+    }
   }
 
   /**

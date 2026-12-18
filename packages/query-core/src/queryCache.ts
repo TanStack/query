@@ -26,7 +26,9 @@ import type { QueryFilters } from './utils'
 export interface QueryCacheConfig {
   /**
    * Configures query key comparison and hashing globally.
-   * `equalityFn` compares individual values during partial matching and defaults to strict equality.
+   * Partial matching uses JSON values by default, including `toJSON` results.
+   * A custom `equalityFn` receives the original values. With a custom
+   * `hashFn` alone, partial filters compare values by strict equality.
    * `hashFn` hashes query keys and defaults to `hashKey`.
    */
   queryKey?: CacheKeyConfig<QueryKey>
@@ -61,6 +63,11 @@ interface NotifyEventQueryUpdated extends NotifyEvent {
   action: Action<any, any>
 }
 
+interface NotifyEventQueryKeyChanged extends NotifyEvent {
+  type: 'queryKeyChanged'
+  query: Query<any, any, any, any>
+}
+
 interface NotifyEventQueryObserverAdded extends NotifyEvent {
   type: 'observerAdded'
   query: Query<any, any, any, any>
@@ -93,6 +100,7 @@ export type QueryCacheNotifyEvent =
   | NotifyEventQueryAdded
   | NotifyEventQueryRemoved
   | NotifyEventQueryUpdated
+  | NotifyEventQueryKeyChanged
   | NotifyEventQueryObserverAdded
   | NotifyEventQueryObserverRemoved
   | NotifyEventQueryObserverResultsUpdated
@@ -201,6 +209,8 @@ export class QueryCache extends Subscribable<QueryCacheListener> {
         defaultOptions: client.getQueryDefaults(queryKey),
       })
       this.add(query)
+    } else {
+      query.adoptKey(queryKey)
     }
 
     return query

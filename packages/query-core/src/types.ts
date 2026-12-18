@@ -307,11 +307,15 @@ export interface CacheKeyConfig<
 > {
   /**
    * Function used to compare values while partially matching keys.
-   * Defaults to strict equality.
+   * Defaults to matching the JSON representation, including class fields
+   * and nested `toJSON` results. A custom function receives the original
+   * values. If it returns false, matching continues into arrays and plain
+   * objects. With a custom `hashFn` alone, values use strict equality.
    */
   equalityFn?: EqualityFn
   /**
-   * Function used to hash keys globally.
+   * Function used to hash keys globally. Defaults to `hashKey`, which
+   * sorts object properties and requires stable, unique JSON values.
    */
   hashFn?: CacheKeyHashFunction<TCacheKey>
 }
@@ -474,6 +478,11 @@ export interface QueryOptions<
   _defaulted?: boolean
   /** @internal */
   _type?: 'infinite'
+  /**
+   * Marks a query that `hydrate` restored: its key is the one the transport returned.
+   * @internal
+   */
+  _hydrated?: boolean
   /**
    * Additional payload to be stored on each query.
    * Use this property to pass information that can be used in other places.
@@ -2360,6 +2369,7 @@ export type NotifyEventType =
   | 'added'
   | 'removed'
   | 'updated'
+  | 'queryKeyChanged'
   | 'observerAdded'
   | 'observerRemoved'
   | 'observerResultsUpdated'

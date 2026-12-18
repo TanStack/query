@@ -1,3 +1,4 @@
+import { Temporal } from '@js-temporal/polyfill'
 import { createKey, sleep } from '@tanstack/query-test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { dehydrate, hydrate } from '../hydration'
@@ -5,6 +6,7 @@ import { dehydrateQuery } from '../index'
 import { MutationCache } from '../mutationCache'
 import { QueryCache } from '../queryCache'
 import { QueryClient } from '../queryClient'
+import { QueryObserver } from '../queryObserver'
 import { noop } from '../utils'
 import { executeMutation, mockOnlineManagerIsOnline } from './utils'
 import type { MutationFunction, MutationFunctionContext } from '../index'
@@ -2075,5 +2077,137 @@ describe('dehydration and rehydration', () => {
 
     clientQueryClient.clear()
     serverQueryClient.clear()
+  })
+
+  it('should keep the first app key when a fetch reuses hydration options', async () => {
+    const server = new QueryClient()
+    const date = new Date(0)
+    server.setQueryData(['events', date], 1)
+    const client = new QueryClient()
+    hydrate(client, JSON.parse(JSON.stringify(dehydrate(server))))
+
+    // A fresh cache hit keeps the options from hydration. Devtools can
+    // replay them in a fetch before another caller builds with an ISO key.
+    const queryKey = ['events', new Date(0)]
+    await client.query({ queryKey, queryFn: () => 2, staleTime: Infinity })
+    const query = client.getQueryCache().find({ queryKey })!
+    await query.fetch({ ...query.options, queryFn: () => 2 })
+    client.setQueryData(['events', date.toISOString()], 3)
+
+    expect(query.state.data).toBe(3)
+    expect(query.queryKey).toStrictEqual(queryKey)
+    client.clear()
+    server.clear()
+  })
+
+  it('should use the app key when a pending hydrated infinite query retries', async () => {
+    const server = new QueryClient()
+    const { promise, reject } = Promise.withResolvers<number>()
+    const options = {
+      queryKey: ['events', new Date(0)] as const,
+      initialPageParam: 0,
+      getNextPageParam: () => undefined,
+    }
+    const pending = server
+      .infiniteQuery({ ...options, queryFn: () => promise })
+      .catch(noop)
+    const state = dehydrate(server, {
+      shouldDehydrateQuery: () => true,
+      shouldRedactErrors: () => false,
+    })
+    // The transport serializes the key while streaming the pending promise.
+    const entry = state.queries[0]!
+    entry.queryKey = JSON.parse(JSON.stringify(entry.queryKey))
+
+    const client = new QueryClient()
+    let persisterKey: ReadonlyArray<unknown> | undefined
+    hydrate(client, state, {
+      defaultOptions: {
+        queries: {
+          retry: 1,
+          retryDelay: 1,
+          queryFn: ({ queryKey }) => queryKey[1],
+          persister: (fetch, context) => {
+            persisterKey = context.queryKey
+            return fetch(context)
+          },
+        },
+      },
+    })
+    const result = client.infiniteQuery({
+      ...options,
+      queryFn: ({ queryKey }) => queryKey[1],
+    })
+    reject(new Error('Server request failed'))
+    await vi.advanceTimersByTimeAsync(1)
+    await pending
+
+    expect((await result).pages).toStrictEqual([options.queryKey[1]])
+    expect(persisterKey).toStrictEqual(options.queryKey)
+    client.clear()
+    server.clear()
+  })
+
+  it('should preserve Date keys after a bulk update between hydration and the first observer', async () => {
+    const server = new QueryClient()
+    server.setQueryData(['events', new Date(0)], 0)
+    const client = new QueryClient()
+    hydrate(client, JSON.parse(JSON.stringify(dehydrate(server))))
+    const restored = client.getQueryCache().getAll()[0]!
+
+    client.setQueriesData({ queryKey: ['events'] }, () => 1)
+
+    const observer = new QueryObserver(client, {
+      queryKey: ['events', new Date(0)] as const,
+      queryFn: ({ queryKey }) => queryKey[1].getTime(),
+      retry: false,
+    })
+    expect(observer.getCurrentQuery()).toBe(restored)
+    expect(observer.getCurrentResult().data).toBe(1)
+    const result = await observer.refetch({ throwOnError: true })
+    expect(result.data).toBe(0)
+
+    client.clear()
+    server.clear()
+  })
+
+  it('should keep Date and Temporal values in the query key after hydration', async () => {
+    const since = new Date('2026-01-01T00:00:00.000Z')
+    const day = Temporal.PlainDate.from('2026-01-01')
+    const serverClient = new QueryClient()
+    serverClient.setQueryData(['events', { since, day }], 0)
+    // The dehydrated state crosses the wire as JSON, which turns a Date or a
+    // Temporal value into its ISO string.
+    const dehydratedState = JSON.parse(JSON.stringify(dehydrate(serverClient)))
+
+    const clientClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    })
+    hydrate(clientClient, dehydratedState)
+    const observer = new QueryObserver(clientClient, {
+      queryKey: [
+        'events',
+        { since: new Date(since), day: day.add({ days: 0 }) },
+      ],
+      queryFn: ({ queryKey }) => {
+        const filters = queryKey[1] as { since: Date; day: Temporal.PlainDate }
+        return filters.since.getTime() + filters.day.daysInMonth
+      },
+    })
+    const unsubscribe = observer.subscribe(noop)
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(observer.getCurrentResult().error).toBeNull()
+    expect(observer.getCurrentResult().data).toBe(since.getTime() + 31)
+    const [, filters] = observer.getCurrentQuery().queryKey as [
+      string,
+      { since: unknown; day: unknown },
+    ]
+    expect(filters.since).toBeInstanceOf(Date)
+    expect(filters.day).toBeInstanceOf(Temporal.PlainDate)
+
+    unsubscribe()
+    clientClient.clear()
+    serverClient.clear()
   })
 })

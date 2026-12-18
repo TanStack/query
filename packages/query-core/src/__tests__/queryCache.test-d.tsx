@@ -151,13 +151,14 @@ describe('queryCache', () => {
   })
 
   describe('NotifyEventType', () => {
-    it('should union exactly the seven event type literals', () => {
+    it('should union exactly the eight event type literals', () => {
       // Every `QueryCacheNotifyEvent` variant redeclares `type` with its own
       // literal, so the base union is only observable through this alias.
       expectTypeOf<NotifyEventType>().toEqualTypeOf<
         | 'added'
         | 'removed'
         | 'updated'
+        | 'queryKeyChanged'
         | 'observerAdded'
         | 'observerRemoved'
         | 'observerResultsUpdated'
@@ -174,11 +175,12 @@ describe('queryCache', () => {
   })
 
   describe('QueryCacheNotifyEvent', () => {
-    it('should union exactly the seven event type literals', () => {
+    it('should union exactly the eight event type literals', () => {
       expectTypeOf<QueryCacheNotifyEvent['type']>().toEqualTypeOf<
         | 'added'
         | 'removed'
         | 'updated'
+        | 'queryKeyChanged'
         | 'observerAdded'
         | 'observerRemoved'
         | 'observerResultsUpdated'
@@ -205,6 +207,12 @@ describe('queryCache', () => {
     it('should declare only a query on the removed event', () => {
       expectTypeOf<
         keyof Extract<QueryCacheNotifyEvent, { type: 'removed' }>
+      >().toEqualTypeOf<'type' | 'query'>()
+    })
+
+    it('should declare only a query on the queryKeyChanged event', () => {
+      expectTypeOf<
+        keyof Extract<QueryCacheNotifyEvent, { type: 'queryKeyChanged' }>
       >().toEqualTypeOf<'type' | 'query'>()
     })
 

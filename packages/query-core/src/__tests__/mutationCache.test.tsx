@@ -1,6 +1,6 @@
 import { createKey, sleep } from '@tanstack/query-test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { MutationCache, MutationObserver, QueryClient } from '..'
+import { MutationCache, MutationObserver, QueryClient, hashKey } from '..'
 import { Mutation } from '../mutation'
 import { executeMutation } from './utils'
 import type {
@@ -455,6 +455,42 @@ describe('mutationCache', () => {
         }),
       ).toStrictEqual([mutation2])
       expect(testCache.findAll({ mutationKey: ['unknown'] })).toStrictEqual([])
+    })
+
+    it('should match equal dates without an equalityFn', () => {
+      const testClient = new QueryClient()
+      const mutation = Mutation.build(testClient, {
+        mutationKey: ['report', { from: new Date('2020-01-01') }],
+        mutationFn: () => Promise.resolve(),
+      })
+
+      expect(
+        testClient.getMutationCache().findAll({
+          mutationKey: ['report', { from: new Date('2020-01-01') }],
+        }),
+      ).toStrictEqual([mutation])
+
+      testClient.clear()
+    })
+
+    it('should compare values with strict equality for a custom hashFn without an equalityFn', () => {
+      const testCache = new MutationCache({ mutationKey: { hashFn: hashKey } })
+      const testClient = new QueryClient({ mutationCache: testCache })
+      const mutation = Mutation.build(testClient, {
+        mutationKey: ['report', { from: new Date('2020-01-01') }],
+        mutationFn: () => Promise.resolve(),
+      })
+
+      expect(
+        testCache.findAll({
+          mutationKey: ['report', { from: new Date('2020-01-01') }],
+        }),
+      ).toStrictEqual([])
+      expect(testCache.findAll({ mutationKey: ['report'] })).toStrictEqual([
+        mutation,
+      ])
+
+      testClient.clear()
     })
   })
 
