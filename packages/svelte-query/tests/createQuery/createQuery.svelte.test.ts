@@ -13,6 +13,7 @@ import Base from './Base.svelte'
 import Counter from './Counter.svelte'
 import IsRestoring from './IsRestoring.svelte'
 import Select from './Select.svelte'
+import ShortCircuit from './ShortCircuit.svelte'
 import TwoQueries from './TwoQueries.svelte'
 import type { CreateQueryResult, QueryCache } from '../../src/index.js'
 
@@ -1653,4 +1654,102 @@ describe('createQuery', () => {
     expect(rendered.getByTestId('data')).toHaveTextContent('undefined')
     expect(queryFn).toHaveBeenCalledTimes(0)
   })
+
+  it('should expose fresh values for keys first read after the query has settled', async () => {
+    const keyA = createKey()
+    const keyB = createKey()
+
+    const rendered = render(ShortCircuit, {
+      props: {
+        queryClient,
+        optionsA: () => ({
+          queryKey: keyA,
+          queryFn: () => sleep(300).then(() => 'a'),
+        }),
+        optionsB: () => ({
+          queryKey: keyB,
+          queryFn: () => Promise.resolve('b'),
+        }),
+      },
+    })
+
+    // Initial render reads b.isError, while a.data === undefined short-circuits b.data
+    expect(rendered.getByTestId('result')).toHaveTextContent('loading')
+
+    // b settles first while b.data has never been read
+    await vi.advanceTimersByTimeAsync(0)
+    expect(rendered.getByTestId('result')).toHaveTextContent('loading')
+
+    // a settles later; template now reads b.data for the first time and must see 'b'
+    await vi.advanceTimersByTimeAsync(300)
+    expect(rendered.getByTestId('result')).toHaveTextContent('a b')
+  })
+
+  it(
+    'should keep untracked keys fresh without re-running effects that only read unchanged keys',
+    withEffectRoot(async () => {
+      const key = createKey()
+      const { promise, resolve } = promiseWithResolvers<{ id: number }>()
+      const isErrorStates: Array<boolean> = []
+
+      const query = createQuery<{ id: number }>(
+        () => ({
+          queryKey: key,
+          queryFn: () => promise,
+        }),
+        () => queryClient,
+      )
+
+      $effect(() => {
+        isErrorStates.push(query.isError)
+      })
+
+      flushSync()
+      expect(isErrorStates).toStrictEqual([false])
+
+      // Settle the query while only query.isError has been read
+      resolve({ id: 1 })
+      await vi.advanceTimersByTimeAsync(0)
+
+      // Reading query.data for the first time after settling must return the settled data
+      expect(query.data).toStrictEqual({ id: 1 })
+      // Effect reading only query.isError must not have re-run since isError stayed false
+      expect(isErrorStates).toStrictEqual([false])
+    }),
+  )
+
+  it(
+    'should still honor explicit notifyOnChangeProps when a non-notified key is read',
+    withEffectRoot(async () => {
+      const key = createKey()
+      const { promise, resolve } = promiseWithResolvers<string>()
+      const isFetchingStates: Array<boolean> = []
+
+      const query = createQuery<string>(
+        () => ({
+          queryKey: key,
+          queryFn: () => promise,
+          notifyOnChangeProps: () => ['data'],
+        }),
+        () => queryClient,
+      )
+
+      $effect(() => {
+        isFetchingStates.push(query.isFetching)
+      })
+
+      flushSync()
+      expect(isFetchingStates).toStrictEqual([true])
+
+      // Data changes from undefined -> 'test', so listener notifies and updates all keys
+      resolve('test')
+      await vi.advanceTimersByTimeAsync(0)
+      expect(isFetchingStates).toStrictEqual([true, false])
+
+      // Refetching with identical data only flips isFetching; notifyOnChangeProps suppresses updates
+      await query.refetch()
+      flushSync()
+      expect(isFetchingStates).toStrictEqual([true, false])
+    }),
+  )
 })
