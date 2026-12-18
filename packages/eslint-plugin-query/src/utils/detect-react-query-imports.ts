@@ -1,4 +1,4 @@
-import { TSESTree } from '@typescript-eslint/utils'
+import { ASTUtils, TSESTree } from '@typescript-eslint/utils'
 import type { ESLintUtils, TSESLint } from '@typescript-eslint/utils'
 
 type Create = Parameters<
@@ -11,6 +11,7 @@ type Helpers = {
   isSpecificTanstackQueryImport: (
     node: TSESTree.Identifier,
     source: string,
+    importedName: string,
   ) => boolean
   isTanstackQueryImport: (node: TSESTree.Identifier) => boolean
 }
@@ -32,19 +33,22 @@ export function detectTanstackQueryImports(create: EnhancedCreate): Create {
     const tanstackQueryImportSpecifiers: Array<TSESTree.ImportClause> = []
 
     const helpers: Helpers = {
-      isSpecificTanstackQueryImport(node, source) {
-        return !!tanstackQueryImportSpecifiers.find((specifier) => {
-          if (
-            specifier.type === TSESTree.AST_NODE_TYPES.ImportSpecifier &&
-            specifier.parent.type ===
-              TSESTree.AST_NODE_TYPES.ImportDeclaration &&
-            specifier.parent.source.value === source
-          ) {
-            return node.name === specifier.local.name
-          }
-
-          return false
-        })
+      isSpecificTanstackQueryImport(node, source, importedName) {
+        const variable = ASTUtils.findVariable(
+          context.sourceCode.getScope(node),
+          node,
+        )
+        const specifier = variable?.defs[0]?.node
+        return (
+          specifier?.type === TSESTree.AST_NODE_TYPES.ImportSpecifier &&
+          specifier.parent.type === TSESTree.AST_NODE_TYPES.ImportDeclaration &&
+          specifier.parent.source.value === source &&
+          specifier.parent.importKind !== 'type' &&
+          specifier.importKind !== 'type' &&
+          (specifier.imported.type === TSESTree.AST_NODE_TYPES.Identifier
+            ? specifier.imported.name
+            : specifier.imported.value) === importedName
+        )
       },
       isTanstackQueryImport(node) {
         return !!tanstackQueryImportSpecifiers.find((specifier) => {
