@@ -432,6 +432,7 @@ describe('hydration', () => {
         expectTypeOf<HydrateOptions>().toEqualTypeOf<{
           defaultOptions?: {
             deserializeData?: (data: any) => any
+            onQueryHydrated?: (query: Query) => void | Promise<void>
             queries?: QueryOptions
             mutations?: MutationOptions<unknown, DefaultError, unknown, unknown>
           }
