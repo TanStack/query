@@ -187,17 +187,24 @@ describe('queryCache', () => {
     it('should carry an action only on the updated event', () => {
       type Updated = Extract<QueryCacheNotifyEvent, { type: 'updated' }>
 
-      expectTypeOf<keyof Updated>().toEqualTypeOf<'type' | 'query' | 'action'>()
+      expectTypeOf<keyof Updated>().toEqualTypeOf<
+        'type' | 'query' | 'action' | 'hydrated'
+      >()
       expectTypeOf<Updated['query']>().toEqualTypeOf<
         Query<any, any, any, any>
       >()
       expectTypeOf<Updated['action']>().toEqualTypeOf<Action<any, any>>()
     })
 
-    it('should declare only a query on the added event', () => {
+    it('should expose the hydration flag on added and updated events', () => {
       expectTypeOf<
         keyof Extract<QueryCacheNotifyEvent, { type: 'added' }>
-      >().toEqualTypeOf<'type' | 'query'>()
+      >().toEqualTypeOf<'type' | 'query' | 'hydrated'>()
+      queryCache.subscribe((event) => {
+        if (event.type === 'added' || event.type === 'updated') {
+          expectTypeOf(event.hydrated).toEqualTypeOf<true | undefined>()
+        }
+      })
     })
 
     it('should declare only a query on the removed event', () => {
@@ -449,9 +456,10 @@ describe('queryCache', () => {
   describe('add', () => {
     it('should take a single query and return void', () => {
       expectTypeOf(queryCache.add).returns.toEqualTypeOf<void>()
-      expectTypeOf(queryCache.add).parameters.toEqualTypeOf<
+      expectTypeOf<Parameters<typeof queryCache.add>>().toEqualTypeOf<
         [query: Query<any, any, any, any>]
       >()
+      queryCache.getAll().forEach(queryCache.add, queryCache)
     })
   })
 

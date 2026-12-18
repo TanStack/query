@@ -19,6 +19,7 @@ import type {
   QueryBehavior,
   fetchState,
 } from '../query'
+import type { hydration } from '../utils'
 
 class CustomError extends Error {
   override name = 'CustomError' as const
@@ -95,6 +96,7 @@ describe('query', () => {
         cancelRefetch?: boolean
         meta?: FetchMeta
         initialPromise?: Promise<{ value: string }>
+        [hydration]?: Promise<unknown>
       }>()
     })
 
@@ -529,6 +531,7 @@ describe('query', () => {
         [
           newData: { value: string },
           options?: { updatedAt?: number } & { manual: boolean },
+          source?: typeof hydration,
         ]
       >()
     })
@@ -560,6 +563,8 @@ describe('query', () => {
         })
 
       query.setState({ status: 'success' })
+      const patches = [{ data: { value: 'data' } }]
+      patches.forEach(query.setState, query)
 
       expectTypeOf(query.setState)
         .parameter(0)

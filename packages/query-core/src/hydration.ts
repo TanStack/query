@@ -1,4 +1,4 @@
-import { noop } from './utils'
+import { hydration, noop } from './utils'
 import type { Mutation, MutationState } from './mutation'
 import type { Query, QueryState } from './query'
 import type { QueryClient } from './queryClient'
@@ -289,7 +289,9 @@ export function dehydrate(
  * when the dehydrated data is newer than what's already cached. Newly built queries have their `fetchStatus` reset
  * to `'idle'` so they don't hydrate stuck in a fetching state. If a dehydrated query still had an in-flight
  * promise, it is resumed via `query.fetch()` (reusing that promise as `initialPromise`) rather than re-invoking
- * `queryFn`.
+ * `queryFn`. When the cache accepts successful data, the corresponding `added` or `updated`
+ * event has `hydrated: true`. For a pending promise this happens on success, not when the
+ * pending query is added or if a later client retry succeeds.
  * @param client - The client whose cache is restored into.
  * @param dehydratedState - The dehydrated state, e.g. produced by `dehydrate` on the server.
  * @param options - `defaultOptions` merged into every restored query and mutation (on top of the
@@ -348,6 +350,13 @@ export function hydrate(
       let query = queryCache.get(queryHash)
       const existingQueryIsPending = query?.state.status === 'pending'
       const existingQueryIsFetching = query?.state.fetchStatus === 'fetching'
+      // A pending query can resolve synchronously. Failed refetches can also
+      // carry data, but must keep their error status.
+      const resolvedPending = state.status === 'pending' && data !== undefined
+      const status = resolvedPending ? 'success' : state.status
+      const dataUpdatedAt = resolvedPending ? dehydratedAt : state.dataUpdatedAt
+      const source =
+        status === 'success' && data !== undefined ? hydration : undefined
 
       // Do not hydrate if an existing query exists with newer data
       if (query) {
@@ -359,24 +368,20 @@ export function hydrate(
         ) {
           // Omit fetchStatus from dehydrated state so that query stays in its current fetchStatus
           const { fetchStatus: _ignored, ...serializedState } = state
-          query.setState({
-            ...serializedState,
-            data,
-            // If the query was pending at the moment of dehydration, but resolved to have data
-            // before hydration, we can assume the query should be hydrated as successful.
-            //
-            // Since you can opt into dehydrating failed queries, and those can have data from
-            // previous successful fetches, we make sure we only do this for pending queries.
-            ...(state.status === 'pending' &&
-              data !== undefined && {
-                status: 'success' as const,
-                dataUpdatedAt: dehydratedAt,
-                // Preserve existing fetchStatus if the existing query is actively fetching.
-                ...(!existingQueryIsFetching && {
+          query.setState(
+            {
+              ...serializedState,
+              data,
+              status,
+              dataUpdatedAt,
+              ...(resolvedPending &&
+                !existingQueryIsFetching && {
                   fetchStatus: 'idle' as const,
                 }),
-              }),
-          })
+            },
+            source,
+            promise,
+          )
         }
       } else {
         // Restore query
@@ -392,21 +397,8 @@ export function hydrate(
           },
           // Reset fetch status to idle to avoid
           // query being stuck in fetching state upon hydration
-          {
-            ...state,
-            data,
-            fetchStatus: 'idle',
-            // Like above, if the query was pending at the moment of dehydration but has data,
-            // we can assume it should be hydrated as successful.
-            status:
-              state.status === 'pending' && data !== undefined
-                ? 'success'
-                : state.status,
-            ...(state.status === 'pending' &&
-              data !== undefined && {
-                dataUpdatedAt: dehydratedAt,
-              }),
-          },
+          { ...state, data, status, dataUpdatedAt, fetchStatus: 'idle' },
+          source,
         )
       }
 
@@ -427,6 +419,7 @@ export function hydrate(
           .fetch(undefined, {
             // RSC transformed promises are not thenable
             initialPromise: Promise.resolve(promise).then(deserializeData),
+            [hydration]: promise,
           })
           // Avoid unhandled promise rejections
           .catch(noop)
