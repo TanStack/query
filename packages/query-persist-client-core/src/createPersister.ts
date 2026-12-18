@@ -1,6 +1,7 @@
 import { hashKey, matchQuery, partialMatchKey } from '@tanstack/query-core'
 import type {
   Query,
+  QueryCacheNotifyEvent,
   QueryClient,
   QueryFilters,
   QueryFunctionContext,
@@ -307,27 +308,68 @@ export function experimental_createQueryPersister<TStorageValue = string>({
 
     // Try to restore only if we do not have any data in the cache and we have persister defined
     if (matchesFilter && query.state.data === undefined && storage != null) {
-      const restoredData = await retrieveQuery(
-        query.queryHash,
-        (persistedQuery: PersistedQuery) => {
-          // Set proper updatedAt, since resolving in the first pass overrides those values
-          query.setState({
-            dataUpdatedAt: persistedQuery.state.dataUpdatedAt,
-            errorUpdatedAt: persistedQuery.state.errorUpdatedAt,
-          })
-
-          if (
-            refetchOnRestore === 'always' ||
-            (refetchOnRestore === true && query.isStale())
-          ) {
-            query.fetch()
+      // The restore callback runs in a later task. Remember if the query is
+      // removed from the cache, or if its data is written again after the
+      // restored data was applied, before then. In both cases the callback
+      // must not restore the timestamp or refetch.
+      let removedAfterRestore = false
+      let restoredDataApplied = false
+      let updatedAfterRestore = false
+      const stopWatchingRemoval = ctx.client
+        .getQueryCache()
+        .subscribe((event: QueryCacheNotifyEvent) => {
+          if (event.query !== query) {
+            return
           }
-        },
-      )
+          if (event.type === 'removed') {
+            removedAfterRestore = true
+          } else if (event.type === 'updated') {
+            if (!restoredDataApplied) {
+              // The query applies the restored data when `persisterFn` resolves.
+              restoredDataApplied =
+                event.action.type === 'success' && !event.action.manual
+            } else {
+              updatedAfterRestore = true
+            }
+          }
+        })
+
+      let restoredData: T | undefined
+      try {
+        restoredData = await retrieveQuery<T>(
+          query.queryHash,
+          (persistedQuery: PersistedQuery) => {
+            stopWatchingRemoval()
+            // Set proper updatedAt, since resolving in the first pass overrides those values
+            // Skip it when the query was removed from the cache, so a removed
+            // query is not refetched, and when the restored data is no longer
+            // the current data.
+            if (removedAfterRestore || updatedAfterRestore) {
+              return
+            }
+
+            query.setState({
+              dataUpdatedAt: persistedQuery.state.dataUpdatedAt,
+              errorUpdatedAt: persistedQuery.state.errorUpdatedAt,
+            })
+
+            if (
+              refetchOnRestore === 'always' ||
+              (refetchOnRestore === true && query.isStale())
+            ) {
+              query.fetch()
+            }
+          },
+        )
+      } catch (error) {
+        stopWatchingRemoval()
+        throw error
+      }
 
       if (restoredData !== undefined) {
         return Promise.resolve(restoredData as T)
       }
+      stopWatchingRemoval()
     }
 
     // If we did not restore, or restoration failed - fetch

@@ -8,6 +8,7 @@ import type {
   QueryFunction,
   QueryFunctionContext,
   QueryKey,
+  QueryPersister,
   QueryState,
 } from '@tanstack/query-core'
 import type {
@@ -1039,5 +1040,100 @@ describe('createPersister', () => {
       await persister.removeQueries({ queryKey: ['foo'] })
       await expect(storage.entries()).resolves.toHaveLength(0)
     })
+  })
+
+  it('does not refetch a query removed after it was restored', async () => {
+    const client = new QueryClient()
+    const persister = experimental_createQueryPersister({
+      storage: getFreshStorage(),
+      refetchOnRestore: 'always',
+    })
+    const queryKey = ['posts']
+    const options = {
+      queryKey,
+      persister: persister.persisterFn as QueryPersister<
+        unknown,
+        typeof queryKey
+      >,
+    }
+
+    client.setQueryData(queryKey, 42)
+    await persister.persistQueryByKey(queryKey, client)
+    client.clear()
+
+    const queryFn = vi.fn<() => number>(() => 99)
+    await client.query({
+      ...options,
+      queryFn,
+    })
+    client.removeQueries({ queryKey })
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(queryFn).not.toHaveBeenCalled()
+  })
+
+  it('does not restore the old timestamp or refetch when the restored data was replaced', async () => {
+    const client = new QueryClient()
+    const persister = experimental_createQueryPersister({
+      storage: getFreshStorage(),
+      refetchOnRestore: 'always',
+    })
+    const queryKey = ['posts']
+    const options = {
+      queryKey,
+      persister: persister.persisterFn as QueryPersister<
+        unknown,
+        typeof queryKey
+      >,
+    }
+
+    client.setQueryData(queryKey, 42, { updatedAt: Date.now() - 1000 })
+    await persister.persistQueryByKey(queryKey, client)
+    client.clear()
+
+    const queryFn = vi.fn<() => number>(() => 99)
+    await client.query({
+      ...options,
+      queryFn,
+    })
+    client.setQueryData(queryKey, 7)
+    const replacedAt = client.getQueryState(queryKey)!.dataUpdatedAt
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(client.getQueryData(queryKey)).toBe(7)
+    expect(client.getQueryState(queryKey)!.dataUpdatedAt).toBe(replacedAt)
+    expect(queryFn).not.toHaveBeenCalled()
+  })
+
+  it('unsubscribes from the cache when restoring from storage fails', async () => {
+    const client = new QueryClient()
+    const backing = getFreshStorage()
+    const storage = {
+      ...backing,
+      getItem: () => Promise.reject(new Error('read failed')),
+      removeItem: () => Promise.reject(new Error('remove failed')),
+    }
+    const persister = experimental_createQueryPersister({ storage })
+    const queryKey = ['posts']
+    const options = {
+      queryKey,
+      persister: persister.persisterFn as QueryPersister<
+        unknown,
+        typeof queryKey
+      >,
+    }
+    const listeners = () =>
+      (client.getQueryCache() as unknown as { listeners: Set<unknown> })
+        .listeners.size
+    const before = listeners()
+
+    await expect(
+      client.query({
+        ...options,
+        queryFn: () => 99,
+      }),
+    ).rejects.toThrow('remove failed')
+
+    expect(listeners()).toBe(before)
   })
 })
