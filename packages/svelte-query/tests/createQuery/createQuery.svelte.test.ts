@@ -1653,4 +1653,171 @@ describe('createQuery', () => {
     expect(rendered.getByTestId('data')).toHaveTextContent('undefined')
     expect(queryFn).toHaveBeenCalledTimes(0)
   })
+
+  it('should unsubscribe and allow garbage collection when an $effect.root is disposed', async () => {
+    const key = createKey()
+
+    const dispose = $effect.root(() => {
+      createQuery(
+        () => ({
+          queryKey: key,
+          queryFn: () => Promise.resolve('data'),
+          gcTime: 100,
+        }),
+        () => queryClient,
+      )
+    })
+
+    flushSync()
+    await vi.advanceTimersByTimeAsync(0)
+
+    const query = queryCache.find({ queryKey: key })
+    expect(query).toBeDefined()
+    expect(query?.getObserversCount()).toBe(1)
+
+    dispose()
+
+    expect(query?.getObserversCount()).toBe(0)
+
+    await vi.advanceTimersByTimeAsync(100)
+    expect(queryCache.find({ queryKey: key })).toBeUndefined()
+  })
+
+  it('should unsubscribe when an $effect.root is disposed before effects flush', () => {
+    const key = createKey()
+
+    const dispose = $effect.root(() => {
+      createQuery(
+        () => ({
+          queryKey: key,
+          queryFn: () => Promise.resolve('data'),
+        }),
+        () => queryClient,
+      )
+    })
+
+    const query = queryCache.find({ queryKey: key })
+    expect(query).toBeDefined()
+    expect(query?.getObserversCount()).toBe(1)
+
+    dispose()
+
+    expect(query?.getObserversCount()).toBe(0)
+  })
+
+  it('should abort an in-flight query consuming its signal when an $effect.root is disposed', async () => {
+    const key = createKey()
+    let capturedSignal: AbortSignal | undefined
+
+    const dispose = $effect.root(() => {
+      createQuery(
+        () => ({
+          queryKey: key,
+          queryFn: ({ signal }) => {
+            capturedSignal = signal
+            return new Promise<string>(() => {})
+          },
+        }),
+        () => queryClient,
+      )
+    })
+
+    flushSync()
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(capturedSignal).toBeDefined()
+    expect(capturedSignal?.aborted).toBe(false)
+
+    dispose()
+
+    expect(capturedSignal?.aborted).toBe(true)
+    expect(queryCache.find({ queryKey: key })?.getObserversCount()).toBe(0)
+  })
+
+  it('should stop interval refetches when an $effect.root is disposed', async () => {
+    const key = createKey()
+    const queryFn = vi.fn<() => Promise<string>>(() => Promise.resolve('data'))
+
+    const dispose = $effect.root(() => {
+      createQuery(
+        () => ({
+          queryKey: key,
+          queryFn,
+          refetchInterval: 20,
+        }),
+        () => queryClient,
+      )
+    })
+
+    flushSync()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(queryFn).toHaveBeenCalledTimes(1)
+
+    dispose()
+
+    await vi.advanceTimersByTimeAsync(100)
+    expect(queryFn).toHaveBeenCalledTimes(1)
+  })
+
+  it('should unsubscribe observers on both clients when queryClient changes and $effect.root is disposed', () => {
+    const key = createKey()
+    const client1 = new QueryClient()
+    const client2 = new QueryClient()
+    let currentClient = $state(client1)
+
+    const dispose = $effect.root(() => {
+      createQuery(
+        () => ({
+          queryKey: key,
+          queryFn: () => Promise.resolve('data'),
+        }),
+        () => currentClient,
+      )
+    })
+
+    flushSync()
+    expect(
+      client1.getQueryCache().find({ queryKey: key })?.getObserversCount(),
+    ).toBe(1)
+
+    currentClient = client2
+    flushSync()
+    expect(
+      client1.getQueryCache().find({ queryKey: key })?.getObserversCount(),
+    ).toBe(0)
+    expect(
+      client2.getQueryCache().find({ queryKey: key })?.getObserversCount(),
+    ).toBe(1)
+
+    dispose()
+    expect(
+      client2.getQueryCache().find({ queryKey: key })?.getObserversCount(),
+    ).toBe(0)
+
+    client1.clear()
+    client2.clear()
+  })
+
+  it('should unsubscribe when a component unmounts', async () => {
+    const key = createKey()
+
+    const rendered = render(Base, {
+      props: {
+        queryClient,
+        options: () => ({
+          queryKey: key,
+          queryFn: () => Promise.resolve('data'),
+        }),
+      },
+    })
+
+    await vi.advanceTimersByTimeAsync(0)
+    const query = queryCache.find({ queryKey: key })
+    expect(query).toBeDefined()
+    expect(query?.getObserversCount()).toBe(1)
+
+    rendered.unmount()
+
+    expect(query?.getObserversCount()).toBe(0)
+  })
 })
