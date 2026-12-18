@@ -463,7 +463,7 @@ const defaultEqualityFn: EqualityFn = (a, b) => a === b
  * @param keyConfig - The cache's key configuration.
  * @returns The equality function, or `undefined` for the default.
  */
-function keyEqualityFn(
+export function keyEqualityFn(
   keyConfig: CacheKeyConfig<any> | undefined,
 ): EqualityFn | undefined {
   return (

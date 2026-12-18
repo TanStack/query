@@ -7,6 +7,7 @@ import {
   defaultQueryFn,
   functionalUpdate,
   hashKeyByOptions,
+  keyEqualityFn,
   noop,
   partialMatchKey,
   resolveQueryValue,
@@ -895,7 +896,7 @@ export class QueryClient {
         partialMatchKey(
           queryKey,
           queryDefault.queryKey,
-          this.#queryCache.config.queryKey?.equalityFn,
+          keyEqualityFn(this.#queryCache.config.queryKey),
         )
       ) {
         Object.assign(result, queryDefault.defaultOptions)
@@ -962,7 +963,7 @@ export class QueryClient {
         partialMatchKey(
           mutationKey,
           queryDefault.mutationKey,
-          this.#mutationCache.config.mutationKey?.equalityFn,
+          keyEqualityFn(this.#mutationCache.config.mutationKey),
         )
       ) {
         Object.assign(result, queryDefault.defaultOptions)

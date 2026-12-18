@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from 'vitest'
 import {
+  MutationCache,
   MutationObserver,
+  QueryCache,
   QueryClient,
   QueryObserver,
   dehydrate,
@@ -8,6 +10,53 @@ import {
   hydrate,
   partialMatchKey,
 } from '..'
+
+describe('partial matching for query and mutation defaults', () => {
+  const hashFn = (key: ReadonlyArray<unknown>) => typeof key[1] + hashKey(key)
+  const equalityFn = (a: unknown, b: unknown) =>
+    a instanceof Date && b instanceof Date
+      ? a.getTime() === b.getTime()
+      : a === b
+
+  it.each([
+    { comparison: 'JSON by default', config: {}, copy: true, iso: true },
+    {
+      comparison: 'strict equality with a custom hash alone',
+      config: { hashFn },
+      copy: false,
+      iso: false,
+    },
+    {
+      comparison: 'the supplied equality function with a custom hash',
+      config: { hashFn, equalityFn },
+      copy: true,
+      iso: false,
+    },
+  ])('uses $comparison', ({ config, copy, iso }) => {
+    // Leave the other cache at its default to catch cross-cache lookups.
+    const queries = new QueryClient({
+      queryCache: new QueryCache({ queryKey: config }),
+    })
+    const mutations = new QueryClient({
+      mutationCache: new MutationCache({ mutationKey: config }),
+    })
+    const date = new Date(0)
+    const defaults = { retry: false }
+    queries.setQueryDefaults(['events', date], defaults)
+    mutations.setMutationDefaults(['events', date], defaults)
+
+    for (const [value, match] of [
+      [date, true],
+      [new Date(0), copy],
+      [date.toISOString(), iso],
+    ] as const) {
+      const key = ['events', value, 'detail']
+      const expected = match ? defaults : {}
+      expect.soft(queries.getQueryDefaults(key)).toEqual(expected)
+      expect.soft(mutations.getMutationDefaults(key)).toEqual(expected)
+    }
+  })
+})
 
 describe('JSON key values', () => {
   class Page {

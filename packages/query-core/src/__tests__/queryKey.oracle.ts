@@ -72,6 +72,8 @@ None of these calls throws for a key that `JSON.stringify` accepts.
 When a cache sets its own `hashFn` but no `equalityFn`, partial query and
 mutation filters compare values with `===`: the JSON-value default agrees
 only with the default hasher. Decision by Ciarán Curley, 2026-12-11.
+Query and mutation defaults use the same comparison, with the registered
+key acting as the filter for each lookup.
 
 ### Law 7: hash text
 
@@ -126,8 +128,7 @@ work bound holds both.
   return the property name or index. Hooks are stable and side-effect free.
   Other classes, functions, symbols, BigInts, Maps, Sets, boxed primitives
   and circular keys are outside the generated domain.
-- Mutation keys share these functions through `matchMutation`, which only
-  Law 6 drives.
+- Only Law 6 drives mutation filters and query and mutation defaults.
 - `matchQuery` is driven but not owned: its other filters (type, stale,
   fetchStatus, predicate) belong to a filters oracle.
 */
@@ -1383,6 +1384,8 @@ function strictContains(k: Node | undefined, f: Node): boolean {
 type CustomExpected = Expected & {
   custom: Array<number>
   mutations: Array<number>
+  queryDefaults: Array<boolean>
+  mutationDefaults: Array<boolean>
 }
 function customModel(plan: Plan): CustomExpected {
   const expected = model(plan)
@@ -1393,6 +1396,11 @@ function customModel(plan: Plan): CustomExpected {
     else entries.push({ canon: keyCanon(key), stored: key, data: i })
   })
   const filter: Node = { t: 'arr', items: plan.filter }
+  // Defaults are checked for each original key, even when two keys share
+  // a query cache entry.
+  const matches = plan.keys.map((key) =>
+    strictContains({ t: 'arr', items: key }, filter),
+  )
   return {
     ...expected,
     custom: ascending(
@@ -1400,11 +1408,9 @@ function customModel(plan: Plan): CustomExpected {
         .filter((e) => strictContains({ t: 'arr', items: e.stored }, filter))
         .map((e) => e.data),
     ),
-    mutations: plan.keys
-      .map((key, i) =>
-        strictContains({ t: 'arr', items: key }, filter) ? i : -1,
-      )
-      .filter((i) => i >= 0),
+    mutations: matches.flatMap((match, i) => (match ? [i] : [])),
+    queryDefaults: matches,
+    mutationDefaults: matches,
   }
 }
 
@@ -1451,19 +1457,42 @@ function customDriver(
       ),
     ),
   )
+  observe(
+    'queryDefaults',
+    attempt(() => {
+      client.setQueryDefaults(buildKey(plan.filter), { retry: false })
+      return plan.keys.map(
+        (key) => client.getQueryDefaults(buildKey(key)).retry === false,
+      )
+    }),
+  )
+  observe(
+    'mutationDefaults',
+    attempt(() => {
+      client.setMutationDefaults(buildKey(plan.filter), { retry: false })
+      return plan.keys.map(
+        (key) => client.getMutationDefaults(buildKey(key)).retry === false,
+      )
+    }),
+  )
   client.clear()
 }
 
 oracleProperty({
   id: 'query-key/L6-custom-hash-strict-match',
-  owns: ['src/utils.ts#partialMatchKey', 'src/utils.ts#keyEqualityFn'],
+  owns: [
+    'src/utils.ts#partialMatchKey',
+    'src/utils.ts#keyEqualityFn',
+    'src/queryClient.ts#QueryClient.getQueryDefaults',
+    'src/queryClient.ts#QueryClient.getMutationDefaults',
+  ],
   law: {
     statement:
-      'When a cache sets a hashFn but no equalityFn, findAll({ queryKey }) and findAll({ mutationKey }) return each entry whose key contains the filter, comparing every value that is not an array or plain object with ===.',
+      'When a cache sets a hashFn but no equalityFn, query and mutation findAll, getQueryDefaults and getMutationDefaults match keys against the filter or registered key, comparing every value that is not an array or plain object with ===.',
     authority:
       'Roadmap to Query v6 (TanStack/query discussion #12669), "Replace queryKeyHashFn with global hashFn ... and add equalityFn": hashFn and equalityFn are configured together. Decision by Ciarán Curley (GitHub DogPawHat), 2026-12-11: the JSON-value default applies only with the default hashFn; a custom hashFn alone keeps strict equality.',
     limits:
-      'The custom hashFn hashes as hashKey does, so only the matching rule differs. Same key domain as Laws 1 to 5.',
+      'The custom hashFn hashes as hashKey does, so only the matching rule differs. One registration per cache checks default selection. Merging registrations is outside this law. Same key domain as Laws 1 to 5.',
   },
   histories,
   resolve,
@@ -1473,8 +1502,28 @@ oracleProperty({
   check: compare<CustomExpected>('Law 6: custom hash strict match', [
     'custom',
     'mutations',
+    'queryDefaults',
+    'mutationDefaults',
   ]),
   calibrations: [
+    {
+      name: 'query defaults match distinct Date instances',
+      law: 'Law 6: custom hash strict match',
+      history: { constructed: 'a Date in the filter' },
+      corrupt: (trace) =>
+        trace.map((o) =>
+          o.checkpoint === 'queryDefaults' ? { ...o, value: [true] } : o,
+        ),
+    },
+    {
+      name: 'mutation defaults miss a prefix',
+      law: 'Law 6: custom hash strict match',
+      history: { constructed: 'a prefix filter' },
+      corrupt: (trace) =>
+        trace.map((o) =>
+          o.checkpoint === 'mutationDefaults' ? { ...o, value: [false] } : o,
+        ),
+    },
     {
       name: 'mutation filter misses a prefix',
       law: 'Law 6: custom hash strict match',
