@@ -32,7 +32,7 @@ export const ensurePreventErrorBoundaryRetry = <
     TQueryData,
     TQueryKey
   >,
-  errorResetBoundary: QueryErrorResetBoundaryValue,
+  errorResetBoundary: QueryErrorResetBoundaryValue | undefined,
   query: Query<TQueryFnData, TError, TQueryData, TQueryKey> | undefined,
 ) => {
   const throwOnError =
@@ -46,7 +46,7 @@ export const ensurePreventErrorBoundaryRetry = <
 
   if (options.suspense || throwOnError) {
     // Prevent retrying failed query if the error boundary has not been reset yet
-    if (!errorResetBoundary.isReset()) {
+    if (!errorResetBoundary?.isReset()) {
       options.retryOnMount = false
     }
   }
@@ -58,10 +58,10 @@ export const ensurePreventErrorBoundaryRetry = <
  * @param errorResetBoundary - The value of the nearest `QueryErrorResetBoundary`.
  */
 export const useClearResetErrorBoundary = (
-  errorResetBoundary: QueryErrorResetBoundaryValue,
+  errorResetBoundary: QueryErrorResetBoundaryValue | undefined,
 ) => {
   React.useEffect(() => {
-    errorResetBoundary.clearReset()
+    errorResetBoundary?.clearReset()
   }, [errorResetBoundary])
 }
 
@@ -87,14 +87,14 @@ export const getHasError = <
   suspense,
 }: {
   result: QueryObserverResult<TData, TError>
-  errorResetBoundary: QueryErrorResetBoundaryValue
+  errorResetBoundary: QueryErrorResetBoundaryValue | undefined
   throwOnError: ThrowOnError<TQueryFnData, TError, TQueryData, TQueryKey>
   query: Query<TQueryFnData, TError, TQueryData, TQueryKey> | undefined
   suspense: boolean | undefined
 }) => {
   return (
     result.isError &&
-    !errorResetBoundary.isReset() &&
+    !errorResetBoundary?.isReset() &&
     !result.isFetching &&
     query &&
     ((suspense && result.data === undefined) ||
