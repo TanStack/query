@@ -33,6 +33,7 @@ const recommendedRules = {
   '@tanstack/query/infinite-query-property-order': 'error',
   '@tanstack/query/no-void-query-fn': 'error',
   '@tanstack/query/mutation-property-order': 'error',
+  '@tanstack/query/no-unfiltered-cache-subscribe': 'warn',
 } as const
 
 const recommendedStrictRules = {
