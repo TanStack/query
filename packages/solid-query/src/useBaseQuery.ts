@@ -411,7 +411,15 @@ export function useBaseQuery<
         }
         return queryResource()?.data
       }
-      return Reflect.get(target, prop)
+      const result = Reflect.get(target, prop)
+      if (
+        isServer &&
+        queryResource.state === 'ready' &&
+        typeof result !== 'function'
+      ) {
+        return queryResource.latest?.[prop]
+      }
+      return result
     },
   }
 
