@@ -138,7 +138,9 @@ export function usePrefetchInfiniteQuery<
       TPageParam
     > = cloneDeepUnref(resolvedOptions)
 
-    if (!client.getQueryState(clonedOptions.queryKey)) {
+    const { queryHash } = client.defaultQueryOptions(clonedOptions)
+
+    if (!client.getQueryCache().get(queryHash)) {
       void client.infiniteQuery(clonedOptions).then(noop).catch(noop)
     }
   })

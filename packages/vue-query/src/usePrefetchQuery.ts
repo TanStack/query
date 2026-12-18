@@ -129,7 +129,9 @@ export function usePrefetchQuery<
       TQueryKey
     > = cloneDeepUnref(resolvedOptions)
 
-    if (!client.getQueryState(clonedOptions.queryKey)) {
+    const { queryHash } = client.defaultQueryOptions(clonedOptions)
+
+    if (!client.getQueryCache().get(queryHash)) {
       void client.query(clonedOptions).catch(noop)
     }
   })
