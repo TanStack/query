@@ -268,7 +268,7 @@ export class Query<
   options!: QueryOptions<TQueryFnData, TError, TData, TQueryKey>
   state: QueryState<TData, TError>
   #queryType?: 'infinite'
-  #hydratedKey = false
+  #hydratedKey: boolean
 
   #initialState: QueryState<TData, TError>
   #revertState?: QueryState<TData, TError>
@@ -290,6 +290,7 @@ export class Query<
     this.#client = config.client
     this.#cache = this.#client.getQueryCache()
     this.queryKey = config.queryKey
+    this.#hydratedKey = config.options?._hydrated ?? false
     this.queryHash = config.queryHash
     this.#initialState = getDefaultState(this.options)
     this.state = config.state ?? this.#initialState
@@ -348,9 +349,6 @@ export class Query<
 
     if (options?._type) {
       this.#queryType = options._type
-    }
-    if (options?._hydrated) {
-      this.#hydratedKey = true
     }
 
     this.updateGcTime(this.options.gcTime)

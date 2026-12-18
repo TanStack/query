@@ -2079,6 +2079,75 @@ describe('dehydration and rehydration', () => {
     serverQueryClient.clear()
   })
 
+  it('should keep the first app key when a fetch reuses hydration options', async () => {
+    const server = new QueryClient()
+    const date = new Date(0)
+    server.setQueryData(['events', date], 1)
+    const client = new QueryClient()
+    hydrate(client, JSON.parse(JSON.stringify(dehydrate(server))))
+
+    // A fresh cache hit keeps the options from hydration. Devtools can
+    // replay them in a fetch before another caller builds with an ISO key.
+    const queryKey = ['events', new Date(0)]
+    await client.query({ queryKey, queryFn: () => 2, staleTime: Infinity })
+    const query = client.getQueryCache().find({ queryKey })!
+    await query.fetch({ ...query.options, queryFn: () => 2 })
+    client.setQueryData(['events', date.toISOString()], 3)
+
+    expect(query.state.data).toBe(3)
+    expect(query.queryKey).toStrictEqual(queryKey)
+    client.clear()
+    server.clear()
+  })
+
+  it('should use the app key when a pending hydrated infinite query retries', async () => {
+    const server = new QueryClient()
+    const { promise, reject } = Promise.withResolvers<number>()
+    const options = {
+      queryKey: ['events', new Date(0)] as const,
+      initialPageParam: 0,
+      getNextPageParam: () => undefined,
+    }
+    const pending = server
+      .infiniteQuery({ ...options, queryFn: () => promise })
+      .catch(noop)
+    const state = dehydrate(server, {
+      shouldDehydrateQuery: () => true,
+      shouldRedactErrors: () => false,
+    })
+    // The transport serializes the key while streaming the pending promise.
+    const entry = state.queries[0]!
+    entry.queryKey = JSON.parse(JSON.stringify(entry.queryKey))
+
+    const client = new QueryClient()
+    let persisterKey: ReadonlyArray<unknown> | undefined
+    hydrate(client, state, {
+      defaultOptions: {
+        queries: {
+          retry: 1,
+          retryDelay: 1,
+          queryFn: ({ queryKey }) => queryKey[1],
+          persister: (fetch, context) => {
+            persisterKey = context.queryKey
+            return fetch(context)
+          },
+        },
+      },
+    })
+    const result = client.infiniteQuery({
+      ...options,
+      queryFn: ({ queryKey }) => queryKey[1],
+    })
+    reject(new Error('Server request failed'))
+    await vi.advanceTimersByTimeAsync(1)
+    await pending
+
+    expect((await result).pages).toStrictEqual([options.queryKey[1]])
+    expect(persisterKey).toStrictEqual(options.queryKey)
+    client.clear()
+    server.clear()
+  })
+
   it('should preserve Date keys after a bulk update between hydration and the first observer', async () => {
     const server = new QueryClient()
     server.setQueryData(['events', new Date(0)], 0)
