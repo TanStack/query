@@ -86,16 +86,15 @@ export const rule = createRule({
 
         const queryFnNodes = ExhaustiveDepsUtils.getQueryFnNodes(queryFn)
 
-        const externalRefs = queryFnNodes.flatMap((fnNode) =>
+        // Check each reference only against the function it came from, so a
+        // local from one branch of a conditional queryFn isn't judged by the
+        // other branch.
+        const relevantRefs = queryFnNodes.flatMap((fnNode) =>
           ASTUtils.getExternalRefs({
             scopeManager,
             sourceCode: context.sourceCode,
             node: fnNode,
-          }),
-        )
-
-        const relevantRefs = externalRefs.filter((reference) =>
-          queryFnNodes.some((fnNode) =>
+          }).filter((reference) =>
             ExhaustiveDepsUtils.isRelevantReference({
               sourceCode: context.sourceCode,
               reference,
