@@ -108,3 +108,7 @@ We're looking for TanStack Query Partners to join our mission! Partner with us t
 … and more at <a href="https://tanstack.com"><b>TanStack.com »</b></a>
 
 <!-- Use the force, Luke -->
+
+## Community
+
+Questions and discussions are welcome in [GitHub Discussions](https://github.com/TanStack/query/discussions).
