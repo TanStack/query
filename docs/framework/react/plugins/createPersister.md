@@ -118,6 +118,8 @@ For example `Object.entries(localStorage)` for `localStorage` or `entries` from 
 This function can be used to restore queries that are currently stored by persister.  
 For example when your app is starting up in offline mode, or you want all or only specific data from previous session to be immediately available without intermediate `loading` state.
 
+If the cache already has newer data for a query, `restoreQueries` keeps it.
+
 The filter object supports the following properties:
 
 - `queryKey?: QueryKey`

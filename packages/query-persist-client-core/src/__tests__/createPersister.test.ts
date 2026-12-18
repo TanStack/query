@@ -749,6 +749,38 @@ describe('createPersister', () => {
   })
 
   describe('restoreQueries', () => {
+    it('should keep newer data received while restoring queries', async () => {
+      const { persister, client, queryKey } = setupPersister(['foo'], {
+        storage: getFreshStorage(),
+      })
+      const now = Date.now()
+      client.setQueryData(queryKey, 'saved', { updatedAt: now - 1000 })
+      await persister.persistQueryByKey(queryKey, client)
+      client.clear()
+
+      const restoring = persister.restoreQueries(client)
+      client.setQueryData(queryKey, 'live', { updatedAt: now })
+      await restoring
+
+      expect(client.getQueryData(queryKey)).toBe('live')
+      expect(client.getQueryState(queryKey)?.dataUpdatedAt).toBe(now)
+    })
+
+    it('should restore saved data when it is newer than the cache', async () => {
+      const { persister, client, queryKey } = setupPersister(['foo'], {
+        storage: getFreshStorage(),
+      })
+      const now = Date.now()
+      client.setQueryData(queryKey, 'saved', { updatedAt: now })
+      await persister.persistQueryByKey(queryKey, client)
+      client.setQueryData(queryKey, 'older', { updatedAt: now - 1000 })
+
+      await persister.restoreQueries(client)
+
+      expect(client.getQueryData(queryKey)).toBe('saved')
+      expect(client.getQueryState(queryKey)?.dataUpdatedAt).toBe(now)
+    })
+
     it('should properly clean storage from busted entries', async () => {
       const storage = getFreshStorage()
       const { persister, client, query, queryKey } = setupPersister(['foo'], {
