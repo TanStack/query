@@ -181,4 +181,17 @@ describe('queryKey reactivity rules', () => {
       }),
     )
   })
+
+  it('should pass reactive getters inside the queryKey to queryFn as the values they return', () => {
+    const id = ref(1)
+    useInfiniteQuery({
+      queryKey: ['post', () => id.value] as const,
+      queryFn: ({ queryKey }) => {
+        expectTypeOf(queryKey).toEqualTypeOf<readonly ['post', number]>()
+        return sleep(0).then(() => 'Some data')
+      },
+      getNextPageParam: () => undefined,
+      initialPageParam: 0,
+    })
+  })
 })

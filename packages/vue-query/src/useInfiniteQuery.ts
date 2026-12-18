@@ -16,6 +16,7 @@ import type {
 import type { QueryClient } from './queryClient'
 import type { VueQueryEnabledOption } from './queryOptions'
 import type {
+  DeepUnwrapQueryKey,
   DeepUnwrapRef,
   MaybeRef,
   MaybeRefDeep,
@@ -55,14 +56,17 @@ export type UseInfiniteQueryOptions<
           TQueryFnData,
           TError,
           InfiniteData<TQueryFnData, TPageParam>,
-          DeepUnwrapRef<TQueryKey>
+          DeepUnwrapQueryKey<TQueryKey>
         >
       : MaybeRefDeep<
           InfiniteQueryObserverOptions<
             TQueryFnData,
             TError,
             TData,
-            DeepUnwrapRef<TQueryKey>,
+            // The `queryKey` option itself keeps its getters, which only resolve for the options that receive it.
+            Property extends 'queryKey'
+              ? DeepUnwrapRef<TQueryKey>
+              : DeepUnwrapQueryKey<TQueryKey>,
             TPageParam
           >[Property]
         >
