@@ -1,4 +1,10 @@
-import { Query, QueryClient, hashKey } from '@tanstack/query-core'
+import {
+  Query,
+  QueryClient,
+  dehydrate,
+  hashKey,
+  hydrate,
+} from '@tanstack/query-core'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import {
   PERSISTER_KEY_PREFIX,
@@ -472,6 +478,174 @@ describe('createPersister', () => {
       state: {
         data: 'baz',
       },
+    })
+  })
+
+  describe('subscribe', () => {
+    function setup(options: Omit<StoragePersisterOptions, 'storage'> = {}) {
+      const storage = getFreshStorage()
+      const setItem = vi.spyOn(storage, 'setItem')
+      const persister = experimental_createQueryPersister({
+        storage,
+        ...options,
+      })
+      const client = new QueryClient({
+        defaultOptions: { queries: { persister: persister.persisterFn } },
+      })
+      return { server: new QueryClient(), client, persister, setItem }
+    }
+
+    it('only saves data added while subscribed', async () => {
+      const { server, client, persister, setItem } = setup()
+      server.setQueryData(['before'], 'before')
+      hydrate(client, dehydrate(server))
+      const unsubscribe = persister.subscribe(client)
+      server.setQueryData(['during'], 'during')
+      hydrate(client, dehydrate(server))
+      unsubscribe()
+      server.setQueryData(['after'], 'after')
+      hydrate(client, dehydrate(server))
+      await vi.advanceTimersByTimeAsync(0)
+
+      expect(setItem).toHaveBeenCalledTimes(1)
+      await expect(persister.retrieveQuery(hashKey(['during']))).resolves.toBe(
+        'during',
+      )
+    })
+
+    it('saves newer snapshots and skips manual writes', async () => {
+      const { server, client, persister, setItem } = setup()
+      const key = ['posts']
+      persister.subscribe(client)
+      server.setQueryData(key, 'first')
+      const first = dehydrate(server)
+      hydrate(client, first)
+      await vi.advanceTimersByTimeAsync(1)
+      await expect(persister.retrieveQuery(hashKey(key))).resolves.toBe('first')
+
+      server.setQueryData(key, null)
+      hydrate(client, dehydrate(server))
+      hydrate(client, first)
+      client.setQueryData(key, 'optimistic')
+      await vi.advanceTimersByTimeAsync(0)
+
+      await expect(persister.retrieveQuery(hashKey(key))).resolves.toBeNull()
+      expect(setItem).toHaveBeenCalledTimes(2)
+    })
+
+    it('saves a pending query after the server result is deserialized', async () => {
+      const { server, client, persister, setItem } = setup()
+      const queryKey = ['posts']
+      persister.subscribe(client)
+      const pending = server.query({ queryKey, queryFn: () => '42' })
+      const state = dehydrate(server, { shouldDehydrateQuery: () => true })
+      hydrate(client, state, { defaultOptions: { deserializeData: Number } })
+
+      expect(client.getQueryState(queryKey)?.status).toBe('pending')
+      expect(setItem).not.toHaveBeenCalled()
+      await pending
+      await vi.advanceTimersByTimeAsync(0)
+
+      await expect(persister.retrieveQuery(hashKey(queryKey))).resolves.toBe(42)
+      expect(setItem).toHaveBeenCalledTimes(1)
+    })
+
+    it('respects filters and the persister configured for each query', async () => {
+      const { server, client, persister, setItem } = setup({
+        filters: { queryKey: ['posts'] },
+      })
+      client.setQueryDefaults(['posts', 'private'], { persister: undefined })
+      persister.subscribe(client)
+      server.setQueryData(['posts', 'public'], 'public')
+      server.setQueryData(['posts', 'private'], 'private')
+      server.setQueryData(['users'], 'users')
+      hydrate(client, dehydrate(server))
+      await vi.advanceTimersByTimeAsync(0)
+
+      expect(setItem).toHaveBeenCalledTimes(1)
+      await expect(
+        persister.retrieveQuery(hashKey(['posts', 'public'])),
+      ).resolves.toBe('public')
+    })
+
+    it('writes a client fetch once and preserves the age of a restored entry', async () => {
+      const { client, persister, setItem } = setup({ refetchOnRestore: false })
+      const queryKey = ['posts']
+      const queryFn = vi.fn<() => string>(() => 'client')
+      persister.subscribe(client)
+
+      await client.query({ queryKey, queryFn })
+      const updatedAt = client.getQueryState(queryKey)?.dataUpdatedAt
+      await vi.advanceTimersByTimeAsync(1000)
+      client.removeQueries({ queryKey })
+      await expect(client.query({ queryKey, queryFn })).resolves.toBe('client')
+      await vi.advanceTimersByTimeAsync(0)
+
+      expect(queryFn).toHaveBeenCalledTimes(1)
+      expect(setItem).toHaveBeenCalledTimes(1)
+      expect(client.getQueryState(queryKey)?.dataUpdatedAt).toBe(updatedAt)
+    })
+
+    it('continues saving data after a storage error', async () => {
+      const { server, client, persister, setItem } = setup()
+      const error = new Error('storage is full')
+      const log = vi.spyOn(console, 'error').mockImplementation(() => {})
+      setItem.mockRejectedValueOnce(error)
+      persister.subscribe(client)
+      server.setQueryData(['first'], 'first')
+      server.setQueryData(['second'], 'second')
+      hydrate(client, dehydrate(server))
+      await vi.advanceTimersByTimeAsync(0)
+
+      expect(log).toHaveBeenCalledWith(error)
+      await expect(persister.retrieveQuery(hashKey(['second']))).resolves.toBe(
+        'second',
+      )
+    })
+
+    it('leaves a successful client retry to the persister', async () => {
+      const { server, client, persister, setItem } = setup()
+      const queryKey = ['posts']
+      client.setQueryDefaults(queryKey, {
+        queryFn: () => 'retried',
+        retry: 1,
+        retryDelay: 1,
+      })
+      persister.subscribe(client)
+      const pending = server.query({
+        queryKey,
+        queryFn: () => Promise.reject(new Error('server error')),
+      })
+      hydrate(
+        client,
+        dehydrate(server, {
+          shouldDehydrateQuery: () => true,
+          shouldRedactErrors: () => false,
+        }),
+      )
+      await expect(pending).rejects.toThrow('server error')
+      await vi.advanceTimersByTimeAsync(2)
+
+      await expect(persister.retrieveQuery(hashKey(queryKey))).resolves.toBe(
+        'retried',
+      )
+      expect(setItem).toHaveBeenCalledTimes(1)
+    })
+
+    it('does not save the previous data when a streamed query is cancelled', async () => {
+      const { server, client, persister, setItem } = setup()
+      const queryKey = ['posts']
+      persister.subscribe(client)
+      client.setQueryData(queryKey, 'previous', { updatedAt: 1 })
+      const pending = server.query({ queryKey, queryFn: () => 'streamed' })
+      hydrate(client, dehydrate(server, { shouldDehydrateQuery: () => true }))
+      expect(client.getQueryState(queryKey)?.fetchStatus).toBe('fetching')
+      await client.cancelQueries({ queryKey })
+      await pending
+      await vi.advanceTimersByTimeAsync(0)
+
+      expect(client.getQueryData(queryKey)).toBe('previous')
+      expect(setItem).not.toHaveBeenCalled()
     })
   })
 
