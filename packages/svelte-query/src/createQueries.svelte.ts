@@ -2,6 +2,7 @@ import { QueriesObserver } from '@tanstack/query-core'
 import { createRawRef } from './containers.svelte.js'
 import { useIsRestoring } from './useIsRestoring.js'
 import { useQueryClient } from './useQueryClient.js'
+import { watchChanges } from './utils.svelte.js'
 import type {
   DefaultError,
   OmitKeyof,
@@ -285,13 +286,24 @@ export function createQueries<
     }),
   )
 
-  // can't do same as createMutation, as QueriesObserver has no `setOptions` method
-  const observer = $derived(
+  // svelte-ignore state_referenced_locally - intentional, initial value
+  let observer = $state(
     new QueriesObserver<TCombinedResult>(
       client,
       resolvedQueryOptions,
       combine as QueriesObserverOptions<TCombinedResult>,
     ),
+  )
+  watchChanges(
+    () => client,
+    'pre',
+    () => {
+      observer = new QueriesObserver<TCombinedResult>(
+        client,
+        resolvedQueryOptions,
+        combine as QueriesObserverOptions<TCombinedResult>,
+      )
+    },
   )
 
   /**
