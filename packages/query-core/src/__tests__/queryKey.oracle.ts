@@ -76,10 +76,12 @@ only with the default hasher. Decision by Ciarán Curley, 2026-12-11.
 ### Law 7: hash text
 
 For every key, `hashKey(key)` is the text `JSON.stringify` writes for the
-key with the properties of every plain object sorted: array-index names
+key with the properties of every JSON object sorted: array-index names
 first in numeric order, then the other names by code unit. The text depends
 only on the key's JSON value, so a server and a client compute the same
-hash. Decision by Ciarán Curley, 2026-12-11.
+hash. Sorting class fields can change older hashes when fields were
+declared out of order. See queryKey.test.tsx for the bulk update that would
+otherwise create a second entry after a JSON round trip.
 
 ### Law 8: hashes agree after hydration
 
@@ -94,8 +96,8 @@ with a key built anew must find the hydrated entry and add none.
 Once the app builds a hydrated query with its own key, both the query
 and its `queryFn` receive the app's key types, even after a bulk update
 with the stored key. A Date stays a Date and a Temporal value keeps
-its Temporal type. Decision by Ciarán Curley,
-2026-12-11; TanStack/query#9308 tried serializing keys instead.
+its Temporal type. Decision by Ciarán Curley, 2026-12-11. The class
+instance case is covered by queryKey.test.tsx as well.
 
 ## Model and histories
 
@@ -108,7 +110,8 @@ object properties dropped, set to `undefined` or set to `null`, or an
 unrelated key. Constructed histories reach Dates, Temporal values, `NaN`, an
 own `__proto__`, null-prototype objects and objects whose prototype has no
 `constructor`, integer-like property names, `undefined` and `null`
-properties in filters, and a key changed in place. `hashKey` and
+properties in filters, a key changed in place, classes with enumerable fields,
+and serializers that return primitives, objects, arrays or their position. `hashKey` and
 `partialMatchKey` each keep a shortcut for values that are not objects; a
 work bound holds both.
 
@@ -118,8 +121,11 @@ work bound holds both.
 - Keys hold strings, finite and non-finite numbers, booleans, `null`,
   `undefined`, Dates, Temporal values (`Instant`, `PlainDate`,
   `ZonedDateTime`, from `@js-temporal/polyfill`), arrays and plain or
-  null-prototype objects. Functions, symbols, BigInts, Maps, Sets, class
-  instances and circular keys are outside the domain.
+  null-prototype objects. Generated classes either have enumerable fields,
+  serialize to a scalar, array or object (including nested serializers), or
+  return the property name or index. Hooks are stable and side-effect free.
+  Other classes, functions, symbols, BigInts, Maps, Sets, boxed primitives
+  and circular keys are outside the generated domain.
 - Mutation keys share these functions through `matchMutation`, which only
   Law 6 drives.
 - `matchQuery` is driven but not owned: its other filters (type, stale,
@@ -139,13 +145,18 @@ import type { Observation, Verdict } from '@tanstack/oracles'
 // A key is described as data, so that histories shrink and print, and every
 // read can build a fresh copy of it, as an app does on each render.
 type Node =
+  | { readonly t: 'json'; readonly value: Payload }
+  | { readonly t: 'position' }
+  | { readonly t: 'date'; readonly ms: number }
+  | { readonly t: 'temporal'; readonly kind: TemporalKind; readonly ms: number }
+  | Payload
+// A hook's immediate result has no further hook. Its children can have any.
+type Payload =
   | { readonly t: 'str'; readonly v: string }
   | { readonly t: 'num'; readonly v: number }
   | { readonly t: 'bool'; readonly v: boolean }
   | { readonly t: 'null' }
   | { readonly t: 'undef' }
-  | { readonly t: 'date'; readonly ms: number }
-  | { readonly t: 'temporal'; readonly kind: TemporalKind; readonly ms: number }
   | { readonly t: 'arr'; readonly items: ReadonlyArray<Node> }
   | {
       readonly t: 'obj'
@@ -165,7 +176,7 @@ const temporalOf = (n: { kind: TemporalKind; ms: number }) => {
 }
 // 'chain' is an object whose prototype is a null-prototype object, as some
 // query-string parsers return.
-type Proto = 'object' | 'null' | 'chain'
+type Proto = 'object' | 'null' | 'chain' | 'class'
 type FilterMode = 'copy' | 'prefix' | 'drop' | 'unset' | 'nullify' | 'other'
 type History = {
   readonly keys: ReadonlyArray<KeyDesc>
@@ -200,6 +211,8 @@ type Expected = {
 // shadow Object.prototype.
 const propName = fc.constantFrom(
   'page',
+  'z',
+  'a',
   'status',
   'filter',
   '9',
@@ -207,11 +220,11 @@ const propName = fc.constantFrom(
   '__proto__',
   'constructor',
 )
-const leaf: fc.Arbitrary<Node> = fc.oneof(
+const scalar: fc.Arbitrary<Payload> = fc.oneof(
   fc.record({
     t: fc.constant('str' as const),
     v: fc.oneof(
-      fc.constantFrom('todos', 'a', '', '9'),
+      fc.constantFrom('todos', 'a', '', '9', '1', 'page'),
       fc.string({ maxLength: 3 }),
     ),
   }),
@@ -225,6 +238,10 @@ const leaf: fc.Arbitrary<Node> = fc.oneof(
   fc.record({ t: fc.constant('bool' as const), v: fc.boolean() }),
   fc.record({ t: fc.constant('null' as const) }),
   fc.record({ t: fc.constant('undef' as const) }),
+)
+const leaf: fc.Arbitrary<Node> = fc.oneof(
+  scalar,
+  fc.record({ t: fc.constant('position' as const) }),
   fc.record({
     t: fc.constant('date' as const),
     ms: fc.oneof(
@@ -245,17 +262,23 @@ const leaf: fc.Arbitrary<Node> = fc.oneof(
     ),
   }),
 )
-const node: fc.Arbitrary<Node> = fc.letrec<{ node: Node }>((tie) => ({
+const node = fc.letrec<{ node: Node; payload: Payload }>((tie) => ({
   node: fc.oneof(
     { depthSize: 'small', withCrossShrink: true },
     leaf,
+    tie('payload'),
+    fc.record({ t: fc.constant('json' as const), value: tie('payload') }),
+  ),
+  payload: fc.oneof(
+    { depthSize: 'small', withCrossShrink: true },
+    scalar,
     fc.record({
       t: fc.constant('arr' as const),
       items: fc.array(tie('node'), { maxLength: 3 }),
     }),
     fc.record({
       t: fc.constant('obj' as const),
-      proto: fc.constantFrom<Proto>('object', 'null', 'chain'),
+      proto: fc.constantFrom<Proto>('object', 'null', 'chain', 'class'),
       entries: fc.array(fc.tuple(propName, tie('node')), { maxLength: 3 }),
     }),
   ),
@@ -345,8 +368,15 @@ const jsonOrder = (a: string, b: string): number =>
   arrayIndex(a) - arrayIndex(b) || (a < b ? -1 : a > b ? 1 : 0)
 const props = (n: Node & { t: 'obj' }): Map<string, Node> =>
   new Map(n.entries.map(([k, v]) => [k, v]))
-function canon(n: Node, inArray: boolean): string | undefined {
+// The model reads descriptions only. A direct partialMatchKey call on an
+// element has its own root, so its serializer sees '' instead of the index.
+const atPosition = (n: Node, name: string) =>
+  n.t === 'position' ? str(name) : n.t === 'json' ? n.value : n
+function canon(n: Node, inArray: boolean, name = ''): string | undefined {
   switch (n.t) {
+    case 'json':
+    case 'position':
+      return canon(atPosition(n, name), inArray)
     case 'str':
       return JSON.stringify(n.v)
     case 'num':
@@ -362,10 +392,10 @@ function canon(n: Node, inArray: boolean): string | undefined {
     case 'temporal':
       return JSON.stringify(temporalOf(n).toJSON())
     case 'arr':
-      return `[${n.items.map((i) => canon(i, true)).join(',')}]`
+      return `[${n.items.map((item, i) => canon(item, true, String(i))).join(',')}]`
     case 'obj': {
       const fields = [...props(n)]
-        .map(([k, v]) => [k, canon(v, false)] as const)
+        .map(([k, v]) => [k, canon(v, false, k)] as const)
         .filter(([, c]) => c !== undefined)
         .sort(([a], [b]) => jsonOrder(a, b))
       return `{${fields.map(([k, c]) => `${JSON.stringify(k)}:${c}`).join(',')}}`
@@ -377,20 +407,24 @@ const keyCanon = (key: KeyDesc) => canon({ t: 'arr', items: key }, true)!
 // Containment of a filter in a key, by JSON value.
 const inArray = (n: Node | undefined): Node | undefined =>
   n?.t === 'undef' ? { t: 'null' } : n
-function contains(k: Node | undefined, f: Node): boolean {
+function contains(k: Node | undefined, f: Node, name = ''): boolean {
+  k = k && atPosition(k, name)
+  f = atPosition(f, name)
   if (f.t === 'arr')
     return (
       k?.t === 'arr' &&
       f.items.length <= k.items.length &&
-      f.items.every((fi, i) => contains(inArray(k.items[i]), inArray(fi)!))
+      f.items.every((fi, i) => contains(k.items[i], fi, String(i)))
     )
   if (f.t === 'obj') {
     if (k?.t !== 'obj') return false
     const kp = props(k)
     return [...props(f)].every(([p, fv]) => {
-      const kv = kp.get(p)
+      const field = kp.get(p)
+      const kv = field && atPosition(field, p)
+      const filter = atPosition(fv, p)
       const present = kv !== undefined && kv.t !== 'undef'
-      return fv.t === 'undef' ? !present : present && contains(kv, fv)
+      return filter.t === 'undef' ? !present : present && contains(kv, filter)
     })
   }
   return (
@@ -459,8 +493,25 @@ function model(plan: Plan): Expected {
 
 // --- Driver ----------------------------------------------------------------
 
+class Fields {}
+class Serialized {
+  constructor(readonly value: unknown) {}
+  toJSON() {
+    return this.value
+  }
+}
+class Position {
+  toJSON(name: string) {
+    return name
+  }
+}
+
 function build(n: Node): unknown {
   switch (n.t) {
+    case 'json':
+      return new Serialized(build(n.value))
+    case 'position':
+      return new Position()
     case 'undef':
       return undefined
     case 'date':
@@ -471,9 +522,11 @@ function build(n: Node): unknown {
       return n.items.map(build)
     case 'obj': {
       const o: Record<string, unknown> =
-        n.proto === 'object'
-          ? {}
-          : Object.create(n.proto === 'null' ? null : Object.create(null))
+        n.proto === 'class'
+          ? new Fields()
+          : n.proto === 'object'
+            ? {}
+            : Object.create(n.proto === 'null' ? null : Object.create(null))
       // defineProperty makes "__proto__" an own property, as JSON.parse does.
       for (const [k, v] of n.entries)
         Object.defineProperty(o, k, {
@@ -502,6 +555,7 @@ function morph(target: unknown, n: Node): unknown {
   }
   if (
     n.t === 'obj' &&
+    !(target instanceof Serialized || target instanceof Position) &&
     Object.prototype.toString.call(target) === '[object Object]'
   ) {
     const o = target as Record<string, unknown>
@@ -624,6 +678,7 @@ const isError = (v: unknown): boolean =>
 const anyNode = (key: KeyDesc, test: (n: Node) => boolean): boolean => {
   const walk = (n: Node): boolean =>
     test(n) ||
+    (n.t === 'json' && walk(n.value)) ||
     (n.t === 'arr' && n.items.some(walk)) ||
     (n.t === 'obj' && n.entries.some(([, v]) => walk(v)))
   return key.some(walk)
@@ -632,6 +687,11 @@ const states = [
   'shared entry',
   'exact hit',
   'prefix only',
+  'class fields',
+  'serialized scalar',
+  'serialized object',
+  'serialized array',
+  'position in filter',
   'date in filter',
   'temporal in filter',
   'NaN in filter',
@@ -650,6 +710,23 @@ function reached(plan: Plan, _: unknown, expected: Expected): Array<string> {
     reach.push('shared entry')
   if (expected.exact.length > 0) reach.push('exact hit')
   if (expected.partial.length > expected.exact.length) reach.push('prefix only')
+  for (const key of all) {
+    anyNode(key, (n) => {
+      if (n.t === 'obj' && n.proto === 'class') reach.push('class fields')
+      if (n.t === 'json') {
+        reach.push(
+          n.value.t === 'arr'
+            ? 'serialized array'
+            : n.value.t === 'obj'
+              ? 'serialized object'
+              : 'serialized scalar',
+        )
+      }
+      return false
+    })
+  }
+  if (anyNode(plan.filter, (n) => n.t === 'position'))
+    reach.push('position in filter')
   if (anyNode(plan.filter, (n) => n.t === 'date')) reach.push('date in filter')
   if (anyNode(plan.filter, (n) => n.t === 'temporal'))
     reach.push('temporal in filter')
@@ -695,17 +772,17 @@ function reached(plan: Plan, _: unknown, expected: Expected): Array<string> {
   )
     reach.push('null filter property')
   if (expected.reread) reach.push('key changed in place')
-  return reach
+  return [...new Set(reach)]
 }
 
 // Each constructed history pins one edge. They are literals the arbitrary
 // can generate, so they ignore the generated base.
-const str = (v: string): Node => ({ t: 'str', v })
-const num = (v: number): Node => ({ t: 'num', v })
+const str = (v: string): Payload => ({ t: 'str', v })
+const num = (v: number): Payload => ({ t: 'num', v })
 const obj = (
   entries: ReadonlyArray<readonly [string, Node]>,
   proto: Proto = 'object',
-): Node => ({
+): Payload => ({
   t: 'obj',
   proto,
   entries,
@@ -716,7 +793,91 @@ const copyOf = (from: number): History['filter'] => ({
   cut: 0,
   other: [],
 })
+const serialized = (value: Payload): Node => ({ t: 'json', value })
 const constructed = [
+  {
+    name: 'class fields share a hash with their transported object',
+    enters: ['class fields', 'exact hit', 'shared entry'],
+    build: (): History => ({
+      keys: [
+        [
+          obj(
+            [
+              ['z', num(2)],
+              ['a', num(1)],
+            ],
+            'class',
+          ),
+        ],
+        [
+          obj([
+            ['a', num(1)],
+            ['z', num(2)],
+          ]),
+        ],
+      ],
+      filter: copyOf(0),
+      reread: false,
+    }),
+  },
+  {
+    name: 'a serializer returns an object containing a serialized array',
+    enters: [
+      'serialized object',
+      'serialized array',
+      'serialized scalar',
+      'prefix only',
+    ],
+    build: (): History => ({
+      keys: [
+        [
+          serialized(
+            obj([
+              [
+                'page',
+                serialized({ t: 'arr', items: [serialized(num(1)), num(2)] }),
+              ],
+              ['status', str('a')],
+            ]),
+          ),
+        ],
+      ],
+      filter: {
+        from: 0,
+        mode: 'other',
+        cut: 0,
+        other: [obj([['page', { t: 'arr', items: [num(1)] }]])],
+      },
+      reread: false,
+    }),
+  },
+  {
+    name: 'a serializer reads its property name and array index',
+    enters: ['position in filter', 'exact hit', 'shared entry'],
+    build: (): History => ({
+      keys: [
+        [obj([['page', { t: 'position' }]]), { t: 'position' }],
+        [obj([['page', str('page')]]), str('1')],
+      ],
+      filter: copyOf(0),
+      reread: false,
+    }),
+  },
+  {
+    name: 'a serializer returns undefined in an object and an array',
+    enters: ['serialized scalar', 'exact hit', 'shared entry'],
+    build: (): History => ({
+      keys: [
+        [
+          obj([['page', serialized({ t: 'undef' })]]),
+          serialized({ t: 'undef' }),
+        ],
+        [obj([]), { t: 'null' }],
+      ],
+      filter: copyOf(0),
+      reread: false,
+    }),
+  },
   {
     name: 'reordered properties share an entry',
     enters: ['shared entry', 'exact hit'],
@@ -984,7 +1145,7 @@ const histories = {
   constructed,
 }
 const limits =
-  'Default hashFn and equalityFn only. Keys hold strings, numbers, booleans, null, undefined, Dates, Temporal Instant, PlainDate and ZonedDateTime values (polyfill), arrays and plain or null-prototype objects; functions, symbols, BigInts, Maps, Sets, class instances and circular keys are outside the domain. Mutation keys are not driven.'
+  'Default hashFn and equalityFn only. Keys hold strings, numbers, booleans, null, undefined, Dates, Temporal Instant, PlainDate and ZonedDateTime values (polyfill), arrays, objects and classes with enumerable fields or stable toJSON methods returning scalars, arrays, objects or the property name. Functions, symbols, BigInts, Maps, Sets, boxed primitives, other classes and circular keys are outside the generated domain. Mutation keys are not driven.'
 
 oracleProperty({
   id: 'query-key/L1-same-key-same-entry',
@@ -1192,7 +1353,8 @@ function strictContains(k: Node | undefined, f: Node): boolean {
       f.items.every((fi, i) => strictContains(k.items[i], fi))
     )
   if (f.t === 'obj') {
-    if (k?.t !== 'obj') return false
+    if (k?.t !== 'obj' || k.proto === 'class' || f.proto === 'class')
+      return false
     const kp = props(k)
     return [...props(f)].every(([p, fv]) => {
       const kv = kp.get(p)
@@ -1211,7 +1373,9 @@ function strictContains(k: Node | undefined, f: Node): boolean {
       return true
     case 'date':
     case 'temporal':
-      // Each key is built anew, so two Dates are never the same object.
+    case 'json':
+    case 'position':
+      // Each key is built anew, so instances are never the same object.
       return false
   }
 }
@@ -1328,9 +1492,9 @@ oracleProperty({
   owns: ['src/utils.ts#hashKey', 'src/utils.ts#hashKeyByOptions'],
   law: {
     statement:
-      'For every key, hashKey(key) is the text JSON.stringify writes for the key with the properties of every plain object sorted: array-index names first in numeric order, then the other names by code unit.',
+      'For every key, hashKey(key) is the text JSON.stringify writes for the key with the properties of every JSON object sorted: array-index names first in numeric order, then the other names by code unit.',
     authority:
-      'hashKey JSDoc, "@returns The stable hash of the key, as a JSON string"; utils.test.tsx, "should hash primitives correctly" (hashKey(key) === JSON.stringify(key)). Decision by Ciarán Curley (GitHub DogPawHat), 2026-12-11: hashKey may be rewritten for speed, but its text stays what JSON.stringify writes, so persisted and dehydrated hashes keep matching.',
+      'hashKey JSDoc, "@returns The stable hash of the key, as a JSON string"; utils.test.tsx, "should hash primitives correctly" (hashKey(key) === JSON.stringify(key)). docs/framework/react/guides/query-keys.md, "Query Keys are hashed deterministically". queryKey.test.tsx demonstrates why class fields and the plain objects restored from JSON need the same order.',
     limits,
   },
   histories,
@@ -1364,8 +1528,11 @@ oracleProperty({
 // The node JSON.parse returns for a node's JSON text: a Date is its ISO
 // string, a non-finite number is null, -0 is 0, undefined is null in an
 // array and absent in an object, and every object is a plain object.
-function wire(n: Node, inArr: boolean): Node | undefined {
+function wire(n: Node, inArr: boolean, name = ''): Node | undefined {
   switch (n.t) {
+    case 'json':
+    case 'position':
+      return wire(atPosition(n, name), inArr)
     case 'num':
       return !Number.isFinite(n.v)
         ? { t: 'null' }
@@ -1379,14 +1546,17 @@ function wire(n: Node, inArr: boolean): Node | undefined {
     case 'temporal':
       return { t: 'str', v: temporalOf(n).toJSON() }
     case 'arr':
-      return { t: 'arr', items: n.items.map((i) => wire(i, true)!) }
+      return {
+        t: 'arr',
+        items: n.items.map((item, i) => wire(item, true, String(i))!),
+      }
     case 'obj':
       return {
         t: 'obj',
         proto: 'object',
         entries: [...props(n)].flatMap(
           ([k, v]): Array<readonly [string, Node]> => {
-            const w = wire(v, false)
+            const w = wire(v, false, k)
             return w ? [[k, w]] : []
           },
         ),
@@ -1400,6 +1570,10 @@ function wire(n: Node, inArr: boolean): Node | undefined {
 type Shape = unknown
 function nodeShape(n: Node): Shape {
   switch (n.t) {
+    case 'json':
+      return ['Serialized', nodeShape(n.value)]
+    case 'position':
+      return ['Position']
     case 'str':
       return ['string', n.v]
     case 'num':
@@ -1433,6 +1607,8 @@ function valueShape(v: unknown): Shape {
   if (typeof v === 'number')
     return ['number', Object.is(v, -0) ? '-0' : String(v)]
   if (typeof v !== 'object') return [typeof v, v]
+  if (v instanceof Serialized) return ['Serialized', valueShape(v.value)]
+  if (v instanceof Position) return ['Position']
   if (v instanceof Date) return ['Date', v.toISOString()]
   const kind = temporalKinds.find((k) => v instanceof Temporal[k])
   if (kind) return [kind, (v as { toJSON: () => string }).toJSON()]
@@ -1440,7 +1616,13 @@ function valueShape(v: unknown): Shape {
   const proto = Object.getPrototypeOf(v)
   return [
     'object',
-    proto === Object.prototype ? 'object' : proto === null ? 'null' : 'chain',
+    v instanceof Fields
+      ? 'class'
+      : proto === Object.prototype
+        ? 'object'
+        : proto === null
+          ? 'null'
+          : 'chain',
     Object.keys(v)
       .map((k) => [k, valueShape((v as Record<string, unknown>)[k])])
       .sort(([a], [b]) => ((a as string) < (b as string) ? -1 : 1)),
@@ -1452,6 +1634,7 @@ type HydratedExpected = Expected & {
   hydratedExact: Array<number>
   hydratedPartial: Array<number>
   mounted: number
+  mountedData: Array<[number, number]>
   clientKey: Array<[Shape, Shape]>
 }
 function hydratedModel(plan: Plan): HydratedExpected {
@@ -1477,6 +1660,10 @@ function hydratedModel(plan: Plan): HydratedExpected {
         .map((e) => e.data),
     ),
     mounted: expected.entries,
+    mountedData: expected.read.map((i) => [
+      i,
+      expected.partial.includes(i) ? -1 : i,
+    ]),
     // The first key the client builds for an entry becomes its key: the
     // query's own and the one its queryFn receives.
     clientKey: plan.keys.map((key) => {
@@ -1525,15 +1712,24 @@ function hydratedDriver(
   observe('hydratedPartial', find(false))
   // A bulk update reuses the transported keys of matching entries. The app
   // must still supply the key types on mount, just as for untouched entries.
+  // Each server entry has a unique last-write index. Keep it by Query
+  // identity, even after an update has overwritten the data.
+  const restored = new Map<object, unknown>(
+    cache.getAll().map((q) => [q, q.state.data]),
+  )
   client.setQueriesData({ queryKey: buildKey(plan.filter) }, () => -1)
   // Components mount with keys built in the browser, as an observer builds
   // its query: each must find the hydrated entry rather than add one.
-  plan.keys.forEach((key) =>
-    attempt(() =>
-      cache.build(
-        client,
-        client.defaultQueryOptions({ queryKey: buildKey(key) }),
-      ),
+  observe(
+    'mountedData',
+    plan.keys.map((key) =>
+      attempt(() => {
+        const query = cache.build(
+          client,
+          client.defaultQueryOptions({ queryKey: buildKey(key) }),
+        )
+        return [restored.get(query), query.state.data]
+      }),
     ),
   )
   observe('mounted', cache.getAll().length)
@@ -1572,7 +1768,7 @@ oracleProperty({
   ],
   law: {
     statement:
-      'For every key, after dehydrate on a server, a JSON round trip and hydrate into a new client, getQueryData, findAll({ queryKey, exact: true }) and findAll({ queryKey }) with a key built anew on the client find the hydrated entries as the server cache would, and a query built for that key on the client uses the hydrated entry instead of adding one.',
+      'For every key, after dehydrate on a server, a JSON round trip and hydrate into a new client, getQueryData, findAll({ queryKey, exact: true }) and findAll({ queryKey }) with a key built anew on the client find the hydrated entries as the server cache would, and a query built for that key on the client retains the hydrated entry and its data, including any bulk update.',
     authority:
       'docs/framework/react/guides/ssr.md and advanced-ssr.md (dehydrate on the server, hydrate on the client, no refetch on mount); hydrate restores each query under the hash computed on the server (src/hydration.ts). Decision by Ciarán Curley (GitHub DogPawHat), 2026-12-11: server and client hashes must agree, as a law of its own.',
     limits:
@@ -1589,8 +1785,28 @@ oracleProperty({
     'hydratedExact',
     'hydratedPartial',
     'mounted',
+    'mountedData',
   ]),
   calibrations: [
+    {
+      name: 'a bulk update missed the restored class key',
+      law: 'Law 8: hydrated hash',
+      history: {
+        constructed: 'class fields share a hash with their transported object',
+      },
+      corrupt: (trace) =>
+        trace.map((o) =>
+          o.checkpoint === 'mountedData'
+            ? {
+                ...o,
+                value: [
+                  [1, 1],
+                  [1, 1],
+                ],
+              }
+            : o,
+        ),
+    },
     {
       name: 'a Date key mounts a second entry',
       law: 'Law 8: hydrated hash',
