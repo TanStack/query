@@ -63,6 +63,11 @@ interface NotifyEventQueryUpdated extends NotifyEvent {
   action: Action<any, any>
 }
 
+interface NotifyEventQueryKeyChanged extends NotifyEvent {
+  type: 'queryKeyChanged'
+  query: Query<any, any, any, any>
+}
+
 interface NotifyEventQueryObserverAdded extends NotifyEvent {
   type: 'observerAdded'
   query: Query<any, any, any, any>
@@ -95,6 +100,7 @@ export type QueryCacheNotifyEvent =
   | NotifyEventQueryAdded
   | NotifyEventQueryRemoved
   | NotifyEventQueryUpdated
+  | NotifyEventQueryKeyChanged
   | NotifyEventQueryObserverAdded
   | NotifyEventQueryObserverRemoved
   | NotifyEventQueryObserverResultsUpdated

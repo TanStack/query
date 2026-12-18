@@ -333,6 +333,7 @@ export class Query<
     if (this.#hydratedKey && queryKey !== this.queryKey) {
       this.#hydratedKey = false
       this.queryKey = queryKey
+      this.#cache.notify({ type: 'queryKeyChanged', query: this })
     }
   }
 

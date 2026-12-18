@@ -100,6 +100,9 @@ and its `queryFn` receive the app's key types, even after a bulk update
 with the stored key. A Date stays a Date and a Temporal value keeps
 its Temporal type. Decision by Ciarán Curley, 2026-12-11. The class
 instance case is covered by queryKey.test.tsx as well.
+Each restored entry emits `queryKeyChanged` once when the app replaces
+the transported key. Subscribers can then recheck predicates that depend
+on the type of a key value, even if the query state stays the same.
 
 ## Model and histories
 
@@ -1685,6 +1688,7 @@ type HydratedExpected = Expected & {
   mounted: number
   mountedData: Array<[number, number]>
   clientKey: Array<[Shape, Shape]>
+  keyChanges: Array<[number, number, Shape]>
 }
 function hydratedModel(plan: Plan): HydratedExpected {
   const expected = model(plan)
@@ -1712,6 +1716,13 @@ function hydratedModel(plan: Plan): HydratedExpected {
     mountedData: expected.read.map((i) => [
       i,
       expected.partial.includes(i) ? -1 : i,
+    ]),
+    // Each distinct entry is built first with the key that created it on
+    // the server. Its last write identifies which query emitted the event.
+    keyChanges: entries.map(({ data, stored }) => [
+      plan.keys.indexOf(stored),
+      data,
+      nodeShape({ t: 'arr', items: stored }),
     ]),
     // The first key the client builds for an entry becomes its key: the
     // query's own and the one its queryFn receives.
@@ -1766,13 +1777,23 @@ function hydratedDriver(
   const restored = new Map<object, unknown>(
     cache.getAll().map((q) => [q, q.state.data]),
   )
+  // Events outside the first mount (bulk update or refetch) must fail
+  // even when a key's type is unchanged by JSON transport.
+  let mount = -1
+  const keyChanges: Array<[number, unknown, Shape]> = []
+  const unsubscribe = cache.subscribe(({ type, query }) => {
+    if (type === 'queryKeyChanged') {
+      keyChanges.push([mount, restored.get(query), valueShape(query.queryKey)])
+    }
+  })
   client.setQueriesData({ queryKey: buildKey(plan.filter) }, () => -1)
   // Components mount with keys built in the browser, as an observer builds
   // its query: each must find the hydrated entry rather than add one.
   observe(
     'mountedData',
-    plan.keys.map((key) =>
+    plan.keys.map((key, index) =>
       attempt(() => {
+        mount = index
         const query = cache.build(
           client,
           client.defaultQueryOptions({ queryKey: buildKey(key) }),
@@ -1781,6 +1802,7 @@ function hydratedDriver(
       }),
     ),
   )
+  mount = -1
   observe('mounted', cache.getAll().length)
   // A refetch on the client, as a stale query does on mount or focus.
   observe(
@@ -1806,6 +1828,8 @@ function hydratedDriver(
       }),
     ),
   )
+  unsubscribe()
+  observe('keyChanges', keyChanges)
   client.clear()
 }
 oracleProperty({
@@ -1880,7 +1904,7 @@ oracleProperty({
   owns: ['src/query.ts#Query.adoptKey'],
   law: {
     statement:
-      'After a JSON round trip and hydration, query.queryKey and the key its queryFn receives preserve the values and types of the first key the app supplies, even if setQueriesData updated the entry before mount.',
+      'After a JSON round trip and hydration, query.queryKey and the key its queryFn receives preserve the values and types of the first key the app supplies, even if setQueriesData updated the entry before mount. Subscribers receive one queryKeyChanged event per restored query with its new key.',
     authority:
       'Decision by Ciarán Curley (GitHub DogPawHat), 2026-12-11: serialization is an implementation detail; code that puts a Date in a key works with a Date. TanStack/query#9308 (KATT) proposed serializing keys with serializeData and was closed unmerged; trpc/trpc#6802 reports Date and ObjectId inputs breaking after hydration.',
     limits:
@@ -1891,8 +1915,20 @@ oracleProperty({
   model: hydratedModel,
   reached,
   driver: hydratedDriver,
-  check: compare<HydratedExpected>('Law 9: client key types', ['clientKey']),
+  check: compare<HydratedExpected>('Law 9: client key types', [
+    'clientKey',
+    'keyChanges',
+  ]),
   calibrations: [
+    {
+      name: 'the Date key changed without notifying subscribers',
+      law: 'Law 9: client key types',
+      history: { constructed: 'a Date in the filter' },
+      corrupt: (trace) =>
+        trace.map((o) =>
+          o.checkpoint === 'keyChanges' ? { ...o, value: [] } : o,
+        ),
+    },
     {
       name: 'queryFn receives the ISO string of a Date',
       law: 'Law 9: client key types',

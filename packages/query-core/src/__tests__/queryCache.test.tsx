@@ -1,6 +1,14 @@
 import { createKey, sleep } from '@tanstack/query-test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { QueryCache, QueryClient, QueryObserver, hashKey, noop } from '..'
+import {
+  QueryCache,
+  QueryClient,
+  QueryObserver,
+  dehydrate,
+  hashKey,
+  hydrate,
+  noop,
+} from '..'
 import type { DefaultError, Query, QueryCacheNotifyEvent } from '..'
 
 describe('queryCache', () => {
@@ -19,6 +27,37 @@ describe('queryCache', () => {
   })
 
   describe('subscribe', () => {
+    it('notifies once when the app replaces a hydrated key', () => {
+      const server = new QueryClient()
+      server.setQueryData(['events', new Date(0)], 1)
+      hydrate(queryClient, JSON.parse(JSON.stringify(dehydrate(server))))
+      server.clear()
+
+      const restored = queryCache.getAll()[0]!
+      const state = restored.state
+      queryClient.setQueryData(['ordinary'], 2)
+      const queryKey = ['events', new Date(0)]
+      const events: Array<QueryCacheNotifyEvent> = []
+      const unsubscribe = queryCache.subscribe((event) => {
+        events.push(event)
+      })
+
+      queryCache.build(queryClient, { queryKey: ['ordinary'] })
+      queryCache.build(queryClient, { queryKey: restored.queryKey })
+      expect(events).toHaveLength(0)
+
+      queryCache.build(queryClient, { queryKey })
+      expect(events).toStrictEqual([
+        { type: 'queryKeyChanged', query: restored },
+      ])
+      expect(restored.queryKey).toBe(queryKey)
+      expect(restored.state).toBe(state)
+
+      queryCache.build(queryClient, { queryKey: ['events', new Date(0)] })
+      expect(events).toHaveLength(1)
+      unsubscribe()
+    })
+
     it('should pass the correct query', () => {
       const key = createKey()
       const subscriber = vi.fn<(event: QueryCacheNotifyEvent) => void>()

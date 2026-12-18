@@ -2,7 +2,14 @@ import { createKey, sleep } from '@tanstack/query-test-utils'
 import { fireEvent, render } from '@testing-library/react'
 import * as React from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { QueryCache, QueryClient, useIsFetching, useQuery } from '..'
+import {
+  QueryCache,
+  QueryClient,
+  dehydrate,
+  hydrate,
+  useIsFetching,
+  useQuery,
+} from '..'
 import { renderWithClient, setActTimeout } from './utils'
 import type { Query } from '..'
 
@@ -34,6 +41,40 @@ describe('useIsFetching', () => {
     await vi.advanceTimersByTimeAsync(0)
 
     expect(isFetching).toHaveBeenCalledTimes(1)
+  })
+
+  it('updates the filtered count when a hydrated key changes during a refetch', async () => {
+    const queryKey = ['events', new Date(0)]
+    const server = new QueryClient()
+    server.setQueryData(queryKey, 1)
+    const client = new QueryClient({
+      defaultOptions: { queries: { queryFn: () => sleep(50).then(() => 2) } },
+    })
+    hydrate(client, JSON.parse(JSON.stringify(dehydrate(server))))
+    server.clear()
+
+    function Indicator() {
+      const count = useIsFetching({
+        predicate: (query) => query.queryKey[1] instanceof Date,
+      })
+      return <div>{count}</div>
+    }
+
+    const rendered = renderWithClient(client, <Indicator />)
+    const refetch = client.refetchQueries()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(client.isFetching()).toBe(1)
+    expect(rendered.getByText('0')).toBeInTheDocument()
+
+    // A fresh cache read supplies the Date key without starting another fetch.
+    await client.query({ queryKey, staleTime: Infinity })
+    await vi.advanceTimersByTimeAsync(0)
+    expect(rendered.getByText('1')).toBeInTheDocument()
+
+    await vi.advanceTimersByTimeAsync(50)
+    await refetch
+    expect(rendered.getByText('0')).toBeInTheDocument()
+    client.clear()
   })
 
   // See https://github.com/tannerlinsley/react-query/issues/105

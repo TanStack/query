@@ -2369,6 +2369,7 @@ export type NotifyEventType =
   | 'added'
   | 'removed'
   | 'updated'
+  | 'queryKeyChanged'
   | 'observerAdded'
   | 'observerRemoved'
   | 'observerResultsUpdated'
