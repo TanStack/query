@@ -2,7 +2,7 @@ import { QueryClient as QC } from '@tanstack/query-core'
 import { nextTick, ref } from 'vue-demi'
 import { MutationCache } from './mutationCache'
 import { QueryCache } from './queryCache'
-import { cloneDeepUnref } from './utils'
+import { cloneDeepUnref, toValueDeep } from './utils'
 import type {
   CancelOptions,
   DefaultError,
@@ -272,12 +272,8 @@ export class QueryClient extends QC {
       | (() => InvalidateQueryFilters<TTaggedQueryKey>) = {},
     options: MaybeRefDeep<InvalidateOptions> | (() => InvalidateOptions) = {},
   ): Promise<void> {
-    const filtersCloned = cloneDeepUnref(
-      filters as MaybeRefDeep<InvalidateQueryFilters<TTaggedQueryKey>>,
-    )
-    const optionsCloned = cloneDeepUnref(
-      options as MaybeRefDeep<InvalidateOptions>,
-    )
+    const filtersCloned = toValueDeep(filters)
+    const optionsCloned = toValueDeep(options)
 
     super.invalidateQueries(
       { ...filtersCloned, refetchType: 'none' },
