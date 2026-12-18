@@ -307,15 +307,15 @@ export interface CacheKeyConfig<
 > {
   /**
    * Function used to compare values while partially matching keys.
-   * Defaults to comparing values as the default `hashFn` does: by strict
-   * equality, or by the value `JSON.stringify` writes for them, so equal
-   * Dates match, and `NaN` matches `null`. With a custom `hashFn` and no
-   * `equalityFn`, the default is strict equality. Set both so that partial
-   * matching agrees with the hash.
+   * Defaults to matching the JSON representation, including class fields
+   * and nested `toJSON` results. A custom function receives the original
+   * values. If it returns false, matching continues into arrays and plain
+   * objects. With a custom `hashFn` alone, values use strict equality.
    */
   equalityFn?: EqualityFn
   /**
-   * Function used to hash keys globally.
+   * Function used to hash keys globally. Defaults to `hashKey`, which
+   * sorts object properties and requires stable, unique JSON values.
    */
   hashFn?: CacheKeyHashFunction<TCacheKey>
 }

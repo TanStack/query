@@ -26,7 +26,9 @@ import type { QueryFilters } from './utils'
 export interface QueryCacheConfig {
   /**
    * Configures query key comparison and hashing globally.
-   * `equalityFn` compares individual values during partial matching. It defaults to comparing values as the default `hashFn` does, by strict equality or by the value `JSON.stringify` writes, so equal Dates match. With a custom `hashFn` and no `equalityFn`, it defaults to strict equality.
+   * Partial matching uses JSON values by default, including `toJSON` results.
+   * A custom `equalityFn` receives the original values. With a custom
+   * `hashFn` alone, partial filters compare values by strict equality.
    * `hashFn` hashes query keys and defaults to `hashKey`.
    */
   queryKey?: CacheKeyConfig<QueryKey>

@@ -325,12 +325,15 @@ export function hashKeyByOptions<
 
 /**
  * Default query & mutation keys hash function.
- * Hashes the value into a stable hash: the string of
- * `JSON.stringify(queryKey)`, with the keys of plain objects sorted. Array
+ * Hashes the key's stable JSON representation. Object properties are
+ * sorted, including enumerable class fields and objects returned by
+ * `toJSON`. As in `JSON.stringify`, that method receives the property name,
+ * array index as a string, or `''` for the key itself. Array
  * indexes such as `"9"` and `"10"` come first, in numeric order, as in any
  * JavaScript object. Keys with objects are written in one walk that builds the
  * string directly.
- * @param queryKey - The query or mutation key to hash.
+ * @param queryKey - A JSON-serializable query or mutation key. Its JSON
+ * representation must be stable and unique to the data.
  * @returns The stable hash of the key, as a JSON string.
  * @throws {TypeError} For a key with a BigInt, as `JSON.stringify` does.
  * @throws {TypeError | RangeError} For a circular key: a `RangeError` when the
@@ -342,64 +345,81 @@ export function hashKeyByOptions<
  * ```
  */
 export function hashKey(queryKey: QueryKey | MutationKey): string {
-  // Without objects, sorting changes nothing, so skip the walk.
-  // An array is an object here too, so the first level is enough.
-  for (const part of queryKey) {
-    if (typeof part === 'object' && part !== null) {
-      return stringifySorted(queryKey, '') as string
+  // Even an array of primitives can serialize to an object.
+  if (Array.isArray(queryKey) && !('toJSON' in queryKey)) {
+    for (const part of queryKey) {
+      if (
+        (typeof part === 'object' && part !== null) ||
+        typeof part === 'function'
+      ) {
+        return stringifySorted(queryKey, '') as string
+      }
     }
+    return JSON.stringify(queryKey)
   }
-  return JSON.stringify(queryKey)
+  return stringifySorted(queryKey, '') as string
 }
 
 const boxedTag = /^\[object (?:Number|String|Boolean|BigInt)\]$/
 
 /**
- * Writes the string `JSON.stringify` writes for a value, with the keys of
- * plain objects sorted, in one walk. Like `JSON.stringify`, it calls an
- * object's `toJSON` with the property name and writes the result, and drops
- * `undefined`, functions and symbols from objects and writes `null` for them
- * in arrays. Other objects, such as Maps and class instances, are written by
- * their own keys in their own order.
- * @param value - The value to write.
- * @param key - The property name of the value, which `toJSON` receives.
- * @returns The JSON string, or `undefined` for a value that JSON omits.
- * @throws {TypeError} For a BigInt, as `JSON.stringify` does.
- * @throws {RangeError} For a circular value, as the call stack overflows.
+ * Applies JSON conversion once at this position. A hook's result can have
+ * its own hook, which only runs if encountered at a child position.
+ * @param value - The original value.
+ * @param key - The property name or array index. Defaults to `''` at the root.
+ * @returns The value to traverse, or `undefined` for omitted properties.
  */
-function stringifySorted(value: any, key: string): string | undefined {
+function jsonValue(value: any, key?: string | number): any {
   if (
     value !== null &&
     (typeof value === 'object' ||
       typeof value === 'function' ||
-      typeof value === 'bigint') &&
-    typeof value.toJSON === 'function'
+      typeof value === 'bigint')
   ) {
-    value = value.toJSON(key)
+    const hook = value.toJSON
+    if (typeof hook === 'function') value = hook.call(value, String(key ?? ''))
   }
-  // `JSON.stringify` would call `toJSON` again on a function or a BigInt.
+  // JSON treats boxed primitives as scalars, even when they have no
+  // enumerable fields. An empty object filter must not match a number.
+  if (
+    value !== null &&
+    typeof value === 'object' &&
+    !Array.isArray(value) &&
+    boxedTag.test(Object.prototype.toString.call(value))
+  ) {
+    value = value.valueOf()
+  }
+  if (typeof value === 'number' && !Number.isFinite(value)) return null
+  if (typeof value === 'function' || typeof value === 'symbol') return undefined
+  return value
+}
+
+/**
+ * Writes the sorted JSON representation in one walk.
+ * @param value - The value to write.
+ * @param key - The property name or index of the value.
+ * @returns The JSON string, or `undefined` for a value that JSON omits.
+ * @throws {TypeError} For a BigInt, as `JSON.stringify` does.
+ * @throws {RangeError} For a circular value, as the call stack overflows.
+ */
+function stringifySorted(value: any, key: string | number): string | undefined {
+  value = jsonValue(value, key)
   if (typeof value === 'bigint') {
     throw new TypeError('Do not know how to serialize a BigInt')
   }
-  if (typeof value === 'function') return undefined
   if (typeof value !== 'object' || value === null) {
     return JSON.stringify(value)
   }
   if (Array.isArray(value)) {
     let json = '['
-    for (let i = 0; i < value.length; i++) {
-      json += (i ? ',' : '') + (stringifySorted(value[i], String(i)) ?? 'null')
+    const length = value.length
+    for (let i = 0; i < length; i++) {
+      json += (i ? ',' : '') + (stringifySorted(value[i], i) ?? 'null')
     }
     return json + ']'
   }
-  const plain = isPlainObject(value)
-  // `JSON.stringify` unwraps `new Number(1)`, `new String('a')`,
-  // `new Boolean(true)` and `Object(1n)`, which their tag shows.
-  if (!plain && boxedTag.test(Object.prototype.toString.call(value))) {
-    return JSON.stringify(value)
-  }
   let json = ''
-  for (const name of plain ? sortedKeys(value) : Object.keys(value)) {
+  for (const name of sortedKeys(value)) {
     const property = stringifySorted(value[name], name)
     if (property !== undefined) {
       json += (json ? ',' : '') + JSON.stringify(name) + ':' + property
@@ -434,31 +454,7 @@ function arrayIndex(name: string): number {
   return arrayIndexPattern.test(name) && +name < 4294967295 ? +name : Infinity
 }
 
-/**
- * The value `JSON.stringify` writes for a value inside an array, as far as it
- * differs from the value itself: a Date is its ISO string, `NaN`, `±Infinity`
- * and `undefined` are `null`.
- * @param value - A key value that is not a plain object or an array.
- * @returns The value as `hashKey` sees it.
- */
-function toJsonLeaf(value: unknown): unknown {
-  if (typeof value === 'number') return Number.isFinite(value) ? value : null
-  if (value === undefined) return null
-  if (
-    typeof value === 'object' &&
-    value !== null &&
-    typeof (value as { toJSON?: unknown }).toJSON === 'function'
-  ) {
-    return (value as { toJSON: () => unknown }).toJSON()
-  }
-  return value
-}
-
 const defaultEqualityFn: EqualityFn = (a, b) => a === b
-
-// Values that hash the same match, so partial matching agrees with `exact: true`.
-const jsonEqualityFn: EqualityFn = (a, b) =>
-  a === b || toJsonLeaf(a) === toJsonLeaf(b)
 
 /**
  * Picks the equality function for partial key matching. The JSON-value default
@@ -479,11 +475,13 @@ function keyEqualityFn(
  * Checks if key `b` partially matches with key `a`.
  * @param a - The key to check, e.g. a query's own key.
  * @param b - The (partial) key to match against `a`.
- * @param equalityFn - Compares individual key values. Defaults to comparing them as `hashKey`
- * does: by strict equality, or by the value `JSON.stringify` writes, so a Date matches an equal
- * Date and `NaN` matches `null`.
- * @returns `true` if every array element or object property in `b` matches the one at the same
- * position in `a`. A property of `b` set to `undefined` matches only when `a` lacks it.
+ * @param equalityFn - Custom comparison of the original values. By default,
+ * compares the JSON values used by `hashKey`, including nested `toJSON`
+ * results. A custom comparison recurses into arrays and plain objects only.
+ * @returns `true` if each element or own enumerable property in `b` matches
+ * the same position in `a`. By default, `undefined` in an array matches
+ * `null`. An explicit `undefined` filter property matches only a missing
+ * property or one that serializes to `undefined`.
  */
 export function partialMatchKey(
   a: QueryKey,
@@ -496,48 +494,66 @@ export function partialMatchKey(
   equalityFn?: EqualityFn,
 ): boolean
 export function partialMatchKey(
+  a: unknown,
+  b: unknown,
+  equalityFn?: EqualityFn,
+): boolean {
+  return matchValue(a, b, equalityFn)
+}
+
+/**
+ * Matches one position, visiting only the children requested by the filter.
+ * @param a - The stored value.
+ * @param b - The filter value.
+ * @param equalityFn - An optional comparison of the original values.
+ * @param key - The property name or array index. Omitted for standalone values.
+ * @returns Whether the filter matches this position.
+ */
+function matchValue(
   a: any,
   b: any,
-  equalityFn: EqualityFn = jsonEqualityFn,
+  equalityFn: EqualityFn | undefined,
+  key?: string | number,
 ): boolean {
-  if (equalityFn(a, b)) {
+  if (equalityFn) {
+    if (equalityFn(a, b)) return true
+  } else {
+    if (a === b) return true
+    a = jsonValue(a, key)
+    b = jsonValue(b, key)
+    if (a === b) return true
+    // Standalone values compare like array elements. Object properties
+    // distinguish an omitted value from null, even for an empty name.
+    if (typeof key !== 'string' && a == null && b == null) return true
+  }
+
+  if (typeof a !== 'object' || typeof b !== 'object' || !a || !b) return false
+
+  if (Array.isArray(b)) {
+    const length = b.length
+    if (!Array.isArray(a) || length > a.length) return false
+    for (let i = 0; i < length; i++) {
+      if (!matchValue(a[i], b[i], equalityFn, i)) return false
+    }
     return true
   }
 
-  if (typeof a !== 'object' || typeof b !== 'object') {
+  if (
+    Array.isArray(a) ||
+    (equalityFn && !(isPlainObject(a) && isPlainObject(b)))
+  ) {
     return false
   }
 
-  if (Array.isArray(a) && Array.isArray(b)) {
-    if (b.length > a.length) return false
-    for (let i = 0; i < b.length; i++) {
-      if (!partialMatchKey(a[i], b[i], equalityFn)) {
-        return false
-      }
+  for (const name of Object.keys(b)) {
+    const present = equalityFn
+      ? Object.hasOwn(a, name)
+      : Object.prototype.propertyIsEnumerable.call(a, name)
+    if (!matchValue(present ? a[name] : undefined, b[name], equalityFn, name)) {
+      return false
     }
-    return true
   }
-
-  if (isPlainObject(a) && isPlainObject(b)) {
-    for (const key of Object.keys(b)) {
-      const value = b[key]
-      // Only own properties: `a.__proto__` or `a.constructor` is inherited.
-      const aValue = Object.hasOwn(a, key) ? a[key] : undefined
-      if (
-        equalityFn === jsonEqualityFn &&
-        (value === undefined || aValue === undefined)
-      ) {
-        // `JSON.stringify` drops an `undefined` property, so it matches only
-        // a missing or `undefined` property.
-        if (value !== aValue) return false
-      } else if (!partialMatchKey(aValue, value, equalityFn)) {
-        return false
-      }
-    }
-    return true
-  }
-
-  return false
+  return true
 }
 
 /**
