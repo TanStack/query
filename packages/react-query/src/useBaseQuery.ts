@@ -18,6 +18,7 @@ import type {
   QueryClient,
   QueryKey,
   QueryObserver,
+  QueryObserverOptions,
   QueryObserverResult,
 } from '@tanstack/query-core'
 import type { UseBaseQueryOptions } from './types'
@@ -108,6 +109,31 @@ export function useBaseQuery<
   }, [defaultedOptions, observer])
 
   const shouldSubscribe = !isRestoring && subscribed
+
+  // The observer's current result is a new object whenever any of its fields
+  // changes (e.g. `isStale` or `fetchStatus`). The observer only notifies for
+  // changes to the props the component reads, but React also compares the
+  // snapshot when it subscribes again (e.g. when an `<Activity>` is shown
+  // again), so returning the raw result would re-render the component for
+  // fields it never read. Keep the previous snapshot unless a read prop changed.
+  const [trackedProps] = React.useState(
+    () => new Set<keyof QueryObserverResult>(),
+  )
+  const snapshotRef =
+    React.useRef<QueryObserverResult<TData, TError>>(undefined)
+  const getSnapshot = React.useCallback(() => {
+    const next = observer.getCurrentResult()
+    const previous = snapshotRef.current
+    if (
+      previous === undefined ||
+      previous === next ||
+      hasReadPropChanged(observer.options, trackedProps, previous, next)
+    ) {
+      snapshotRef.current = next
+    }
+    return snapshotRef.current
+  }, [observer, trackedProps])
+
   React.useSyncExternalStore(
     React.useCallback(
       (onStoreChange) => {
@@ -123,8 +149,8 @@ export function useBaseQuery<
       },
       [observer, shouldSubscribe],
     ),
-    () => observer.getCurrentResult(),
-    () => observer.getCurrentResult(),
+    getSnapshot,
+    getSnapshot,
   )
 
   // Handle suspense
@@ -147,6 +173,52 @@ export function useBaseQuery<
 
   // Handle result property usage tracking
   return !defaultedOptions.notifyOnChangeProps
-    ? observer.trackResult(result)
+    ? observer.trackResult(result, (key) => trackedProps.add(key))
     : result
+}
+
+/**
+ * Whether `next` differs from `previous` in a prop the component reads, using
+ * the same rule `QueryObserver` uses to decide whether to notify its listeners.
+ * @param options - The observer's options (`notifyOnChangeProps`, `throwOnError`).
+ * @param trackedProps - The result props the component has read.
+ * @param previous - The snapshot the component last rendered with.
+ * @param next - The observer's current result.
+ * @returns `true` when the component should render with `next`.
+ */
+function hasReadPropChanged(
+  options: Pick<
+    QueryObserverOptions<any, any, any, any, any>,
+    'notifyOnChangeProps' | 'throwOnError'
+  >,
+  trackedProps: Set<keyof QueryObserverResult>,
+  previous: QueryObserverResult<any, any>,
+  next: QueryObserverResult<any, any>,
+): boolean {
+  const { notifyOnChangeProps } = options
+  const notifyOnChangePropsValue =
+    typeof notifyOnChangeProps === 'function'
+      ? notifyOnChangeProps()
+      : notifyOnChangeProps
+
+  if (
+    notifyOnChangePropsValue === 'all' ||
+    (!notifyOnChangePropsValue && !trackedProps.size)
+  ) {
+    return true
+  }
+
+  if (options.throwOnError && next.error !== previous.error) {
+    return true
+  }
+
+  for (const key of notifyOnChangePropsValue ?? trackedProps) {
+    if (
+      next[key as keyof QueryObserverResult] !==
+      previous[key as keyof QueryObserverResult]
+    ) {
+      return true
+    }
+  }
+  return false
 }
