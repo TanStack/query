@@ -139,9 +139,8 @@ describe('hydration', () => {
       expect(filteredHtml).not.toMatch(/sq:\[\\"stale\\"\]/)
       // while unfiltered queries transfer exactly as before — including the
       // never-rendered prefetch.
-      expect(filteredHtml).toMatch(
-        /sq:\[\\"fresh\\"\]"\]=[^<]*data:"fresh-server"/,
-      )
+      expect(filteredHtml).toMatch(/sq:\[\\"fresh\\"\]/)
+      expect(filteredHtml).toMatch(/\{data:"fresh-server",t:\d+\}/)
       expect(filteredHtml).toMatch(/sq:\[\\"prefetched\\"\]/)
     })
 
@@ -396,6 +395,11 @@ describe('hydration', () => {
         phase2: chunks.slice(idx).map((c) => c.payload),
       }
     }
+
+    it('serializes a query still in flight at the shell flush into the shell', () => {
+      const { phase1 } = splitStream()
+      expect(phase1.join('')).toMatch(/sq:\[\\"feed\\"\]/)
+    })
 
     it('primes shell-flush entries at shell hydration, not at stream end', async () => {
       const { phase1, phase2 } = splitStream()

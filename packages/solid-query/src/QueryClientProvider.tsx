@@ -197,8 +197,9 @@ function serializeCacheOnServer(client: QueryClient): void {
     } else if (state.fetchStatus !== 'idle') {
       // Serialize the PROMISE now, while the context is live — the settle
       // event fires from IO, where no request context exists anymore.
-      const promise = query.promise as Promise<unknown> | undefined
-      if (!promise) return
+      // query-core emits 'fetch' before it creates the retryer
+      const promise = (query.promise ??
+        Promise.resolve().then(() => query.promise)) as Promise<unknown>
       seen.add(query.queryHash)
       writer.write(
         HYDRATION_KEY_PREFIX + query.queryHash,
