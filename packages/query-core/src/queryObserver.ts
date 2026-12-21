@@ -813,15 +813,17 @@ export class QueryObserver<
 
       if (
         this.options.throwOnError &&
-        this.#currentResult.error !== prevResult.error
+        !Object.is(this.#currentResult.error, prevResult.error)
       ) {
         return true
       }
 
       for (const key of notifyOnChangePropsValue ?? this.#trackedProps) {
         if (
-          this.#currentResult[key as keyof QueryObserverResult] !==
-          prevResult[key as keyof QueryObserverResult]
+          !Object.is(
+            this.#currentResult[key as keyof QueryObserverResult],
+            prevResult[key as keyof QueryObserverResult],
+          )
         ) {
           return true
         }

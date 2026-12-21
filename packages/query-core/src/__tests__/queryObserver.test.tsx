@@ -123,10 +123,32 @@ describe('queryObserver', () => {
     observer.subscribe(listener)
     expect(listener).toHaveBeenCalledTimes(1)
 
+    const result = observer.getCurrentResult()
+    expect(result.isError).toBe(true)
+    expect(Object.is(result.error, NaN)).toBe(true)
+
     observer.updateResult()
     observer.updateResult()
 
     expect(listener).toHaveBeenCalledTimes(1)
+  })
+
+  it('should not notify error-tracking listeners for an unchanged NaN error', () => {
+    const queryKey = createKey()
+    queryClient.setQueryData(queryKey, 1)
+    const observer = new QueryObserver(queryClient, {
+      queryKey,
+      notifyOnChangeProps: ['error'],
+      select: () => {
+        throw NaN
+      },
+    })
+    const listener = vi.fn()
+    observer.subscribe(listener)
+
+    queryClient.setQueryData(queryKey, 2)
+
+    expect(listener).not.toHaveBeenCalled()
   })
 
   it('should clear a select error when the selector is removed', () => {
