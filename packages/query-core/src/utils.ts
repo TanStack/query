@@ -453,7 +453,7 @@ export function shallowEqualObjects<T extends Record<string, any>>(
   }
 
   for (const key of Object.keys(a)) {
-    if (!hasOwn.call(b, key) || a[key] !== b[key]) {
+    if (!hasOwn.call(b, key) || !Object.is(a[key], b[key])) {
       return false
     }
   }

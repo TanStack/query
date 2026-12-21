@@ -86,6 +86,49 @@ describe('queryObserver', () => {
     })
   })
 
+  it('should stamp a null thrown by select instead of reusing the success timestamp', () => {
+    const queryKey = createKey()
+    queryClient.setQueryData(queryKey, 1)
+    const observer = new QueryObserver(queryClient, {
+      queryKey,
+      select: (data) => data,
+    })
+    expect(observer.getCurrentResult().isSuccess).toBe(true)
+
+    observer.setOptions({
+      queryKey,
+      select: () => {
+        throw null
+      },
+    })
+
+    expect(observer.getCurrentResult()).toMatchObject({
+      status: 'error',
+      isError: true,
+      error: null,
+    })
+    expect(observer.getCurrentResult().errorUpdatedAt).toBeGreaterThan(0)
+  })
+
+  it('should not notify again when select throws the same NaN', () => {
+    const queryKey = createKey()
+    queryClient.setQueryData(queryKey, 1)
+    const observer = new QueryObserver(queryClient, {
+      queryKey,
+      select: () => {
+        throw NaN
+      },
+    })
+    const listener = vi.fn()
+    observer.subscribe(listener)
+    expect(listener).toHaveBeenCalledTimes(1)
+
+    observer.updateResult()
+    observer.updateResult()
+
+    expect(listener).toHaveBeenCalledTimes(1)
+  })
+
   it('should clear a select error when the selector is removed', () => {
     const queryKey = createKey()
     queryClient.setQueryData(queryKey, 1)

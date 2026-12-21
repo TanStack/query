@@ -719,7 +719,7 @@ export class QueryObserver<
       error = this.#selectError
       data = this.#selectResult
       errorUpdatedAt =
-        prevResult && prevResult.error === error
+        prevResult?.isError && Object.is(prevResult.error, error)
           ? prevResult.errorUpdatedAt
           : Date.now()
       status = 'error'
