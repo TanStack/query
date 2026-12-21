@@ -815,7 +815,10 @@ export class QueryObserver<
       if (
         this.options.throwOnError &&
         (!Object.is(this.#currentResult.error, prevResult.error) ||
-          this.#currentResult.isError !== prevResult.isError)
+          this.#currentResult.isError !== prevResult.isError ||
+          (prevResult.isFetching &&
+            !this.#currentResult.isFetching &&
+            this.#currentResult.isError))
       ) {
         return true
       }

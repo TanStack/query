@@ -196,6 +196,42 @@ describe('queryObserver', () => {
     expect(listener).toHaveBeenCalledTimes(callsBefore + 1)
   })
 
+  it('should notify when fetching ends with a retained selector error', async () => {
+    const queryKey = createKey()
+    let resolveFetch!: (data: number) => void
+    queryClient.setQueryData(queryKey, 1)
+    const observer = new QueryObserver(queryClient, {
+      queryKey,
+      queryFn: () =>
+        new Promise<number>((resolve) => {
+          resolveFetch = resolve
+        }),
+      enabled: false,
+      throwOnError: true,
+      notifyOnChangeProps: ['data'],
+      select: (data: number) => {
+        if (data === 2) {
+          throw null
+        }
+        return data
+      },
+    })
+    const listener = vi.fn()
+    observer.subscribe(listener)
+    await vi.advanceTimersByTimeAsync(0)
+
+    const fetchPromise = observer.refetch()
+    queryClient.setQueryData(queryKey, 2)
+    await vi.advanceTimersByTimeAsync(0)
+    const callsWhileFetching = listener.mock.calls.length
+
+    resolveFetch(2)
+    await fetchPromise
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(listener.mock.calls.length).toBe(callsWhileFetching + 1)
+  })
+
   it('should clear a select error when the selector is removed', () => {
     const queryKey = createKey()
     queryClient.setQueryData(queryKey, 1)
