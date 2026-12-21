@@ -1,5 +1,11 @@
 # @tanstack/solid-query
 
+## 6.0.0-rc.7
+
+### Patch Changes
+
+- [#12804](https://github.com/TanStack/query/pull/12804) [`7847957`](https://github.com/TanStack/query/commit/784795735ef195d994a60e6b6a6209a3794fb5b8) - fix(solid-query): show each chunk of a `streamedQuery`, and any `setQueryData` write, while a fetch is in flight instead of holding until the fetch ends
+
 ## 6.0.0-rc.6
 
 ### Patch Changes
