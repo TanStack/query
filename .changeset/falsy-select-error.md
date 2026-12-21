@@ -2,4 +2,4 @@
 '@tanstack/query-core': patch
 ---
 
-Treat a falsy value thrown from `select` as an error instead of silently returning unselected data.
+Treat falsy values, including `null`, thrown from `select` as errors instead of silently returning unselected data. Also clear the stored selection error when the selector is removed.

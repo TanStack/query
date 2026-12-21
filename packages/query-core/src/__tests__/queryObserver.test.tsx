@@ -69,6 +69,59 @@ describe('queryObserver', () => {
     })
   })
 
+  it('should expose a null thrown by select as an error', () => {
+    const queryKey = createKey()
+    queryClient.setQueryData(queryKey, 1)
+    const observer = new QueryObserver(queryClient, {
+      queryKey,
+      select: () => {
+        throw null
+      },
+    })
+
+    expect(observer.getCurrentResult()).toMatchObject({
+      status: 'error',
+      isError: true,
+      error: null,
+    })
+  })
+
+  it('should clear a select error when the selector is removed', () => {
+    const queryKey = createKey()
+    queryClient.setQueryData(queryKey, 1)
+    const observer = new QueryObserver(queryClient, {
+      queryKey,
+      select: () => {
+        throw ''
+      },
+    })
+    expect(observer.getCurrentResult().isError).toBe(true)
+
+    observer.setOptions({ queryKey })
+
+    expect(observer.getCurrentResult()).toMatchObject({
+      status: 'success',
+      isError: false,
+      error: null,
+      data: 1,
+    })
+  })
+
+  it('should not crash when the first select throws undefined', () => {
+    const queryKey = createKey()
+    queryClient.setQueryData(queryKey, 1)
+    const observer = new QueryObserver(queryClient, { queryKey })
+
+    expect(() =>
+      observer.getOptimisticResult({
+        ...queryClient.defaultQueryOptions({ queryKey }),
+        select: () => {
+          throw undefined
+        },
+      }),
+    ).not.toThrow()
+  })
+
   it('should trigger a fetch when subscribed', () => {
     const key = createKey()
     const queryFn = vi

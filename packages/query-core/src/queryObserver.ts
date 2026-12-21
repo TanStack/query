@@ -72,6 +72,7 @@ export class QueryObserver<
     TQueryKey
   >
   #selectError: TError | null
+  #selectErrorSet = false
   #selectFn?: (data: TQueryData) => TData
   #selectInput?: unknown
   #selectResult?: TData
@@ -693,8 +694,10 @@ export class QueryObserver<
           data = replaceData(prevResult?.data, data, options)
           this.#selectResult = data
           this.#selectError = null
+          this.#selectErrorSet = false
         } catch (selectError) {
           this.#selectError = selectError as TError
+          this.#selectErrorSet = true
         }
       }
     } else if (data === undefined) {
@@ -702,13 +705,23 @@ export class QueryObserver<
       // data is gone (query switch or reset), it must not leak into this result
       this.#selectInput = undefined
       this.#selectError = null
+      this.#selectErrorSet = false
+    } else if (!options.select) {
+      // the selector was removed but data is still around, so drop the old
+      // selection and its error instead of reporting them as the current result
+      this.#selectInput = undefined
+      this.#selectResult = undefined
+      this.#selectError = null
+      this.#selectErrorSet = false
     }
 
-    if (this.#selectError !== null) {
+    if (this.#selectErrorSet) {
       error = this.#selectError
       data = this.#selectResult
       errorUpdatedAt =
-        prevResult?.error === error ? prevResult.errorUpdatedAt : Date.now()
+        prevResult && prevResult.error === error
+          ? prevResult.errorUpdatedAt
+          : Date.now()
       status = 'error'
       isPlaceholderData = false
     }
