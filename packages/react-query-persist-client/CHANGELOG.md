@@ -1,5 +1,21 @@
 # @tanstack/react-query-persist-client
 
+## 5.108.9
+
+### Patch Changes
+
+- Updated dependencies [[`cd5a8ff`](https://github.com/TanStack/query/commit/cd5a8ff455e4e01c85eca127f047072a5ed5fb2e)]:
+  - @tanstack/react-query@5.108.9
+  - @tanstack/query-persist-client-core@5.108.9
+
+## 5.108.8
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @tanstack/query-persist-client-core@5.108.8
+  - @tanstack/react-query@5.108.8
+
 ## 5.108.7
 
 ### Patch Changes

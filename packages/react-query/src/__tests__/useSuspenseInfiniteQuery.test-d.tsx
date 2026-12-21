@@ -14,7 +14,7 @@ describe('useSuspenseInfiniteQuery', () => {
       getNextPageParam: () => 1,
     })
 
-    expectTypeOf(data).toEqualTypeOf<InfiniteData<number, unknown>>()
+    expectTypeOf(data).toEqualTypeOf<InfiniteData<number, number>>()
   })
 
   it('should not allow skipToken in queryFn', () => {

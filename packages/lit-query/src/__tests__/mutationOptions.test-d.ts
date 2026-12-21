@@ -5,10 +5,13 @@ import { assertType, describe, expectTypeOf, it } from 'vitest'
 import { createMutationController } from '../createMutationController.js'
 import { mutationOptions } from '../mutationOptions.js'
 import { useIsMutating } from '../useIsMutating.js'
+import { useMutationState } from '../useMutationState.js'
 import type {
   DefaultError,
   MutationFunctionContext,
+  WithRequired,
 } from '@tanstack/query-core'
+import type { CreateMutationOptions } from '../createMutationController.js'
 
 class Host extends LitElement {}
 
@@ -110,6 +113,33 @@ describe('mutationOptions', () => {
     })
   })
 
+  it('should infer all types when not explicitly provided', () => {
+    expectTypeOf(
+      mutationOptions({
+        mutationFn: (id: string) => Promise.resolve(id.length),
+        mutationKey: createKey(),
+        onSuccess: (data) => {
+          expectTypeOf(data).toEqualTypeOf<number>()
+        },
+      }),
+    ).toEqualTypeOf<
+      WithRequired<
+        CreateMutationOptions<number, DefaultError, string>,
+        'mutationKey'
+      >
+    >()
+    expectTypeOf(
+      mutationOptions({
+        mutationFn: (id: string) => Promise.resolve(id.length),
+        onSuccess: (data) => {
+          expectTypeOf(data).toEqualTypeOf<number>()
+        },
+      }),
+    ).toEqualTypeOf<
+      Omit<CreateMutationOptions<number, DefaultError, string>, 'mutationKey'>
+    >()
+  })
+
   it('should infer types when used with createMutationController', () => {
     const mutation = createMutationController(
       new Host(),
@@ -136,6 +166,15 @@ describe('mutationOptions', () => {
       new QueryClient(),
     )
     expectTypeOf(isMutating()).toEqualTypeOf<number>()
+
+    useIsMutating(
+      new Host(),
+      // @ts-expect-error filters should have mutationKey
+      mutationOptions({
+        mutationFn: () => Promise.resolve(5),
+      }),
+      new QueryClient(),
+    )
   })
 
   it('should infer types when used with queryClient.isMutating', () => {
@@ -148,5 +187,38 @@ describe('mutationOptions', () => {
       }),
     )
     expectTypeOf(isMutating).toEqualTypeOf<number>()
+
+    queryClient.isMutating(
+      // @ts-expect-error filters should have mutationKey
+      mutationOptions({
+        mutationFn: () => Promise.resolve(5),
+      }),
+    )
+  })
+
+  it('should require mutationKey when used as useMutationState filters', () => {
+    assertType(
+      useMutationState(
+        new Host(),
+        {
+          filters: mutationOptions({
+            mutationKey: createKey(),
+            mutationFn: () => Promise.resolve(5),
+          }),
+        },
+        new QueryClient(),
+      ),
+    )
+
+    useMutationState(
+      new Host(),
+      {
+        // @ts-expect-error filters should have mutationKey
+        filters: mutationOptions({
+          mutationFn: () => Promise.resolve(5),
+        }),
+      },
+      new QueryClient(),
+    )
   })
 })

@@ -1,5 +1,13 @@
 # @tanstack/query-core
 
+## 5.108.9
+
+No changes in this release.
+
+## 5.108.8
+
+No changes in this release.
+
 ## 5.108.7
 
 ### Patch Changes

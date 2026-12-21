@@ -4353,6 +4353,10 @@
               "to": "framework/lit/reference/functions/queryOptions"
             },
             {
+              "label": "Functions / renderResult",
+              "to": "framework/lit/reference/functions/renderResult"
+            },
+            {
               "label": "Functions / replaceEqualDeep",
               "to": "framework/lit/reference/functions/replaceEqualDeep"
             },
@@ -4903,6 +4907,14 @@
             {
               "label": "Types / QueryStatus",
               "to": "framework/lit/reference/type-aliases/QueryStatus"
+            },
+            {
+              "label": "Types / RendererResult",
+              "to": "framework/lit/reference/type-aliases/RendererResult"
+            },
+            {
+              "label": "Types / ResultRenderers",
+              "to": "framework/lit/reference/type-aliases/ResultRenderers"
             },
             {
               "label": "Types / SkipToken",

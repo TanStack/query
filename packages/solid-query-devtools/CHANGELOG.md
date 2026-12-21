@@ -1,5 +1,24 @@
 # @tanstack/solid-query-devtools
 
+## 5.108.9
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @tanstack/query-devtools@5.108.9
+  - @tanstack/solid-query@5.108.9
+
+## 5.108.8
+
+### Patch Changes
+
+- [#12802](https://github.com/TanStack/query/pull/12802) [`52ac2e5`](https://github.com/TanStack/query/commit/52ac2e58b23ee4c81fbf1eb349770f6ce6805cd1) - Forward a changed `client` prop to the devtools after mount, as the React, Preact, Vue and Angular devtools do. When the prop is removed, the devtools fall back to the context `QueryClient`.
+
+- [#12829](https://github.com/TanStack/query/pull/12829) [`8ad8640`](https://github.com/TanStack/query/commit/8ad8640617b67ecc0b7a4786683dbc9bf31c2d94) - Reset the devtools to the default `buttonPosition` and `position` when those props are removed after mount, as the Vue, Angular and Svelte devtools do, instead of keeping the removed values.
+- Updated dependencies [[`95d6c5e`](https://github.com/TanStack/query/commit/95d6c5ed5ab0ba2971ab92848be6669d148cdd3e)]:
+  - @tanstack/query-devtools@5.108.8
+  - @tanstack/solid-query@5.108.8
+
 ## 5.108.7
 
 ### Patch Changes

@@ -3,6 +3,7 @@ import { createValueAccessor, readAccessor } from './accessor.js'
 import { createMissingQueryClientError } from './context.js'
 import { BaseController } from './controllers/BaseController.js'
 import { QueryObserverResultTracker } from './queryObserverResultTracker.js'
+import { renderResult } from './render.js'
 import type {
   DefaultError,
   DefaultedQueryObserverOptions,
@@ -18,6 +19,7 @@ import type {
   DefinedInitialDataOptions,
   UndefinedInitialDataOptions,
 } from './queryOptions.js'
+import type { RendererResult, ResultRenderers } from './render.js'
 
 /**
  * Options accepted by `createQueryController`.
@@ -49,6 +51,12 @@ export type QueryResultAccessor<TData, TError> = ValueAccessor<
   suspense: () => Promise<QueryObserverResult<TData, TError>>
   /** Removes the controller from its Lit host and unsubscribes observers. */
   destroy: () => void
+  /** Renders the query result using the appropriate renderer from the given set, based on the result's `status`. Returns `undefined` if no renderer matches. */
+  render: <
+    TRenderers extends ResultRenderers<QueryObserverResult<TData, TError>>,
+  >(
+    renderers: TRenderers,
+  ) => RendererResult<QueryObserverResult<TData, TError>, TRenderers>
 }
 
 /**
@@ -56,12 +64,25 @@ export type QueryResultAccessor<TData, TError> = ValueAccessor<
  * be defined.
  *
  * Same as {@link QueryResultAccessor}, except that the result's `data` is typed
- * as never `undefined`.
+ * as never `undefined`, and `render` only takes `success` and `error`
+ * renderers.
  */
 export type DefinedQueryResultAccessor<TData, TError> = ValueAccessor<
   DefinedQueryObserverResult<TData, TError>
 > &
-  Omit<QueryResultAccessor<TData, TError>, keyof ValueAccessor<unknown>>
+  Omit<
+    QueryResultAccessor<TData, TError>,
+    keyof ValueAccessor<unknown> | 'render'
+  > & {
+    /** Renders the query result using the appropriate renderer from the given set, based on the result's `status`. Returns `undefined` if no renderer matches. */
+    render: <
+      TRenderers extends ResultRenderers<
+        DefinedQueryObserverResult<TData, TError>
+      >,
+    >(
+      renderers: TRenderers,
+    ) => RendererResult<DefinedQueryObserverResult<TData, TError>, TRenderers>
+  }
 
 /**
  * Returns the result used while no `QueryClient` is available: `'pending'` and idle, with methods
@@ -347,8 +368,8 @@ class QueryController<
  * @returns An accessor for the latest query result, typed so that `status` is
  * `success` or `error` (`status` never resolves to `pending` in this
  * overload's type, since `initialData` guarantees data upfront). The accessor
- * is callable and also exposes `current`, `refetch`, `suspense`, and
- * `destroy`.
+ * is callable and also exposes `current`, `refetch`, `suspense`, `destroy`,
+ * and `render`.
  * @see {@link queryOptions} to share these options between
  * `createQueryController` and imperative APIs like `queryClient.query`.
  * @example
@@ -408,7 +429,7 @@ export function createQueryController<
  * `select` threw, `success` if the query has cached data (even if `select`
  * returns `undefined`) or data from `placeholderData`, and `pending`
  * otherwise. The accessor is callable and also exposes `current`, `refetch`,
- * `suspense`, and `destroy`.
+ * `suspense`, `destroy`, and `render`.
  * @see {@link queryOptions} to share these options between
  * `createQueryController` and imperative APIs like `queryClient.query`.
  * @example
@@ -467,7 +488,7 @@ export function createQueryController<
  * `select` threw, `success` if the query has cached data (even if `select`
  * returns `undefined`) or data from `placeholderData`, and `pending`
  * otherwise. The accessor is callable and also exposes `current`, `refetch`,
- * `suspense`, and `destroy`.
+ * `suspense`, `destroy`, and `render`.
  * @see {@link queryOptions} to share these options between
  * `createQueryController` and imperative APIs like `queryClient.query`.
  * @example
@@ -514,7 +535,9 @@ export function createQueryController(
   host: ReactiveControllerHost,
   options: Accessor<CreateQueryOptions>,
   queryClient?: QueryClient,
-): QueryResultAccessor<unknown, DefaultError> {
+):
+  | QueryResultAccessor<unknown, DefaultError>
+  | DefinedQueryResultAccessor<unknown, DefaultError> {
   const controller = new QueryController(host, options, queryClient)
 
   return Object.assign(
@@ -523,6 +546,13 @@ export function createQueryController(
       refetch: controller.refetch,
       suspense: controller.suspense,
       destroy: () => controller.destroy(),
+      render: <
+        TRenderers extends ResultRenderers<
+          QueryObserverResult<unknown, DefaultError>
+        >,
+      >(
+        renderers: TRenderers,
+      ) => renderResult(controller.readCurrent(), renderers),
     },
   )
 }

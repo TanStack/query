@@ -1,5 +1,21 @@
 # @tanstack/preact-query
 
+## 5.108.9
+
+### Patch Changes
+
+- [#12843](https://github.com/TanStack/query/pull/12843) [`cd5a8ff`](https://github.com/TanStack/query/commit/cd5a8ff455e4e01c85eca127f047072a5ed5fb2e) - Infer the type of `data.pageParams` from `initialPageParam` in `useInfiniteQuery` and `useSuspenseInfiniteQuery`, including when using `infiniteQueryOptions`. The key returned by `infiniteQueryOptions` now preserves the page parameter type in `getQueryData` and `setQueryData`.
+- Updated dependencies []:
+  - @tanstack/query-core@5.108.9
+
+## 5.108.8
+
+### Patch Changes
+
+- [#12811](https://github.com/TanStack/query/pull/12811) [`4694105`](https://github.com/TanStack/query/commit/4694105592e18ec96307e73e90f49e90f491aea3) - Remove the unused internal `useSyncExternalStoreWithSelector` helper.
+- Updated dependencies []:
+  - @tanstack/query-core@5.108.8
+
 ## 5.108.7
 
 ### Patch Changes
