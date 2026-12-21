@@ -704,7 +704,7 @@ export class QueryObserver<
       this.#selectError = null
     }
 
-    if (this.#selectError) {
+    if (this.#selectError !== null) {
       error = this.#selectError
       data = this.#selectResult
       errorUpdatedAt =

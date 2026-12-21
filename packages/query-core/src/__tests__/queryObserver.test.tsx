@@ -52,6 +52,23 @@ describe('queryObserver', () => {
     expect(observer.getCurrentResult().error?.message).toBe('selection failed')
   })
 
+  it('should expose a falsy error thrown by select in the result', () => {
+    const queryKey = createKey()
+    queryClient.setQueryData(queryKey, 1)
+    const observer = new QueryObserver(queryClient, {
+      queryKey,
+      select: () => {
+        throw ''
+      },
+    })
+
+    expect(observer.getCurrentResult()).toMatchObject({
+      status: 'error',
+      isError: true,
+      error: '',
+    })
+  })
+
   it('should trigger a fetch when subscribed', () => {
     const key = createKey()
     const queryFn = vi
