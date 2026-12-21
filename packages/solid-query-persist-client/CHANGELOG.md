@@ -1,5 +1,12 @@
 # @tanstack/solid-query-persist-client
 
+## 6.0.0-rc.7
+
+### Patch Changes
+
+- Updated dependencies [[`7847957`](https://github.com/TanStack/query/commit/784795735ef195d994a60e6b6a6209a3794fb5b8)]:
+  - @tanstack/solid-query@6.0.0-rc.7
+
 ## 6.0.0-rc.6
 
 ### Patch Changes
