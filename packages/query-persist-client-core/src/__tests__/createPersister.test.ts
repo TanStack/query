@@ -1039,5 +1039,219 @@ describe('createPersister', () => {
       await persister.removeQueries({ queryKey: ['foo'] })
       await expect(storage.entries()).resolves.toHaveLength(0)
     })
+
+    it('cancels a queued save so an exact removal is not undone', async () => {
+      const storage = getFreshStorage()
+      const client = new QueryClient()
+      const persister = experimental_createQueryPersister({ storage })
+      const queryKey = ['foo']
+
+      client.setQueryData(queryKey, 'cached')
+      await persister.persistQueryByKey(queryKey, client)
+      await expect(storage.entries()).resolves.toHaveLength(1)
+
+      await client.query({
+        queryKey,
+        queryFn: () => 'fetched',
+        persister: persister.persisterFn,
+      })
+
+      await persister.removeQueries({ queryKey, exact: true })
+      await expect(storage.entries()).resolves.toHaveLength(0)
+
+      await vi.advanceTimersByTimeAsync(0)
+      await expect(storage.entries()).resolves.toHaveLength(0)
+    })
+
+    it('cancels queued saves when removing every query', async () => {
+      const storage = getFreshStorage()
+      const client = new QueryClient()
+      const persister = experimental_createQueryPersister({ storage })
+      const queryKey = ['foo']
+
+      client.setQueryData(queryKey, 'cached')
+      await persister.persistQueryByKey(queryKey, client)
+      await client.query({
+        queryKey,
+        queryFn: () => 'fetched',
+        persister: persister.persisterFn,
+      })
+
+      await persister.removeQueries()
+      await vi.advanceTimersByTimeAsync(0)
+      await expect(storage.entries()).resolves.toHaveLength(0)
+    })
+
+    it('cancels every queued save when the same query is fetched again before the timer runs', async () => {
+      const storage = getFreshStorage()
+      const client = new QueryClient()
+      const persister = experimental_createQueryPersister({ storage })
+      const queryKey = ['foo']
+
+      client.setQueryData(queryKey, 'cached')
+      await persister.persistQueryByKey(queryKey, client)
+
+      await client.query({
+        queryKey,
+        queryFn: () => 'first',
+        persister: persister.persisterFn,
+        staleTime: 0,
+      })
+      await client.query({
+        queryKey,
+        queryFn: () => 'second',
+        persister: persister.persisterFn,
+        staleTime: 0,
+      })
+
+      await persister.removeQueries({ queryKey, exact: true })
+      await vi.advanceTimersByTimeAsync(0)
+
+      await expect(storage.entries()).resolves.toHaveLength(0)
+    })
+
+    it('honors a custom queryKeyHashFn when cancelling queued saves', async () => {
+      const storage = getFreshStorage()
+      const client = new QueryClient({
+        defaultOptions: {
+          queries: {
+            queryKeyHashFn: (key) => JSON.stringify(key).toLowerCase(),
+          },
+        },
+      })
+      const persister = experimental_createQueryPersister({ storage })
+      const queryKey = ['FOO']
+
+      await client.query({
+        queryKey,
+        queryFn: () => 'fetched',
+        persister: persister.persisterFn,
+      })
+
+      await persister.removeQueries({ queryKey, exact: true })
+      await vi.advanceTimersByTimeAsync(0)
+
+      await expect(storage.entries()).resolves.toHaveLength(0)
+    })
+
+    it('honors a custom queryKeyHashFn when exact-removing a stored record', async () => {
+      const storage = getFreshStorage()
+      const client = new QueryClient({
+        defaultOptions: {
+          queries: {
+            queryKeyHashFn: (key) => JSON.stringify(key).toLowerCase(),
+          },
+        },
+      })
+      const persister = experimental_createQueryPersister({ storage })
+      const queryKey = ['FOO']
+
+      await client.query({
+        queryKey,
+        queryFn: () => 'fetched',
+        persister: persister.persisterFn,
+      })
+      await vi.advanceTimersByTimeAsync(0)
+      await expect(storage.entries()).resolves.toHaveLength(1)
+
+      await persister.removeQueries({ queryKey, exact: true })
+
+      await expect(storage.entries()).resolves.toHaveLength(0)
+    })
+
+    it('removes the stored record when a custom queryKeyHashFn alias cancels its queued save', async () => {
+      const storage = getFreshStorage()
+      const client = new QueryClient({
+        defaultOptions: {
+          queries: {
+            queryKeyHashFn: (key) => JSON.stringify(key).toLowerCase(),
+          },
+        },
+      })
+      const persister = experimental_createQueryPersister({ storage })
+      const queryKey = ['FOO']
+
+      client.setQueryData(queryKey, 'cached')
+      await persister.persistQueryByKey(queryKey, client)
+      await expect(storage.entries()).resolves.toHaveLength(1)
+
+      await client.query({
+        queryKey,
+        queryFn: () => 'fetched',
+        persister: persister.persisterFn,
+        staleTime: 0,
+      })
+
+      await persister.removeQueries({ queryKey: ['Foo'], exact: true })
+      await vi.advanceTimersByTimeAsync(0)
+
+      await expect(storage.entries()).resolves.toHaveLength(0)
+    })
+
+    it('cancels queued saves for a query with an explicit queryHash', async () => {
+      const storage = getFreshStorage()
+      const client = new QueryClient()
+      const persister = experimental_createQueryPersister({ storage })
+      const queryKey = ['foo']
+      const queryHash = 'custom'
+
+      await client.query({
+        queryKey,
+        queryHash,
+        queryFn: () => 'fetched',
+        persister: persister.persisterFn,
+      })
+      await vi.advanceTimersByTimeAsync(0)
+      await expect(storage.entries()).resolves.toHaveLength(1)
+
+      await client.query({
+        queryKey,
+        queryHash,
+        queryFn: () => 'refetched',
+        persister: persister.persisterFn,
+        staleTime: 0,
+      })
+
+      await persister.removeQueries({ queryKey, exact: true })
+      await vi.advanceTimersByTimeAsync(0)
+
+      await expect(storage.entries()).resolves.toHaveLength(0)
+    })
+
+    it('cancels queued saves when an explicit queryHash and a custom queryKeyHashFn are combined', async () => {
+      const storage = getFreshStorage()
+      const client = new QueryClient({
+        defaultOptions: {
+          queries: {
+            queryKeyHashFn: () => 'custom',
+          },
+        },
+      })
+      const persister = experimental_createQueryPersister({ storage })
+      const queryKey = ['foo']
+      const queryHash = '["bar"]'
+
+      await client.query({
+        queryKey,
+        queryHash,
+        queryFn: () => 'fetched',
+        persister: persister.persisterFn,
+      })
+      await vi.advanceTimersByTimeAsync(0)
+      await expect(storage.entries()).resolves.toHaveLength(1)
+
+      await client.query({
+        queryKey,
+        queryHash,
+        queryFn: () => 'refetched',
+        persister: persister.persisterFn,
+        staleTime: 0,
+      })
+
+      await persister.removeQueries({ queryKey: ['bar'], exact: true })
+      await vi.advanceTimersByTimeAsync(0)
+
+      await expect(storage.entries()).resolves.toHaveLength(0)
+    })
   })
 })
