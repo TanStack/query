@@ -352,10 +352,10 @@ class QueryController<
  * This overload is selected when `initialData` is known to be defined, so the
  * resulting `data` is typed as never `undefined` (unless a `select` changes
  * `TData` to include `undefined`). At runtime, `data` is defined from the
- * host's first render, including when the client comes from a
- * `QueryClientProvider`. It is still `undefined` if `select` throws on its
- * first call, or if the accessor is read before the host connects to a
- * `QueryClientProvider`.
+ * host's first render, whether the client is passed explicitly or comes from a
+ * `QueryClientProvider`, and whether `options` is an object or a getter. It is
+ * still `undefined` if `select` throws on its first call, and it can be
+ * `undefined` if the accessor is read before the host's first update.
  * @param host - The Lit reactive controller host that owns the query
  * subscription.
  * @param options - The {@link DefinedInitialDataOptions} to use, with
