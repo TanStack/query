@@ -80,12 +80,12 @@ async function drain<TReturn>(
  *   pausing, scoped serial execution, and cache-level lifecycle callbacks.
  *   No `MutationObserver` — the adapter reads the Mutation's state
  *   directly where flight metadata (failureCount, isPaused) is needed.
- * - Options-level callbacks are stripped from the built mutation and
- *   re-run *post-`yield`*, inside the transaction: an
- *   `onSuccess → invalidateQueries` chain issues version bumps whose
- *   refetches hold this very transition, so mutation success and fresh
- *   query data land in one atomic paint (and a single-flight payload has
- *   already primed the cache by the time `execute` resolves).
+ * - Options-level callbacks, including mutation defaults, are stripped
+ *   from the built mutation. Settle callbacks run *post-`yield`* inside
+ *   the transaction: an `onSuccess → invalidateQueries` chain issues
+ *   version bumps whose refetches hold this transition, so mutation success
+ *   and fresh query data land in one atomic paint (and a single-flight
+ *   payload has already primed the cache by the time `execute` resolves).
  * - One `mutate`, returning a safe-to-ignore promise: rejection is also
  *   routed into reactive state, and a no-op catch keeps the ignored
  *   branch from surfacing as an unhandled rejection. The
@@ -145,9 +145,10 @@ export function useMutation<
   async function* run(
     variables: TVariables,
   ): AsyncGenerator<unknown, TData, unknown> {
-    const opts = untrack(options)
+    const c = untrack(client)
+    const opts = c.defaultMutationOptions(untrack(options))
     const callbackContext: MutationFunctionContext = {
-      client: untrack(client),
+      client: c,
       meta: opts.meta,
       mutationKey: opts.mutationKey,
     }
@@ -157,7 +158,6 @@ export function useMutation<
     if (!isServer) setFlight({ variables })
     opts.onMutate?.(variables, callbackContext)
 
-    const c = untrack(client)
     const mutation = c.getMutationCache().build(c, {
       ...opts,
       // Options-level callbacks re-run below, inside the transaction —
