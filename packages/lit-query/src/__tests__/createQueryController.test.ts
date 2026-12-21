@@ -1453,81 +1453,48 @@ describe('createQueryController', () => {
     provider.remove()
   })
 
-  it('should render initialData on the first provider-backed render with object options', async () => {
-    const key = createKey()
-    const renders: Array<string | undefined> = []
-
-    class Consumer extends LitElement {
-      readonly query = createQueryController(this, {
+  it.each(['object', 'function'] as const)(
+    'should render initialData on the first provider-backed render with %s options',
+    async (optionsType) => {
+      const key = createKey()
+      const renders: Array<string | undefined> = []
+      const options = {
         queryKey: key,
         queryFn: () => sleep(10).then(() => 'fetched'),
         initialData: 'initial',
         staleTime: Infinity,
-      })
-
-      override render() {
-        renders.push(this.query().data)
-        return html`data: ${this.query().data}`
       }
-    }
 
-    customElements.define(generateElementName(), Consumer)
-    const provider = document.createElement(
-      providerTagName,
-    ) as QueryClientProvider
-    provider.client = queryClient
-    const consumer = new Consumer()
-    provider.append(consumer)
-    container.append(provider)
-    await provider.updateComplete
-    await consumer.updateComplete
+      class Consumer extends LitElement {
+        readonly query = createQueryController(
+          this,
+          optionsType === 'object' ? options : () => options,
+        )
 
-    expect(renders[0]).toBe('initial')
-    expect(renders).toStrictEqual(['initial'])
-    expect(consumer.shadowRoot).toHaveTextContent('data: initial')
-
-    consumer.query.destroy()
-    provider.remove()
-  })
-
-  it('should render initialData on the first provider-backed render with function options', async () => {
-    const key = createKey()
-    const renders: Array<string | undefined> = []
-
-    class Consumer extends LitElement {
-      readonly queryKey = key
-
-      readonly query = createQueryController(this, () => ({
-        queryKey: this.queryKey,
-        queryFn: () => sleep(10).then(() => 'fetched'),
-        initialData: 'initial',
-        staleTime: Infinity,
-      }))
-
-      override render() {
-        renders.push(this.query().data)
-        return html`data: ${this.query().data}`
+        override render() {
+          renders.push(this.query().data)
+          return html`data: ${this.query().data}`
+        }
       }
-    }
 
-    customElements.define(generateElementName(), Consumer)
-    const provider = document.createElement(
-      providerTagName,
-    ) as QueryClientProvider
-    provider.client = queryClient
-    const consumer = new Consumer()
-    provider.append(consumer)
-    container.append(provider)
-    await provider.updateComplete
-    await consumer.updateComplete
+      customElements.define(generateElementName(), Consumer)
+      const provider = document.createElement(
+        providerTagName,
+      ) as QueryClientProvider
+      provider.client = queryClient
+      const consumer = new Consumer()
+      provider.append(consumer)
+      container.append(provider)
+      await provider.updateComplete
+      await consumer.updateComplete
 
-    expect(renders[0]).toBe('initial')
-    expect(renders).toStrictEqual(['initial'])
-    expect(consumer.shadowRoot).toHaveTextContent('data: initial')
+      expect(renders).toStrictEqual(['initial'])
+      expect(consumer.shadowRoot).toHaveTextContent('data: initial')
 
-    consumer.query.destroy()
-    provider.remove()
-  })
+      consumer.query.destroy()
+      provider.remove()
+    },
+  )
 
   it('should throw after the initial placeholder phase when no provider is available', async () => {
     const key = createKey()
