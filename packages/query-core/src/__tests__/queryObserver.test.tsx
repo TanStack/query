@@ -151,6 +151,51 @@ describe('queryObserver', () => {
     expect(listener).not.toHaveBeenCalled()
   })
 
+  it('should return raw placeholder data when select is removed', () => {
+    const queryKey = createKey()
+    const options = {
+      queryKey,
+      enabled: false,
+      placeholderData: 1,
+      select: (data: number) => data * 10,
+    }
+    const observer = new QueryObserver(queryClient, options)
+    expect(observer.getCurrentResult()).toMatchObject({
+      data: 10,
+      isPlaceholderData: true,
+    })
+
+    observer.setOptions({ ...options, select: undefined })
+
+    expect(observer.getCurrentResult().data).toBe(1)
+  })
+
+  it('should notify throwOnError listeners when a null error appears', async () => {
+    const queryKey = createKey()
+    queryClient.setQueryData(queryKey, 1)
+    const observer = new QueryObserver(queryClient, {
+      queryKey,
+      enabled: false,
+      throwOnError: true,
+      notifyOnChangeProps: ['data'],
+      select: (data: number) => {
+        if (data === 2) {
+          throw null
+        }
+        return data
+      },
+    })
+    const listener = vi.fn()
+    observer.subscribe(listener)
+    await vi.advanceTimersByTimeAsync(0)
+    const callsBefore = listener.mock.calls.length
+
+    queryClient.setQueryData(queryKey, 2)
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(listener).toHaveBeenCalledTimes(callsBefore + 1)
+  })
+
   it('should clear a select error when the selector is removed', () => {
     const queryKey = createKey()
     queryClient.setQueryData(queryKey, 1)

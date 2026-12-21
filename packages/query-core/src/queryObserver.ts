@@ -649,7 +649,8 @@ export class QueryObserver<
       // Memoize placeholder data
       const isMemoizedPlaceholder =
         prevResult?.isPlaceholderData &&
-        options.placeholderData === prevResultOptions?.placeholderData
+        options.placeholderData === prevResultOptions?.placeholderData &&
+        options.select === prevResultOptions?.select
       if (isMemoizedPlaceholder) {
         placeholderData = prevResult.data
         // we have to skip select when reading this memoization
@@ -813,7 +814,8 @@ export class QueryObserver<
 
       if (
         this.options.throwOnError &&
-        !Object.is(this.#currentResult.error, prevResult.error)
+        (!Object.is(this.#currentResult.error, prevResult.error) ||
+          this.#currentResult.isError !== prevResult.isError)
       ) {
         return true
       }
