@@ -872,6 +872,27 @@ describe('createPersister', () => {
       expect(client.getQueryCache().getAll()).toHaveLength(1)
     })
 
+    it("should use the client's queryKeyHashFn for an exact restore", async () => {
+      const storage = getFreshStorage()
+      const { persister, client, queryKey } = setupPersister(['todos', 1], {
+        storage,
+      })
+      client.setQueryDefaults(['todos'], {
+        queryKeyHashFn: (key) => `offline:${hashKey(key)}`,
+      })
+      client.setQueryData(queryKey, 'offline')
+      await persister.persistQueryByKey(queryKey, client)
+
+      const otherClient = new QueryClient()
+      otherClient.setQueryData(queryKey, 'default')
+      await persister.persistQueryByKey(queryKey, otherClient)
+      await expect(storage.entries()).resolves.toHaveLength(2)
+
+      client.clear()
+      await persister.restoreQueries(client, { queryKey, exact: true })
+      expect(client.getQueryData(queryKey)).toBe('offline')
+    })
+
     it('should remove entries that cannot be deserialized', async () => {
       const storage = getFreshStorage()
       const { persister, client } = setupPersister(['foo'], { storage })

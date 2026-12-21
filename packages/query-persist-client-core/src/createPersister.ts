@@ -378,7 +378,8 @@ export function experimental_createQueryPersister<TStorageValue = string>({
 
   /**
    * Restores every persisted query matching `filters` into the client's cache with
-   * `queryClient.setQueryData`. Requires the storage to implement `entries`.
+   * `queryClient.setQueryData`. Exact matches use the client's default options for
+   * the filter key, including `queryKeyHashFn`. Requires the storage to implement `entries`.
    * @param queryClient - The client to restore the queries into.
    * @param filters - The `queryKey` and `exact` filters to match. Without them, every query is
    * restored.
@@ -391,6 +392,10 @@ export function experimental_createQueryPersister<TStorageValue = string>({
     const { exact, queryKey } = filters
 
     if (storage?.entries) {
+      const queryHash =
+        exact && queryKey
+          ? queryClient.defaultQueryOptions({ queryKey }).queryHash
+          : undefined
       const storageKeyPrefix = `${prefix}-`
       const entries = await storage.entries()
       for (const [key, value] of entries) {
@@ -412,7 +417,7 @@ export function experimental_createQueryPersister<TStorageValue = string>({
 
           if (queryKey) {
             if (exact) {
-              if (persistedQuery.queryHash !== hashKey(queryKey)) {
+              if (persistedQuery.queryHash !== queryHash) {
                 continue
               }
             } else if (!partialMatchKey(persistedQuery.queryKey, queryKey)) {
