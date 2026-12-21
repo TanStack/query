@@ -198,7 +198,7 @@ class InfiniteQueryController<
   }
 
   protected override onHostUpdate(): void {
-    if (typeof this.options !== 'function') {
+    if (typeof this.options !== 'function' && this.observer) {
       return
     }
 
