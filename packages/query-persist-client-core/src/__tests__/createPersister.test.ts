@@ -409,6 +409,42 @@ describe('createPersister', () => {
     expect(await storage.getItem(storageKey)).toBeUndefined()
   })
 
+  it('should persist a refetched object even when structural sharing replaces its reference', async () => {
+    const storage = getFreshStorage()
+    const { context, persister, query, queryFn, queryHash, queryKey, storageKey } =
+      setupPersister(['foo'], {
+        storage,
+      })
+
+    queryFn.mockResolvedValue({ count: 1 })
+    await persister.persisterFn(queryFn, context, query)
+    query.setData({ count: 1 })
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(JSON.parse(await storage.getItem(storageKey))).toMatchObject({
+      buster: '',
+      queryHash,
+      queryKey,
+      state: {
+        data: { count: 1 },
+      },
+    })
+
+    queryFn.mockResolvedValue({ count: 2 })
+    await persister.persisterFn(queryFn, context, query)
+    query.setData({ count: 2 })
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(JSON.parse(await storage.getItem(storageKey))).toMatchObject({
+      buster: '',
+      queryHash,
+      queryKey,
+      state: {
+        data: { count: 2 },
+      },
+    })
+  })
+
   it('should skip stored item if not matched by filters', async () => {
     const storage = getFreshStorage()
     const { context, persister, query, queryFn, storageKey } = setupPersister(

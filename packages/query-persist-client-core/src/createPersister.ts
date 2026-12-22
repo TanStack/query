@@ -331,14 +331,17 @@ export function experimental_createQueryPersister<TStorageValue = string>({
     }
 
     // If we did not restore, or restoration failed - fetch
+    const updatesAtFetchStart = query.state.dataUpdateCount
     const queryFnResult = await queryFn(ctx)
 
     if (matchesFilter && storage != null) {
-      // Wait for the query to apply the fetched data before persisting its state. Only persist
-      // when the live data is still the fetched result, so a manual write made after the fetch
-      // (for example an optimistic setQueryData) is never saved as if it came from the server.
+      // Wait for the query to apply the fetched data before persisting its state. The fetched
+      // write bumps the update count by exactly one, and structural sharing may still replace
+      // the result reference, so persist only while the count shows no further write landed.
+      // That keeps a manual write made after the fetch (for example an optimistic
+      // setQueryData) out of storage.
       setTimeout(() => {
-        if (query.state.data === queryFnResult) {
+        if (query.state.dataUpdateCount === updatesAtFetchStart + 1) {
           persistQuery(query)
         }
       }, 0)
