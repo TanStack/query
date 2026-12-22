@@ -334,9 +334,13 @@ export function experimental_createQueryPersister<TStorageValue = string>({
     const queryFnResult = await queryFn(ctx)
 
     if (matchesFilter && storage != null) {
-      // Wait for the query to apply the fetched data before persisting its state.
+      // Wait for the query to apply the fetched data before persisting its state. Only persist
+      // when the live data is still the fetched result, so a manual write made after the fetch
+      // (for example an optimistic setQueryData) is never saved as if it came from the server.
       setTimeout(() => {
-        persistQuery(query)
+        if (query.state.data === queryFnResult) {
+          persistQuery(query)
+        }
       }, 0)
     }
 

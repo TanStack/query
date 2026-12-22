@@ -375,6 +375,7 @@ describe('createPersister', () => {
       storage,
     })
 
+    queryFn.mockResolvedValue('baz')
     await persister.persisterFn(queryFn, context, query)
     query.setData('baz')
     await vi.advanceTimersByTimeAsync(0)
@@ -388,6 +389,24 @@ describe('createPersister', () => {
         data: 'baz',
       },
     })
+  })
+
+  it('should not persist a manual write made after the fetch resolves', async () => {
+    const storage = getFreshStorage()
+    const { context, persister, query, queryFn, storageKey } = setupPersister(
+      ['foo'],
+      {
+        storage,
+      },
+    )
+
+    queryFn.mockResolvedValue(42)
+    await persister.persisterFn(queryFn, context, query)
+    query.setData(42)
+    query.setData(99)
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(await storage.getItem(storageKey)).toBeUndefined()
   })
 
   it('should skip stored item if not matched by filters', async () => {
@@ -460,6 +479,7 @@ describe('createPersister', () => {
         new Promise((resolve) => resolve(JSON.stringify(persistedQuery))),
     })
 
+    queryFn.mockResolvedValue('baz')
     await persister.persisterFn(queryFn, context, query)
     query.setData('baz')
     await vi.advanceTimersByTimeAsync(0)
