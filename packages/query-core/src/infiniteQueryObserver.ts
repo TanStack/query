@@ -218,9 +218,10 @@ export class InfiniteQueryObserver<
       TQueryKey,
       TPageParam
     >,
+    optimistic = false,
   ): InfiniteQueryObserverResult<TData, TError> {
     const { state } = query
-    const parentResult = super.createResult(query, options)
+    const parentResult = super.createResult(query, options, optimistic)
 
     const { isFetching, isRefetching, isError, isRefetchError } = parentResult
     const fetchDirection = state.fetchMeta?.fetchMore?.direction

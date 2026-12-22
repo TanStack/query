@@ -721,7 +721,9 @@ export class QueryObserver<
       this.#selectErrorSet = false
     }
 
-    if (this.#selectErrorSet) {
+    // A selector-free optimistic result must not inherit the live observer's
+    // retained select error (it belongs to a different query).
+    if (this.#selectErrorSet && !optimistic) {
       error = this.#selectError
       data = this.#selectResult
       errorUpdatedAt =

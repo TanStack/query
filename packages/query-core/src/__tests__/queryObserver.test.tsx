@@ -2319,6 +2319,7 @@ describe('queryObserver', () => {
       },
     })
     expect(observer.getCurrentResult().data).toBe(10)
+    const unsubscribe = observer.subscribe(() => {})
 
     await observer.fetchOptimistic({
       queryKey: keyB,
@@ -2328,6 +2329,30 @@ describe('queryObserver', () => {
     // A's cached selection survives the optimistic fetch for B.
     shouldThrow = true
     queryClient.setQueryData(keyA, 2)
+    observer.updateResult()
     expect(observer.getCurrentResult().data).toBe(10)
+    unsubscribe()
+  })
+
+  it('should not apply the live selector error to a selector-free optimistic result', async () => {
+    const keyA = createKey()
+    const keyB = createKey()
+    queryClient.setQueryData(keyA, 1)
+    const observer = new QueryObserver(queryClient, {
+      queryKey: keyA,
+      select: () => {
+        throw new Error('select failed')
+      },
+    })
+    expect(observer.getCurrentResult().isError).toBe(true)
+
+    // The optimistic result for B has no selector, so A's retained select
+    // error must not leak into it.
+    const result = await observer.fetchOptimistic({
+      queryKey: keyB,
+      queryFn: () => 'b',
+    })
+    expect(result.isError).toBe(false)
+    expect(result.data).toBe('b')
   })
 })
