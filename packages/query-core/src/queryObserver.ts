@@ -439,7 +439,7 @@ export class QueryObserver<
             query.state.data !== undefined
           ) {
             unsubscribe()
-            resolve(this.createResult(query, defaultedOptions))
+            resolve(this.createResult(query, defaultedOptions, true))
           }
         })
       },
@@ -449,7 +449,7 @@ export class QueryObserver<
       query
         .fetch(defaultedOptions)
         .then(() => {
-          const result = this.createResult(query, defaultedOptions)
+          const result = this.createResult(query, defaultedOptions, true)
           // Settle the subscriber promise so both branches always settle.
           // This value is ignored by Promise.race since the fetch branch already won.
           resolveEarly?.(result)
@@ -595,6 +595,7 @@ export class QueryObserver<
       TQueryData,
       TQueryKey
     >,
+    optimistic = false,
   ): QueryObserverResult<TData, TError> {
     const prevQuery = this.#currentQuery
     const prevOptions = this.options
@@ -705,11 +706,15 @@ export class QueryObserver<
       // a stored select error belongs to previously selected data; once that
       // data is gone (query switch or reset), it must not leak into this result
       this.#selectInput = undefined
+      this.#selectResult = undefined
       this.#selectError = null
       this.#selectErrorSet = false
-    } else if (!options.select) {
+    } else if (!options.select && !optimistic) {
       // the selector was removed but data is still around, so drop the old
-      // selection and its error instead of reporting them as the current result
+      // selection and its error instead of reporting them as the current result.
+      // Skip this for optimistic fetches: they build a result for a different
+      // query with a selector-free options object, and must not clear the live
+      // observer's cached selection for its own query.
       this.#selectInput = undefined
       this.#selectResult = undefined
       this.#selectError = null

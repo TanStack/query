@@ -2280,4 +2280,54 @@ describe('queryObserver', () => {
 
     unsubscribe()
   })
+
+  it('should not leak a cached selection into a query without data', () => {
+    const keyA = createKey()
+    const keyB = createKey()
+    queryClient.setQueryData(keyA, 1)
+    const observer = new QueryObserver(queryClient, {
+      queryKey: keyA,
+      select: (data) => data * 10,
+    })
+    expect(observer.getCurrentResult().data).toBe(10)
+
+    // Switch to B while it has no data; the cached selection from A must be
+    // cleared so it cannot leak when B's selector later throws.
+    observer.setOptions({
+      queryKey: keyB,
+      select: () => {
+        throw ''
+      },
+    })
+    queryClient.setQueryData(keyB, 2)
+    observer.updateResult()
+
+    expect(observer.getCurrentResult().error).toBe('')
+    expect(observer.getCurrentResult().data).toBeUndefined()
+  })
+
+  it('should keep the live selection when fetchOptimistic runs without a selector', async () => {
+    const keyA = createKey()
+    const keyB = createKey()
+    queryClient.setQueryData(keyA, 1)
+    let shouldThrow = false
+    const observer = new QueryObserver(queryClient, {
+      queryKey: keyA,
+      select: () => {
+        if (shouldThrow) throw new Error('select failed')
+        return 10
+      },
+    })
+    expect(observer.getCurrentResult().data).toBe(10)
+
+    await observer.fetchOptimistic({
+      queryKey: keyB,
+      queryFn: () => 'b',
+    })
+
+    // A's cached selection survives the optimistic fetch for B.
+    shouldThrow = true
+    queryClient.setQueryData(keyA, 2)
+    expect(observer.getCurrentResult().data).toBe(10)
+  })
 })
