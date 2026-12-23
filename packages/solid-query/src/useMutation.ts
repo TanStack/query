@@ -12,6 +12,7 @@ import type { DefaultError } from '@tanstack/query-core'
 import type { Accessor } from 'solid-js'
 import type { QueryClient } from './QueryClient'
 import type {
+  UseMutateAsyncFunction,
   UseMutateFunction,
   UseMutationOptions,
   UseMutationResult,
@@ -203,12 +204,19 @@ export function useMutation<
       .catch(noop)
   }
 
+  const mutateAsync: UseMutateAsyncFunction<
+    TData,
+    TError,
+    TVariables,
+    TOnMutateResult
+  > = (...args) => observer().mutate(args[0] as TVariables, args[1])
+
   const [state, setState] = createStore<
     UseMutationResult<TData, TError, TVariables, TOnMutateResult>
   >({
     ...observer().getCurrentResult(),
     mutate,
-    mutateAsync: observer().getCurrentResult().mutate,
+    mutateAsync,
   })
 
   createComputed(() => {
@@ -234,7 +242,7 @@ export function useMutation<
       setState({
         ...result,
         mutate,
-        mutateAsync: result.mutate,
+        mutateAsync,
       })
     })
 
@@ -255,7 +263,7 @@ export function useMutation<
         setState({
           ...newObserver.getCurrentResult(),
           mutate,
-          mutateAsync: newObserver.getCurrentResult().mutate,
+          mutateAsync,
         })
         unsubscribe = subscribeToObserver()
       },
