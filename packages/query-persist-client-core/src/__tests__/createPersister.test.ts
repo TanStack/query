@@ -453,6 +453,68 @@ describe('createPersister', () => {
     })
   })
 
+  it('should not persist a manual write made by a nested cache notification', async () => {
+    const storage = getFreshStorage()
+    const { client, persister, queryKey, storageKey } = setupPersister(
+      ['foo'],
+      {
+        storage,
+      },
+    )
+    const query = client.getQueryCache().build(client, {
+      queryKey,
+      queryFn: () => Promise.resolve(42),
+      persister: persister.persisterFn,
+    })
+
+    // A synchronous cache subscriber replaces the fetched value during the
+    // success notification, before the persister's own subscriber runs.
+    let replaced = false
+    client.getQueryCache().subscribe((event) => {
+      if (
+        !replaced &&
+        event.type === 'updated' &&
+        event.query === query &&
+        event.action.type === 'success' &&
+        !event.action.manual
+      ) {
+        replaced = true
+        client.setQueryData(queryKey, 99)
+      }
+    })
+
+    await expect(query.fetch()).resolves.toBe(42)
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(await storage.getItem(storageKey)).toBeUndefined()
+  })
+
+  it('should persist fetched data after a metadata-only invalidation', async () => {
+    const storage = getFreshStorage()
+    const { client, persister, queryKey, storageKey } = setupPersister(
+      ['foo'],
+      {
+        storage,
+      },
+    )
+    const query = client.getQueryCache().build(client, {
+      queryKey,
+      queryFn: () => Promise.resolve(42),
+      persister: persister.persisterFn,
+    })
+
+    await expect(query.fetch()).resolves.toBe(42)
+    // Metadata-only change creates a new state object but keeps the same data.
+    client.invalidateQueries({ queryKey, refetchType: 'none' })
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(JSON.parse(await storage.getItem(storageKey))).toMatchObject({
+      state: {
+        data: 42,
+      },
+    })
+  })
+
   it('should not persist a manual write made after a fetch is cancelled', async () => {
     const storage = getFreshStorage()
     const { client, persister, queryKey, storageKey } = setupPersister(
