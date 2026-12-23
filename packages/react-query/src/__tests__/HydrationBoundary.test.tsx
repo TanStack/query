@@ -14,7 +14,7 @@ import {
   useQuery,
   useSuspenseQuery,
 } from '..'
-import type { hydrate } from '@tanstack/query-core'
+import type { DehydratedState, hydrate } from '@tanstack/query-core'
 
 describe('React hydration', () => {
   let stringifiedState: string
@@ -752,5 +752,173 @@ describe('React hydration', () => {
 
     boundaryClient.clear()
     otherClient.clear()
+  })
+
+  describe('when time passes between the server render and hydration', () => {
+    const queryKey = ['string']
+    const queryFn = vi.fn<() => Promise<Array<string>>>(() =>
+      sleep(10).then(() => ['fetched']),
+    )
+
+    beforeEach(() => {
+      queryFn.mockClear()
+    })
+
+    function Result({
+      data,
+      isFetching,
+    }: {
+      data: Array<string> | undefined
+      isFetching: boolean
+    }) {
+      return (
+        <div>
+          {JSON.stringify(data)}
+          {isFetching ? ' fetching' : ''}
+        </div>
+      )
+    }
+
+    // Renders on the server, and hydrates that HTML a minute later, as when the HTML was cached.
+    async function hydrateLater(
+      Page: React.ComponentType,
+      state: DehydratedState,
+    ) {
+      const App = ({ queryClient }: { queryClient: QueryClient }) => (
+        <QueryClientProvider client={queryClient}>
+          <HydrationBoundary state={state}>
+            <React.Suspense fallback="loading">
+              <Page />
+            </React.Suspense>
+          </HydrationBoundary>
+        </QueryClientProvider>
+      )
+      const container = document.createElement('div')
+      document.body.appendChild(container)
+      container.innerHTML = renderToString(
+        <App queryClient={new QueryClient()} />,
+      )
+      const serverText = container.textContent
+
+      vi.setSystemTime(Date.now() + 60_000)
+      const onRecoverableError = vi.fn<(error: unknown) => void>()
+      render(<App queryClient={new QueryClient()} />, {
+        container,
+        hydrate: true,
+        onRecoverableError,
+      })
+      await vi.advanceTimersByTimeAsync(0)
+      return { container, serverText, onRecoverableError }
+    }
+
+    it.each([
+      {
+        name: 'useQuery',
+        Page: () => (
+          <Result {...useQuery({ queryKey, queryFn, staleTime: 1000 })} />
+        ),
+      },
+      {
+        name: 'useQuery with a staleTime function',
+        Page: () => (
+          <Result {...useQuery({ queryKey, queryFn, staleTime: () => 1000 })} />
+        ),
+      },
+      {
+        name: 'useQueries',
+        Page: () => (
+          <Result
+            {...useQueries({
+              queries: [{ queryKey, queryFn, staleTime: 1000 }],
+            })[0]}
+          />
+        ),
+      },
+      {
+        name: 'useSuspenseQuery',
+        Page: () => (
+          <Result
+            {...useSuspenseQuery({ queryKey, queryFn, staleTime: 1000 })}
+          />
+        ),
+      },
+    ])(
+      'should hydrate data that went stale as not fetching, and refetch it after, with $name',
+      async ({ Page }) => {
+        const { container, serverText, onRecoverableError } =
+          await hydrateLater(Page, JSON.parse(stringifiedState))
+
+        expect(serverText).toBe('["stringCached"]')
+        expect(onRecoverableError).not.toHaveBeenCalled()
+        expect(queryFn).toHaveBeenCalledTimes(1)
+        expect(container.textContent).toBe('["stringCached"] fetching')
+        await vi.advanceTimersByTimeAsync(11)
+        expect(container.textContent).toBe('["fetched"]')
+      },
+    )
+
+    it('should hydrate data that was already stale on the server as fetching', async () => {
+      const { serverText, onRecoverableError } = await hydrateLater(
+        () => <Result {...useQuery({ queryKey, queryFn, staleTime: 0 })} />,
+        JSON.parse(stringifiedState),
+      )
+
+      expect(serverText).toBe('["stringCached"] fetching')
+      expect(onRecoverableError).not.toHaveBeenCalled()
+      expect(queryFn).toHaveBeenCalledTimes(1)
+    })
+
+    it('should not show or start a refetch of static data', async () => {
+      const { container, serverText, onRecoverableError } = await hydrateLater(
+        () => (
+          <Result
+            {...useQuery({
+              queryKey,
+              queryFn,
+              staleTime: 'static',
+              refetchOnMount: 'always',
+            })}
+          />
+        ),
+        JSON.parse(stringifiedState),
+      )
+
+      expect(serverText).toBe('["stringCached"]')
+      expect(onRecoverableError).not.toHaveBeenCalled()
+      expect(queryFn).toHaveBeenCalledTimes(0)
+      expect(container.textContent).toBe('["stringCached"]')
+    })
+
+    it('should hydrate streamed data that went stale as not fetching with useSuspenseQuery', async () => {
+      const prefetchClient = new QueryClient()
+      void prefetchClient
+        .query({ queryKey, queryFn: () => sleep(10).then(() => ['streamed']) })
+        .catch(noop)
+      const dehydratedState = dehydrate(prefetchClient, {
+        shouldDehydrateQuery: () => true,
+      })
+      await vi.advanceTimersByTimeAsync(10)
+      // The promise has settled by the time the state is read, as a streamed promise can have.
+      dehydratedState.queries[0]!.promise = {
+        then: (onFulfilled) => Promise.resolve(onFulfilled?.(['streamed'])),
+      } as Promise<unknown>
+      prefetchClient.clear()
+
+      const { container, serverText, onRecoverableError } = await hydrateLater(
+        () => (
+          <Result
+            {...useSuspenseQuery({ queryKey, queryFn, staleTime: 1000 })}
+          />
+        ),
+        dehydratedState,
+      )
+
+      expect(serverText).toBe('["streamed"]')
+      expect(onRecoverableError).not.toHaveBeenCalled()
+      expect(queryFn).toHaveBeenCalledTimes(1)
+      expect(container.textContent).toBe('["streamed"] fetching')
+      await vi.advanceTimersByTimeAsync(11)
+      expect(container.textContent).toBe('["fetched"]')
+    })
   })
 })
