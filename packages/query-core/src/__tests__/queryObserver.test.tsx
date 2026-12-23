@@ -52,6 +52,39 @@ describe('queryObserver', () => {
     expect(observer.getCurrentResult().error?.message).toBe('selection failed')
   })
 
+  it('should clear a stored select error when select is removed', () => {
+    const queryKey = createKey()
+    queryClient.setQueryData(queryKey, 'cached')
+    const observer = new QueryObserver(queryClient, {
+      queryKey,
+      enabled: false,
+      select: () => {
+        throw new Error('selection failed')
+      },
+    })
+    const unsubscribe = observer.subscribe(noop)
+    expect(observer.getCurrentResult()).toMatchObject({
+      status: 'error',
+      error: expect.objectContaining({ message: 'selection failed' }),
+      data: undefined,
+    })
+
+    observer.setOptions({ queryKey, enabled: false })
+    expect(observer.getCurrentResult()).toMatchObject({
+      status: 'success',
+      error: null,
+      data: 'cached',
+    })
+
+    queryClient.setQueryData(queryKey, 'fresh')
+    expect(observer.getCurrentResult()).toMatchObject({
+      status: 'success',
+      error: null,
+      data: 'fresh',
+    })
+    unsubscribe()
+  })
+
   it('should trigger a fetch when subscribed', () => {
     const key = createKey()
     const queryFn = vi
