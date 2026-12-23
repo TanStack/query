@@ -10,10 +10,10 @@ ref: docs/framework/react/guides/query-keys.md
 import type { Ref } from 'vue'
 
 function useTodos(todoId: Ref<string>) {
-  const queryKey = ['todos', todoId]
+  const queryKey = ['todos', todoId] as const
   return useQuery({
     queryKey,
-    queryFn: () => fetchTodoById(todoId.value),
+    queryFn: ({ queryKey: [, id] }) => fetchTodoById(id),
   })
 }
 ```
