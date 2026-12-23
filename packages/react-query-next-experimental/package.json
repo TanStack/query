@@ -57,7 +57,7 @@
     "@tanstack/react-query": "workspace:*",
     "@types/react": "catalog:",
     "@vitejs/plugin-react": "catalog:",
-    "next": "^16.4.4",
+    "next": "^16.4.5",
     "react": "catalog:",
     "typescript": "catalog:"
   },
