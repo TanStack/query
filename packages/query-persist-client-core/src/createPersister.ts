@@ -331,17 +331,29 @@ export function experimental_createQueryPersister<TStorageValue = string>({
     }
 
     // If we did not restore, or restoration failed - fetch
-    const updatesAtFetchStart = query.state.dataUpdateCount
     const queryFnResult = await queryFn(ctx)
 
     if (matchesFilter && storage != null) {
-      // Wait for the query to apply the fetched data before persisting its state. The fetched
-      // write bumps the update count by exactly one, and structural sharing may still replace
-      // the result reference, so persist only while the count shows no further write landed.
-      // That keeps a manual write made after the fetch (for example an optimistic
-      // setQueryData) out of storage.
+      let committedState: QueryState | undefined
+      const unsubscribe = ctx.client.getQueryCache().subscribe((event) => {
+        if (
+          event.type === 'updated' &&
+          event.query === query &&
+          event.action.type === 'success' &&
+          !event.action.manual
+        ) {
+          committedState = query.state
+        }
+      })
+
+      // Wait for the query to apply the fetched data before persisting its state. Listen for this
+      // fetch's own successful commit, which keeps working when structural sharing replaces the
+      // result reference and ignores writes made while the request was pending. Only persist if
+      // the committed state is still current when the timer runs, so a later write (for example
+      // an optimistic setQueryData) is never saved as if it came from the server.
       setTimeout(() => {
-        if (query.state.dataUpdateCount === updatesAtFetchStart + 1) {
+        unsubscribe()
+        if (query.state === committedState) {
           persistQuery(query)
         }
       }, 0)

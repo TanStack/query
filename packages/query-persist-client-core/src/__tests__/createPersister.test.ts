@@ -1,4 +1,4 @@
-import { Query, QueryClient, hashKey } from '@tanstack/query-core'
+import { Query, QueryClient, hashKey, hydrate } from '@tanstack/query-core'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import {
   PERSISTER_KEY_PREFIX,
@@ -32,6 +32,14 @@ function getFreshStorage() {
       return Promise.resolve(Array.from(storage.entries()))
     },
   }
+}
+
+function createDeferred<T>() {
+  let resolve!: (value: T) => void
+  const promise = new Promise<T>((res) => {
+    resolve = res
+  })
+  return { promise, resolve }
 }
 
 function setupPersister(
@@ -393,54 +401,172 @@ describe('createPersister', () => {
 
   it('should not persist a manual write made after the fetch resolves', async () => {
     const storage = getFreshStorage()
-    const { context, persister, query, queryFn, storageKey } = setupPersister(
+    const { client, persister, queryKey, storageKey } = setupPersister(
       ['foo'],
       {
         storage,
       },
     )
+    const query = client.getQueryCache().build(client, {
+      queryKey,
+      queryFn: () => Promise.resolve(42),
+      persister: persister.persisterFn,
+    })
 
-    queryFn.mockResolvedValue(42)
-    await persister.persisterFn(queryFn, context, query)
-    query.setData(42)
-    query.setData(99)
+    await expect(query.fetch()).resolves.toBe(42)
+    client.setQueryData(queryKey, 99)
     await vi.advanceTimersByTimeAsync(0)
 
     expect(await storage.getItem(storageKey)).toBeUndefined()
   })
 
-  it('should persist a refetched object even when structural sharing replaces its reference', async () => {
+  it('should persist the fetched data when a manual write happens during the fetch', async () => {
     const storage = getFreshStorage()
-    const { context, persister, query, queryFn, queryHash, queryKey, storageKey } =
-      setupPersister(['foo'], {
+    const { client, persister, queryKey, storageKey } = setupPersister(
+      ['foo'],
+      {
         storage,
-      })
+      },
+    )
+    const result = createDeferred<number>()
+    const started = createDeferred<void>()
+    const query = client.getQueryCache().build(client, {
+      queryKey,
+      queryFn: () => {
+        started.resolve()
+        return result.promise
+      },
+      persister: persister.persisterFn,
+    })
 
-    queryFn.mockResolvedValue({ count: 1 })
-    await persister.persisterFn(queryFn, context, query)
-    query.setData({ count: 1 })
+    const fetchPromise = query.fetch()
+    await started.promise
+    client.setQueryData(queryKey, 10)
+    result.resolve(42)
+    await expect(fetchPromise).resolves.toBe(42)
     await vi.advanceTimersByTimeAsync(0)
 
     expect(JSON.parse(await storage.getItem(storageKey))).toMatchObject({
-      buster: '',
-      queryHash,
+      state: {
+        data: 42,
+      },
+    })
+  })
+
+  it('should not persist a manual write made after a fetch is cancelled', async () => {
+    const storage = getFreshStorage()
+    const { client, persister, queryKey, storageKey } = setupPersister(
+      ['foo'],
+      {
+        storage,
+      },
+    )
+    const result = createDeferred<number>()
+    const started = createDeferred<void>()
+    const query = client.getQueryCache().build(client, {
       queryKey,
+      queryFn: () => {
+        started.resolve()
+        return result.promise
+      },
+      persister: persister.persisterFn,
+    })
+
+    const fetchPromise = query.fetch().catch((error: unknown) => error)
+    await started.promise
+    await client.cancelQueries({ queryKey })
+    client.setQueryData(queryKey, 99)
+    result.resolve(42)
+    await expect(fetchPromise).resolves.toBeInstanceOf(Error)
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(await storage.getItem(storageKey)).toBeUndefined()
+  })
+
+  it('should not persist a hydrated replacement with the same update count', async () => {
+    const storage = getFreshStorage()
+    const { client, persister, queryKey, storageKey } = setupPersister(
+      ['foo'],
+      {
+        storage,
+      },
+    )
+    const query = client.getQueryCache().build(client, {
+      queryKey,
+      queryFn: () => Promise.resolve('fetched'),
+      persister: persister.persisterFn,
+    })
+
+    await expect(query.fetch()).resolves.toBe('fetched')
+    const fetchedState = query.state
+    hydrate(client, {
+      mutations: [],
+      queries: [
+        {
+          queryKey,
+          queryHash: query.queryHash,
+          dehydratedAt: Date.now(),
+          state: {
+            ...fetchedState,
+            data: 'hydrated',
+            dataUpdatedAt: fetchedState.dataUpdatedAt + 1,
+            dataUpdateCount: fetchedState.dataUpdateCount,
+          },
+        },
+      ],
+    })
+    expect(query.state.data).toBe('hydrated')
+    expect(query.state.dataUpdateCount).toBe(1)
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(await storage.getItem(storageKey)).toBeUndefined()
+  })
+
+  it('should persist refetched object data when structural sharing changes its reference', async () => {
+    const storage = getFreshStorage()
+    const { client, persister, queryKey, storageKey } = setupPersister(
+      ['foo'],
+      {
+        storage,
+      },
+    )
+    const firstData = { count: 1 }
+    const secondData = { count: 2 }
+    const thirdData = { count: 3 }
+    const queryFn = vi
+      .fn<QueryFunction>()
+      .mockResolvedValueOnce(firstData)
+      .mockResolvedValueOnce(secondData)
+      .mockResolvedValueOnce(thirdData)
+    const query = client.getQueryCache().build(client, {
+      queryKey,
+      queryFn,
+      persister: persister.persisterFn,
+    })
+
+    await expect(query.fetch()).resolves.toBe(firstData)
+    await vi.advanceTimersByTimeAsync(0)
+    expect(JSON.parse(await storage.getItem(storageKey))).toMatchObject({
       state: {
         data: { count: 1 },
       },
     })
 
-    queryFn.mockResolvedValue({ count: 2 })
-    await persister.persisterFn(queryFn, context, query)
-    query.setData({ count: 2 })
+    await expect(query.fetch()).resolves.toBe(secondData)
+    expect(query.state.data).not.toBe(secondData)
     await vi.advanceTimersByTimeAsync(0)
-
     expect(JSON.parse(await storage.getItem(storageKey))).toMatchObject({
-      buster: '',
-      queryHash,
-      queryKey,
       state: {
         data: { count: 2 },
+      },
+    })
+
+    await expect(query.fetch()).resolves.toBe(thirdData)
+    expect(query.state.data).not.toBe(thirdData)
+    await vi.advanceTimersByTimeAsync(0)
+    expect(JSON.parse(await storage.getItem(storageKey))).toMatchObject({
+      state: {
+        data: { count: 3 },
       },
     })
   })
