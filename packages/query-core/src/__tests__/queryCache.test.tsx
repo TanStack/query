@@ -463,6 +463,40 @@ describe('queryCache', () => {
       expect(query.queryHash).toBe(customHash)
       expect(query.queryHash).not.toBe(hashKey(key))
     })
+
+    it('should use defaulted queryKeyHashFn when computing queryHash', () => {
+      const key = createKey()
+      const customClient = new QueryClient({
+        defaultOptions: {
+          queries: { queryKeyHashFn: () => 'defaulted-hash' },
+        },
+      })
+
+      const query = customClient.getQueryCache().build(customClient, {
+        queryKey: key,
+      })
+
+      expect(query.queryHash).toBe('defaulted-hash')
+      expect(customClient.getQueryCache().get('defaulted-hash')).toBe(query)
+      expect(customClient.setQueryData(key, 'data')).toBe('data')
+      expect(customClient.getQueryCache().getAll()).toHaveLength(1)
+    })
+
+    it('should use queryKeyHashFn from setQueryDefaults when computing queryHash', () => {
+      const key = createKey()
+      const customClient = new QueryClient()
+      customClient.setQueryDefaults(key, {
+        queryKeyHashFn: () => 'defaults-hash',
+      })
+
+      const query = customClient.getQueryCache().build(customClient, {
+        queryKey: key,
+      })
+
+      expect(query.queryHash).toBe('defaults-hash')
+      expect(customClient.getQueryCache().get('defaults-hash')).toBe(query)
+      expect(customClient.getQueryCache().getAll()).toHaveLength(1)
+    })
   })
 
   describe('QueryCache.remove', () => {

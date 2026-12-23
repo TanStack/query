@@ -179,9 +179,11 @@ export class QueryCache extends Subscribable<QueryCacheListener> {
     >,
     state?: QueryState<TData, TError>,
   ): Query<TQueryFnData, TError, TData, TQueryKey> {
-    const queryKey = options.queryKey
+    const defaultedOptions = client.defaultQueryOptions(options)
+    const queryKey = defaultedOptions.queryKey
     const queryHash =
-      options.queryHash ?? hashQueryKeyByOptions(queryKey, options)
+      defaultedOptions.queryHash ??
+      hashQueryKeyByOptions(queryKey, defaultedOptions)
     let query = this.get<TQueryFnData, TError, TData, TQueryKey>(queryHash)
 
     if (!query) {
@@ -189,7 +191,7 @@ export class QueryCache extends Subscribable<QueryCacheListener> {
         client,
         queryKey,
         queryHash,
-        options: client.defaultQueryOptions(options),
+        options: defaultedOptions,
         state,
         defaultOptions: client.getQueryDefaults(queryKey),
       })
