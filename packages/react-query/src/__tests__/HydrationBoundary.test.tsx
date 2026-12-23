@@ -557,7 +557,6 @@ describe('React hydration', () => {
 
     const queryClient = new QueryClient()
 
-    // First, prefetch to populate the cache (simulating initial page visit)
     queryClient
       .query({
         queryKey: ['revisit-test'],
@@ -571,8 +570,6 @@ describe('React hydration', () => {
       const { data } = useQuery({
         queryKey: ['revisit-test'],
         queryFn,
-        // Use staleTime to prevent refetch during hydration
-        // When data is not stale, hydration should skip refetch
         staleTime: Infinity,
       })
       return (
@@ -582,7 +579,6 @@ describe('React hydration', () => {
       )
     }
 
-    // Simulate server prefetch (like React Router loader on subsequent visit)
     const serverQueryClient = new QueryClient()
     serverQueryClient
       .query({
@@ -595,9 +591,6 @@ describe('React hydration', () => {
 
     queryFn.mockClear()
 
-    // Render with HydrationBoundary containing fresh data
-    // The existing query in cache should be marked as pending hydration
-    // and should NOT refetch because data is not stale (staleTime: Infinity)
     const rendered = render(
       <QueryClientProvider client={queryClient}>
         <HydrationBoundary state={dehydratedState}>
@@ -608,7 +601,61 @@ describe('React hydration', () => {
 
     await vi.advanceTimersByTimeAsync(0)
 
-    // Should NOT refetch because data is not stale
+    expect(queryFn).toHaveBeenCalledTimes(0)
+    expect(rendered.getByText('fresh-from-server')).toBeInTheDocument()
+
+    queryClient.clear()
+    serverQueryClient.clear()
+  })
+
+  it('should not refetch when the cached data is stale but the hydrated data is fresh', async () => {
+    const queryFn = vi.fn<() => Promise<string>>(() =>
+      sleep(10).then(() => 'client-data'),
+    )
+
+    const queryClient = new QueryClient()
+    queryClient
+      .query({
+        queryKey: ['stale-cache-test'],
+        queryFn,
+      })
+      .catch(noop)
+    await vi.advanceTimersByTimeAsync(10)
+    expect(queryFn).toHaveBeenCalledTimes(1)
+
+    await vi.advanceTimersByTimeAsync(2000)
+
+    const serverQueryClient = new QueryClient()
+    serverQueryClient
+      .query({
+        queryKey: ['stale-cache-test'],
+        queryFn: () => sleep(10).then(() => 'fresh-from-server'),
+      })
+      .catch(noop)
+    await vi.advanceTimersByTimeAsync(10)
+    const dehydratedState = dehydrate(serverQueryClient)
+
+    queryFn.mockClear()
+
+    function Page() {
+      const { data } = useQuery({
+        queryKey: ['stale-cache-test'],
+        queryFn,
+        staleTime: 1000,
+      })
+
+      return <h1>{data}</h1>
+    }
+
+    const rendered = render(
+      <QueryClientProvider client={queryClient}>
+        <HydrationBoundary state={dehydratedState}>
+          <Page />
+        </HydrationBoundary>
+      </QueryClientProvider>,
+    )
+    await vi.advanceTimersByTimeAsync(10)
+
     expect(queryFn).toHaveBeenCalledTimes(0)
     expect(rendered.getByText('fresh-from-server')).toBeInTheDocument()
 
@@ -623,7 +670,6 @@ describe('React hydration', () => {
 
     const queryClient = new QueryClient()
 
-    // First, prefetch to populate the cache (simulating initial page visit)
     queryClient
       .query({
         queryKey: ['value-true-test'],
@@ -637,7 +683,6 @@ describe('React hydration', () => {
       const { data } = useQuery({
         queryKey: ['value-true-test'],
         queryFn,
-        // Data is not stale, so hydration should skip refetch
         staleTime: Infinity,
         refetchOnMount: true,
       })
@@ -648,7 +693,6 @@ describe('React hydration', () => {
       )
     }
 
-    // Simulate server prefetch
     const serverQueryClient = new QueryClient()
     serverQueryClient
       .query({
@@ -671,8 +715,6 @@ describe('React hydration', () => {
 
     await vi.advanceTimersByTimeAsync(0)
 
-    // Should NOT refetch because refetchOnMount is true (not 'always')
-    // and data is not stale
     expect(queryFn).toHaveBeenCalledTimes(0)
     expect(rendered.getByText('fresh-from-server')).toBeInTheDocument()
 
@@ -687,7 +729,6 @@ describe('React hydration', () => {
 
     const queryClient = new QueryClient()
 
-    // First, prefetch to populate the cache (simulating initial page visit)
     queryClient
       .query({
         queryKey: ['function-true-test'],
@@ -701,7 +742,6 @@ describe('React hydration', () => {
       const { data } = useQuery({
         queryKey: ['function-true-test'],
         queryFn,
-        // Data is not stale, so hydration should skip refetch
         staleTime: Infinity,
         refetchOnMount: () => true,
       })
@@ -712,7 +752,6 @@ describe('React hydration', () => {
       )
     }
 
-    // Simulate server prefetch
     const serverQueryClient = new QueryClient()
     serverQueryClient
       .query({
@@ -735,8 +774,6 @@ describe('React hydration', () => {
 
     await vi.advanceTimersByTimeAsync(0)
 
-    // Should NOT refetch because refetchOnMount returns true (not 'always')
-    // and data is not stale
     expect(queryFn).toHaveBeenCalledTimes(0)
     expect(rendered.getByText('fresh-from-server')).toBeInTheDocument()
 
@@ -751,7 +788,6 @@ describe('React hydration', () => {
 
     const queryClient = new QueryClient()
 
-    // First, prefetch to populate the cache (simulating initial page visit)
     queryClient
       .query({
         queryKey: ['value-false-test'],
@@ -775,7 +811,6 @@ describe('React hydration', () => {
       )
     }
 
-    // Simulate server prefetch
     const serverQueryClient = new QueryClient()
     serverQueryClient
       .query({
@@ -798,7 +833,6 @@ describe('React hydration', () => {
 
     await vi.advanceTimersByTimeAsync(0)
 
-    // Should NOT refetch because refetchOnMount is false
     expect(queryFn).toHaveBeenCalledTimes(0)
     expect(rendered.getByText('fresh-from-server')).toBeInTheDocument()
 
@@ -813,7 +847,6 @@ describe('React hydration', () => {
 
     const queryClient = new QueryClient()
 
-    // First, prefetch to populate the cache (simulating initial page visit)
     queryClient
       .query({
         queryKey: ['function-false-test'],
@@ -837,7 +870,6 @@ describe('React hydration', () => {
       )
     }
 
-    // Simulate server prefetch
     const serverQueryClient = new QueryClient()
     serverQueryClient
       .query({
@@ -860,7 +892,6 @@ describe('React hydration', () => {
 
     await vi.advanceTimersByTimeAsync(0)
 
-    // Should NOT refetch because refetchOnMount function returns false
     expect(queryFn).toHaveBeenCalledTimes(0)
     expect(rendered.getByText('fresh-from-server')).toBeInTheDocument()
 
@@ -875,7 +906,6 @@ describe('React hydration', () => {
 
     const queryClient = new QueryClient()
 
-    // First, prefetch to populate the cache (simulating initial page visit)
     queryClient
       .query({
         queryKey: ['always-refetch-test'],
@@ -899,7 +929,6 @@ describe('React hydration', () => {
       )
     }
 
-    // Simulate server prefetch (like React Router loader on subsequent visit)
     const serverQueryClient = new QueryClient()
     serverQueryClient
       .query({
@@ -912,8 +941,6 @@ describe('React hydration', () => {
 
     queryFn.mockClear()
 
-    // Render with HydrationBoundary containing fresh data
-    // refetchOnMount: 'always' should trigger refetch even during hydration
     const rendered = render(
       <QueryClientProvider client={queryClient}>
         <HydrationBoundary state={dehydratedState}>
@@ -926,11 +953,8 @@ describe('React hydration', () => {
     // effect surfaces the hydrated data.
     expect(rendered.getByText('fresh-from-server')).toBeInTheDocument()
 
-    // refetchOnMount: 'always' should trigger refetch even during hydration
-    // Wait for the refetch to complete
     await vi.advanceTimersByTimeAsync(10)
 
-    // Should refetch because refetchOnMount is 'always' bypasses hydration skip
     expect(queryFn).toHaveBeenCalledTimes(1)
     expect(rendered.getByText('fresh-from-server')).toBeInTheDocument()
 
@@ -945,7 +969,6 @@ describe('React hydration', () => {
 
     const queryClient = new QueryClient()
 
-    // First, prefetch to populate the cache (simulating initial page visit)
     queryClient
       .query({
         queryKey: ['function-refetch-test'],
@@ -969,7 +992,6 @@ describe('React hydration', () => {
       )
     }
 
-    // Simulate server prefetch
     const serverQueryClient = new QueryClient()
     serverQueryClient
       .query({
@@ -996,7 +1018,6 @@ describe('React hydration', () => {
 
     await vi.advanceTimersByTimeAsync(10)
 
-    // Should refetch because refetchOnMount function returns 'always'
     expect(queryFn).toHaveBeenCalledTimes(1)
     expect(rendered.getByText('fresh-from-server')).toBeInTheDocument()
 
@@ -1011,7 +1032,6 @@ describe('React hydration', () => {
 
     const queryClient = new QueryClient()
 
-    // First, prefetch to populate the cache
     queryClient
       .query({
         queryKey: ['stale-hydration-test'],
@@ -1025,8 +1045,8 @@ describe('React hydration', () => {
       const { data } = useQuery({
         queryKey: ['stale-hydration-test'],
         queryFn,
-        // staleTime: 0 means data is immediately stale
-        // This simulates cached markup scenario where server fetch was long ago
+        // With `staleTime: 0` the hydrated data is already stale, as it would be
+        // for cached markup rendered long ago.
         staleTime: 0,
       })
       return (
@@ -1036,7 +1056,6 @@ describe('React hydration', () => {
       )
     }
 
-    // Simulate server prefetch
     const serverQueryClient = new QueryClient()
     serverQueryClient
       .query({
@@ -1059,9 +1078,6 @@ describe('React hydration', () => {
 
     await vi.advanceTimersByTimeAsync(0)
 
-    // Should refetch because data is stale (staleTime: 0)
-    // This is the "cached markup scenario" - when hydrated data is old,
-    // we should still refetch to get fresh data
     expect(queryFn).toHaveBeenCalledTimes(1)
 
     queryClient.clear()
@@ -1078,7 +1094,6 @@ describe('React hydration', () => {
 
     const queryClient = new QueryClient()
 
-    // First, prefetch multiple queries
     queryClient.query({ queryKey: ['multi-1'], queryFn: queryFn1 }).catch(noop)
     queryClient.query({ queryKey: ['multi-2'], queryFn: queryFn2 }).catch(noop)
     await vi.advanceTimersByTimeAsync(10)
@@ -1089,13 +1104,11 @@ describe('React hydration', () => {
       const query1 = useQuery({
         queryKey: ['multi-1'],
         queryFn: queryFn1,
-        // Data is not stale, so hydration should skip refetch
         staleTime: Infinity,
       })
       const query2 = useQuery({
         queryKey: ['multi-2'],
         queryFn: queryFn2,
-        // Data is not stale, so hydration should skip refetch
         staleTime: Infinity,
       })
       return (
@@ -1106,7 +1119,6 @@ describe('React hydration', () => {
       )
     }
 
-    // Simulate server prefetch for multiple queries
     const serverQueryClient = new QueryClient()
     serverQueryClient
       .query({
@@ -1136,7 +1148,6 @@ describe('React hydration', () => {
 
     await vi.advanceTimersByTimeAsync(0)
 
-    // Neither query should refetch
     expect(queryFn1).toHaveBeenCalledTimes(0)
     expect(queryFn2).toHaveBeenCalledTimes(0)
     expect(rendered.getByText('server-1')).toBeInTheDocument()
@@ -1167,7 +1178,6 @@ describe('React hydration', () => {
       )
     }
 
-    // Simulate server prefetch
     const serverQueryClient = new QueryClient()
     serverQueryClient
       .query({
@@ -1188,8 +1198,7 @@ describe('React hydration', () => {
 
     await vi.advanceTimersByTimeAsync(0)
 
-    // New queries are hydrated immediately in useMemo (not queued for useEffect)
-    // This verifies our pendingHydrationQueries logic doesn't break existing behavior
+    // New queries are hydrated in render, not deferred to the effect.
     expect(queryFn).toHaveBeenCalledTimes(0)
     expect(rendered.getByText('fresh-from-server')).toBeInTheDocument()
 
@@ -1204,7 +1213,6 @@ describe('React hydration', () => {
 
     const queryClient = new QueryClient()
 
-    // First, prefetch to populate the cache with newer data
     queryClient
       .query({
         queryKey: ['older-data-test'],
@@ -1226,11 +1234,9 @@ describe('React hydration', () => {
       )
     }
 
-    // Simulate server with OLDER data (dataUpdatedAt is earlier)
     const serverQueryClient = new QueryClient()
-    // Manually set older data by setting dataUpdatedAt to past
     serverQueryClient.setQueryData(['older-data-test'], 'older-server-data', {
-      updatedAt: Date.now() - 10000, // 10 seconds ago
+      updatedAt: Date.now() - 10000,
     })
     const dehydratedState = dehydrate(serverQueryClient)
 
@@ -1246,7 +1252,6 @@ describe('React hydration', () => {
 
     await vi.advanceTimersByTimeAsync(0)
 
-    // Should NOT refetch and should keep client data (server data is older)
     expect(queryFn).toHaveBeenCalledTimes(0)
     expect(rendered.getByText('newer-client-data')).toBeInTheDocument()
 
@@ -1257,7 +1262,6 @@ describe('React hydration', () => {
   it('should handle gracefully when query is removed from cache during hydration in useMemo', async () => {
     const queryClient = new QueryClient()
 
-    // First, prefetch to populate the cache
     queryClient
       .query({
         queryKey: ['removed-query-test-memo'],
@@ -1266,7 +1270,6 @@ describe('React hydration', () => {
       .catch(noop)
     await vi.advanceTimersByTimeAsync(10)
 
-    // Simulate server prefetch
     const serverQueryClient = new QueryClient()
     serverQueryClient
       .query({
@@ -1277,16 +1280,14 @@ describe('React hydration', () => {
     await vi.advanceTimersByTimeAsync(10)
     const dehydratedState = dehydrate(serverQueryClient)
 
-    // Mock queryCache.get to return undefined on second call within useMemo
-    // First call: existingQuery check - returns query
-    // Second call: adding to hydrating set - returns undefined
+    // Only the first `queryCache.get` call, from the classification in `useMemo`,
+    // finds the query; the render-level classification and every lookup after it
+    // see it as removed.
     const queryCache = queryClient.getQueryCache()
     const originalGet = queryCache.get.bind(queryCache)
     let callCount = 0
     vi.spyOn(queryCache, 'get').mockImplementation((queryHash) => {
       callCount++
-      // First call returns the query (for existingQuery check)
-      // Second call returns undefined (simulates removal before adding to hydrating set)
       if (callCount === 1) {
         return originalGet(queryHash)
       }
@@ -1306,7 +1307,6 @@ describe('React hydration', () => {
       )
     }
 
-    // This should not throw even if query is removed during hydration
     const rendered = render(
       <QueryClientProvider client={queryClient}>
         <HydrationBoundary state={dehydratedState}>
@@ -1317,7 +1317,6 @@ describe('React hydration', () => {
 
     await vi.advanceTimersByTimeAsync(0)
 
-    // The component should render without crashing
     expect(rendered.container).toBeInTheDocument()
 
     queryClient.clear()
@@ -1327,7 +1326,6 @@ describe('React hydration', () => {
   it('should handle gracefully when query is removed from cache during hydration in useEffect', async () => {
     const queryClient = new QueryClient()
 
-    // First, prefetch to populate the cache
     queryClient
       .query({
         queryKey: ['removed-query-test-effect'],
@@ -1336,7 +1334,6 @@ describe('React hydration', () => {
       .catch(noop)
     await vi.advanceTimersByTimeAsync(10)
 
-    // Simulate server prefetch
     const serverQueryClient = new QueryClient()
     serverQueryClient
       .query({
@@ -1347,17 +1344,14 @@ describe('React hydration', () => {
     await vi.advanceTimersByTimeAsync(10)
     const dehydratedState = dehydrate(serverQueryClient)
 
-    // Mock queryCache.get to return undefined on third call (in useEffect)
-    // First call: existingQuery check - returns query
-    // Second call: adding to hydrating set - returns query
-    // Third call: useEffect cleanup - returns undefined
+    // The classifications in `useMemo` and in render find the query, while every
+    // lookup after them, from `useQuery` through the deferred `hydrate` in the
+    // effect, sees it as removed.
     const queryCache = queryClient.getQueryCache()
     const originalGet = queryCache.get.bind(queryCache)
     let callCount = 0
     vi.spyOn(queryCache, 'get').mockImplementation((queryHash) => {
       callCount++
-      // First two calls return the query
-      // Third call returns undefined (simulates removal before useEffect cleanup)
       if (callCount <= 2) {
         return originalGet(queryHash)
       }
@@ -1377,7 +1371,6 @@ describe('React hydration', () => {
       )
     }
 
-    // This should not throw even if query is removed during hydration
     const rendered = render(
       <QueryClientProvider client={queryClient}>
         <HydrationBoundary state={dehydratedState}>
@@ -1388,7 +1381,6 @@ describe('React hydration', () => {
 
     await vi.advanceTimersByTimeAsync(0)
 
-    // The component should render without crashing
     expect(rendered.container).toBeInTheDocument()
 
     queryClient.clear()
@@ -1402,7 +1394,6 @@ describe('React hydration', () => {
 
     const queryClient = new QueryClient()
 
-    // First, prefetch to populate the cache
     queryClient
       .query({
         queryKey: ['unmount-cleanup-test'],
@@ -1412,7 +1403,6 @@ describe('React hydration', () => {
     await vi.advanceTimersByTimeAsync(10)
     expect(queryFn).toHaveBeenCalledTimes(1)
 
-    // Simulate server prefetch
     const serverQueryClient = new QueryClient()
     serverQueryClient
       .query({
@@ -1429,7 +1419,6 @@ describe('React hydration', () => {
       const { data } = useQuery({
         queryKey: ['unmount-cleanup-test'],
         queryFn,
-        // Data is not stale, so hydration should skip refetch
         staleTime: Infinity,
       })
       return (
@@ -1449,14 +1438,11 @@ describe('React hydration', () => {
 
     await vi.advanceTimersByTimeAsync(0)
 
-    // Should not refetch during hydration because data is not stale
     expect(queryFn).toHaveBeenCalledTimes(0)
     expect(rendered.getByText('fresh-from-server')).toBeInTheDocument()
 
-    // Unmount
     rendered.unmount()
 
-    // Create a new dehydrated state with newer data for second mount
     const serverQueryClient2 = new QueryClient()
     serverQueryClient2
       .query({
@@ -1467,7 +1453,6 @@ describe('React hydration', () => {
     await vi.advanceTimersByTimeAsync(10)
     const dehydratedState2 = dehydrate(serverQueryClient2)
 
-    // Remounting with new hydration state
     const rendered2 = render(
       <QueryClientProvider client={queryClient}>
         <HydrationBoundary state={dehydratedState2}>
@@ -1478,7 +1463,6 @@ describe('React hydration', () => {
 
     await vi.advanceTimersByTimeAsync(0)
 
-    // Should show new hydrated data and not refetch
     expect(queryFn).toHaveBeenCalledTimes(0)
     expect(rendered2.getByText('second-server-data')).toBeInTheDocument()
 
@@ -1539,14 +1523,14 @@ describe('React hydration', () => {
     )
 
     // The first render happens before the deferred hydration effect, so the
-    // query is flagged as pending.
+    // query is pending.
     expect(isHydratingLog[0]).toBe(true)
 
     // Let the hydration effect run so the cache catches up to the server data.
     await vi.advanceTimersByTimeAsync(0)
 
     // Re-render with the same `state` reference (as SSR would keep it stable).
-    // The pending flag must have cleared, because the cache now matches the
+    // The pending entry must have cleared, because the cache now matches the
     // hydrated data and the query is no longer classified as newer.
     isHydratingLog.length = 0
     rendered.rerender(

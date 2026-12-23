@@ -10,14 +10,13 @@ import type {
   QueryClient,
 } from '@tanstack/query-core'
 
-// Stable empty set shared as the context value once hydration has completed,
-// so consumers never see stale pending flags and we avoid allocating per render.
-const EMPTY_HYDRATING_QUERIES: ReadonlySet<string> = new Set()
+const EMPTY_HYDRATING_QUERIES: ReadonlyMap<string, number> = new Map()
 
 // Splits the dehydrated queries into those that are new to the cache and those
-// that already exist but carry newer data, and derives the pending set from the
-// latter. Reads the cache but performs no mutation, so it is a pure function of
-// its arguments and safe to call during render.
+// that already exist but carry newer data, and maps the latter's hashes to the
+// `dataUpdatedAt` of their dehydrated data. Reads the cache but performs no
+// mutation, so it is a pure function of its arguments and safe to call during
+// render.
 const classifyQueries = (
   client: QueryClient,
   state: DehydratedState | null | undefined,
@@ -59,11 +58,16 @@ const classifyQueries = (
     }
   }
 
-  // Reuse a stable empty set when nothing is pending so the context value keeps
+  // Reuse a stable empty map when nothing is pending so the context value keeps
   // a stable reference and consumers don't recompute needlessly.
   const pendingQueries =
     existingQueries.length > 0
-      ? new Set(existingQueries.map((query) => query.queryHash))
+      ? new Map(
+          existingQueries.map((query) => [
+            query.queryHash,
+            query.state.dataUpdatedAt,
+          ]),
+        )
       : EMPTY_HYDRATING_QUERIES
 
   return { newQueries, existingQueries, pendingQueries }
@@ -106,8 +110,9 @@ export interface HydrationBoundaryProps {
  *
  * Note: Only `queries` can be dehydrated with an `HydrationBoundary`.
  *
- * Queries being hydrated don't refetch on mount while their data is still fresh (within `staleTime`). If the
- * hydrated data is stale (e.g. from cached markup), they refetch as usual. Set `refetchOnMount` to `'always'`
+ * Queries already in the cache that are waiting for newer dehydrated data judge staleness on mount by that
+ * dehydrated data, not the older cached data: they don't refetch on mount while it is still fresh (within
+ * `staleTime`), and refetch as usual if it is stale (e.g. from cached markup). Set `refetchOnMount` to `'always'`
  * to always refetch.
  * @param props - The dehydrated `state` to hydrate, the hydrate `options`, an optional custom
  * `queryClient`, and the `children` to render.
@@ -158,9 +163,13 @@ export const HydrationBoundary = ({
     optionsRef.current = options
   })
 
-  // Side effects that must only run when `state` changes, not on every render:
-  // hydrate brand new queries immediately (in render, before children render, so
-  // they can prerender) and defer existing queries to the effect below.
+  // This useMemo is for performance reasons only, everything inside it must
+  // be safe to run in every render and code here should be read as "in render".
+  //
+  // This code needs to happen during the render phase, because after initial
+  // SSR, hydration needs to happen _before_ children render. Also, if hydrating
+  // during a transition, we want to hydrate as much as is safe in render so
+  // we can prerender as much as possible.
   //
   // For any queries that already exist in the cache, we want to hold back on
   // hydrating until _after_ the render phase. The reason for this is that during
@@ -182,11 +191,11 @@ export const HydrationBoundary = ({
     return existingQueries.length > 0 ? existingQueries : undefined
   }, [client, state])
 
-  // The pending set drives `_isHydrating` for consumers, which is read per
-  // observer at mount. It must be recomputed on every render (not memoized on
-  // `state` identity) so that once the deferred hydration lands and the cache
-  // catches up, the query is no longer classified as newer and the flag clears
-  // for any observer mounting afterwards.
+  // The pending map drives `_hydratingDataUpdatedAt` for consumers, which is
+  // read per observer at mount. It must be recomputed on every render (not
+  // memoized on `state` identity) so that once the deferred hydration lands and
+  // the cache catches up, the query is no longer classified as newer and its
+  // entry clears for any observer mounting afterwards.
   const { pendingQueries } = classifyQueries(client, state)
 
   React.useEffect(() => {

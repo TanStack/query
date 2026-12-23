@@ -67,10 +67,9 @@ export function useBaseQuery<
   const client = useQueryClient(queryClient)
   const defaultedOptions = client.defaultQueryOptions(options)
 
-  // Check if this query is pending hydration
-  if (hydratingQueries.has(defaultedOptions.queryHash)) {
-    defaultedOptions._isHydrating = true
-  }
+  defaultedOptions._hydratingDataUpdatedAt = hydratingQueries.get(
+    defaultedOptions.queryHash,
+  )
 
   const query = client
     .getQueryCache()

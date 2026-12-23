@@ -651,11 +651,12 @@ export interface QueryObserverOptions<
   _optimisticResults?: 'optimistic' | 'isRestoring'
 
   /**
-   * Whether this query is pending hydration. When `true`, the observer skips fetching on mount unless
-   * `refetchOnMount` is `'always'`.
+   * The `dataUpdatedAt` of the dehydrated data this query is waiting to hydrate, if any. While set, the first
+   * optimistic result is not shown as fetching, so it matches the server render, and the mount fetch is skipped
+   * while that data is within `staleTime`, unless `refetchOnMount` is `'always'`.
    * @internal
    */
-  _isHydrating?: boolean
+  _hydratingDataUpdatedAt?: number
 }
 
 /**

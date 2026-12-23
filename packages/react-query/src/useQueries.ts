@@ -403,10 +403,9 @@ export function useQueries<
             ? 'optimistic'
             : undefined
 
-        // Check if this query is pending hydration
-        if (hydratingQueries.has(defaultedOptions.queryHash)) {
-          defaultedOptions._isHydrating = true
-        }
+        defaultedOptions._hydratingDataUpdatedAt = hydratingQueries.get(
+          defaultedOptions.queryHash,
+        )
 
         return defaultedOptions
       }),
