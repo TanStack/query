@@ -31,13 +31,22 @@ const isServer = typeof window === 'undefined'
 
 /**
  * A read of a pending-idle query (disabled, or reset with nothing in flight)
- * has no value and nothing to wait on. Parking the reader on a promise that
- * never resolves suspends it into the nearest `<Loading>` boundary until the
+ * has no value and nothing to wait on. Parking the reader on a thenable that
+ * never settles suspends it into the nearest `<Loading>` boundary until the
  * query actually starts fetching (enabling it, a refetch, a cache write) —
  * at which point the version bump re-runs the compute and the superseded
  * in-flight is ignored by the engine.
+ *
+ * Deliberately not a native promise: a shared never-settling promise retains
+ * every `then` callback the engine registers on it, so each disposed owner
+ * that parked here would leak. This inert thenable discards its callbacks
+ * instead — the same shape as Solid's own `CLIENT_HOLE`.
  */
-const NEVER: Promise<never> = new Promise(noop)
+const NEVER: Promise<never> = Object.freeze({
+  then: () => NEVER,
+  catch: () => NEVER,
+  finally: () => NEVER,
+}) as unknown as Promise<never>
 
 /** The scalar half of QueryState — `data` flows through the async node, not here. */
 type MetaState = Omit<QueryState<unknown, unknown>, 'data' | 'fetchMeta'>
