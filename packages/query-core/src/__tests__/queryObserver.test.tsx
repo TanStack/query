@@ -2355,4 +2355,106 @@ describe('queryObserver', () => {
     expect(result.isError).toBe(false)
     expect(result.data).toBe('b')
   })
+
+  it('should report a falsy error thrown by the optimistic selector itself', async () => {
+    const keyA = createKey()
+    const keyB = createKey()
+    queryClient.setQueryData(keyA, 1)
+    const observer = new QueryObserver(queryClient, {
+      queryKey: keyA,
+      select: (data) => data * 10,
+    })
+    expect(observer.getCurrentResult().data).toBe(10)
+
+    const result = await observer.fetchOptimistic({
+      queryKey: keyB,
+      queryFn: () => 1,
+      select: () => {
+        throw null
+      },
+    })
+
+    // The optimistic selector's own error applies to its result instead of
+    // resolving as a success with the raw data...
+    expect(result).toMatchObject({
+      status: 'error',
+      isError: true,
+      error: null,
+    })
+    expect(result.data).toBeUndefined()
+    // ...and it does not poison the live observer's selection state.
+    observer.updateResult()
+    expect(observer.getCurrentResult()).toMatchObject({
+      status: 'success',
+      data: 10,
+      error: null,
+    })
+  })
+
+  it('should not overwrite the live selection with an optimistic selection', async () => {
+    const keyA = createKey()
+    const keyB = createKey()
+    queryClient.setQueryData(keyA, 1)
+    let shouldThrow = false
+    const observer = new QueryObserver(queryClient, {
+      queryKey: keyA,
+      select: () => {
+        if (shouldThrow) throw new Error('select failed')
+        return 10
+      },
+    })
+    expect(observer.getCurrentResult().data).toBe(10)
+    const unsubscribe = observer.subscribe(() => {})
+
+    const result = await observer.fetchOptimistic({
+      queryKey: keyB,
+      queryFn: () => 5,
+      select: () => 99,
+    })
+    expect(result.data).toBe(99)
+
+    // When A's selector later throws, the retained data is A's own last
+    // selection, not the optimistic selection for B.
+    shouldThrow = true
+    queryClient.setQueryData(keyA, 2)
+    observer.updateResult()
+    expect(observer.getCurrentResult().isError).toBe(true)
+    expect(observer.getCurrentResult().data).toBe(10)
+    unsubscribe()
+  })
+
+  it('should not apply an optimistic selector error to the live placeholder result', async () => {
+    const keyA = createKey()
+    const keyB = createKey()
+    const observer = new QueryObserver(queryClient, {
+      queryKey: keyA,
+      enabled: false,
+      placeholderData: 1,
+      select: (data) => data * 10,
+    })
+    expect(observer.getCurrentResult()).toMatchObject({
+      status: 'success',
+      data: 10,
+      isPlaceholderData: true,
+    })
+
+    const result = await observer.fetchOptimistic({
+      queryKey: keyB,
+      queryFn: () => 2,
+      select: () => {
+        throw null
+      },
+    })
+    expect(result).toMatchObject({ status: 'error', error: null })
+
+    // The live result takes the memoized placeholder path, which skips
+    // select; B's selector error must not surface there.
+    observer.updateResult()
+    expect(observer.getCurrentResult()).toMatchObject({
+      status: 'success',
+      data: 10,
+      error: null,
+      isPlaceholderData: true,
+    })
+  })
 })

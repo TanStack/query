@@ -649,6 +649,7 @@ export class QueryObserver<
 
       // Memoize placeholder data
       const isMemoizedPlaceholder =
+        !optimistic &&
         prevResult?.isPlaceholderData &&
         options.placeholderData === prevResultOptions?.placeholderData &&
         options.select === prevResultOptions?.select
@@ -674,7 +675,11 @@ export class QueryObserver<
       if (isMemoizedPlaceholder || placeholderData !== undefined) {
         status = 'success'
         data = replaceData(
-          options.select && !skipSelect ? this.#selectInput : prevResult?.data,
+          optimistic
+            ? undefined
+            : options.select && !skipSelect
+              ? this.#selectInput
+              : prevResult?.data,
           placeholderData as unknown,
           options,
         ) as TData
@@ -682,11 +687,29 @@ export class QueryObserver<
       }
     }
 
+    // An optimistic result is computed for a different query than the one
+    // this observer tracks, so its selection state is kept in locals: it must
+    // neither read nor overwrite the live observer's cached selection or
+    // retained select error, and its own selector error still applies to it.
+    let optimisticSelectError: TError | null = null
+    let optimisticSelectErrorSet = false
+
     // Select data if needed
     // this also runs placeholderData through the select function
     if (options.select && data !== undefined && !skipSelect) {
-      // Memoize select result
-      if (data === this.#selectInput && options.select === this.#selectFn) {
+      if (optimistic) {
+        try {
+          data = options.select(data as unknown as TQueryData)
+          data = replaceData(undefined, data, options)
+        } catch (selectError) {
+          optimisticSelectError = selectError as TError
+          optimisticSelectErrorSet = true
+        }
+      } else if (
+        // Memoize select result
+        data === this.#selectInput &&
+        options.select === this.#selectFn
+      ) {
         data = this.#selectResult
       } else {
         try {
@@ -702,32 +725,29 @@ export class QueryObserver<
           this.#selectErrorSet = true
         }
       }
-    } else if (data === undefined) {
-      // a stored select error belongs to previously selected data; once that
-      // data is gone (query switch or reset), it must not leak into this result
-      this.#selectInput = undefined
-      this.#selectResult = undefined
-      this.#selectError = null
-      this.#selectErrorSet = false
-    } else if (!options.select && !optimistic) {
-      // the selector was removed but data is still around, so drop the old
-      // selection and its error instead of reporting them as the current result.
-      // Skip this for optimistic fetches: they build a result for a different
-      // query with a selector-free options object, and must not clear the live
-      // observer's cached selection for its own query.
+    } else if (!optimistic && (data === undefined || !options.select)) {
+      // A stored select error belongs to previously selected data; once that
+      // data is gone (query switch or reset) or the selector was removed, it
+      // must not leak into this result. Skip this for optimistic fetches:
+      // they build a result for a different query and must not clear the
+      // live observer's cached selection for its own query.
       this.#selectInput = undefined
       this.#selectResult = undefined
       this.#selectError = null
       this.#selectErrorSet = false
     }
 
-    // A selector-free optimistic result must not inherit the live observer's
-    // retained select error (it belongs to a different query).
-    if (this.#selectErrorSet && !optimistic) {
-      error = this.#selectError
-      data = this.#selectResult
+    const selectErrorSet = optimistic
+      ? optimisticSelectErrorSet
+      : this.#selectErrorSet
+    if (selectErrorSet) {
+      error = optimistic ? optimisticSelectError : this.#selectError
+      // An optimistic result has no previous selection of its own to retain.
+      data = optimistic ? undefined : this.#selectResult
       errorUpdatedAt =
-        prevResult?.isError && Object.is(prevResult.error, error)
+        !optimistic &&
+        prevResult?.isError &&
+        Object.is(prevResult.error, error)
           ? prevResult.errorUpdatedAt
           : Date.now()
       status = 'error'
