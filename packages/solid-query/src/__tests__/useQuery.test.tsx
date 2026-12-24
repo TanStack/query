@@ -8,6 +8,8 @@
 // Tests that pinned the removed v5 observer contract (notification sequences,
 // per-render result snapshots, `reconcile`, render counting) were deleted —
 // the full list with reasons lives in port-notes/useQuery.md.
+import { setFlagsFromString } from 'node:v8'
+import { runInNewContext } from 'node:vm'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   Errored as ErrorBoundary,
@@ -20,6 +22,7 @@ import {
   createSignal,
 } from 'solid-js'
 import { fireEvent, render } from '@solidjs/testing-library'
+import { render as webRender } from '@solidjs/web'
 import {
   createKey,
   mockVisibilityState,
@@ -28,6 +31,7 @@ import {
 import {
   QueryCache,
   QueryClient,
+  QueryClientProvider,
   keepPreviousData,
   noop,
   skipToken,
@@ -2475,6 +2479,57 @@ describe('useQuery', () => {
     await vi.advanceTimersByTimeAsync(10)
     expect(rendered.getByText('data: 1')).toBeInTheDocument()
     expect(count).toBe(1)
+  })
+
+  // See https://github.com/TanStack/query/issues/12886
+  it('should not retain disposed owners of disabled queries without data', async () => {
+    vi.useRealTimers()
+    setFlagsFromString('--expose_gc')
+    const gc = runInNewContext('gc') as () => void
+    const refs: Array<WeakRef<object>> = []
+
+    for (let i = 0; i < 50; i++) {
+      const marker = { i }
+      refs.push(new WeakRef(marker))
+
+      function Page() {
+        const state = useQuery(() => ({
+          queryKey: ['disabled-leak', i],
+          queryFn: () => Promise.resolve(i),
+          enabled: false,
+        }))
+
+        return (
+          <Loading fallback={<div>loading {marker.i}</div>}>
+            <div>data: {String(state.data)}</div>
+          </Loading>
+        )
+      }
+
+      const container = document.createElement('div')
+      const dispose = webRender(
+        () => (
+          <QueryClientProvider client={queryClient}>
+            <Page />
+          </QueryClientProvider>
+        ),
+        container,
+      )
+      dispose()
+      container.remove()
+    }
+
+    queryClient.clear()
+    for (let i = 0; i < 10; i++) {
+      gc()
+      await new Promise((resolve) => setTimeout(resolve, 0))
+    }
+
+    // Parking on a shared never-settling native promise retained every
+    // disposed owner (50/50 alive); the inert thenable lets them collect.
+    // A small allowance covers owners still referenced by the test loop.
+    const alive = refs.filter((ref) => ref.deref() !== undefined).length
+    expect(alive).toBeLessThan(10)
   })
 
   it('should support dependent queries via the enable config option', async () => {
