@@ -890,12 +890,23 @@ export class Query<
         this.setData(data)
 
         // Notify cache callback
-        this.#cache.config.onSuccess?.(data, this as Query<any, any, any, any>)
-        this.#cache.config.onSettled?.(
-          data,
-          this.state.error as any,
-          this as Query<any, any, any, any>,
-        )
+        try {
+          this.#cache.config.onSuccess?.(
+            data,
+            this as Query<any, any, any, any>,
+          )
+        } catch (e) {
+          void Promise.reject(e)
+        }
+        try {
+          this.#cache.config.onSettled?.(
+            data,
+            this.state.error as any,
+            this as Query<any, any, any, any>,
+          )
+        } catch (e) {
+          void Promise.reject(e)
+        }
         return data
       } catch (error) {
         if (error instanceof CancelledError) {
@@ -922,15 +933,23 @@ export class Query<
         })
 
         // Notify cache callback
-        this.#cache.config.onError?.(
-          error as any,
-          this as Query<any, any, any, any>,
-        )
-        this.#cache.config.onSettled?.(
-          this.state.data,
-          error as any,
-          this as Query<any, any, any, any>,
-        )
+        try {
+          this.#cache.config.onError?.(
+            error as any,
+            this as Query<any, any, any, any>,
+          )
+        } catch (e) {
+          void Promise.reject(e)
+        }
+        try {
+          this.#cache.config.onSettled?.(
+            this.state.data,
+            error as any,
+            this as Query<any, any, any, any>,
+          )
+        } catch (e) {
+          void Promise.reject(e)
+        }
 
         throw error // rethrow the error for further handling
       } finally {

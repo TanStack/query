@@ -20,7 +20,9 @@ import type { QueryFilters } from './utils'
  * Global callbacks that fire for every query handled by a `QueryCache`, regardless of which
  * component or observer triggered it. Unlike `QueryClient`'s `defaultOptions`, which a query can
  * override, these callbacks are always called. Unlike `MutationCacheConfig`'s callbacks, these
- * are fire-and-forget: their return value is not awaited before the query settles.
+ * are fire-and-forget: their return value is not awaited before the query settles. Errors thrown
+ * from these callbacks are reported as unhandled promise rejections and do not affect the query
+ * state or fetch outcome.
  */
 export interface QueryCacheConfig {
   /** Called when any query in the cache encounters an error. */

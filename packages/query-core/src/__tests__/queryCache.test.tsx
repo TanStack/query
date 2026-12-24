@@ -440,6 +440,239 @@ describe('queryCache', () => {
     })
   })
 
+  describe('QueryCacheConfig erroneous callbacks', () => {
+    it('should keep a successful query successful when onSuccess throws', async ({
+      onTestFinished,
+    }) => {
+      const unhandledRejectionFn = vi.fn<NodeJS.UnhandledRejectionListener>()
+      process.on('unhandledRejection', unhandledRejectionFn)
+      onTestFinished(() => {
+        process.off('unhandledRejection', unhandledRejectionFn)
+      })
+
+      const key = createKey()
+      const onSuccessError = new Error('onSuccess-error')
+      const onSuccess = vi.fn<
+        (data: unknown, query: Query<unknown, unknown, unknown>) => void
+      >(() => {
+        throw onSuccessError
+      })
+      const onError =
+        vi.fn<
+          (error: DefaultError, query: Query<unknown, unknown, unknown>) => void
+        >()
+      const onSettled =
+        vi.fn<
+          (
+            data: unknown | undefined,
+            error: DefaultError | null,
+            query: Query<unknown, unknown, unknown>,
+          ) => void
+        >()
+      const testCache = new QueryCache({ onSuccess, onError, onSettled })
+      const testClient = new QueryClient({ queryCache: testCache })
+
+      await expect(
+        testClient.query({
+          queryKey: key,
+          queryFn: () => Promise.resolve('data'),
+        }),
+      ).resolves.toBe('data')
+      await vi.advanceTimersByTimeAsync(0)
+
+      const query = testCache.find({ queryKey: key })
+      expect(query?.state).toMatchObject({
+        status: 'success',
+        data: 'data',
+        error: null,
+      })
+      expect(onSuccess).toHaveBeenCalledTimes(1)
+      expect(onSuccess).toHaveBeenCalledWith('data', query)
+      expect(onError).not.toHaveBeenCalled()
+      expect(onSettled).toHaveBeenCalledTimes(1)
+      expect(onSettled).toHaveBeenCalledWith('data', null, query)
+      expect(unhandledRejectionFn).toHaveBeenCalledTimes(1)
+      expect(unhandledRejectionFn).toHaveBeenNthCalledWith(
+        1,
+        onSuccessError,
+        expect.any(Promise),
+      )
+    })
+
+    it('should keep a successful query successful when onSettled throws', async ({
+      onTestFinished,
+    }) => {
+      const unhandledRejectionFn = vi.fn<NodeJS.UnhandledRejectionListener>()
+      process.on('unhandledRejection', unhandledRejectionFn)
+      onTestFinished(() => {
+        process.off('unhandledRejection', unhandledRejectionFn)
+      })
+
+      const key = createKey()
+      const onSettledError = new Error('onSettled-error')
+      const onSuccess =
+        vi.fn<
+          (data: unknown, query: Query<unknown, unknown, unknown>) => void
+        >()
+      const onError =
+        vi.fn<
+          (error: DefaultError, query: Query<unknown, unknown, unknown>) => void
+        >()
+      const onSettled = vi.fn<
+        (
+          data: unknown | undefined,
+          error: DefaultError | null,
+          query: Query<unknown, unknown, unknown>,
+        ) => void
+      >(() => {
+        throw onSettledError
+      })
+      const testCache = new QueryCache({ onSuccess, onError, onSettled })
+      const testClient = new QueryClient({ queryCache: testCache })
+
+      await expect(
+        testClient.query({
+          queryKey: key,
+          queryFn: () => Promise.resolve('data'),
+        }),
+      ).resolves.toBe('data')
+      await vi.advanceTimersByTimeAsync(0)
+
+      const query = testCache.find({ queryKey: key })
+      expect(query?.state).toMatchObject({
+        status: 'success',
+        data: 'data',
+        error: null,
+      })
+      expect(onSuccess).toHaveBeenCalledTimes(1)
+      expect(onError).not.toHaveBeenCalled()
+      expect(onSettled).toHaveBeenCalledTimes(1)
+      expect(onSettled).toHaveBeenCalledWith('data', null, query)
+      expect(unhandledRejectionFn).toHaveBeenCalledTimes(1)
+      expect(unhandledRejectionFn).toHaveBeenNthCalledWith(
+        1,
+        onSettledError,
+        expect.any(Promise),
+      )
+    })
+
+    it('should reject with the fetch error and still settle when onError throws', async ({
+      onTestFinished,
+    }) => {
+      const unhandledRejectionFn = vi.fn<NodeJS.UnhandledRejectionListener>()
+      process.on('unhandledRejection', unhandledRejectionFn)
+      onTestFinished(() => {
+        process.off('unhandledRejection', unhandledRejectionFn)
+      })
+
+      const key = createKey()
+      const fetchError = new Error('fetch-error')
+      const onErrorError = new Error('onError-error')
+      const onSuccess =
+        vi.fn<
+          (data: unknown, query: Query<unknown, unknown, unknown>) => void
+        >()
+      const onError = vi.fn<
+        (error: DefaultError, query: Query<unknown, unknown, unknown>) => void
+      >(() => {
+        throw onErrorError
+      })
+      const onSettled =
+        vi.fn<
+          (
+            data: unknown | undefined,
+            error: DefaultError | null,
+            query: Query<unknown, unknown, unknown>,
+          ) => void
+        >()
+      const testCache = new QueryCache({ onSuccess, onError, onSettled })
+      const testClient = new QueryClient({ queryCache: testCache })
+
+      await expect(
+        testClient.query({
+          queryKey: key,
+          queryFn: () => Promise.reject(fetchError),
+        }),
+      ).rejects.toBe(fetchError)
+      await vi.advanceTimersByTimeAsync(0)
+
+      const query = testCache.find({ queryKey: key })
+      expect(query?.state).toMatchObject({
+        status: 'error',
+        error: fetchError,
+      })
+      expect(onSuccess).not.toHaveBeenCalled()
+      expect(onError).toHaveBeenCalledTimes(1)
+      expect(onError).toHaveBeenCalledWith(fetchError, query)
+      expect(onSettled).toHaveBeenCalledTimes(1)
+      expect(onSettled).toHaveBeenCalledWith(undefined, fetchError, query)
+      expect(unhandledRejectionFn).toHaveBeenCalledTimes(1)
+      expect(unhandledRejectionFn).toHaveBeenNthCalledWith(
+        1,
+        onErrorError,
+        expect.any(Promise),
+      )
+    })
+
+    it('should reject with the fetch error and still settle when onSettled throws', async ({
+      onTestFinished,
+    }) => {
+      const unhandledRejectionFn = vi.fn<NodeJS.UnhandledRejectionListener>()
+      process.on('unhandledRejection', unhandledRejectionFn)
+      onTestFinished(() => {
+        process.off('unhandledRejection', unhandledRejectionFn)
+      })
+
+      const key = createKey()
+      const fetchError = new Error('fetch-error')
+      const onSettledError = new Error('onSettled-error')
+      const onSuccess =
+        vi.fn<
+          (data: unknown, query: Query<unknown, unknown, unknown>) => void
+        >()
+      const onError =
+        vi.fn<
+          (error: DefaultError, query: Query<unknown, unknown, unknown>) => void
+        >()
+      const onSettled = vi.fn<
+        (
+          data: unknown | undefined,
+          error: DefaultError | null,
+          query: Query<unknown, unknown, unknown>,
+        ) => void
+      >(() => {
+        throw onSettledError
+      })
+      const testCache = new QueryCache({ onSuccess, onError, onSettled })
+      const testClient = new QueryClient({ queryCache: testCache })
+
+      await expect(
+        testClient.query({
+          queryKey: key,
+          queryFn: () => Promise.reject(fetchError),
+        }),
+      ).rejects.toBe(fetchError)
+      await vi.advanceTimersByTimeAsync(0)
+
+      const query = testCache.find({ queryKey: key })
+      expect(query?.state).toMatchObject({
+        status: 'error',
+        error: fetchError,
+      })
+      expect(onSuccess).not.toHaveBeenCalled()
+      expect(onError).toHaveBeenCalledTimes(1)
+      expect(onError).toHaveBeenCalledWith(fetchError, query)
+      expect(onSettled).toHaveBeenCalledTimes(1)
+      expect(onSettled).toHaveBeenCalledWith(undefined, fetchError, query)
+      expect(unhandledRejectionFn).toHaveBeenCalledTimes(1)
+      expect(unhandledRejectionFn).toHaveBeenNthCalledWith(
+        1,
+        onSettledError,
+        expect.any(Promise),
+      )
+    })
+  })
+
   describe('build', () => {
     it('should compute queryHash from queryKey when queryHash is not provided', () => {
       const key = createKey()
