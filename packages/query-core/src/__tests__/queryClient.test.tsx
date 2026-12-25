@@ -1585,6 +1585,26 @@ describe('queryClient', () => {
       })
     })
 
+    it('should keep a manual update made during a cancelled fetch', async () => {
+      const queryKey = createKey()
+      const pending = queryClient.query({
+        queryKey,
+        queryFn: () => sleep(1000).then(() => 'server'),
+      })
+
+      queryClient.setQueryData(queryKey, 'manual')
+      expect(queryClient.getQueryState(queryKey)?.fetchStatus).toBe('fetching')
+
+      await queryClient.cancelQueries({ queryKey })
+
+      await expect(pending).resolves.toBe('manual')
+      expect(queryClient.getQueryState(queryKey)).toMatchObject({
+        data: 'manual',
+        status: 'success',
+        fetchStatus: 'idle',
+      })
+    })
+
     it('should not revert if revert option is set to false', async () => {
       const key1 = createKey()
       await queryClient.query({

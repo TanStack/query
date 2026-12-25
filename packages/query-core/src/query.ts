@@ -237,6 +237,31 @@ export type Action<TData, TError> =
   | SetStateAction<TData, TError>
   | SuccessAction<TData>
 
+type QueryPatch<TData, TError> = {
+  continue: { fetchStatus: 'fetching' }
+  pause: { fetchStatus: 'paused' }
+  invalidate: { isInvalidated: true }
+  failed: { fetchFailureCount: number; fetchFailureReason: TError }
+  fetch: ReturnType<typeof fetchState> & { fetchMeta: FetchMeta | null }
+  setState: Partial<QueryState<TData, TError>>
+  success: ReturnType<typeof successState<TData>> & {
+    dataUpdateCount: number
+    fetchStatus?: 'idle'
+    fetchFailureCount?: 0
+    fetchFailureReason?: null
+  }
+  error: {
+    error: TError
+    errorUpdateCount: number
+    errorUpdatedAt: number
+    fetchFailureCount: number
+    fetchFailureReason: TError
+    fetchStatus: 'idle'
+    status: 'error'
+    isInvalidated: true
+  }
+}
+
 // CLASS
 
 /**
@@ -369,22 +394,19 @@ export class Query<
   ): TData {
     const data = replaceData(this.state.data, newData, this.options)
 
-    const state = {
-      ...this.state,
-      ...successState(data, options.updatedAt),
-      dataUpdateCount: this.state.dataUpdateCount + 1,
-      ...(!options.manual && {
-        fetchStatus: 'idle' as const,
-        fetchFailureCount: 0,
-        fetchFailureReason: null,
-      }),
-    }
-    // If fetching ends successfully, we don't need revertState as a fallback anymore.
-    // For manual updates, capture the state to revert to it in case of a cancellation.
-    this.#revertState = options.manual ? state : undefined
-
-    // Set data and mark it as cached
-    this.#dispatch({ ...options, data, type: 'success' }, state)
+    this.#dispatch(
+      { ...options, data, type: 'success' },
+      {
+        ...successState(data, options.updatedAt),
+        dataUpdateCount: this.state.dataUpdateCount + 1,
+        ...(!options.manual &&
+          ({
+            fetchStatus: 'idle',
+            fetchFailureCount: 0,
+            fetchFailureReason: null,
+          } as const)),
+      },
+    )
 
     return data
   }
@@ -396,7 +418,7 @@ export class Query<
    * @param state - The partial state to merge into the query's state.
    */
   setState(state: Partial<QueryState<TData, TError>>): void {
-    this.#dispatch({ type: 'setState', state }, { ...this.state, ...state })
+    this.#dispatch({ type: 'setState', state }, state)
   }
 
   /**
@@ -665,10 +687,7 @@ export class Query<
    */
   invalidate(): void {
     if (!this.state.isInvalidated) {
-      this.#dispatch(
-        { type: 'invalidate' },
-        { ...this.state, isInvalidated: true },
-      )
+      this.#dispatch({ type: 'invalidate' }, { isInvalidated: true })
     }
   }
 
@@ -809,7 +828,6 @@ export class Query<
       this.#dispatch(
         { type: 'fetch', meta: fetchOptions?.meta },
         {
-          ...this.state,
           ...fetchState(this.state.data, this.options),
           fetchMeta: fetchOptions?.meta ?? null,
         },
@@ -835,23 +853,16 @@ export class Query<
         this.#dispatch(
           { type: 'failed', failureCount, error },
           {
-            ...this.state,
             fetchFailureCount: failureCount,
             fetchFailureReason: error,
           },
         )
       },
       onPause: () => {
-        this.#dispatch(
-          { type: 'pause' },
-          { ...this.state, fetchStatus: 'paused' },
-        )
+        this.#dispatch({ type: 'pause' }, { fetchStatus: 'paused' })
       },
       onContinue: () => {
-        this.#dispatch(
-          { type: 'continue' },
-          { ...this.state, fetchStatus: 'fetching' },
-        )
+        this.#dispatch({ type: 'continue' }, { fetchStatus: 'fetching' })
       },
       retry: queryOptions.retry,
       retryDelay: queryOptions.retryDelay,
@@ -904,7 +915,6 @@ export class Query<
         this.#dispatch(
           { type: 'error', error: error as TError },
           {
-            ...this.state,
             error: error as TError,
             errorUpdateCount: this.state.errorUpdateCount + 1,
             errorUpdatedAt: Date.now(),
@@ -955,11 +965,16 @@ export class Query<
     }
   }
 
-  #dispatch(
-    action: Action<TData, TError>,
-    state: QueryState<TData, TError>,
+  #dispatch<TAction extends Action<TData, TError>>(
+    action: TAction,
+    patch: QueryPatch<TData, TError>[TAction['type']],
   ): void {
-    this.state = state
+    this.state = { ...this.state, ...patch }
+
+    if (action.type === 'success') {
+      // Cancelling an in-flight fetch must preserve manual cache updates.
+      this.#revertState = action.manual ? this.state : undefined
+    }
 
     notifyManager.batch(() => {
       // Keep the current iteration stable if an observer unsubscribes
@@ -1014,8 +1029,8 @@ function successState<TData>(data: TData | undefined, dataUpdatedAt?: number) {
     dataUpdatedAt: dataUpdatedAt ?? Date.now(),
     error: null,
     isInvalidated: false,
-    status: 'success' as const,
-  }
+    status: 'success',
+  } as const
 }
 
 /**

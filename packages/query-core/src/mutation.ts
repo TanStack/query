@@ -117,6 +117,31 @@ export type Action<TData, TError, TVariables, TOnMutateResult> =
   | PauseAction
   | SuccessAction<TData>
 
+type MutationPatch<TData, TError, TVariables, TOnMutateResult> = {
+  continue: { isPaused: false }
+  pause: { isPaused: true }
+  failed: { failureCount: number; failureReason: TError | null }
+  pending: MutationState<TData, TError, TVariables, TOnMutateResult> & {
+    status: 'pending'
+  }
+  success: {
+    data: TData
+    failureCount: 0
+    failureReason: null
+    error: null
+    status: 'success'
+    isPaused: false
+  }
+  error: {
+    data: undefined
+    error: TError
+    failureCount: number
+    failureReason: TError
+    isPaused: false
+    status: 'error'
+  }
+}
+
 // CLASS
 
 /**
@@ -363,7 +388,7 @@ export class Mutation<
    */
   async execute(variables: TVariables): Promise<TData> {
     const onContinue = () => {
-      this.#dispatch({ type: 'continue' }, { ...this.state, isPaused: false })
+      this.#dispatch({ type: 'continue' }, { isPaused: false })
     }
 
     const mutationFnContext = {
@@ -383,11 +408,11 @@ export class Mutation<
       onFail: (failureCount, error) => {
         this.#dispatch(
           { type: 'failed', failureCount, error },
-          { ...this.state, failureCount, failureReason: error },
+          { failureCount, failureReason: error },
         )
       },
       onPause: () => {
-        this.#dispatch({ type: 'pause' }, { ...this.state, isPaused: true })
+        this.#dispatch({ type: 'pause' }, { isPaused: true })
       },
       onContinue,
       retry: this.options.retry ?? 0,
@@ -482,7 +507,6 @@ export class Mutation<
       this.#dispatch(
         { type: 'success', data },
         {
-          ...this.state,
           data,
           failureCount: 0,
           failureReason: null,
@@ -546,7 +570,6 @@ export class Mutation<
       this.#dispatch(
         { type: 'error', error: error as TError },
         {
-          ...this.state,
           data: undefined,
           error: error as TError,
           failureCount: this.state.failureCount + 1,
@@ -568,11 +591,20 @@ export class Mutation<
     }
   }
 
-  #dispatch(
-    action: Action<TData, TError, TVariables, TOnMutateResult>,
-    state: MutationState<TData, TError, TVariables, TOnMutateResult>,
+  #dispatch<TAction extends Action<TData, TError, TVariables, TOnMutateResult>>(
+    action: TAction,
+    patch: MutationPatch<
+      TData,
+      TError,
+      TVariables,
+      TOnMutateResult
+    >[TAction['type']],
   ): void {
-    this.state = state
+    // A pending mutation starts with a complete, fresh state.
+    this.state =
+      'status' in patch && patch.status === 'pending'
+        ? patch
+        : { ...this.state, ...patch }
 
     notifyManager.batch(() => {
       this.#observers.forEach((observer) => {
