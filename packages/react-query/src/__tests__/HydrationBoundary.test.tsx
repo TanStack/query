@@ -310,6 +310,7 @@ describe('React hydration', () => {
         </QueryClientProvider>,
       )
 
+      expect(rendered.getByText('stringCached')).toBeInTheDocument()
       await vi.advanceTimersByTimeAsync(20)
       expect(rendered.getByText('string')).toBeInTheDocument()
 

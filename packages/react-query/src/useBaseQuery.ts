@@ -9,6 +9,7 @@ import {
   prepareErrorBoundaryOptions,
   useClearResetErrorBoundary,
 } from './errorBoundaryUtils'
+import { useObserver } from './useObserver'
 import type {
   QueryClient,
   QueryKey,
@@ -101,7 +102,8 @@ export function useBaseQuery<
   )
   useClearResetErrorBoundary(errorResetBoundary)
 
-  const [observer] = React.useState(
+  const observer = useObserver(
+    client,
     () =>
       new Observer<TQueryFnData, TError, TData, TQueryData, TQueryKey>(
         client,

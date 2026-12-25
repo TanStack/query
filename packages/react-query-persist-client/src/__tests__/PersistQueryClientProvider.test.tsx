@@ -602,9 +602,8 @@ describe('PersistQueryClientProvider', () => {
     expect(consoleErrorMock).toHaveBeenNthCalledWith(1, error)
   })
 
-  it('should be able to persist into multiple clients', async () => {
+  it('should keep restored data on the original client when switching during restore', async () => {
     const key = createKey()
-    const states: Array<UseQueryResult> = []
 
     const queryClient = new QueryClient()
     void queryClient
@@ -631,30 +630,14 @@ describe('PersistQueryClientProvider', () => {
       sleep(10).then(() => 'queryFn2'),
     )
 
-    function App() {
-      const [client, setClient] = React.useState(
-        () =>
-          new QueryClient({
-            defaultOptions: {
-              queries: {
-                queryFn: queryFn1,
-              },
-            },
-          }),
-      )
+    const client1 = new QueryClient({
+      defaultOptions: { queries: { queryFn: queryFn1 } },
+    })
+    const client2 = new QueryClient({
+      defaultOptions: { queries: { queryFn: queryFn2 } },
+    })
 
-      React.useEffect(() => {
-        setClient(
-          new QueryClient({
-            defaultOptions: {
-              queries: {
-                queryFn: queryFn2,
-              },
-            },
-          }),
-        )
-      }, [])
-
+    function App({ client }: { client: QueryClient }) {
       return (
         <PersistQueryClientProvider
           client={client}
@@ -669,52 +652,36 @@ describe('PersistQueryClientProvider', () => {
     function Page() {
       const state = useQuery({ queryKey: key, queryFn: defaultQueryFn })
 
-      states.push(state)
-
       return (
         <div>
-          <h1>{String(state.data)}</h1>
+          <h1>{state.isPending ? 'pending' : String(state.data)}</h1>
           <h2>fetchStatus: {state.fetchStatus}</h2>
         </div>
       )
     }
 
-    const rendered = render(<App />)
+    const rendered = render(<App client={client1} />)
+    expect(rendered.getByText('pending')).toBeInTheDocument()
+    expect(rendered.getByText('fetchStatus: idle')).toBeInTheDocument()
+    rendered.rerender(<App client={client2} />)
+    expect(rendered.getByText('pending')).toBeInTheDocument()
+    expect(rendered.getByText('fetchStatus: idle')).toBeInTheDocument()
 
     await act(() => vi.advanceTimersByTimeAsync(10))
-    expect(rendered.getByText('hydrated')).toBeInTheDocument()
+    expect(client1.getQueryData(key)).toBe('hydrated')
+    expect(client2.getQueryData(key)).toBeUndefined()
+    expect(rendered.getByText('pending')).toBeInTheDocument()
+    expect(rendered.getByText('fetchStatus: fetching')).toBeInTheDocument()
+
     await act(() => vi.advanceTimersByTimeAsync(11))
     expect(rendered.getByText('queryFn2')).toBeInTheDocument()
+    expect(rendered.getByText('fetchStatus: idle')).toBeInTheDocument()
+    expect(client1.getQueryData(key)).toBe('hydrated')
+    expect(client2.getQueryData(key)).toBe('queryFn2')
 
     expect(queryFn1).toHaveBeenCalledTimes(0)
     expect(queryFn2).toHaveBeenCalledTimes(1)
     expect(onSuccess).toHaveBeenCalledTimes(1)
-
-    expect(states).toHaveLength(4)
-
-    expect(states[0]).toMatchObject({
-      status: 'pending',
-      fetchStatus: 'idle',
-      data: undefined,
-    })
-
-    expect(states[1]).toMatchObject({
-      status: 'pending',
-      fetchStatus: 'idle',
-      data: undefined,
-    })
-
-    expect(states[2]).toMatchObject({
-      status: 'success',
-      fetchStatus: 'fetching',
-      data: 'hydrated',
-    })
-
-    expect(states[3]).toMatchObject({
-      status: 'success',
-      fetchStatus: 'idle',
-      data: 'queryFn2',
-    })
   })
 
   it('should only restore once in StrictMode', async () => {
