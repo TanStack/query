@@ -4,7 +4,11 @@ import * as React from 'react'
 import { useQueryClient } from './QueryClientProvider'
 import { useObserver } from './useObserver'
 import { shouldThrowError } from './utils'
-import type { DefaultError, QueryClient } from '@tanstack/query-core'
+import type {
+  DefaultError,
+  MutateOptions,
+  QueryClient,
+} from '@tanstack/query-core'
 import type {
   UseMutateFunction,
   UseMutationOptions,
@@ -205,25 +209,25 @@ export function useMutation<
     observer.setOptions(options)
   }, [observer, options])
 
+  const getSnapshot = () => observer.getCurrentResult()
   const result = React.useSyncExternalStore(
     React.useCallback(
       (onStoreChange) =>
         observer.subscribe(notifyManager.batchCalls(onStoreChange)),
       [observer],
     ),
-    () => observer.getCurrentResult(),
-    () => observer.getCurrentResult(),
+    getSnapshot,
+    getSnapshot,
   )
 
   const mutate = React.useCallback<
     UseMutateFunction<TData, TError, TVariables, TOnMutateResult>
   >(
     (
-      ...args: Parameters<
-        UseMutateFunction<TData, TError, TVariables, TOnMutateResult>
-      >
+      variables?: TVariables,
+      mutateOptions?: MutateOptions<TData, TError, TVariables, TOnMutateResult>,
     ) => {
-      observer.mutate(args[0] as TVariables, args[1]).catch(noop)
+      observer.mutate(variables as TVariables, mutateOptions).catch(noop)
     },
     [observer],
   )
@@ -236,7 +240,7 @@ export function useMutation<
   > = observer.options
   if (
     result.error &&
-    shouldThrowError(observerOptions.throwOnError, [result.error])
+    shouldThrowError(observerOptions.throwOnError, result.error)
   ) {
     throw result.error
   }

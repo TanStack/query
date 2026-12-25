@@ -1,8 +1,8 @@
 import { noop, notifyManager } from '@tanstack/query-core'
-import { useCallback, useEffect, useState } from 'preact/hooks'
+import { useCallback, useContext, useEffect, useState } from 'preact/hooks'
 import { useIsRestoring } from './IsRestoringProvider'
 import { useQueryClient } from './QueryClientProvider'
-import { useQueryErrorResetBoundary } from './QueryErrorResetBoundary'
+import { QueryErrorResetBoundaryContext } from './QueryErrorResetBoundary'
 import {
   getHasError,
   prepareErrorBoundaryOptions,
@@ -59,7 +59,7 @@ export function useBaseQuery<
   }
 
   const isRestoring = useIsRestoring()
-  const errorResetBoundary = useQueryErrorResetBoundary()
+  const errorResetBoundary = useContext(QueryErrorResetBoundaryContext)
   const client = useQueryClient(queryClient)
   const defaultedOptions: DefaultedQueryOptions<
     TQueryFnData,
@@ -83,12 +83,12 @@ export function useBaseQuery<
     }
   }
 
-  const subscribed = options.subscribed !== false
+  const shouldSubscribe = !isRestoring && options.subscribed !== false
 
   // Make sure results are optimistically set in fetching state before subscribing or updating options
   defaultedOptions._optimisticResults = isRestoring
     ? 'isRestoring'
-    : subscribed
+    : shouldSubscribe
       ? 'optimistic'
       : undefined
 
@@ -97,9 +97,8 @@ export function useBaseQuery<
     defaultedOptions,
     errorResetBoundary,
     query,
-    !!suspense,
+    suspense,
   )
-
   useClearResetErrorBoundary(errorResetBoundary)
 
   const [observer] = useState(
@@ -115,32 +114,18 @@ export function useBaseQuery<
     suspense?.canFetchOnQueryChange,
   )
 
-  suspense?.readQuery(
-    defaultedOptions,
-    reader,
-    observer,
-    client,
-    errorResetBoundary,
-  )
+  suspense?.read(reader, defaultedOptions, client, errorResetBoundary, observer)
 
   useEffect(() => {
     reader.commit()
   }, [reader])
 
-  const shouldSubscribe = !isRestoring && subscribed
   const result = useSyncExternalStore(
     useCallback(
-      (onStoreChange) => {
-        const unsubscribe = shouldSubscribe
+      (onStoreChange) =>
+        shouldSubscribe
           ? observer.subscribe(notifyManager.batchCalls(onStoreChange))
-          : noop
-
-        // Update result to make sure we did not miss any query updates
-        // between creating the observer and subscribing to it.
-        observer.updateResult()
-
-        return unsubscribe
-      },
+          : noop,
       [observer, shouldSubscribe],
     ),
     reader.getSnapshot,
@@ -153,7 +138,7 @@ export function useBaseQuery<
       errorResetBoundary,
       defaultedOptions.throwOnError,
       query,
-      !!suspense,
+      suspense,
     )
   ) {
     throw result.error

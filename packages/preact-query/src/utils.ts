@@ -1,4 +1,5 @@
-import { useEffect, useLayoutEffect, useState } from 'preact/hooks'
+import { noop, subscribeToSnapshot } from '@tanstack/query-core'
+import { useCallback, useEffect, useLayoutEffect, useState } from 'preact/hooks'
 
 /**
  * This is taken from https://github.com/preactjs/preact/blob/9903119ede99e949d4c146eb42935ee0008caf7f/compat/src/hooks.js#L8-L54
@@ -25,30 +26,35 @@ export function useSyncExternalStore<T>(
 ) {
   const value = getSnapshot()
 
+  // The layout effect sets the values of the instance before anything reads them.
   const [{ _instance }, forceUpdate] = useState<StoreRef>({
-    _instance: { _value: value, _getSnapshot: getSnapshot },
+    _instance: {} as InternalStore,
   })
+
+  const updateIfChanged = () => {
+    try {
+      if (Object.is(_instance._value, _instance._getSnapshot())) {
+        return
+      }
+    } catch {
+      // Render again, so that the component throws the error.
+    }
+    forceUpdate({ _instance })
+  }
 
   useLayoutEffect(() => {
     _instance._value = value
     _instance._getSnapshot = getSnapshot
 
-    if (didSnapshotChange(_instance)) {
-      forceUpdate({ _instance })
-    }
+    updateIfChanged()
     // oxlint-disable-next-line react/exhaustive-deps -- '_instance' never changes, matching the upstream implementation
   }, [subscribe, value, getSnapshot])
 
   useEffect(() => {
-    if (didSnapshotChange(_instance)) {
-      forceUpdate({ _instance })
-    }
-
-    return subscribe(() => {
-      if (didSnapshotChange(_instance)) {
-        forceUpdate({ _instance })
-      }
-    })
+    const unsubscribe = subscribe(updateIfChanged)
+    // The store may have changed since the render, or because of the new subscription.
+    updateIfChanged()
+    return unsubscribe
     // oxlint-disable-next-line react/exhaustive-deps -- '_instance' never changes, matching the upstream implementation
   }, [subscribe])
 
@@ -56,23 +62,26 @@ export function useSyncExternalStore<T>(
 }
 
 /**
- * Checks whether the store's snapshot changed since it was last read.
- * @param inst - The stored snapshot and the function that reads the current one.
- * @returns `true` if the current snapshot differs, or if reading it throws.
+ * Reads a snapshot and reads it again when the store changes. All changes before the notify manager
+ * flushes lead to one read.
+ * @param store - The cache or observer that announces changes.
+ * @param getSnapshot - Must return the same value until the store changes.
+ * @param enabled - Whether to subscribe to the store.
+ * @returns The latest snapshot.
  */
-function didSnapshotChange(inst: {
-  _getSnapshot: () => any
-  _value: any
-}): boolean {
-  const latestGetSnapshot = inst._getSnapshot
-  const prevValue = inst._value
-  try {
-    const nextValue = latestGetSnapshot()
-    return !Object.is(prevValue, nextValue)
-  } catch (_error) {
-    return true
-  }
-}
+export const useSnapshot = <T>(
+  store: { subscribe: (listener: () => void) => () => void },
+  getSnapshot: () => T,
+  enabled = true,
+): T =>
+  useSyncExternalStore(
+    useCallback(
+      (onStoreChange) =>
+        enabled ? subscribeToSnapshot(store.subscribe, onStoreChange) : noop,
+      [store, enabled],
+    ),
+    getSnapshot,
+  )
 
 /**
  * Resolves the adapter's error boundary option.
@@ -80,13 +89,8 @@ function didSnapshotChange(inst: {
  * @param params - The arguments passed to the predicate.
  * @returns Whether to throw the error.
  */
-export function shouldThrowError<T extends (...args: Array<any>) => boolean>(
+export const shouldThrowError = <T extends (...args: Array<any>) => boolean>(
   throwOnError: boolean | T | undefined,
-  params: Parameters<T>,
-): boolean {
-  if (typeof throwOnError === 'function') {
-    return throwOnError(...params)
-  }
-
-  return !!throwOnError
-}
+  ...params: Parameters<T>
+): boolean | undefined =>
+  typeof throwOnError === 'function' ? throwOnError(...params) : throwOnError

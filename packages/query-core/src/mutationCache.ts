@@ -126,20 +126,20 @@ type MutationCacheListener = (event: MutationCacheNotifyEvent) => void
  * ```
  */
 export class MutationCache extends Subscribable<MutationCacheListener> {
-  #mutations: Set<Mutation<any, any, any, any>>
+  #mutations = new Set<Mutation<any, any, any, any>>()
   /**
    * The mutations of each scope, in the order in which they were added. The `Mutation` class
    * maintains it.
    * @internal
    */
-  readonly scopes: Map<string | undefined, Array<Mutation<any, any, any, any>>>
-  #mutationId: number
+  readonly scopes: Map<
+    string | undefined,
+    Array<Mutation<any, any, any, any>>
+  > = new Map()
+  #mutationId = 0
 
   constructor(public config: MutationCacheConfig = {}) {
     super()
-    this.#mutations = new Set()
-    this.scopes = new Map()
-    this.#mutationId = 0
   }
 
   /**

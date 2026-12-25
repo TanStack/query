@@ -1,19 +1,16 @@
 'use client'
-import {
-  QueriesObserver,
-  noop,
-  subscribeToSnapshot,
-} from '@tanstack/query-core'
+import { QueriesObserver } from '@tanstack/query-core'
 import * as React from 'react'
 import { useIsRestoring } from './IsRestoringProvider'
 import { useQueryClient } from './QueryClientProvider'
-import { useQueryErrorResetBoundary } from './QueryErrorResetBoundary'
+import { QueryErrorResetBoundaryContext } from './QueryErrorResetBoundary'
 import {
   getHasError,
   prepareErrorBoundaryOptions,
   useClearResetErrorBoundary,
 } from './errorBoundaryUtils'
 import { useObserver } from './useObserver'
+import { useSnapshot } from './utils'
 import type {
   DefaultError,
   OmitKeyof,
@@ -400,8 +397,8 @@ export function useBaseQueries<
 ): TCombinedResult {
   const client = useQueryClient(queryClient)
   const isRestoring = useIsRestoring()
-  const errorResetBoundary = useQueryErrorResetBoundary()
-  const subscribed = options.subscribed !== false
+  const errorResetBoundary = React.useContext(QueryErrorResetBoundaryContext)
+  const shouldSubscribe = !isRestoring && options.subscribed !== false
 
   const defaultedQueries = React.useMemo(
     () =>
@@ -412,14 +409,14 @@ export function useBaseQueries<
         // Make sure the results are already in fetching state before subscribing or updating options
         defaultedOptions._optimisticResults = isRestoring
           ? 'isRestoring'
-          : subscribed
+          : shouldSubscribe
             ? 'optimistic'
             : undefined
 
         suspense?.prepare(defaultedOptions)
         return defaultedOptions
       }),
-    [queries, client, isRestoring, subscribed, suspense],
+    [queries, client, isRestoring, shouldSubscribe, suspense],
   )
 
   defaultedQueries.forEach((queryOptions) => {
@@ -428,13 +425,11 @@ export function useBaseQueries<
       queryOptions,
       errorResetBoundary,
       query,
-      !!suspense,
+      suspense,
     )
   })
 
   useClearResetErrorBoundary(errorResetBoundary)
-
-  const observerOptions = options as QueriesObserverOptions<TCombinedResult>
 
   const observer = useObserver(
     client,
@@ -442,7 +437,7 @@ export function useBaseQueries<
       new QueriesObserver<TCombinedResult>(
         client,
         defaultedQueries,
-        observerOptions,
+        options as QueriesObserverOptions<TCombinedResult>,
       ),
   )
 
@@ -450,56 +445,34 @@ export function useBaseQueries<
     results.find((result, index) => {
       const query = defaultedQueries[index]
       return (
-        result.isError &&
         query &&
         getHasError(
           result,
           errorResetBoundary,
           query.throwOnError,
           client.getQueryCache().get(query.queryHash),
-          !!suspense,
+          suspense,
         )
       )
     })
 
   const reader = observer.createResultReader(
     defaultedQueries,
-    observerOptions,
+    options as QueriesObserverOptions<TCombinedResult>,
     {
       canFetchOnQueryChange: suspense?.canFetchOnQueryChange,
       canCombine: (results) =>
         suspense?.canCombine(results) !== false && !findErrorResult(results),
     },
   )
-  suspense?.readQueries(defaultedQueries, reader, client, errorResetBoundary)
+  suspense?.read(reader, defaultedQueries, client, errorResetBoundary)
 
   // Commit the combine cache before subscription can start a fetch.
   React.useEffect(() => {
     reader.commit()
   }, [reader])
 
-  const shouldSubscribe = !isRestoring && subscribed
-  const results = React.useSyncExternalStore(
-    React.useCallback(
-      (onStoreChange) => {
-        const unsubscribe = shouldSubscribe
-          ? subscribeToSnapshot(
-              (listener) => observer.subscribe(listener),
-              onStoreChange,
-            )
-          : noop
-
-        // Include cache updates that occurred before subscription.
-        observer
-          .getObservers()
-          .forEach((queryObserver) => queryObserver.updateResult())
-        return unsubscribe
-      },
-      [observer, shouldSubscribe],
-    ),
-    reader.getSnapshot,
-    reader.getSnapshot,
-  )
+  const results = useSnapshot(observer, reader.getSnapshot, shouldSubscribe)
 
   const firstErrorResult = findErrorResult(results)
   if (firstErrorResult) {

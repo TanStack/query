@@ -1,7 +1,7 @@
 import { useEffect } from 'preact/hooks'
 import { shouldThrowError } from './utils'
 import type { Query, QueryKey, QueryObserverResult } from '@tanstack/query-core'
-import type { QueryErrorResetBoundaryValue } from './QueryErrorResetBoundary'
+import type { QueryErrorResetBoundaryState } from './QueryErrorResetBoundary'
 import type { DefaultedQueryOptions, ThrowOnError } from './types'
 
 /**
@@ -9,7 +9,7 @@ import type { DefaultedQueryOptions, ThrowOnError } from './types'
  * unless the error boundary has been reset, so a remount doesn't retry the failed query before the
  * user resets the boundary. Mutates the options.
  * @param options - The defaulted query options to adjust.
- * @param errorResetBoundary - The value of the nearest `QueryErrorResetBoundary`.
+ * @param errorResetBoundary - The state of the nearest `QueryErrorResetBoundary`.
  * @param query - The query, used to evaluate a `throwOnError` function against its error.
  * @param suspense - Whether the hook uses Suspense.
  */
@@ -27,41 +27,40 @@ export const prepareErrorBoundaryOptions = <
     TQueryData,
     TQueryKey
   >,
-  errorResetBoundary: QueryErrorResetBoundaryValue,
+  errorResetBoundary: QueryErrorResetBoundaryState,
   query: Query<TQueryFnData, TError, TQueryData, TQueryKey> | undefined,
-  suspense: boolean,
+  suspense: object | undefined,
 ) => {
   if (options.notifyOnChangeProps === 'none') {
     options.throwOnError = false
   }
 
-  const throwOnError =
-    query?.state.status === 'error' &&
-    typeof options.throwOnError === 'function'
-      ? shouldThrowError(options.throwOnError, [
-          query.state.error as TError,
-          query,
-        ])
-      : options.throwOnError
-
-  if (suspense || throwOnError) {
-    // Prevent retrying failed query if the error boundary has not been reset yet
-    if (!errorResetBoundary.isReset()) {
-      options.retryOnMount = false
-    }
+  // Prevent retrying failed query if the error boundary has not been reset yet
+  if (
+    !errorResetBoundary.isReset &&
+    (suspense ||
+      (query?.state.status === 'error'
+        ? shouldThrowError(
+            options.throwOnError,
+            query.state.error as TError,
+            query,
+          )
+        : options.throwOnError))
+  ) {
+    options.retryOnMount = false
   }
 }
 
 /**
  * Clears the reset state of the error boundary after the component mounts, so later errors are
  * thrown to the boundary again.
- * @param errorResetBoundary - The value of the nearest `QueryErrorResetBoundary`.
+ * @param errorResetBoundary - The state of the nearest `QueryErrorResetBoundary`.
  */
 export const useClearResetErrorBoundary = (
-  errorResetBoundary: QueryErrorResetBoundaryValue,
+  errorResetBoundary: QueryErrorResetBoundaryState,
 ) => {
   useEffect(() => {
-    errorResetBoundary.clearReset()
+    errorResetBoundary.isReset = false
   }, [errorResetBoundary])
 }
 
@@ -70,7 +69,7 @@ export const useClearResetErrorBoundary = (
  * and isn't fetching, the boundary hasn't been reset, and either `suspense` is enabled with no data
  * or `throwOnError` says so.
  * @param result - The observer result.
- * @param errorResetBoundary - The reset state of the error boundary.
+ * @param errorResetBoundary - The state of the nearest `QueryErrorResetBoundary`.
  * @param throwOnError - The rule for throwing query errors.
  * @param query - The query that produced the result, if present.
  * @param suspense - Whether Suspense is active.
@@ -84,19 +83,19 @@ export const getHasError = <
   TQueryKey extends QueryKey,
 >(
   result: QueryObserverResult<TData, TError>,
-  errorResetBoundary: QueryErrorResetBoundaryValue,
+  errorResetBoundary: QueryErrorResetBoundaryState,
   throwOnError:
     | ThrowOnError<TQueryFnData, TError, TQueryData, TQueryKey>
     | undefined,
   query: Query<TQueryFnData, TError, TQueryData, TQueryKey> | undefined,
-  suspense: boolean | undefined,
+  suspense: object | undefined,
 ) => {
   return (
     result.isError &&
-    !errorResetBoundary.isReset() &&
+    !errorResetBoundary.isReset &&
     !result.isFetching &&
     query &&
     ((suspense && result.data === undefined) ||
-      shouldThrowError(throwOnError, [result.error, query]))
+      shouldThrowError(throwOnError, result.error, query))
   )
 }
