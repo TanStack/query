@@ -163,9 +163,9 @@ export class QueryObserver<
   TQueryKey extends QueryKey = QueryKey,
 > extends Subscribable<QueryObserverListener<TData, TError>> {
   #client: QueryClient
-  #currentQuery: Query<TQueryFnData, TError, TQueryData, TQueryKey> = undefined!
-  #currentQueryInitialState: QueryState<TQueryData, TError> = undefined!
-  #currentResult: QueryObserverResult<TData, TError> = undefined!
+  #currentQuery!: Query<TQueryFnData, TError, TQueryData, TQueryKey>
+  #currentQueryInitialState!: QueryState<TQueryData, TError>
+  #currentResult!: QueryObserverResult<TData, TError>
   #resultContext: QueryObserverResultContext<
     TQueryFnData,
     TError,
@@ -179,7 +179,7 @@ export class QueryObserver<
   #staleTimeoutId?: ManagedTimerId
   #refetchIntervalId?: ManagedTimerId
   #currentRefetchInterval?: number | false
-  #trackedProps = new Set<keyof QueryObserverResult>()
+  #trackedProps: Array<keyof QueryObserverResult> = []
 
   constructor(
     client: QueryClient,
@@ -345,29 +345,30 @@ export class QueryObserver<
     // Update result
     this.updateResult()
 
-    // Update stale interval if needed
-    if (
-      mounted &&
-      (this.#currentQuery !== prevQuery ||
+    if (mounted) {
+      const queryOrEnabledChanged =
+        this.#currentQuery !== prevQuery ||
         resolveQueryValue(this.options.enabled, this.#currentQuery) !==
-          resolveQueryValue(prevOptions.enabled, this.#currentQuery) ||
+          resolveQueryValue(prevOptions.enabled, this.#currentQuery)
+
+      // Update stale interval if needed
+      if (
+        queryOrEnabledChanged ||
         resolveQueryValue(this.options.staleTime, this.#currentQuery) !==
-          resolveQueryValue(prevOptions.staleTime, this.#currentQuery))
-    ) {
-      this.#updateStaleTimeout()
-    }
+          resolveQueryValue(prevOptions.staleTime, this.#currentQuery)
+      ) {
+        this.#updateStaleTimeout()
+      }
 
-    const nextRefetchInterval = this.#computeRefetchInterval()
+      const nextRefetchInterval = this.#computeRefetchInterval()
 
-    // Update refetch interval if needed
-    if (
-      mounted &&
-      (this.#currentQuery !== prevQuery ||
-        resolveQueryValue(this.options.enabled, this.#currentQuery) !==
-          resolveQueryValue(prevOptions.enabled, this.#currentQuery) ||
-        nextRefetchInterval !== this.#currentRefetchInterval)
-    ) {
-      this.#updateRefetchInterval(nextRefetchInterval)
+      // Update refetch interval if needed
+      if (
+        queryOrEnabledChanged ||
+        nextRefetchInterval !== this.#currentRefetchInterval
+      ) {
+        this.#updateRefetchInterval(nextRefetchInterval)
+      }
     }
   }
 
@@ -393,7 +394,6 @@ export class QueryObserver<
     canFetch?: CanFetchOnQueryChange,
   ): QueryObserverResultReader<QueryObserverResult<TData, TError>> {
     const readerOptions = { ...options }
-    const { select, structuralSharing } = readerOptions
     const context = { ...this.#resultContext }
     let result = this.#currentResult
 
@@ -401,22 +401,6 @@ export class QueryObserver<
       const query = this.#client
         .getQueryCache()
         .build(this.#client, readerOptions)
-      const { selection, selected } = this.#resultContext
-      const input = query.state.data
-
-      // A query update may already have selected this data.
-      if (
-        input !== undefined &&
-        select &&
-        shallowEqualObjects(
-          { input, select, structuralSharing },
-          selection?.key,
-        )
-      ) {
-        context.selection = selection
-        context.selected = selected
-      }
-
       const nextResult = this.createResult(
         query,
         readerOptions,
@@ -474,7 +458,7 @@ export class QueryObserver<
       get: (target, key) => {
         this.trackProp(key as keyof QueryObserverResult)
         onPropTracked?.(key as keyof QueryObserverResult)
-        return Reflect.get(target, key)
+        return target[key as keyof QueryObserverResult]
       },
     })
   }
@@ -487,7 +471,9 @@ export class QueryObserver<
    * @param key - The name of the property that was read.
    */
   trackProp(key: keyof QueryObserverResult) {
-    this.#trackedProps.add(key)
+    if (!this.#trackedProps.includes(key)) {
+      this.#trackedProps.push(key)
+    }
   }
 
   /**
@@ -596,10 +582,7 @@ export class QueryObserver<
 
     this.#currentRefetchInterval = nextInterval
 
-    if (
-      this.#currentRefetchInterval === 0 ||
-      !this.#shouldScheduleTimer(this.#currentRefetchInterval)
-    ) {
+    if (nextInterval === 0 || !this.#shouldScheduleTimer(nextInterval)) {
       return
     }
 
@@ -610,7 +593,7 @@ export class QueryObserver<
       ) {
         this.#executeFetch()
       }
-    }, this.#currentRefetchInterval)
+    }, nextInterval)
   }
 
   #updateTimers(): void {
@@ -641,7 +624,13 @@ export class QueryObserver<
       TQueryKey
     >,
     previousResultData: TData | undefined,
-    context = this.#resultContext,
+    context: QueryObserverResultContext<
+      TQueryFnData,
+      TError,
+      TData,
+      TQueryData,
+      TQueryKey
+    >,
   ) {
     const { placeholderData, structuralSharing } = options
     const memo = context.placeholder
@@ -718,14 +707,10 @@ export class QueryObserver<
       | undefined,
     canFetch?: CanFetchOnQueryChange,
   ): QueryObserverResult<TData, TError> {
-    const prevQuery = this.#currentQuery
-    const prevOptions = this.options
-    const queryChange = query !== prevQuery
-    const queryInitialState = queryChange
-      ? query.state
-      : this.#currentQueryInitialState
-
     const { state } = query
+    const prevQuery = this.#currentQuery
+    const queryInitialState =
+      query === prevQuery ? this.#currentQueryInitialState : state
     const fetchOptimistically =
       options._optimisticResults &&
       (this.hasListeners()
@@ -733,7 +718,7 @@ export class QueryObserver<
             query,
             prevQuery,
             options,
-            prevOptions,
+            this.options,
             canFetch,
           )
         : shouldFetchOnMount(query, options))
@@ -754,27 +739,23 @@ export class QueryObserver<
     }
 
     const { placeholderData, select, structuralSharing } = options
-    if (
+    const placeholder = (context.placeholder =
       newState.data === undefined &&
       newState.status === 'pending' &&
       placeholderData !== undefined
-    ) {
-      context.placeholder = this.#resolvePlaceholder(
-        options,
-        prevResult?.data,
-        context,
-      )
-    } else {
-      context.placeholder = undefined
-    }
-
-    const placeholder = context.placeholder
+        ? this.#resolvePlaceholder(options, prevResult?.data, context)
+        : undefined)
     const input = placeholder ? placeholder.input : newState.data
     if (!select || input === undefined) {
       context.selection = undefined
     } else {
       const key = { input, select, structuralSharing }
-      if (!shallowEqualObjects(key, context.selection?.key)) {
+      const { selection, selected } = this.#resultContext
+      if (shallowEqualObjects(key, selection?.key)) {
+        // The observer may already have selected this data for a reader.
+        context.selection = selection
+        context.selected = selected
+      } else if (!shallowEqualObjects(key, context.selection?.key)) {
         try {
           const data = replaceData(prevResult?.data, select(input), options)
           context.selected = {
@@ -798,8 +779,7 @@ export class QueryObserver<
     const data = context.selection
       ? context.selected?.data
       : (input as unknown as TData | undefined)
-    const isPlaceholderData =
-      placeholder !== undefined && input !== undefined && !failure
+    const isPlaceholderData = !!placeholder && !failure
     const { error, errorUpdatedAt } = failure ?? newState
     const status = failure
       ? 'error'
@@ -853,10 +833,7 @@ export class QueryObserver<
    * update was missed in the gap between creating the observer and subscribing to it.
    */
   updateResult(): void {
-    const prevResult = this.#currentResult as
-      | QueryObserverResult<TData, TError>
-      | undefined
-
+    const prevResult = this.#currentResult
     const nextResult = this.createResult(this.#currentQuery, this.options)
 
     if (this.#currentQuery.state.data !== undefined) {
@@ -870,38 +847,17 @@ export class QueryObserver<
 
     this.#currentResult = nextResult
 
-    const shouldNotifyListeners = (): boolean => {
-      if (!prevResult) {
-        return true
-      }
-
-      const { notifyOnChangeProps } = this.options
-
-      if (notifyOnChangeProps === 'none') {
-        return false
-      }
-
-      if (
-        notifyOnChangeProps === 'all' ||
-        !this.#trackedProps.size ||
-        this.#currentResult.error !== prevResult.error
-      ) {
-        return true
-      }
-
-      for (const key of this.#trackedProps) {
-        if (this.#currentResult[key] !== prevResult[key]) {
-          return true
-        }
-      }
-      return false
-    }
-
-    const notifyListeners = shouldNotifyListeners()
+    const { notifyOnChangeProps } = this.options
 
     notifyManager.batch(() => {
       // First, trigger the listeners
-      if (notifyListeners) {
+      if (
+        notifyOnChangeProps !== 'none' &&
+        (notifyOnChangeProps === 'all' ||
+          !this.#trackedProps.length ||
+          nextResult.error !== prevResult.error ||
+          this.#trackedProps.some((key) => nextResult[key] !== prevResult[key]))
+      ) {
         this.listeners.forEach((listener) => {
           listener(this.#currentResult)
         })
@@ -916,21 +872,17 @@ export class QueryObserver<
   }
 
   #updateQuery(): void {
+    const prevQuery = this.#currentQuery
     const query = this.#client.getQueryCache().build(this.#client, this.options)
 
-    if (query === this.#currentQuery) {
-      return
-    }
+    if (query !== prevQuery) {
+      this.#currentQuery = query
+      this.#currentQueryInitialState = query.state
 
-    const prevQuery = this.#currentQuery as
-      | Query<TQueryFnData, TError, TQueryData, TQueryKey>
-      | undefined
-    this.#currentQuery = query
-    this.#currentQueryInitialState = query.state
-
-    if (this.hasListeners()) {
-      prevQuery?.removeObserver(this)
-      query.addObserver(this)
+      if (this.hasListeners()) {
+        prevQuery.removeObserver(this)
+        query.addObserver(this)
+      }
     }
   }
 
@@ -974,58 +926,34 @@ export function fetchOptimistic<
   const defaultedOptions = client.defaultQueryOptions(options)
   const queryCache = client.getQueryCache()
   const query = queryCache.build(client, defaultedOptions)
-  const read = () => observer.createResultReader(defaultedOptions).getSnapshot()
-  const cache = Promise.withResolvers<QueryObserverResult<TData, TError>>()
 
-  const unsubscribe = queryCache.subscribe((event) => {
-    if (
-      event.type === 'updated' &&
-      event.query.queryHash === query.queryHash &&
-      query.state.data !== undefined
-    ) {
+  return new Promise((resolve, reject) => {
+    const settle = () => {
       unsubscribe()
-      cache.resolve(read())
+      resolve(observer.createResultReader(defaultedOptions).getSnapshot())
     }
-  })
+    const unsubscribe = queryCache.subscribe((event) => {
+      if (
+        event.type === 'updated' &&
+        event.query === query &&
+        query.state.data !== undefined
+      ) {
+        settle()
+      }
+    })
 
-  return Promise.race([
     query
       .fetch(defaultedOptions)
-      .then(() => {
-        const result = read()
-        // Resolve the cache wait when the fetch succeeds.
-        cache.resolve(result)
-        return result
-      })
-      .finally(unsubscribe),
-    cache.promise,
-  ])
+      .then(settle)
+      .catch(reject)
+      .finally(unsubscribe)
+  })
 }
 
 /**
- * Checks whether a query has no data yet and should do its initial load when an observer mounts.
- * @param query - The query to check.
- * @param options - The observer options.
- * @returns `true` if the query is enabled, has no data, and isn't in an error state with
- * `retryOnMount: false`.
- */
-function shouldLoadOnMount(
-  query: Query<any, any, any, any>,
-  options: QueryObserverOptionsBase<any, any, any, any>,
-): boolean {
-  return (
-    resolveQueryValue(options.enabled, query) !== false &&
-    query.state.data === undefined &&
-    !(
-      query.state.status === 'error' &&
-      resolveQueryValue(options.retryOnMount, query) === false
-    )
-  )
-}
-
-/**
- * Checks whether a query should fetch when an observer mounts: either for its initial load, or
- * because it has data and `refetchOnMount` asks for a refetch.
+ * Checks whether a query should fetch when an observer mounts: either for its initial load, unless
+ * it is in an error state with `retryOnMount: false`, or because it has data and `refetchOnMount`
+ * asks for a refetch.
  * @param query - The query to check.
  * @param options - The observer options.
  * @returns `true` if the query should fetch on mount.
@@ -1034,11 +962,11 @@ function shouldFetchOnMount(
   query: Query<any, any, any, any>,
   options: QueryObserverOptionsBase<any, any, any, any, any>,
 ): boolean {
-  return (
-    shouldLoadOnMount(query, options) ||
-    (query.state.data !== undefined &&
-      shouldFetchOn(query, options, options.refetchOnMount))
-  )
+  return query.state.data === undefined
+    ? resolveQueryValue(options.enabled, query) !== false &&
+        (query.state.status !== 'error' ||
+          resolveQueryValue(options.retryOnMount, query) !== false)
+    : shouldFetchOn(query, options, options.refetchOnMount)
 }
 
 /**

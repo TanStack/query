@@ -79,9 +79,9 @@ export class QueryClient {
   #queryCache: QueryCache
   #mutationCache: MutationCache
   #defaultOptions: DefaultOptions
-  #queryDefaults: Map<string, QueryDefaults>
-  #mutationDefaults: Map<string, MutationDefaults>
-  #mountCount: number
+  #queryDefaults = new Map<string, QueryDefaults>()
+  #mutationDefaults = new Map<string, MutationDefaults>()
+  #mountCount = 0
   #unsubscribeFocus?: () => void
   #unsubscribeOnline?: () => void
 
@@ -89,9 +89,6 @@ export class QueryClient {
     this.#queryCache = config.queryCache || new QueryCache()
     this.#mutationCache = config.mutationCache || new MutationCache()
     this.#defaultOptions = config.defaultOptions || {}
-    this.#queryDefaults = new Map()
-    this.#mutationDefaults = new Map()
-    this.#mountCount = 0
   }
 
   /**
@@ -128,10 +125,7 @@ export class QueryClient {
     if (this.#mountCount !== 0) return
 
     this.#unsubscribeFocus?.()
-    this.#unsubscribeFocus = undefined
-
     this.#unsubscribeOnline?.()
-    this.#unsubscribeOnline = undefined
   }
 
   /**
@@ -424,7 +418,7 @@ export class QueryClient {
    */
   cancelQueries<TTaggedQueryKey extends QueryKey = QueryKey>(
     filters?: QueryFilters<TTaggedQueryKey>,
-    cancelOptions: CancelOptions = {},
+    cancelOptions?: CancelOptions,
   ): Promise<void> {
     const defaultedCancelOptions = { revert: true, ...cancelOptions }
 
@@ -457,7 +451,7 @@ export class QueryClient {
    */
   invalidateQueries<TTaggedQueryKey extends QueryKey = QueryKey>(
     filters?: InvalidateQueryFilters<TTaggedQueryKey>,
-    options: InvalidateOptions = {},
+    options?: InvalidateOptions,
   ): Promise<void> {
     return notifyManager.batch(() => {
       this.#queryCache.findAll(filters).forEach((query) => {
@@ -502,11 +496,11 @@ export class QueryClient {
    */
   refetchQueries<TTaggedQueryKey extends QueryKey = QueryKey>(
     filters?: RefetchQueryFilters<TTaggedQueryKey>,
-    options: RefetchOptions = {},
+    options?: RefetchOptions,
   ): Promise<void> {
     const fetchOptions = {
       ...options,
-      cancelRefetch: options.cancelRefetch ?? true,
+      cancelRefetch: options?.cancelRefetch ?? true,
     }
     const promises = notifyManager.batch(() =>
       this.#queryCache
@@ -627,9 +621,7 @@ export class QueryClient {
       queryData = cachedData
     } else {
       // https://github.com/tannerlinsley/react-query/issues/652
-      if (defaultedOptions.retry === undefined) {
-        defaultedOptions.retry = false
-      }
+      defaultedOptions.retry ??= false
 
       const query = this.#queryCache.build(this, defaultedOptions)
 
@@ -1031,12 +1023,10 @@ export class QueryClient {
           : this.#defaultOptions.queries?.queryFn
     }
 
-    if (!defaultedOptions.queryHash) {
-      defaultedOptions.queryHash = hashKeyByOptions(
-        defaultedOptions.queryKey,
-        this.#queryCache.config.queryKey,
-      )
-    }
+    defaultedOptions.queryHash ||= hashKeyByOptions(
+      defaultedOptions.queryKey,
+      this.#queryCache.config.queryKey,
+    )
 
     // dependent default values
     if (defaultedOptions.refetchOnReconnect === undefined) {
@@ -1044,8 +1034,8 @@ export class QueryClient {
         defaultedOptions.networkMode !== 'always'
     }
 
-    if (!defaultedOptions.networkMode && defaultedOptions.persister) {
-      defaultedOptions.networkMode = 'offlineFirst'
+    if (defaultedOptions.persister) {
+      defaultedOptions.networkMode ||= 'offlineFirst'
     }
 
     if (defaultedOptions.queryFn === skipToken) {

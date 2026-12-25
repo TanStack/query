@@ -204,50 +204,19 @@ export function matchQuery(
   query: Query<any, any, any, any>,
   keyConfig?: CacheKeyConfig<QueryKey>,
 ): boolean {
-  const {
-    type = 'all',
-    exact,
-    fetchStatus,
-    predicate,
-    queryKey,
-    stale,
-  } = filters
+  const { type, exact, fetchStatus, predicate, queryKey, stale } = filters
 
-  if (fetchStatus && fetchStatus !== query.state.fetchStatus) {
-    return false
-  }
-
-  if (queryKey) {
-    if (exact) {
-      if (query.queryHash !== hashKeyByOptions(queryKey, keyConfig)) {
-        return false
-      }
-    } else if (
-      !partialMatchKey(query.queryKey, queryKey, keyConfig?.equalityFn)
-    ) {
-      return false
-    }
-  }
-
-  if (type !== 'all') {
-    const isActive = query.isActive()
-    if (type === 'active' && !isActive) {
-      return false
-    }
-    if (type === 'inactive' && isActive) {
-      return false
-    }
-  }
-
-  if (typeof stale === 'boolean' && query.isStale() !== stale) {
-    return false
-  }
-
-  if (predicate && !predicate(query)) {
-    return false
-  }
-
-  return true
+  return (
+    (!fetchStatus || fetchStatus === query.state.fetchStatus) &&
+    (!queryKey ||
+      (exact
+        ? query.queryHash === hashKeyByOptions(queryKey, keyConfig)
+        : partialMatchKey(query.queryKey, queryKey, keyConfig?.equalityFn))) &&
+    (type !== 'active' || query.isActive()) &&
+    (type !== 'inactive' || !query.isActive()) &&
+    (typeof stale !== 'boolean' || query.isStale() === stale) &&
+    (!predicate || predicate(query))
+  )
 }
 
 /**
@@ -273,38 +242,18 @@ export function matchMutation(
   keyConfig?: CacheKeyConfig<MutationKey>,
 ): boolean {
   const { exact, status, predicate, mutationKey } = filters
+  const key = mutation.options.mutationKey
 
-  if (status && mutation.state.status !== status) {
-    return false
-  }
-
-  if (mutationKey) {
-    if (!mutation.options.mutationKey) {
-      return false
-    }
-    if (exact) {
-      if (
-        hashKeyByOptions(mutation.options.mutationKey, keyConfig) !==
-        hashKeyByOptions(mutationKey, keyConfig)
-      ) {
-        return false
-      }
-    } else if (
-      !partialMatchKey(
-        mutation.options.mutationKey,
-        mutationKey,
-        keyConfig?.equalityFn,
-      )
-    ) {
-      return false
-    }
-  }
-
-  if (predicate && !predicate(mutation)) {
-    return false
-  }
-
-  return true
+  return (
+    (!status || mutation.state.status === status) &&
+    (!mutationKey ||
+      (!!key &&
+        (exact
+          ? hashKeyByOptions(key, keyConfig) ===
+            hashKeyByOptions(mutationKey, keyConfig)
+          : partialMatchKey(key, mutationKey, keyConfig?.equalityFn)))) &&
+    (!predicate || predicate(mutation))
+  )
 }
 
 /**
@@ -658,7 +607,7 @@ export function addToArray<T>(
   prepend?: boolean,
 ): Array<T> {
   const newItems = prepend ? [item, ...items] : [...items, item]
-  if (max && newItems.length > max) {
+  if (max) {
     return prepend ? newItems.slice(0, max) : newItems.slice(-max)
   }
   return newItems
@@ -728,11 +677,7 @@ export function ensureQueryFn<
     return () => fetchOptions.initialPromise!
   }
 
-  if (
-    !options.queryFn ||
-    options.queryFn === skipToken ||
-    options.queryFn === defaultQueryFn
-  ) {
+  if (typeof options.queryFn !== 'function') {
     return () =>
       Promise.reject(new Error(`Missing queryFn: '${options.queryHash}'`))
   }
@@ -766,7 +711,6 @@ export function addConsumeAwareSignal<T extends object>(
   onCancelled: () => void,
   internalSignal?: AbortSignal,
 ): T & { signal: AbortSignal } {
-  let consumed = false
   let signal: AbortSignal | undefined
 
   Object.defineProperties(object, {
@@ -774,16 +718,13 @@ export function addConsumeAwareSignal<T extends object>(
     signal: {
       enumerable: true,
       get: () => {
-        signal ??= getSignal()
-        if (consumed) {
-          return signal
-        }
-
-        consumed = true
-        if (signal.aborted) {
-          onCancelled()
-        } else {
-          signal.addEventListener('abort', onCancelled, { once: true })
+        if (!signal) {
+          signal = getSignal()
+          if (signal.aborted) {
+            onCancelled()
+          } else {
+            signal.addEventListener('abort', onCancelled, { once: true })
+          }
         }
 
         return signal

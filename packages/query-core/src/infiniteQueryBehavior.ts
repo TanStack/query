@@ -42,7 +42,6 @@ export function createInfiniteFetch<
 
   const fetchFn = async () => {
     let cancelled = false
-    const signalContext: FetchSignalContext = context
     const queryFn = ensureQueryFn(context.options, context.fetchOptions)
 
     // Create function to fetch a page
@@ -52,11 +51,11 @@ export function createInfiniteFetch<
       previous?: boolean,
     ): Promise<InfiniteData<unknown>> => {
       if (cancelled) {
-        return Promise.reject(context.signal.reason)
+        throw context.signal.reason
       }
 
       if (param == null && data.pages.length) {
-        return Promise.resolve(data)
+        return data
       }
 
       const queryFnContext = addConsumeAwareSignal(
@@ -68,7 +67,7 @@ export function createInfiniteFetch<
         },
         () => context.signal,
         () => (cancelled = true),
-        signalContext[fetchSignal],
+        (context as FetchSignalContext)[fetchSignal],
       )
 
       const page = await queryFn(queryFnContext)
@@ -178,8 +177,7 @@ export function hasNextPage(
   options: InfiniteQueryPageParamsOptions<any, any>,
   data?: InfiniteData<unknown>,
 ): boolean {
-  if (!data) return false
-  return getNextPageParam(options, data) != null
+  return !!data && getNextPageParam(options, data) != null
 }
 
 /**
@@ -193,6 +191,5 @@ export function hasPreviousPage(
   options: InfiniteQueryPageParamsOptions<any, any>,
   data?: InfiniteData<unknown>,
 ): boolean {
-  if (!data || !options.getPreviousPageParam) return false
-  return getPreviousPageParam(options, data) != null
+  return !!data && getPreviousPageParam(options, data) != null
 }

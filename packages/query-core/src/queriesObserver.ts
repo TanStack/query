@@ -35,8 +35,7 @@ function equalResults(
   previous: Array<QueryObserverResult> | undefined,
 ): boolean {
   return (
-    !!previous &&
-    result.length === previous.length &&
+    result.length === previous?.length &&
     result.every((value, index) => shallowEqualObjects(value, previous[index]))
   )
 }
@@ -55,11 +54,12 @@ export interface QueriesObserverResultReader<
   combineResult: (result: Array<QueryObserverResult>) => TCombinedResult
 }
 
+/** A combined value, together with everything it was computed from. */
 type CombineContext<TCombinedResult> = {
-  result?: Array<QueryObserverResult>
-  combine?: CombineFn<TCombinedResult>
-  value?: TCombinedResult
-  queryHashes?: Array<string>
+  readonly result?: Array<QueryObserverResult>
+  readonly combine?: CombineFn<TCombinedResult>
+  readonly value?: TCombinedResult
+  readonly queryHashes?: Array<string>
 }
 
 /**
@@ -112,12 +112,11 @@ export class QueriesObserver<
   TCombinedResult = Array<QueryObserverResult>,
 > extends Subscribable<QueriesObserverListener> {
   #client: QueryClient
-  #result: Array<QueryObserverResult>
+  #result: Array<QueryObserverResult> = []
   #options?: QueriesObserverOptions<TCombinedResult>
-  #observers: Array<QueryObserver>
+  #observers: Array<QueryObserver> = []
   #combinedResult?: TCombinedResult
   #combineContext: CombineContext<TCombinedResult> = {}
-  #observerMatches: Array<QueryObserverMatch> = []
   #updatingQueries = false
   #canCombine?: QueriesObserverReaderPolicy['canCombine']
 
@@ -130,8 +129,6 @@ export class QueriesObserver<
 
     this.#client = client
     this.#options = options
-    this.#observers = []
-    this.#result = []
 
     this.setQueries(queries)
   }
@@ -230,21 +227,10 @@ export class QueriesObserver<
 
       if (!hasStructuralChange && equalResults(newResult, this.#result)) return
 
-      if (hasStructuralChange) {
-        this.#observerMatches = newObserverMatches.map(
-          ({ defaultedQueryOptions, observer }) => ({
-            defaultedQueryOptions,
-            observer,
-          }),
-        )
-        this.#observers = newObservers
-      }
-
+      this.#observers = newObservers
       this.#result = newResult
 
-      if (!this.hasListeners()) return
-
-      if (hasStructuralChange) {
+      if (hasStructuralChange && this.hasListeners()) {
         difference(prevObservers, newObservers).forEach((observer) => {
           observer.destroy()
         })
@@ -312,45 +298,32 @@ export class QueriesObserver<
         policy?.canFetchOnQueryChange,
       ),
     }))
-    const queryHashes = matches.map(
-      (match) => match.defaultedQueryOptions.queryHash,
-    )
     const combine = options?.combine
-    const canCombine = policy?.canCombine
-    const context = { ...this.#combineContext }
+    let context = this.#combineContext
     let result = this.#result
 
-    const getSnapshot = () => {
-      const nextResult = matches.map((match) => match.reader.getSnapshot())
-      if (!shallowEqualObjects(nextResult, result)) {
-        result = nextResult
-      }
-      return result
-    }
-
     return {
-      getSnapshot,
-      combineResult: (input) => {
-        // Notifications may have already combined these results.
-        const committed = this.#combineContext
-        if (
-          committed.combine === combine &&
-          equalResults(input, committed.result) &&
-          shallowEqualObjects(queryHashes, committed.queryHashes)
-        ) {
-          Object.assign(context, committed)
+      getSnapshot: () => {
+        const nextResult = matches.map((match) => match.reader.getSnapshot())
+        if (!shallowEqualObjects(nextResult, result)) {
+          result = nextResult
         }
-        return this.#combineResult(
-          this.#trackResult(input, matches),
-          combine,
-          queryHashes,
+        return result
+      },
+      combineResult: (input) => {
+        if (!combine) {
+          return this.#trackResult(input, matches) as any
+        }
+        // Notifications may have already combined these results.
+        context = this.#combineResult(input, matches, combine, [
+          this.#combineContext,
           context,
-          input,
-        )
+        ])
+        return context.value
       },
       commit: () => {
-        this.#combineContext = { ...context }
-        this.#setQueries(matches, { combine }, canCombine)
+        this.#combineContext = context
+        this.#setQueries(matches, { combine }, policy?.canCombine)
         if (
           this.#options?.combine === combine &&
           equalResults(this.#result, context.result)
@@ -383,50 +356,41 @@ export class QueriesObserver<
     })
   }
 
+  // Returns the first cached context that is still current, or combines the results.
   #combineResult(
-    input: Array<QueryObserverResult>,
-    combine: CombineFn<TCombinedResult> | undefined,
-    queryHashes?: Array<string>,
-    context = this.#combineContext,
-    result = this.#result,
-  ): TCombinedResult {
-    if (combine) {
-      const queryHashesChanged =
-        queryHashes !== undefined &&
-        context.queryHashes !== undefined &&
-        !shallowEqualObjects(queryHashes, context.queryHashes)
-
-      if (
-        !equalResults(result, context.result) ||
-        queryHashesChanged ||
-        combine !== context.combine
-      ) {
-        context.value = replaceEqualDeep(context.value, combine(input))
-        context.combine = combine
-        context.result = result
-        if (queryHashes !== undefined) {
-          context.queryHashes = queryHashes
-        }
+    result: Array<QueryObserverResult>,
+    matches: Array<QueryObserverMatch>,
+    combine: CombineFn<TCombinedResult>,
+    cached: Array<CombineContext<TCombinedResult>>,
+  ): CombineContext<TCombinedResult> {
+    const queryHashes = matches.map(
+      (match) => match.defaultedQueryOptions.queryHash,
+    )
+    return (
+      cached.find(
+        (context) =>
+          combine === context.combine &&
+          equalResults(result, context.result) &&
+          shallowEqualObjects(queryHashes, context.queryHashes),
+      ) ?? {
+        result,
+        combine,
+        value: replaceEqualDeep(
+          cached.at(-1)!.value,
+          combine(this.#trackResult(result, matches)),
+        ),
+        queryHashes,
       }
-
-      return context.value as TCombinedResult
-    }
-    return input as any
-  }
-
-  #shouldSkipCombine(): boolean {
-    return !this.#options?.combine || this.#canCombine?.(this.#result) === false
+    )
   }
 
   #findMatchingObservers(
     queries: Array<ObserverOptionsInput>,
   ): Array<QueryObserverMatch> {
-    const prevObserversMap = new Map<string, Array<QueryObserver>>()
+    const prevObserversMap = new Map<string | undefined, Array<QueryObserver>>()
 
     this.#observers.forEach((observer) => {
       const key = observer.options.queryHash
-      if (!key) return
-
       const previousObservers = prevObserversMap.get(key)
 
       if (previousObservers) {
@@ -436,65 +400,56 @@ export class QueriesObserver<
       }
     })
 
-    const observers: Array<QueryObserverMatch> = []
-
-    queries.forEach((options) => {
-      const defaultedOptions = this.#client.defaultQueryOptions(options)
-      const match = prevObserversMap.get(defaultedOptions.queryHash)?.shift()
-      const observer =
-        match ?? new QueryObserver(this.#client, defaultedOptions)
-
-      observers.push({
-        defaultedQueryOptions: defaultedOptions,
-        observer,
-      })
+    return queries.map((options) => {
+      const defaultedQueryOptions = this.#client.defaultQueryOptions(options)
+      return {
+        defaultedQueryOptions,
+        observer:
+          prevObserversMap.get(defaultedQueryOptions.queryHash)?.shift() ??
+          new QueryObserver(this.#client, defaultedQueryOptions),
+      }
     })
-
-    return observers
   }
 
   #subscribeTo(observer: QueryObserver): void {
     // Create the listener here, not in `setQueries`: a listener created there
     // keeps the previous observers, and their queries, alive (#12656)
     observer.subscribe((result) => {
-      this.#onUpdate(observer, result)
+      if (this.#updatingQueries) return
+
+      const index = this.#observers.indexOf(observer)
+      if (index !== -1) {
+        this.#result = this.#result.slice()
+        this.#result[index] = result
+        this.#notify()
+      }
     })
   }
 
-  #onUpdate(observer: QueryObserver, result: QueryObserverResult): void {
-    if (this.#updatingQueries) return
-
-    const index = this.#observers.indexOf(observer)
-    if (index !== -1) {
-      this.#result = this.#result.slice()
-      this.#result[index] = result
-      this.#notify()
-    }
-  }
-
   #notify(): void {
-    if (this.hasListeners()) {
-      const shouldSkipCombine = this.#shouldSkipCombine()
-      const previousResult = this.#combinedResult
-      const newResult = shouldSkipCombine
-        ? previousResult
-        : this.#combineResult(
-            this.#trackResult(this.#result, this.#observerMatches),
-            this.#options?.combine,
-            this.#observerMatches.map(
-              (match) => match.defaultedQueryOptions.queryHash,
-            ),
-          )
+    if (!this.hasListeners()) return
 
-      this.#combinedResult = newResult
-      if (shouldSkipCombine || previousResult !== newResult) {
-        notifyManager.batch(() => {
-          this.listeners.forEach((listener) => {
-            listener(this.#result)
-          })
-        })
-      }
+    const combine = this.#options?.combine
+    if (combine && this.#canCombine?.(this.#result) !== false) {
+      const { value } = (this.#combineContext = this.#combineResult(
+        this.#result,
+        this.#observers.map((observer) => ({
+          defaultedQueryOptions:
+            observer.options as DefaultedQueryObserverOptions,
+          observer,
+        })),
+        combine,
+        [this.#combineContext],
+      ))
+      if (value === this.#combinedResult) return
+      this.#combinedResult = value
     }
+
+    notifyManager.batch(() => {
+      this.listeners.forEach((listener) => {
+        listener(this.#result)
+      })
+    })
   }
 }
 

@@ -145,11 +145,10 @@ export interface QueryStore {
  * ```
  */
 export class QueryCache extends Subscribable<QueryCacheListener> {
-  #queries: QueryStore
+  #queries: QueryStore = new Map<string, Query>()
 
   constructor(public config: QueryCacheConfig = {}) {
     super()
-    this.#queries = new Map<string, Query>()
   }
 
   /**

@@ -270,12 +270,8 @@ export class InfiniteQueryObserver<
 
     const { isFetching, isRefetching, isError, isRefetchError } = parentResult
     const fetchDirection = state.fetchMeta?.fetchMore?.direction
-
-    const isFetchNextPageError = isError && fetchDirection === 'forward'
-    const isFetchingNextPage = isFetching && fetchDirection === 'forward'
-
-    const isFetchPreviousPageError = isError && fetchDirection === 'backward'
-    const isFetchingPreviousPage = isFetching && fetchDirection === 'backward'
+    const isForward = fetchDirection === 'forward'
+    const isBackward = fetchDirection === 'backward'
 
     const result: InfiniteQueryObserverBaseResult<TData, TError> = {
       ...parentResult,
@@ -283,14 +279,12 @@ export class InfiniteQueryObserver<
       fetchPreviousPage: this.fetchPreviousPage,
       hasNextPage: hasNextPage(options, state.data),
       hasPreviousPage: hasPreviousPage(options, state.data),
-      isFetchNextPageError,
-      isFetchingNextPage,
-      isFetchPreviousPageError,
-      isFetchingPreviousPage,
-      isRefetchError:
-        isRefetchError && !isFetchNextPageError && !isFetchPreviousPageError,
-      isRefetching:
-        isRefetching && !isFetchingNextPage && !isFetchingPreviousPage,
+      isFetchNextPageError: isError && isForward,
+      isFetchingNextPage: isFetching && isForward,
+      isFetchPreviousPageError: isError && isBackward,
+      isFetchingPreviousPage: isFetching && isBackward,
+      isRefetchError: isRefetchError && !fetchDirection,
+      isRefetching: isRefetching && !fetchDirection,
     }
 
     return result as InfiniteQueryObserverResult<TData, TError>
