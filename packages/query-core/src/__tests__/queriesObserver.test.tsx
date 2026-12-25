@@ -33,6 +33,19 @@ describe('queriesObserver', () => {
 
     expect(optimistic.map((result) => result.data)).toStrictEqual([4, 3])
     expect(observer.getCurrentResult()).toBe(current)
+
+    const listener = vi.fn<(result: Array<QueryObserverResult>) => void>()
+    const unsubscribe = observer.subscribe(listener)
+    observer.getOptimisticResult(
+      [{ ...first, placeholderData: 5 }, third],
+      undefined,
+    )
+    queryClient.setQueryData(second.queryKey, 6)
+    expect(listener).toHaveBeenCalledWith([
+      expect.objectContaining({ data: 1 }),
+      expect.objectContaining({ data: 6 }),
+    ])
+    unsubscribe()
   })
 
   it('should return an array with all query results', async () => {

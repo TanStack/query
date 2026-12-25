@@ -70,7 +70,6 @@ export class QueriesObserver<
 > extends Subscribable<QueriesObserverListener> {
   #client: QueryClient
   #result!: Array<QueryObserverResult>
-  #resultShared = false
   #queries: Array<QueryObserverOptions>
   #options?: QueriesObserverOptions<TCombinedResult>
   #observers: Array<QueryObserver>
@@ -216,7 +215,16 @@ export class QueriesObserver<
    * ```
    */
   getCurrentResult(): Array<QueryObserverResult> {
-    this.#resultShared = true
+    if (
+      this.#observers.some(
+        (observer, index) =>
+          observer.getCurrentResult() !== this.#result[index],
+      )
+    ) {
+      this.#result = this.#observers.map((observer) =>
+        observer.getCurrentResult(),
+      )
+    }
     return this.#result
   }
 
@@ -261,21 +269,18 @@ export class QueriesObserver<
     trackResult: () => Array<QueryObserverResult>,
   ] {
     const matches = this.#findMatchingObservers(queries)
-    const result = matches.map((match) =>
-      match.observer.getOptimisticResult(match.defaultedQueryOptions),
-    )
-    // The observers now hold the optimistic results as their current results.
-    // Hold them here too, so that `setQueries` does not find a change (and
-    // notify) for results that the caller already has.
-    if (
+    // A different list can reuse some of our observers. Its optimistic
+    // results must not become part of the current list's snapshot.
+    const sameObservers =
       matches.length === this.#observers.length &&
-      matches.some(
-        (match, index) =>
-          match.observer.getCurrentResult() !== this.#result[index],
-      ) &&
       matches.every((match, index) => match.observer === this.#observers[index])
-    ) {
-      this.#result = matches.map((match) => match.observer.getCurrentResult())
+    const result = matches.map(({ observer, defaultedQueryOptions }) =>
+      sameObservers
+        ? observer.getOptimisticResult(defaultedQueryOptions)
+        : observer.createOptimisticResult(defaultedQueryOptions),
+    )
+    if (sameObservers) {
+      this.getCurrentResult()
     }
     const queryHashes = matches.map(
       (match) => match.defaultedQueryOptions.queryHash,
@@ -333,7 +338,7 @@ export class QueriesObserver<
         combine !== this.#lastCombine
       ) {
         this.#lastCombine = combine
-        this.#lastResult = this.getCurrentResult()
+        this.#lastResult = this.#result
 
         if (queryHashes !== undefined) {
           this.#lastQueryHashes = queryHashes
@@ -405,23 +410,10 @@ export class QueriesObserver<
   #subscribeTo(observer: QueryObserver): void {
     // Create the listener here, not in `setQueries`: a listener created there
     // keeps the previous observers, and their queries, alive (#12656)
-    observer.onSilentUpdate = () => this.#onUpdate(observer, false)
-    observer.subscribe(() => this.#onUpdate(observer, true))
-  }
-
-  #onUpdate(observer: QueryObserver, notify: boolean): void {
-    const index = this.#observers.indexOf(observer)
-    if (index !== -1) {
-      // Reuse the array until a caller or the combine cache holds a snapshot.
-      if (this.#resultShared) {
-        this.#result = this.#result.slice()
-        this.#resultShared = false
-      }
-      this.#result[index] = observer.getCurrentResult()
-      if (notify) {
-        this.#notify()
-      }
-    }
+    observer.subscribe(() => {
+      this.getCurrentResult()
+      this.#notify()
+    })
   }
 
   #notify(): void {
@@ -441,7 +433,7 @@ export class QueriesObserver<
       if (shouldSkipCombine || previousResult !== newResult) {
         notifyManager.batch(() => {
           this.listeners.forEach((listener) => {
-            listener(this.getCurrentResult())
+            listener(this.#result)
           })
         })
       }
