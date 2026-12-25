@@ -129,11 +129,10 @@ export class QueriesObserver<
     super()
 
     this.#client = client
-    this.#options = options
     this.#observers = []
     this.#result = []
 
-    this.setQueries(queries)
+    this.setQueries(queries, options)
   }
 
   protected override onSubscribe(): void {
