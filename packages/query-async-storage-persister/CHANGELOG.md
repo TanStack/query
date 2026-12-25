@@ -1,5 +1,45 @@
 # @tanstack/query-async-storage-persister
 
+## 5.108.10
+
+### Patch Changes
+
+- Updated dependencies [[`9e333de`](https://github.com/TanStack/query/commit/9e333de0cdb0847c0ae731dfa15a759dea2eb3d2), [`0caf457`](https://github.com/TanStack/query/commit/0caf457f1009165a959c63e1aa92bc7f80fb2c00)]:
+  - @tanstack/query-core@5.108.10
+  - @tanstack/query-persist-client-core@5.108.10
+
+## 5.108.9
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @tanstack/query-core@5.108.9
+  - @tanstack/query-persist-client-core@5.108.9
+
+## 5.108.8
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @tanstack/query-core@5.108.8
+  - @tanstack/query-persist-client-core@5.108.8
+
+## 5.108.7
+
+### Patch Changes
+
+- Updated dependencies [[`ff9d9f9`](https://github.com/TanStack/query/commit/ff9d9f96dd6b5ea2605d26b087a55d602823f003)]:
+  - @tanstack/query-core@5.108.7
+  - @tanstack/query-persist-client-core@5.108.7
+
+## 5.108.6
+
+### Patch Changes
+
+- Updated dependencies [[`1961863`](https://github.com/TanStack/query/commit/196186315e6df976e4e4b532b9598372faab8f09)]:
+  - @tanstack/query-core@5.108.6
+  - @tanstack/query-persist-client-core@5.108.6
+
 ## 5.108.5
 
 ### Patch Changes

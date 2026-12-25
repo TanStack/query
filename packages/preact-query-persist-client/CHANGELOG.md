@@ -1,5 +1,45 @@
 # @tanstack/preact-query-persist-client
 
+## 5.108.10
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @tanstack/preact-query@5.108.10
+  - @tanstack/query-persist-client-core@5.108.10
+
+## 5.108.9
+
+### Patch Changes
+
+- Updated dependencies [[`cd5a8ff`](https://github.com/TanStack/query/commit/cd5a8ff455e4e01c85eca127f047072a5ed5fb2e)]:
+  - @tanstack/preact-query@5.108.9
+  - @tanstack/query-persist-client-core@5.108.9
+
+## 5.108.8
+
+### Patch Changes
+
+- Updated dependencies [[`4694105`](https://github.com/TanStack/query/commit/4694105592e18ec96307e73e90f49e90f491aea3)]:
+  - @tanstack/preact-query@5.108.8
+  - @tanstack/query-persist-client-core@5.108.8
+
+## 5.108.7
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @tanstack/preact-query@5.108.7
+  - @tanstack/query-persist-client-core@5.108.7
+
+## 5.108.6
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @tanstack/preact-query@5.108.6
+  - @tanstack/query-persist-client-core@5.108.6
+
 ## 5.108.5
 
 ### Patch Changes

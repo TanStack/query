@@ -1,5 +1,35 @@
 # @tanstack/query-core
 
+## 5.108.10
+
+### Patch Changes
+
+- [#12894](https://github.com/TanStack/query/pull/12894) [`9e333de`](https://github.com/TanStack/query/commit/9e333de0cdb0847c0ae731dfa15a759dea2eb3d2) - `QueriesObserver` now uses a `combine` function passed to its constructor right away, not only after a `setQueries` call that passes it again. Listeners are no longer notified when the combined result stays the same.
+
+  In Vue, `refetch` from a combined `useQueries` result no longer fetches the previous query when it is called right after a query key changes.
+
+- [#12896](https://github.com/TanStack/query/pull/12896) [`0caf457`](https://github.com/TanStack/query/commit/0caf457f1009165a959c63e1aa92bc7f80fb2c00) - Fix a case where `useQueries` could stay in a loading state after all requests finished. This could happen when `combine` first read a query's `isFetching` flag after another query finished loading.
+
+## 5.108.9
+
+No changes in this release.
+
+## 5.108.8
+
+No changes in this release.
+
+## 5.108.7
+
+### Patch Changes
+
+- [#12787](https://github.com/TanStack/query/pull/12787) [`ff9d9f9`](https://github.com/TanStack/query/commit/ff9d9f96dd6b5ea2605d26b087a55d602823f003) - `useIsFetching`, `useIsMutating` and `useMutationState` schedule their coalesced notification with `notifyManager` again, so they follow `notifyManager.setScheduler` and re-render in the same batch as `useQuery` and `useMutation`. Since 5.108.5, they re-rendered in a microtask before the other hooks, so an optimistic item read with `useMutationState` could disappear one render before the query data that replaces it.
+
+## 5.108.6
+
+### Patch Changes
+
+- [#12778](https://github.com/TanStack/query/pull/12778) [`1961863`](https://github.com/TanStack/query/commit/196186315e6df976e4e4b532b9598372faab8f09) - Fix a TypeScript error when passing an object literal to `setQueryData` for a query whose data type includes `null`.
+
 ## 5.108.5
 
 ### Patch Changes

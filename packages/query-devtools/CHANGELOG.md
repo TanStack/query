@@ -1,5 +1,42 @@
 # @tanstack/query-devtools
 
+## 5.108.10
+
+### Patch Changes
+
+- [#12885](https://github.com/TanStack/query/pull/12885) [`af5dcd5`](https://github.com/TanStack/query/commit/af5dcd523398cc7dafa16a0fb3ca039fe2df41d3) - Raise the `solid-js` range to `^1.9.21`, which is published with npm provenance, so installs that use pnpm's `trustPolicy: no-downgrade` no longer resolve the rejected `1.9.20`.
+- Updated dependencies [[`9e333de`](https://github.com/TanStack/query/commit/9e333de0cdb0847c0ae731dfa15a759dea2eb3d2), [`0caf457`](https://github.com/TanStack/query/commit/0caf457f1009165a959c63e1aa92bc7f80fb2c00)]:
+  - @tanstack/query-core@5.108.10
+
+## 5.108.9
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @tanstack/query-core@5.108.9
+
+## 5.108.8
+
+### Patch Changes
+
+- [#12803](https://github.com/TanStack/query/pull/12803) [`95d6c5e`](https://github.com/TanStack/query/commit/95d6c5ed5ab0ba2971ab92848be6669d148cdd3e) - Apply the query details actions and data explorer edits to the current `QueryClient` after the devtools client changes, instead of the client the details were opened with.
+- Updated dependencies []:
+  - @tanstack/query-core@5.108.8
+
+## 5.108.7
+
+### Patch Changes
+
+- Updated dependencies [[`ff9d9f9`](https://github.com/TanStack/query/commit/ff9d9f96dd6b5ea2605d26b087a55d602823f003)]:
+  - @tanstack/query-core@5.108.7
+
+## 5.108.6
+
+### Patch Changes
+
+- Updated dependencies [[`1961863`](https://github.com/TanStack/query/commit/196186315e6df976e4e4b532b9598372faab8f09)]:
+  - @tanstack/query-core@5.108.6
+
 ## 5.108.5
 
 ### Patch Changes

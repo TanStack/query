@@ -1,5 +1,45 @@
 # @tanstack/lit-query
 
+## 0.3.2
+
+### Patch Changes
+
+- Updated dependencies [[`9e333de`](https://github.com/TanStack/query/commit/9e333de0cdb0847c0ae731dfa15a759dea2eb3d2), [`0caf457`](https://github.com/TanStack/query/commit/0caf457f1009165a959c63e1aa92bc7f80fb2c00)]:
+  - @tanstack/query-core@5.108.10
+
+## 0.3.1
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @tanstack/query-core@5.108.9
+
+## 0.3.0
+
+### Minor Changes
+
+- [#12861](https://github.com/TanStack/query/pull/12861) [`9feec3a`](https://github.com/TanStack/query/commit/9feec3a19124a155af548db2e2c7f7499197d8fc) - Add render method to controllers based on Tasks API
+
+### Patch Changes
+
+- [#12839](https://github.com/TanStack/query/pull/12839) [`3dfcf36`](https://github.com/TanStack/query/commit/3dfcf36b669dd86f6591a2947a60f137cc885d56) - Add `mutationOptions` overloads for options with and without a `mutationKey`, so options without a `mutationKey` can no longer be passed as filters to `useIsMutating`, `useMutationState` or `queryClient.isMutating`, where they would match every mutation.
+- Updated dependencies []:
+  - @tanstack/query-core@5.108.8
+
+## 0.2.47
+
+### Patch Changes
+
+- Updated dependencies [[`ff9d9f9`](https://github.com/TanStack/query/commit/ff9d9f96dd6b5ea2605d26b087a55d602823f003)]:
+  - @tanstack/query-core@5.108.7
+
+## 0.2.46
+
+### Patch Changes
+
+- Updated dependencies [[`1961863`](https://github.com/TanStack/query/commit/196186315e6df976e4e4b532b9598372faab8f09)]:
+  - @tanstack/query-core@5.108.6
+
 ## 0.2.45
 
 ### Patch Changes

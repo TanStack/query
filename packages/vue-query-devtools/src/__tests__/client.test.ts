@@ -59,6 +59,12 @@ describe.each([
     expect(setClient.mock.lastCall?.[0]).toBe(second)
     expect(mount).toHaveBeenCalledTimes(1)
     expect(unmount).not.toHaveBeenCalled()
+    expect(mount).toHaveBeenCalledWith(
+      expect.toSatisfy(
+        (element) =>
+          element === container?.querySelector('.tsqd-parent-container'),
+      ),
+    )
   })
 
   it('should return to the initial context client after an override is removed', async () => {
@@ -79,5 +85,32 @@ describe.each([
     await nextTick()
     expect(setClient.mock.lastCall?.[0]).toBe(contextClient)
     expect(mount).toHaveBeenCalledTimes(1)
+  })
+
+  it('should fall back to the context client when an initial "client" prop is removed', async () => {
+    const contextClient = new QueryClient()
+    const initialClient = new QueryClient()
+    const client = shallowRef<QueryClient | undefined>(initialClient)
+    container = document.createElement('div')
+    app = createApp(() => h(component, { client: client.value }))
+    app.use(VueQueryPlugin, { queryClient: contextClient })
+    app.mount(container)
+
+    expect(setClient.mock.lastCall?.[0]).toBe(initialClient)
+    client.value = undefined
+    await nextTick()
+    expect(setClient.mock.lastCall?.[0]).toBe(contextClient)
+    expect(mount).toHaveBeenCalledTimes(1)
+  })
+
+  it('should call "unmount" on the devtools instance when the component unmounts', () => {
+    container = document.createElement('div')
+    app = createApp(() => h(component, { client: new QueryClient() }))
+    app.mount(container)
+    expect(unmount).not.toHaveBeenCalled()
+
+    app.unmount()
+    app = undefined
+    expect(unmount).toHaveBeenCalledTimes(1)
   })
 })

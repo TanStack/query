@@ -17,6 +17,18 @@ describe('pageParam', () => {
     })
   })
 
+  it('should infer string cursors with defined initial data', () => {
+    const { data } = useInfiniteQuery({
+      queryKey: createKey(),
+      queryFn: () => 1,
+      initialPageParam: 'start',
+      getNextPageParam: () => undefined,
+      initialData: { pages: [1], pageParams: ['start'] },
+    })
+
+    expectTypeOf(data).toEqualTypeOf<InfiniteData<number, string>>()
+  })
+
   it('should define type of param passed to queryFunctionContext with initialPageParam for infiniteQuery', () => {
     const queryClient = new QueryClient()
     queryClient.infiniteQuery({
@@ -42,10 +54,54 @@ describe('select', () => {
       getNextPageParam: () => undefined,
     })
 
-    // TODO: Order of generics prevents pageParams to be typed correctly. Using `unknown` for now
     expectTypeOf(infiniteQuery.data).toEqualTypeOf<
-      InfiniteData<number, unknown> | undefined
+      InfiniteData<number, number> | undefined
     >()
+  })
+
+  it('should keep never when provided as the result type', () => {
+    const { data } = useInfiniteQuery<number, Error, never>({
+      queryKey: createKey(),
+      queryFn: () => 1,
+      initialPageParam: 0,
+      getNextPageParam: () => undefined,
+      select: () => {
+        throw new Error('No result')
+      },
+    })
+
+    expectTypeOf(data).toEqualTypeOf<undefined>()
+  })
+
+  it('should preserve an explicit generic select result', () => {
+    function useSelected<T>(select: (data: InfiniteData<number, number>) => T) {
+      return useInfiniteQuery<number, Error, T, ReadonlyArray<string>, number>({
+        queryKey: ['items'],
+        queryFn: () => 1,
+        initialPageParam: 0,
+        getNextPageParam: () => undefined,
+        select,
+      })
+    }
+
+    expectTypeOf(useSelected((data) => data.pages).data).toEqualTypeOf<
+      Array<number> | undefined
+    >()
+  })
+
+  it('should preserve page params returned by select', () => {
+    const { data } = useInfiniteQuery({
+      queryKey: createKey(),
+      queryFn: () => 1,
+      initialPageParam: 0,
+      getNextPageParam: () => undefined,
+      select: ({ pages, pageParams }) => ({
+        pages,
+        pageParams: pageParams.map(String),
+      }),
+    })
+
+    expectTypeOf(data).toEqualTypeOf<InfiniteData<number, string> | undefined>()
   })
 
   it('should be able to transform data to arbitrary result', () => {
@@ -95,9 +151,8 @@ describe('getNextPageParam / getPreviousPageParam', () => {
       },
     })
 
-    // TODO: Order of generics prevents pageParams to be typed correctly. Using `unknown` for now
     expectTypeOf(infiniteQuery.data).toEqualTypeOf<
-      InfiniteData<string, unknown> | undefined
+      InfiniteData<string, number> | undefined
     >()
   })
 })

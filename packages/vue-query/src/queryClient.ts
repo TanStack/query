@@ -37,6 +37,9 @@ import type {
   QueryClientConfig,
 } from './types'
 
+// Apply NoInfer to each member so TypeScript can check object literals against nullable data.
+type DistributiveNoInfer<T> = T extends unknown ? NoInfer<T> : never
+
 type WithoutSkipToken<T extends { queryFn?: unknown }> = Omit<T, 'queryFn'> & {
   queryFn?: Exclude<T['queryFn'], SkipToken>
 }
@@ -128,14 +131,17 @@ export class QueryClient extends QC {
     queryKey: TTaggedQueryKey,
     updater: Updater<
       InferDataFromTag<NoInfer<TQueryFnData>, TTaggedQueryKey> | undefined,
-      NoInfer<TInferredQueryFnData> | undefined
+      DistributiveNoInfer<TInferredQueryFnData> | undefined
     >,
     options?: MaybeRefDeep<SetDataOptions>,
   ): NoInfer<TInferredQueryFnData> | undefined
   /** {@inheritDoc QueryClient.setQueryData:0} */
   override setQueryData<TQueryFnData, TData = NoUnknown<TQueryFnData>>(
     queryKey: MaybeRefDeep<QueryKey>,
-    updater: Updater<NoInfer<TData> | undefined, NoInfer<TData> | undefined>,
+    updater: Updater<
+      NoInfer<TData> | undefined,
+      DistributiveNoInfer<TData> | undefined
+    >,
     options?: MaybeRefDeep<SetDataOptions>,
   ): NoInfer<TData> | undefined
   override setQueryData<TData>(

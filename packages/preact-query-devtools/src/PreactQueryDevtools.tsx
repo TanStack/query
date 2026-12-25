@@ -106,15 +106,11 @@ export function PreactQueryDevtools(props: DevtoolsOptions): VNode | null {
   }, [queryClient, devtools])
 
   useEffect(() => {
-    if (buttonPosition) {
-      devtools.setButtonPosition(buttonPosition)
-    }
+    devtools.setButtonPosition(buttonPosition || 'bottom-right')
   }, [buttonPosition, devtools])
 
   useEffect(() => {
-    if (position) {
-      devtools.setPosition(position)
-    }
+    devtools.setPosition(position || 'bottom')
   }, [position, devtools])
 
   useEffect(() => {

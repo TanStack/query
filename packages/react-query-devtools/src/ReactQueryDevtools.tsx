@@ -107,15 +107,11 @@ export function ReactQueryDevtools(
   }, [queryClient, devtools])
 
   React.useEffect(() => {
-    if (buttonPosition) {
-      devtools.setButtonPosition(buttonPosition)
-    }
+    devtools.setButtonPosition(buttonPosition || 'bottom-right')
   }, [buttonPosition, devtools])
 
   React.useEffect(() => {
-    if (position) {
-      devtools.setPosition(position)
-    }
+    devtools.setPosition(position || 'bottom')
   }, [position, devtools])
 
   React.useEffect(() => {

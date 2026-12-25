@@ -9,6 +9,7 @@ import {
   prepareErrorBoundaryOptions,
   useClearResetErrorBoundary,
 } from './errorBoundaryUtils'
+import { useObserver } from './useObserver'
 import { useSnapshot } from './utils'
 import type {
   DefaultError,
@@ -430,7 +431,8 @@ export function useBaseQueries<
 
   useClearResetErrorBoundary(errorResetBoundary)
 
-  const [observer] = React.useState(
+  const observer = useObserver(
+    client,
     () =>
       new QueriesObserver<TCombinedResult>(
         client,

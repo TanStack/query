@@ -143,7 +143,7 @@ const ClearArrayButton = (props: {
 }) => {
   const theme = useTheme()
   const themed = createThemed(theme)
-  const queryClient = useQueryDevtoolsContext().client
+  const devtoolsContext = useQueryDevtoolsContext()
 
   return (
     <button
@@ -153,7 +153,7 @@ const ClearArrayButton = (props: {
       onClick={() => {
         const oldData = props.activeQuery.state.data
         const newData = updateNestedDataByPath(oldData, props.dataPath, [])
-        queryClient.setQueryData(props.activeQuery.queryKey, newData)
+        devtoolsContext.client.setQueryData(props.activeQuery.queryKey, newData)
       }}
     >
       <List />
@@ -167,7 +167,7 @@ const DeleteItemButton = (props: {
 }) => {
   const theme = useTheme()
   const themed = createThemed(theme)
-  const queryClient = useQueryDevtoolsContext().client
+  const devtoolsContext = useQueryDevtoolsContext()
 
   return (
     <button
@@ -177,7 +177,7 @@ const DeleteItemButton = (props: {
       onClick={() => {
         const oldData = props.activeQuery.state.data
         const newData = deleteNestedDataByPath(oldData, props.dataPath)
-        queryClient.setQueryData(props.activeQuery.queryKey, newData)
+        devtoolsContext.client.setQueryData(props.activeQuery.queryKey, newData)
       }}
     >
       <Trash />
@@ -192,7 +192,7 @@ const ToggleValueButton = (props: {
 }) => {
   const theme = useTheme()
   const themed = createThemed(theme)
-  const queryClient = useQueryDevtoolsContext().client
+  const devtoolsContext = useQueryDevtoolsContext()
 
   return (
     <button
@@ -207,7 +207,7 @@ const ToggleValueButton = (props: {
           props.dataPath,
           !props.value,
         )
-        queryClient.setQueryData(props.activeQuery.queryKey, newData)
+        devtoolsContext.client.setQueryData(props.activeQuery.queryKey, newData)
       }}
     >
       <Check theme={theme()} checked={props.value} />
@@ -436,7 +436,7 @@ function isIterable(x: any): x is Iterable<unknown> {
 export default function Explorer(props: ExplorerProps) {
   const theme = useTheme()
   const themed = createThemed(theme)
-  const queryClient = useQueryDevtoolsContext().client
+  const devtoolsContext = useQueryDevtoolsContext()
 
   const [expanded, setExpanded] = createSignal(
     (props.defaultExpanded || []).includes(props.label),
@@ -772,7 +772,10 @@ export default function Explorer(props: ExplorerProps) {
                       : changeEvent.target.value,
                   )
 
-                  queryClient.setQueryData(props.activeQuery!.queryKey, newData)
+                  devtoolsContext.client.setQueryData(
+                    props.activeQuery!.queryKey,
+                    newData,
+                  )
                 }}
               />
             </Show>

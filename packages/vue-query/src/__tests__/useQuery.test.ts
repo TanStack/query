@@ -443,6 +443,7 @@ describe('useQuery', () => {
 
     checked.value = true
     await vi.advanceTimersByTimeAsync(0)
+    expect(queryFn).toHaveBeenCalledTimes(1)
     expect(queryFn).toHaveBeenCalledWith(
       expect.objectContaining({ queryKey: key }),
     )
