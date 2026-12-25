@@ -206,13 +206,11 @@ describe('HydrationBoundary with a streamed query and a hook with initialData', 
       )
 
       expect(onRecoverableError).not.toHaveBeenCalled()
-      // Both hooks hydrate with 'seed', and render the real cache, which useQuery seeded too, after
-      // hydration.
+      // Both hooks hydrate with 'seed'. useQuery seeded the real cache too, so nothing changes after
+      // hydration, and neither renders again.
       expect(log).toStrictEqual([
         'client:live-query:seed',
         'client:snapshot-query:seed',
-        'client:useQuery:seed',
-        'client:useSuspenseQuery:seed',
         'client:useQuery:seed',
         'client:useSuspenseQuery:seed',
       ])

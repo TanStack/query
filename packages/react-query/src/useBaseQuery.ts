@@ -4,7 +4,11 @@ import * as React from 'react'
 import { useIsRestoring } from './IsRestoringProvider'
 import { useQueryClient } from './QueryClientProvider'
 import { useQueryErrorResetBoundary } from './QueryErrorResetBoundary'
-import { getDehydratedResult, useGetServerSnapshot } from './dehydratedSnapshot'
+import {
+  getDehydratedResult,
+  shouldLeaveHydratedResult,
+  useHydrationSnapshots,
+} from './dehydratedSnapshot'
 import {
   getHasError,
   prepareErrorBoundaryOptions,
@@ -127,7 +131,7 @@ export function useBaseQuery<
     reader.commit()
   }, [reader])
 
-  const getServerSnapshot = useGetServerSnapshot(
+  const [getSnapshot, getServerSnapshot] = useHydrationSnapshots(
     client,
     defaultedOptions.queryHash,
     reader.getSnapshot,
@@ -140,6 +144,8 @@ export function useBaseQuery<
         reader.getSnapshot(),
         suspense?.canUseDehydrated,
       ) as QueryObserverResult<TData, TError> | undefined,
+    (nextResult, hydratedResult) =>
+      shouldLeaveHydratedResult(observer, nextResult, hydratedResult),
   )
 
   const shouldSubscribe = !isRestoring && subscribed
@@ -158,7 +164,7 @@ export function useBaseQuery<
       },
       [observer, shouldSubscribe],
     ),
-    reader.getSnapshot,
+    getSnapshot,
     getServerSnapshot,
   )
 

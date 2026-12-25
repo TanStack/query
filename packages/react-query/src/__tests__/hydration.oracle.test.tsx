@@ -44,7 +44,11 @@
  * HTML uses a Suspense hook. Catches up: once hydration commits, the hook
  * shows the client cache, and its `queryFn` runs only when mounting starts a
  * fetch. Outside hydration: a client-side render never shows the dehydrated
- * state in place of the cache. No errors: none of this logs an error, which
+ * state in place of the cache. Renders once: when nothing the component reads
+ * differs between the dehydrated state and the client cache, hydrating renders
+ * it once and keeps the server HTML of a Suspense boundary below it whose code
+ * has not loaded, because React discards that HTML when the component renders
+ * again. No errors: none of this logs an error, which
  * is where React reports a server snapshot that is not cached.
  *
  * The model keeps a four-field cache record (data, fetching, invalidated, old),
@@ -53,7 +57,8 @@
  * `renderToString` and `hydrateRoot`, delivers the promise as a thenable that
  * calls back synchronously once fulfilled, as React Flight does, and holds the
  * component behind a gate when the history hydrates it late. It records the
- * server text, the first client render, React's hydration errors, the text
+ * server text, the first client render, React's hydration errors, how often
+ * hydrating rendered the component, whether the HTML below it survived, the text
  * after every event, the hook's `queryFn` calls and every other logged error.
  *
  * Limits. A query that is not in any boundary's `state` reads the cache on
@@ -118,6 +123,8 @@ interface History {
   boundary: 'none' | 'direct' | 'nested'
   /** The data crosses through `serializeData` and `deserializeData`. */
   serialized: boolean
+  /** The component reads and prints only `data`, or its statuses too. */
+  reads: 'data' | 'everything'
 }
 
 const cacheEvent = fc.constantFrom<CacheEvent>(
@@ -147,6 +154,7 @@ const arbitrary: fc.Arbitrary<History> = fc.record({
   events: fc.array(cacheEvent, { maxLength: 4 }),
   boundary: fc.constantFrom<History['boundary']>('none', 'direct', 'nested'),
   serialized: fc.boolean(),
+  reads: fc.constantFrom<History['reads']>('data', 'everything'),
 })
 
 // The plan is the history with its illegal parts removed. A Suspense hook
@@ -194,11 +202,22 @@ const carriedByOuterBoundary = 'an outer boundary carries the query'
 const noBoundary = 'no boundary carries the query'
 const deserialized = 'the data is deserialized'
 const wentStale = 'fresh data went stale before the component hydrated'
+const unchanged = 'nothing the component reads changed before it hydrated'
+const unreadChange =
+  'fresh data went stale before a component that only reads the data hydrated'
 
 function reached(plan: History): Array<string> {
   const hydrating = plan.mode === 'hydrate'
   const carriesData = plan.dehydrated === 'data' || plan.settledBeforeBoundary
   const movedTo = plan.late ? plan.events : []
+  const goesStale =
+    hydrating &&
+    plan.boundary !== 'none' &&
+    plan.fresh &&
+    plan.enabled &&
+    carriesData &&
+    (plan.aged || movedTo.includes('age'))
+  const isUnchanged = hydrating && readsTheSame(model(plan))
   return [
     ...(plan.late && plan.events.length > 0 ? [movedBeforeHydration] : []),
     ...(hydrating && plan.settledBeforeBoundary ? [settledBeforeBoundary] : []),
@@ -211,13 +230,10 @@ function reached(plan: History): Array<string> {
       : []),
     ...(plan.boundary === 'none' ? [noBoundary] : []),
     ...(hydrating && plan.serialized ? [deserialized] : []),
-    ...(hydrating &&
-    plan.boundary !== 'none' &&
-    plan.fresh &&
-    plan.enabled &&
-    carriesData &&
-    (plan.aged || movedTo.includes('age'))
-      ? [wentStale]
+    ...(goesStale ? [wentStale] : []),
+    ...(isUnchanged ? [unchanged] : []),
+    ...(isUnchanged && goesStale && plan.reads === 'data'
+      ? [unreadChange]
       : []),
   ]
 }
@@ -235,6 +251,8 @@ const histories = {
     noBoundary,
     deserialized,
     wentStale,
+    unchanged,
+    unreadChange,
   ],
   constructed: [
     {
@@ -351,6 +369,7 @@ const histories = {
         dehydrated: 'data',
         aged: true,
         late: false,
+        reads: 'everything',
       }),
     },
     {
@@ -379,6 +398,35 @@ const histories = {
         hook: 'useSuspenseQuery',
         dehydrated: 'pending',
         aged: true,
+      }),
+    },
+    {
+      name: 'the page hydrates and nothing changed',
+      enters: [unchanged],
+      build: (generated: History): History => ({
+        ...generated,
+        mode: 'hydrate',
+        boundary: 'direct',
+        fresh: true,
+        dehydrated: 'data',
+        aged: false,
+        late: false,
+      }),
+    },
+    {
+      // Cached HTML again, but the refetch it causes is nothing the component shows.
+      name: 'the data goes stale before a component that only reads the data hydrates',
+      enters: [unchanged, unreadChange, wentStale],
+      build: (generated: History): History => ({
+        ...generated,
+        mode: 'hydrate',
+        boundary: 'direct',
+        fresh: true,
+        enabled: true,
+        dehydrated: 'data',
+        aged: true,
+        late: false,
+        reads: 'data',
       }),
     },
     {
@@ -426,6 +474,7 @@ function render(record: CacheRecord, plan: History): string {
   const isPlaceholderData = record.data === undefined && plan.placeholder
   const raw = isPlaceholderData ? placeholderData : record.data
   const data = raw !== undefined && plan.select ? selected(raw) : raw
+  if (plan.reads === 'data') return data ?? 'no data'
   return shown(
     data,
     raw === undefined ? 'pending' : 'success',
@@ -489,6 +538,10 @@ interface Expected {
   fetches: number
 }
 
+/** Nothing the component reads differs between the dehydrated state and the client cache. */
+const readsTheSame = (expected: Expected) =>
+  expected.dehydrated === expected.cacheAtFirstRender
+
 function model(plan: History): Expected {
   // Without a boundary the cache starts empty on both sides.
   const valid = { invalidated: false, old: false }
@@ -525,14 +578,23 @@ function model(plan: History): Expected {
 // DRIVER
 
 const queryKey = ['oracle']
-const never = () => new Promise<string>(noop)
+
+// The data is an object, so that a copy of it is not the same data: a selector
+// and `deserializeData` return a new object for every call.
+interface Data {
+  text: string
+}
+const dataOf = (text: string): Data => ({ text })
+const placeholderObject = dataOf(placeholderData)
+const selectData = (data: Data) => dataOf(selected(data.text))
+const wrap = (data: Data) => ({ wrapped: data.text })
+const unwrap = (data: { wrapped: string }) => dataOf(data.wrapped)
+const never = () => new Promise<Data>(noop)
 
 /** A promise as React Flight delivers it: once fulfilled, `then` calls back synchronously. */
-const wrap = (data: string) => ({ wrapped: data })
-const unwrap = (data: { wrapped: string }) => data.wrapped
-
 function streamedPromise(serialized: boolean) {
-  const value = serialized ? wrap(settledData) : settledData
+  const data = dataOf(settledData)
+  const value = serialized ? wrap(data) : data
   let settled = false
   const waiting: Array<(value: unknown) => void> = []
   const promise = {
@@ -540,7 +602,7 @@ function streamedPromise(serialized: boolean) {
       if (settled) onFulfilled?.(value)
       else if (onFulfilled) waiting.push(onFulfilled)
     },
-  } as unknown as Promise<string>
+  } as unknown as Promise<Data>
   return {
     promise,
     settle: () => {
@@ -550,6 +612,7 @@ function streamedPromise(serialized: boolean) {
   }
 }
 
+const serverPart = 'part from the server'
 const firstLine = (value: unknown) =>
   String(value instanceof Error ? value.message : value).split('\n')[0]!
 
@@ -590,14 +653,14 @@ async function driver(
       return never()
     },
     staleTime: plan.fresh ? 60_000 : 0,
-    select: plan.select ? selected : undefined,
+    select: plan.select ? selectData : undefined,
   }
   const hooks = {
     useQuery: () =>
       useQuery({
         ...options,
         enabled: plan.enabled,
-        placeholderData: plan.placeholder ? placeholderData : undefined,
+        placeholderData: plan.placeholder ? placeholderObject : undefined,
       }),
     useQueries: () =>
       useQueries({
@@ -605,7 +668,7 @@ async function driver(
           {
             ...options,
             enabled: plan.enabled,
-            placeholderData: plan.placeholder ? placeholderData : undefined,
+            placeholderData: plan.placeholder ? placeholderObject : undefined,
           },
         ],
       })[0],
@@ -614,14 +677,32 @@ async function driver(
   const useResult = hooks[plan.hook]
   function Component() {
     const result = useResult()
-    const text = shown(
-      result.data,
-      result.status,
-      result.fetchStatus,
-      result.isPlaceholderData,
-    )
+    const text =
+      plan.reads === 'data'
+        ? (result.data?.text ?? 'no data')
+        : shown(
+            result.data?.text,
+            result.status,
+            result.fetchStatus,
+            result.isPlaceholderData,
+          )
     renders.push(text)
-    return <div>{text}</div>
+    return (
+      <>
+        <div>{text}</div>
+        <React.Suspense fallback="part is loading">
+          <Part />
+        </React.Suspense>
+      </>
+    )
+  }
+  // A code-split part. The server has its code, and the browser never loads it,
+  // so it stays the HTML of the server until something discards that.
+  let hasPart = true
+  const partCode = new Promise<never>(noop)
+  function Part() {
+    if (!hasPart) throw partCode
+    return <p>{serverPart}</p>
   }
   // The gate keeps the component from hydrating until the history opens it,
   // as a Suspense boundary that React has not reached yet does.
@@ -678,7 +759,7 @@ async function driver(
   if (plan.boundary === 'none') {
     // Nothing is prefetched, so nothing is dehydrated.
   } else if (plan.dehydrated === 'data') {
-    prefetchClient.setQueryData(queryKey, dehydratedData)
+    prefetchClient.setQueryData(queryKey, dataOf(dehydratedData))
   } else {
     void prefetchClient.query({ queryKey, queryFn: never }).catch(noop)
   }
@@ -688,7 +769,7 @@ async function driver(
       serializeData: plan.serialized ? wrap : undefined,
     }),
   )
-  const delivered = (promise: Promise<string>): DehydratedState => {
+  const delivered = (promise: Promise<Data>): DehydratedState => {
     const state: DehydratedState = JSON.parse(serialized)
     return {
       ...state,
@@ -700,6 +781,7 @@ async function driver(
   }
 
   const container = document.createElement('div')
+  const text = () => container.querySelector('div')?.textContent ?? ''
   const serverClient = new QueryClient()
   const client = new QueryClient()
   const stream = streamedPromise(plan.serialized)
@@ -711,15 +793,16 @@ async function driver(
       container.innerHTML = renderToString(
         tree(serverClient, delivered(serverStream.promise), false),
       )
-      observe('server HTML', container.textContent)
+      observe('server HTML', text())
       renders.length = 0
     }
     setIsServer(false)
+    hasPart = false
     if (plan.aged) age()
 
     const events: Record<CacheEvent, () => void> = {
       settle: stream.settle,
-      setData: () => void client.setQueryData(queryKey, writtenData),
+      setData: () => void client.setQueryData(queryKey, dataOf(writtenData)),
       fetch: () => void client.query({ queryKey, queryFn: never }).catch(noop),
       invalidate: () =>
         void client.invalidateQueries({ queryKey, refetchType: 'none' }),
@@ -753,9 +836,11 @@ async function driver(
     await settle()
     observe('first client render', renders[0])
     observe('hydration errors', [...hydrationErrors])
+    observe('renders', renders.length)
+    observe('part below', container.querySelector('p')?.textContent ?? 'gone')
     if (!plan.late) await run()
     await settle()
-    observe('after events', container.textContent)
+    observe('after events', text())
     observe('fetches', fetches)
     observe('other errors', [...otherErrors])
   } finally {
@@ -941,6 +1026,46 @@ oracleProperty({
       law: catchesUp,
       history: { constructed: cachedPage },
       corrupt: replace(['fetches', 0]),
+    },
+  ],
+})
+
+const once = 'hydrating renders once when nothing changed'
+const unchangedPage = 'the page hydrates and nothing changed'
+oracleProperty({
+  ...shared,
+  id: 'react-query/hydration/renders-once',
+  owns: [
+    'src/useBaseQuery.ts#useBaseQuery',
+    'src/useQueries.ts#useQueries',
+    'src/HydrationBoundary.tsx#HydrationBoundary',
+  ],
+  law: {
+    statement:
+      'For every history that hydrates, when everything the component reads is the same for the dehydrated state and for the client cache, hydrating renders the component once and keeps the server HTML of a Suspense boundary below it that cannot hydrate yet. A change of something the component does not read, such as a refetch it does not show, is no reason to render.',
+    authority:
+      'Decision by Ciarán Curley (GitHub DogPawHat), 2026-12-25, after the review of TanStack/query#12766 by Manuel Schiller. notifyOnChangeProps JSDoc: "By default, adapters that track property reads notify listeners when a tracked property changes."',
+    limits:
+      'The part below never gets its code in the browser. The component reads only the data, or the data and its statuses; notifyOnChangeProps is not generated. When something it reads did change, the component has to render again, and the HTML below it may be lost.',
+  },
+  check: (plan, trace, expected) =>
+    plan.mode === 'navigate' || !readsTheSame(expected)
+      ? pass
+      : (compare(trace, once, 'renders', 1) ??
+        compare(trace, once, 'part below', serverPart) ??
+        pass),
+  calibrations: [
+    {
+      name: 'the component renders again after hydration',
+      law: once,
+      history: { constructed: unchangedPage },
+      corrupt: replace(['renders', 2]),
+    },
+    {
+      name: 'React discards the server HTML below the component',
+      law: once,
+      history: { constructed: unchangedPage },
+      corrupt: replace(['part below', 'gone']),
     },
   ],
 })

@@ -62,18 +62,25 @@ export function createDehydratedSnapshot(
     // Deserialize the data once, however many hooks read the query.
     if (!queryCache.get(queryHash)) {
       const { queryKey, meta, queryType } = dehydratedQuery
-      const { data } = dehydratedQuery.state
+      const { state: dehydratedState } = dehydratedQuery
+      const liveState = owner.getQueryCache().get(queryHash)?.state
       const deserializeData = getDeserializeData()
+      let { data } = dehydratedState
+      // Share the data of the real cache when it holds the same version. A copy would look like a
+      // change once the hook reads the real cache.
+      if (
+        liveState?.dataUpdatedAt === dehydratedState.dataUpdatedAt &&
+        liveState.dataUpdateCount === dehydratedState.dataUpdateCount &&
+        data !== undefined
+      ) {
+        data = liveState.data
+      } else if (data !== undefined && deserializeData) {
+        data = deserializeData(data)
+      }
       queryCache.build(
         client,
         { queryKey, queryHash, meta, _type: queryType },
-        {
-          ...dehydratedQuery.state,
-          data:
-            data !== undefined && deserializeData
-              ? deserializeData(data)
-              : data,
-        },
+        { ...dehydratedState, data },
       )
     }
     return { client, dehydratedAt: dehydratedQuery.dehydratedAt }
@@ -149,20 +156,58 @@ export function getDehydratedResult(
       result[key] = (liveResult as unknown as Record<string, unknown>)[key]
     }
   }
+  // A selector or a placeholder function can return a new object for the same input, so keep the
+  // object of the real cache.
+  const { queryHash } = options
+  if (
+    result.isPlaceholderData === liveResult.isPlaceholderData &&
+    client.getQueryCache().get(queryHash)?.state.data ===
+      hookClient.getQueryCache().get(queryHash)?.state.data
+  ) {
+    result.data = liveResult.data
+  }
   return result as unknown as QueryObserverResult<any, any>
 }
 
 /**
- * Creates the `getServerSnapshot` of a hook: the result for the dehydrated state when a boundary
- * carries the hook's queries, and the result for the real cache otherwise. React requires the
- * server snapshot to be the same on the server and on the client, and to be cached.
+ * Decides whether a component that hydrated with `hydratedResult` needs the result for the real
+ * cache: when the observer would notify it of the difference, and always when the data or the status
+ * changed. Nothing notifies the component of a change from before it hydrated, so with
+ * `notifyOnChangeProps: 'none'`, or when only a child reads the data, it would keep the old data.
+ * @param observer - The observer of the hook.
+ * @param result - The result for the real cache.
+ * @param hydratedResult - The result the component hydrated with.
+ * @returns Whether to render the component with `result`.
+ */
+export function shouldLeaveHydratedResult(
+  observer: QueryObserver<any, any, any, any, any>,
+  result: QueryObserverResult<any, any>,
+  hydratedResult: QueryObserverResult<any, any>,
+): boolean {
+  return (
+    result.data !== hydratedResult.data ||
+    result.status !== hydratedResult.status ||
+    observer.shouldNotifyListeners(result, hydratedResult)
+  )
+}
+
+/**
+ * Creates the snapshots of a hook. The server snapshot is the result for the dehydrated state when a
+ * boundary carries the hook's queries, and the result for the real cache otherwise. React requires
+ * it to be the same on the server and on the client, and to be cached.
+ *
+ * After hydration React compares `getSnapshot` with the server snapshot by reference, and renders
+ * the component again when they differ. Such a render discards the server HTML of every Suspense
+ * boundary below that has not hydrated yet, so `getSnapshot` keeps returning the server snapshot
+ * until the component needs another result.
  * @param client - The `QueryClient` of the hook. Only a boundary that hydrates it supplies results.
  * @param key - Identifies the queries of the hook.
  * @param getSnapshot - Reads the result for the real cache.
  * @param getDehydrated - Reads the result for the dehydrated state.
- * @returns The `getServerSnapshot` to pass to `useSyncExternalStore`.
+ * @param shouldRender - Decides whether a component that has `prevResult` needs `result`.
+ * @returns The `getSnapshot` and `getServerSnapshot` to pass to `useSyncExternalStore`.
  */
-export function useGetServerSnapshot<TResult>(
+export function useHydrationSnapshots<TResult>(
   client: QueryClient,
   key: string,
   getSnapshot: () => TResult,
@@ -170,7 +215,8 @@ export function useGetServerSnapshot<TResult>(
     snapshot: DehydratedSnapshot,
     client: QueryClient,
   ) => TResult | undefined,
-): () => TResult {
+  shouldRender: (result: TResult, prevResult: TResult) => boolean,
+): [getSnapshot: () => TResult, getServerSnapshot: () => TResult] {
   const snapshot = React.useContext(DehydratedSnapshotContext)
   const cacheRef = React.useRef<{
     snapshot: DehydratedSnapshot
@@ -179,24 +225,38 @@ export function useGetServerSnapshot<TResult>(
     result: TResult | undefined
   }>(undefined)
 
-  return () => {
-    if (!snapshot) {
-      return getSnapshot()
-    }
-    let cached = cacheRef.current
-    if (
-      cached?.snapshot !== snapshot ||
-      cached.client !== client ||
-      cached.key !== key
-    ) {
-      cached = {
-        snapshot,
-        client,
-        key,
-        result: getDehydrated(snapshot, client),
-      }
-      cacheRef.current = cached
-    }
-    return cached.result ?? getSnapshot()
+  if (!snapshot) {
+    return [getSnapshot, getSnapshot]
   }
+
+  // Belongs to this render. React only reads the server snapshot while hydrating, so it stays
+  // empty in every later render, and those read the real cache.
+  const hydrated: { result?: TResult } = {}
+
+  return [
+    () => {
+      const result = getSnapshot()
+      return hydrated.result && !shouldRender(result, hydrated.result)
+        ? hydrated.result
+        : result
+    },
+    () => {
+      let cached = cacheRef.current
+      if (
+        cached?.snapshot !== snapshot ||
+        cached.client !== client ||
+        cached.key !== key
+      ) {
+        cached = {
+          snapshot,
+          client,
+          key,
+          result: getDehydrated(snapshot, client),
+        }
+        cacheRef.current = cached
+      }
+      hydrated.result = cached.result
+      return cached.result ?? getSnapshot()
+    },
+  ]
 }
