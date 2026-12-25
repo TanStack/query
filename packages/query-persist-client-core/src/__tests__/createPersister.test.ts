@@ -108,6 +108,13 @@ function getMalformedEntries() {
   return values.map((value) => JSON.stringify(value))
 }
 
+async function flushUnhandledRejections() {
+  // Node reports unhandled rejections once the microtask queue is drained.
+  for (let i = 0; i < 3; i++) {
+    await new Promise((resolve) => process.nextTick(resolve))
+  }
+}
+
 describe('createPersister', () => {
   beforeAll(() => {
     vi.useFakeTimers()
@@ -388,6 +395,75 @@ describe('createPersister', () => {
         data: 'baz',
       },
     })
+  })
+
+  it('should not leave a failed refetch after restore unhandled', async () => {
+    const onUnhandledRejection = vi.fn<(reason: unknown) => void>()
+    process.on('unhandledRejection', onUnhandledRejection)
+
+    const storage = getFreshStorage()
+    const { context, persister, query, queryFn, storageKey } = setupPersister(
+      ['foo'],
+      {
+        storage,
+        refetchOnRestore: 'always',
+      },
+    )
+
+    await storage.setItem(storageKey, JSON.stringify(createPersistedQuery()))
+
+    await persister.persisterFn(queryFn, context, query)
+    // A plain function instead of a spy: spies attach their own handler to the returned promise.
+    let fetchCalls = 0
+    query.fetch = () => {
+      fetchCalls++
+      return Promise.reject(new Error('server down'))
+    }
+
+    await vi.advanceTimersByTimeAsync(0)
+    await flushUnhandledRejections()
+    process.off('unhandledRejection', onUnhandledRejection)
+
+    expect(fetchCalls).toBe(1)
+    expect(onUnhandledRejection).not.toHaveBeenCalled()
+  })
+
+  it('should not leave a failed save after fetch unhandled', async () => {
+    const onUnhandledRejection = vi.fn<(reason: unknown) => void>()
+    process.on('unhandledRejection', onUnhandledRejection)
+
+    const storage = {
+      ...getFreshStorage(),
+      setItem: () => Promise.reject(new Error('QuotaExceededError')),
+    }
+    const { context, persister, query, queryFn } = setupPersister(['foo'], {
+      storage,
+    })
+
+    await persister.persisterFn(queryFn, context, query)
+    await vi.advanceTimersByTimeAsync(0)
+    await flushUnhandledRejections()
+    process.off('unhandledRejection', onUnhandledRejection)
+
+    expect(queryFn).toHaveBeenCalledExactlyOnceWith(context)
+    expect(onUnhandledRejection).not.toHaveBeenCalled()
+  })
+
+  it('should fetch if both reading and removing the stored item fail', async () => {
+    const storage = {
+      ...getFreshStorage(),
+      getItem: () => Promise.reject(new Error('storage unavailable')),
+      removeItem: () => Promise.reject(new Error('storage unavailable')),
+    }
+    const { context, persister, query, queryFn } = setupPersister(['foo'], {
+      storage,
+    })
+    queryFn.mockResolvedValue('fetched')
+
+    await expect(persister.persisterFn(queryFn, context, query)).resolves.toBe(
+      'fetched',
+    )
+    expect(queryFn).toHaveBeenCalledExactlyOnceWith(context)
   })
 
   it('should skip stored item if not matched by filters', async () => {
