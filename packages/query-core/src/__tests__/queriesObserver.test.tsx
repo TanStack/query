@@ -831,12 +831,51 @@ describe('queriesObserver', () => {
     listener.mockClear()
 
     void queryClient.refetchQueries({ queryKey: key })
+    const fetching = observer.getCurrentResult()
+    expect(fetching[0]?.isRefetching).toBe(true)
+    expect(observer.getCurrentResult()).toBe(fetching)
+
     await vi.advanceTimersByTimeAsync(10)
-    expect(observer.getObservers()[0]?.getCurrentResult()).toMatchObject({
+    expect(observer.getCurrentResult()[0]).toMatchObject({
       fetchStatus: 'idle',
       isRefetching: false,
     })
+    expect(fetching[0]?.isRefetching).toBe(true)
     expect(listener).not.toHaveBeenCalled()
+
+    unsubscribe()
+  })
+
+  it('should include the latest fetch status when another query changes', async () => {
+    const key = createKey()
+    const otherKey = createKey()
+    queryClient.setQueryData(key, 'cached')
+    const combine = vi.fn<
+      (results: Array<QueryObserverResult>) => Array<unknown>
+    >((results) => results.map((result) => result.data))
+    const observer = new QueriesObserver(
+      queryClient,
+      [
+        { queryKey: key, queryFn: () => sleep(10).then(() => 'cached') },
+        { queryKey: otherKey, enabled: false },
+      ],
+      { combine },
+    )
+    const listener = vi.fn<(result: Array<QueryObserverResult>) => void>()
+    const unsubscribe = observer.subscribe(listener)
+    expect(observer.getCurrentResult()[0]?.isRefetching).toBe(true)
+    listener.mockClear()
+    combine.mockClear()
+
+    await vi.advanceTimersByTimeAsync(10)
+    expect(listener).not.toHaveBeenCalled()
+    expect(combine).not.toHaveBeenCalled()
+
+    queryClient.setQueryData(otherKey, 'updated')
+    expect(listener).toHaveBeenCalledWith([
+      expect.objectContaining({ data: 'cached', fetchStatus: 'idle' }),
+      expect.objectContaining({ data: 'updated' }),
+    ])
 
     unsubscribe()
   })

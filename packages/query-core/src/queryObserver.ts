@@ -83,6 +83,12 @@ export class QueryObserver<
   #currentRefetchInterval?: number | false
   #trackedProps = new Set<keyof QueryObserverResult>()
 
+  /**
+   * Keeps the parent QueriesObserver up to date when property tracking skips a notification.
+   * @internal
+   */
+  onSilentUpdate?: () => void
+
   constructor(
     client: QueryClient,
     public options: QueryObserverOptions<
@@ -165,6 +171,7 @@ export class QueryObserver<
    */
   destroy(): void {
     this.listeners = new Set()
+    this.onSilentUpdate = undefined
     this.#clearStaleTimeout()
     this.#clearRefetchInterval()
     this.#currentQuery.removeObserver(this)
@@ -824,6 +831,8 @@ export class QueryObserver<
         this.listeners.forEach((listener) => {
           listener(this.#currentResult)
         })
+      } else {
+        this.onSilentUpdate?.()
       }
 
       // Then the cache listeners

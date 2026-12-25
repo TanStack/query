@@ -70,6 +70,7 @@ export class QueriesObserver<
 > extends Subscribable<QueriesObserverListener> {
   #client: QueryClient
   #result!: Array<QueryObserverResult>
+  #resultShared = false
   #queries: Array<QueryObserverOptions>
   #options?: QueriesObserverOptions<TCombinedResult>
   #observers: Array<QueryObserver>
@@ -205,7 +206,8 @@ export class QueriesObserver<
   /**
    * Returns the most recently computed array of `QueryObserverResult`s, one
    * per observed query, in the same order as the queries passed to the
-   * constructor or `setQueries`.
+   * constructor or `setQueries`. While subscribed, this includes changes to
+   * properties that do not trigger a listener notification.
    * @returns The current results.
    * @example
    * ```ts
@@ -214,6 +216,7 @@ export class QueriesObserver<
    * ```
    */
   getCurrentResult(): Array<QueryObserverResult> {
+    this.#resultShared = true
     return this.#result
   }
 
@@ -330,7 +333,7 @@ export class QueriesObserver<
         combine !== this.#lastCombine
       ) {
         this.#lastCombine = combine
-        this.#lastResult = this.#result
+        this.#lastResult = this.getCurrentResult()
 
         if (queryHashes !== undefined) {
           this.#lastQueryHashes = queryHashes
@@ -402,17 +405,22 @@ export class QueriesObserver<
   #subscribeTo(observer: QueryObserver): void {
     // Create the listener here, not in `setQueries`: a listener created there
     // keeps the previous observers, and their queries, alive (#12656)
-    observer.subscribe((result) => {
-      this.#onUpdate(observer, result)
-    })
+    observer.onSilentUpdate = () => this.#onUpdate(observer, false)
+    observer.subscribe(() => this.#onUpdate(observer, true))
   }
 
-  #onUpdate(observer: QueryObserver, result: QueryObserverResult): void {
+  #onUpdate(observer: QueryObserver, notify: boolean): void {
     const index = this.#observers.indexOf(observer)
     if (index !== -1) {
-      this.#result = this.#result.slice()
-      this.#result[index] = result
-      this.#notify()
+      // Reuse the array until a caller or the combine cache holds a snapshot.
+      if (this.#resultShared) {
+        this.#result = this.#result.slice()
+        this.#resultShared = false
+      }
+      this.#result[index] = observer.getCurrentResult()
+      if (notify) {
+        this.#notify()
+      }
     }
   }
 
@@ -433,7 +441,7 @@ export class QueriesObserver<
       if (shouldSkipCombine || previousResult !== newResult) {
         notifyManager.batch(() => {
           this.listeners.forEach((listener) => {
-            listener(this.#result)
+            listener(this.getCurrentResult())
           })
         })
       }
