@@ -417,13 +417,14 @@ export function useQueries<
   const observer = new QueriesObserver<TCombinedResult>(
     client,
     defaultedQueries.value,
-    options as QueriesObserverOptions<TCombinedResult>,
   )
 
   const reader = computed(() =>
     observer.createResultReader(
       defaultedQueries.value,
       options as QueriesObserverOptions<TCombinedResult>,
+      // Only combine in readResult, where refetch uses the current queries.
+      { canCombine: () => false },
     ),
   )
 

@@ -9,6 +9,7 @@ import type {
   QueryClient,
   QueryKey,
   QueryObserver,
+  UnsetMarker,
 } from '@tanstack/query-core'
 import type {
   UseInfiniteQueryOptions,
@@ -28,6 +29,9 @@ type SkippableSuspenseInfiniteQueryOptions<
   'enabled' | 'throwOnError'
 >
 
+// Reserve the third slot so explicit TData arguments use the original overload.
+// For inferred calls, TPageParam needs to come before the default for TData.
+
 /**
  * The options for `useSuspenseInfiniteQuery` are the same as for `useInfiniteQuery`, except for `throwOnError`
  * and `enabled`.
@@ -37,8 +41,8 @@ type SkippableSuspenseInfiniteQueryOptions<
  * @param queryClient - Use this to use a custom `QueryClient`. Otherwise, the one from the nearest context will
  * be used.
  * @returns The same object as `useInfiniteQuery`, except that `data` is guaranteed to be defined,
- * `isPlaceholderData` is missing, and `status` is either `success` or `error` (with the derived flags set
- * accordingly).
+ * `status` is either `success` or `error` (with the derived flags set
+ * accordingly). By default, `data.pageParams` uses the type inferred from `initialPageParam`.
  * @remarks Multiple suspenseful query calls in the same component suspend serially, causing a request
  * waterfall — each one blocks rendering until it resolves, so the next doesn't even start fetching until
  * then. There's no way to parallelize multiple infinite queries under Suspense. Also keep in mind that
@@ -115,6 +119,25 @@ type SkippableSuspenseInfiniteQueryOptions<
 export function useSuspenseInfiniteQuery<
   TQueryFnData,
   TError = DefaultError,
+  TExplicitData extends UnsetMarker = UnsetMarker,
+  TQueryKey extends QueryKey = QueryKey,
+  TPageParam = unknown,
+  TData = TExplicitData extends UnsetMarker
+    ? InfiniteData<TQueryFnData, TPageParam>
+    : TExplicitData,
+>(
+  options: UseSuspenseInfiniteQueryOptions<
+    TQueryFnData,
+    TError,
+    TData,
+    TQueryKey,
+    TPageParam
+  >,
+  queryClient?: QueryClient,
+): UseSuspenseInfiniteQueryResult<TData, TError>
+export function useSuspenseInfiniteQuery<
+  TQueryFnData,
+  TError = DefaultError,
   TData = InfiniteData<TQueryFnData>,
   TQueryKey extends QueryKey = QueryKey,
   TPageParam = unknown,
@@ -136,6 +159,25 @@ export function useSuspenseInfiniteQuery<
  * @param queryClient - The client to use. Defaults to the client from the nearest context.
  * @returns An infinite query result that can be pending and can have undefined data.
  */
+export function useSuspenseInfiniteQuery<
+  TQueryFnData,
+  TError = DefaultError,
+  TExplicitData extends UnsetMarker = UnsetMarker,
+  TQueryKey extends QueryKey = QueryKey,
+  TPageParam = unknown,
+  TData = TExplicitData extends UnsetMarker
+    ? InfiniteData<TQueryFnData, TPageParam>
+    : TExplicitData,
+>(
+  options: SkippableSuspenseInfiniteQueryOptions<
+    TQueryFnData,
+    TError,
+    TData,
+    TQueryKey,
+    TPageParam
+  >,
+  queryClient?: QueryClient,
+): UseInfiniteQueryResult<TData, TError>
 export function useSuspenseInfiniteQuery<
   TQueryFnData,
   TError = DefaultError,

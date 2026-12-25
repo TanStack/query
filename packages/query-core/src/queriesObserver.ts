@@ -129,11 +129,10 @@ export class QueriesObserver<
     super()
 
     this.#client = client
-    this.#options = options
     this.#observers = []
     this.#result = []
 
-    this.setQueries(queries)
+    this.setQueries(queries, options)
   }
 
   protected override onSubscribe(): void {
@@ -466,8 +465,13 @@ export class QueriesObserver<
 
     const index = this.#observers.indexOf(observer)
     if (index !== -1) {
-      this.#result = this.#result.slice()
-      this.#result[index] = result
+      if (this.#options?.combine) {
+        // combine can read a property that it skipped on the previous call.
+        this.#result = this.#observers.map((child) => child.getCurrentResult())
+      } else {
+        this.#result = this.#result.slice()
+        this.#result[index] = result
+      }
       this.#notify()
     }
   }

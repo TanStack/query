@@ -46,6 +46,9 @@ type WithoutSkipToken<T extends { queryFn?: unknown }> = Omit<T, 'queryFn'> & {
 
 // TYPES
 
+// Apply NoInfer to each member so TypeScript can check object literals against nullable data.
+type DistributiveNoInfer<T> = T extends unknown ? NoInfer<T> : never
+
 interface QueryDefaults {
   queryKey: QueryKey
   defaultOptions: OmitKeyof<QueryOptions<any, any, any>, 'queryKey'>
@@ -234,7 +237,8 @@ export class QueryClient {
    * via {@link QueryClient#getQueryData}, in place.
    * @param queryKey - The query key to set data for.
    * @param updater - Either the new data, or a function that receives the current data (which
-   * may be `undefined`) and returns the new data.
+   * may be `undefined`) and returns the new data. The new data can be `null` if the query data
+   * type includes `null`.
    * @param options - Set `updatedAt` to override the timestamp the written data is recorded with.
    * @returns The data that was written, or `undefined` if the updater returned `undefined` — in that case
    * the write is skipped and the cache is left unchanged.
@@ -254,7 +258,7 @@ export class QueryClient {
     queryKey: TTaggedQueryKey,
     updater: Updater<
       InferDataFromTag<NoInfer<TQueryFnData>, TTaggedQueryKey> | undefined,
-      NoInfer<TInferredQueryFnData> | undefined
+      DistributiveNoInfer<TInferredQueryFnData> | undefined
     >,
     options?: SetDataOptions,
   ): NoInfer<TInferredQueryFnData> | undefined {

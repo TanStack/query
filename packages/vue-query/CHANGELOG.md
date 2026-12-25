@@ -1,5 +1,45 @@
 # @tanstack/vue-query
 
+## 5.108.10
+
+### Patch Changes
+
+- [#12894](https://github.com/TanStack/query/pull/12894) [`9e333de`](https://github.com/TanStack/query/commit/9e333de0cdb0847c0ae731dfa15a759dea2eb3d2) - `QueriesObserver` now uses a `combine` function passed to its constructor right away, not only after a `setQueries` call that passes it again. Listeners are no longer notified when the combined result stays the same.
+
+  In Vue, `refetch` from a combined `useQueries` result no longer fetches the previous query when it is called right after a query key changes.
+
+- Updated dependencies [[`9e333de`](https://github.com/TanStack/query/commit/9e333de0cdb0847c0ae731dfa15a759dea2eb3d2), [`0caf457`](https://github.com/TanStack/query/commit/0caf457f1009165a959c63e1aa92bc7f80fb2c00)]:
+  - @tanstack/query-core@5.108.10
+
+## 5.108.9
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @tanstack/query-core@5.108.9
+
+## 5.108.8
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @tanstack/query-core@5.108.8
+
+## 5.108.7
+
+### Patch Changes
+
+- Updated dependencies [[`ff9d9f9`](https://github.com/TanStack/query/commit/ff9d9f96dd6b5ea2605d26b087a55d602823f003)]:
+  - @tanstack/query-core@5.108.7
+
+## 5.108.6
+
+### Patch Changes
+
+- [#12778](https://github.com/TanStack/query/pull/12778) [`1961863`](https://github.com/TanStack/query/commit/196186315e6df976e4e4b532b9598372faab8f09) - Fix a TypeScript error when passing an object literal to `setQueryData` for a query whose data type includes `null`.
+- Updated dependencies [[`1961863`](https://github.com/TanStack/query/commit/196186315e6df976e4e4b532b9598372faab8f09)]:
+  - @tanstack/query-core@5.108.6
+
 ## 5.108.5
 
 ### Patch Changes

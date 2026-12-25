@@ -14,7 +14,7 @@ describe('useSuspenseInfiniteQuery', () => {
       getNextPageParam: () => 1,
     })
 
-    expectTypeOf(data).toEqualTypeOf<InfiniteData<number, unknown>>()
+    expectTypeOf(data).toEqualTypeOf<InfiniteData<number, number>>()
   })
 
   it('should allow undefined data when queryFn can be skipToken', () => {
@@ -57,7 +57,7 @@ describe('useSuspenseInfiniteQuery', () => {
       placeholderData: keepPreviousData,
     })
 
-    expectTypeOf(query.data).toEqualTypeOf<InfiniteData<number, unknown>>()
+    expectTypeOf(query.data).toEqualTypeOf<InfiniteData<number, number>>()
     expectTypeOf(query.isPlaceholderData).toEqualTypeOf<boolean>()
 
     const selected = useSuspenseInfiniteQuery({

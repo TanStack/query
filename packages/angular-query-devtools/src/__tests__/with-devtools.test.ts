@@ -334,6 +334,41 @@ describe('withDevtools feature', () => {
     )
   })
 
+  it('should fall back to the injected client when the "client" option is removed after mount', async () => {
+    const injectedQueryClient = new QueryClient()
+    const explicitQueryClient = new QueryClient()
+    const client = signal<QueryClient | undefined>(explicitQueryClient)
+
+    TestBed.configureTestingModule({
+      providers: [
+        provideZonelessChangeDetection(),
+        provideTanStackQuery(
+          () => injectedQueryClient,
+          withDevtools(() => ({
+            loadDevtools: true,
+            client,
+          })),
+        ),
+      ],
+    })
+
+    TestBed.inject(ENVIRONMENT_INITIALIZER)
+    await TestBed.inject(ApplicationRef).whenStable()
+
+    expect(mockDevtoolsInstance.setClient).toHaveBeenCalledTimes(1)
+    expect(mockDevtoolsInstance.setClient).toHaveBeenLastCalledWith(
+      expect.toSatisfy((value) => value === explicitQueryClient),
+    )
+
+    client.set(undefined)
+    await TestBed.inject(ApplicationRef).whenStable()
+
+    expect(mockDevtoolsInstance.setClient).toHaveBeenCalledTimes(2)
+    expect(mockDevtoolsInstance.setClient).toHaveBeenLastCalledWith(
+      expect.toSatisfy((value) => value === injectedQueryClient),
+    )
+  })
+
   it('should update position', async () => {
     const position = signal<DevtoolsPosition>('top')
 
@@ -490,6 +525,7 @@ describe('withDevtools feature', () => {
     const shadowDOMTarget = document
       .createElement('div')
       .attachShadow({ mode: 'open' })
+    const trustedTypesPolicy = { createHTML: (html: string) => html }
 
     TestBed.configureTestingModule({
       providers: [
@@ -499,6 +535,7 @@ describe('withDevtools feature', () => {
           withDevtools(() => ({
             loadDevtools: true,
             shadowDOMTarget,
+            trustedTypesPolicy,
             hideDisabledQueries: true,
           })),
         ),
@@ -511,6 +548,7 @@ describe('withDevtools feature', () => {
     expect(mockTanstackQueryDevtools).toHaveBeenCalledWith(
       expect.objectContaining({
         shadowDOMTarget,
+        trustedTypesPolicy,
         hideDisabledQueries: true,
       }),
     )
@@ -628,6 +666,9 @@ describe('withDevtools feature', () => {
     const container = document.querySelector('.tsqd-parent-container')
     expect(container).not.toBeNull()
     expect(mockDevtoolsInstance.mount).toHaveBeenCalledTimes(1)
+    expect(mockDevtoolsInstance.mount).toHaveBeenCalledWith(
+      expect.toSatisfy((element) => element === container),
+    )
 
     loadDevtools.set('auto')
     await TestBed.inject(ApplicationRef).whenStable()

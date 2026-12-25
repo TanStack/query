@@ -13,6 +13,7 @@ const setPositionMock = vi.fn<TanstackQueryDevtools['setPosition']>()
 const setInitialIsOpenMock = vi.fn<TanstackQueryDevtools['setInitialIsOpen']>()
 const setErrorTypesMock = vi.fn<TanstackQueryDevtools['setErrorTypes']>()
 const setThemeMock = vi.fn<TanstackQueryDevtools['setTheme']>()
+const setClientMock = vi.fn<TanstackQueryDevtools['setClient']>()
 
 // oxlint-disable-next-line vitest/prefer-import-in-mock -- the mocked devtools classes have '#private' fields, and this environment cannot load the real Solid module
 vi.mock('@tanstack/query-devtools', () => ({
@@ -26,6 +27,7 @@ vi.mock('@tanstack/query-devtools', () => ({
     this.setInitialIsOpen = setInitialIsOpenMock
     this.setErrorTypes = setErrorTypesMock
     this.setTheme = setThemeMock
+    this.setClient = setClientMock
   }),
 }))
 
@@ -67,6 +69,89 @@ describe('SvelteQueryDevtools', () => {
     ).not.toThrow()
   })
 
+  it('should mount the devtools instance into the rendered parent container', async () => {
+    const { container } = render(SvelteQueryDevtools, {
+      props: { client: queryClient },
+    })
+
+    await vi.dynamicImportSettled()
+    expect(mountMock).toHaveBeenCalledTimes(1)
+    expect(mountMock).toHaveBeenCalledWith(
+      expect.toSatisfy(
+        (element) =>
+          // oxlint-disable-next-line testing-library/no-node-access -- the devtools mount container has no role or text to query by
+          element === container.querySelector('.tsqd-parent-container'),
+      ),
+    )
+  })
+
+  it('should call "unmount" on the devtools instance when the component unmounts', async () => {
+    const { unmount } = render(SvelteQueryDevtools, {
+      props: { client: queryClient },
+    })
+
+    await vi.dynamicImportSettled()
+    expect(unmountMock).not.toHaveBeenCalled()
+
+    unmount()
+    expect(unmountMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('should not create or mount the devtools instance when the component unmounts before the devtools load', async () => {
+    const { TanstackQueryDevtools } = await import('@tanstack/query-devtools')
+    const { unmount } = render(SvelteQueryDevtools, {
+      props: { client: queryClient },
+    })
+
+    unmount()
+
+    await vi.dynamicImportSettled()
+    expect(TanstackQueryDevtools).not.toHaveBeenCalled()
+    expect(mountMock).not.toHaveBeenCalled()
+  })
+
+  it('should forward "shadowDOMTarget" to the devtools constructor', async () => {
+    const { TanstackQueryDevtools } = await import('@tanstack/query-devtools')
+    const shadowDOMTarget = document
+      .createElement('div')
+      .attachShadow({ mode: 'open' })
+
+    render(SvelteQueryDevtools, {
+      props: { client: queryClient, shadowDOMTarget },
+    })
+
+    await vi.dynamicImportSettled()
+    expect(TanstackQueryDevtools).toHaveBeenCalledWith(
+      expect.objectContaining({ shadowDOMTarget }),
+    )
+  })
+
+  it('should forward "hideDisabledQueries" to the devtools constructor', async () => {
+    const { TanstackQueryDevtools } = await import('@tanstack/query-devtools')
+    render(SvelteQueryDevtools, {
+      props: { client: queryClient, hideDisabledQueries: true },
+    })
+
+    await vi.dynamicImportSettled()
+    expect(TanstackQueryDevtools).toHaveBeenCalledWith(
+      expect.objectContaining({ hideDisabledQueries: true }),
+    )
+  })
+
+  it('should forward "trustedTypesPolicy" to the devtools constructor', async () => {
+    const { TanstackQueryDevtools } = await import('@tanstack/query-devtools')
+    const trustedTypesPolicy = { createHTML: (html: string) => html }
+
+    render(SvelteQueryDevtools, {
+      props: { client: queryClient, trustedTypesPolicy },
+    })
+
+    await vi.dynamicImportSettled()
+    expect(TanstackQueryDevtools).toHaveBeenCalledWith(
+      expect.objectContaining({ trustedTypesPolicy }),
+    )
+  })
+
   it('should forward the initial "position" to the devtools instance', async () => {
     render(SvelteQueryDevtools, {
       props: { client: queryClient, position: 'left' },
@@ -95,7 +180,9 @@ describe('SvelteQueryDevtools', () => {
   })
 
   it('should forward the initial "errorTypes" to the devtools instance', async () => {
-    const errorTypes = [{ name: 'Error', initializer: () => new Error() }]
+    const errorTypes = [
+      { name: 'Network', initializer: () => new Error('Network') },
+    ]
     render(SvelteQueryDevtools, {
       props: { client: queryClient, errorTypes },
     })
@@ -169,7 +256,9 @@ describe('SvelteQueryDevtools', () => {
     await vi.dynamicImportSettled()
     setErrorTypesMock.mockClear()
 
-    const errorTypes = [{ name: 'Error', initializer: () => new Error() }]
+    const errorTypes = [
+      { name: 'Network', initializer: () => new Error('Network') },
+    ]
     await rerender({ client: queryClient, errorTypes })
 
     expect(setErrorTypesMock).toHaveBeenCalledWith(errorTypes)
@@ -186,6 +275,38 @@ describe('SvelteQueryDevtools', () => {
     await rerender({ client: queryClient, theme: 'dark' })
 
     expect(setThemeMock).toHaveBeenCalledWith('dark')
+  })
+
+  it('should forward a "client" change to the devtools instance after mount', async () => {
+    const nextQueryClient = new QueryClient()
+    const { rerender } = render(SvelteQueryDevtools, {
+      props: { client: queryClient },
+    })
+
+    await vi.dynamicImportSettled()
+    setClientMock.mockClear()
+
+    await rerender({ client: nextQueryClient })
+    expect(setClientMock).toHaveBeenCalledTimes(1)
+    expect(setClientMock).toHaveBeenCalledWith(
+      expect.toSatisfy((client) => client === nextQueryClient),
+    )
+  })
+
+  it('should fall back to the context client when the "client" prop is removed after mount', async () => {
+    const contextQueryClient = new QueryClient()
+    const { rerender } = render(Wrapper, {
+      props: { queryClient: contextQueryClient, client: queryClient },
+    })
+
+    await vi.dynamicImportSettled()
+    setClientMock.mockClear()
+
+    await rerender({ queryClient: contextQueryClient, client: undefined })
+    expect(setClientMock).toHaveBeenCalledTimes(1)
+    expect(setClientMock).toHaveBeenCalledWith(
+      expect.toSatisfy((client) => client === contextQueryClient),
+    )
   })
 
   it('should not export the devtools component in non-development environments', async () => {

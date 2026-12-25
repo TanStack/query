@@ -34,5 +34,13 @@
     "vue",
     "vue-tsc",
     "webpack"
+  ],
+  "packageRules": [
+    {
+      "description": "Keep the Next.js 14 integration on 14.x. Its README covers the known advisories. Remove this rule together with the integration.",
+      "matchFileNames": ["integrations/react/next-14/package.json"],
+      "matchPackageNames": ["next"],
+      "enabled": false
+    }
   ]
 }

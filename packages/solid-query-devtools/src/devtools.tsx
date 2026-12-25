@@ -1,6 +1,16 @@
 import { TanstackQueryDevtools } from '@tanstack/query-devtools'
-import { onlineManager, useQueryClient } from '@tanstack/solid-query'
-import { createEffect, createMemo, onCleanup, onMount } from 'solid-js'
+import {
+  QueryClientContext,
+  onlineManager,
+  useQueryClient,
+} from '@tanstack/solid-query'
+import {
+  createEffect,
+  createMemo,
+  onCleanup,
+  onMount,
+  useContext,
+} from 'solid-js'
 import type {
   DevtoolsButtonPosition,
   DevtoolsErrorType,
@@ -66,7 +76,10 @@ interface DevtoolsOptions {
  */
 export default function SolidQueryDevtools(props: DevtoolsOptions) {
   const queryClient = useQueryClient(props.client)
-  const client = createMemo(() => queryClient)
+  const contextClient = useContext(QueryClientContext)
+  const client = createMemo(
+    () => props.client ?? contextClient?.() ?? queryClient,
+  )
   let ref!: HTMLDivElement
   const devtools = new TanstackQueryDevtools({
     client: client(),
@@ -88,17 +101,11 @@ export default function SolidQueryDevtools(props: DevtoolsOptions) {
   })
 
   createEffect(() => {
-    const buttonPos = props.buttonPosition
-    if (buttonPos) {
-      devtools.setButtonPosition(buttonPos)
-    }
+    devtools.setButtonPosition(props.buttonPosition || 'bottom-right')
   })
 
   createEffect(() => {
-    const pos = props.position
-    if (pos) {
-      devtools.setPosition(pos)
-    }
+    devtools.setPosition(props.position || 'bottom')
   })
 
   createEffect(() => {
