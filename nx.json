@@ -79,6 +79,9 @@
       "inputs": ["default", "^production"],
       "outputs": ["{projectRoot}/coverage"]
     },
+    "test:oracle": {
+      "cache": false
+    },
     "test:types": {
       "cache": true,
       "dependsOn": ["^compile", "^build"],

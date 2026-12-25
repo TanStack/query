@@ -5,6 +5,11 @@ import { useIsRestoring } from './IsRestoringProvider'
 import { useQueryClient } from './QueryClientProvider'
 import { useQueryErrorResetBoundary } from './QueryErrorResetBoundary'
 import {
+  getDehydratedResult,
+  shouldLeaveHydratedResult,
+  useHydrationSnapshots,
+} from './dehydratedSnapshot'
+import {
   getHasError,
   prepareErrorBoundaryOptions,
   useClearResetErrorBoundary,
@@ -126,6 +131,23 @@ export function useBaseQuery<
     reader.commit()
   }, [reader])
 
+  const [getSnapshot, getServerSnapshot] = useHydrationSnapshots(
+    client,
+    defaultedOptions.queryHash,
+    reader.getSnapshot,
+    (snapshot, hookClient) =>
+      getDehydratedResult(
+        snapshot,
+        hookClient,
+        Observer,
+        defaultedOptions,
+        reader.getSnapshot(),
+        suspense?.canUseDehydrated,
+      ) as QueryObserverResult<TData, TError> | undefined,
+    (nextResult, hydratedResult) =>
+      shouldLeaveHydratedResult(observer, nextResult, hydratedResult),
+  )
+
   const shouldSubscribe = !isRestoring && subscribed
   const result = React.useSyncExternalStore(
     React.useCallback(
@@ -142,8 +164,8 @@ export function useBaseQuery<
       },
       [observer, shouldSubscribe],
     ),
-    reader.getSnapshot,
-    reader.getSnapshot,
+    getSnapshot,
+    getServerSnapshot,
   )
 
   // Handle error boundary

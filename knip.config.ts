@@ -39,6 +39,7 @@ export default {
       ignore: ['**/__testfixtures__/**'],
     },
     'packages/react-query': {
+      vitest: { config: ['vite.config.ts', 'vitest.oracle.config.ts'] },
       ignoreDependencies: optionalPeerDependencies(reactQuery),
     },
     'packages/react-query-devtools': {

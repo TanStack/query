@@ -491,6 +491,45 @@ export class QueryObserver<
   }
 
   /**
+   * Decides whether listeners that have `prevResult` need `result`: on any difference with
+   * `notifyOnChangeProps: 'all'` or when no property was read, never with `'none'`, and otherwise
+   * when `error` or a property that was read differs.
+   * @internal
+   * @param result - The new result.
+   * @param prevResult - The result the listeners have.
+   * @returns Whether to notify the listeners.
+   */
+  shouldNotifyListeners(
+    result: QueryObserverResult<TData, TError>,
+    prevResult: QueryObserverResult<TData, TError> | undefined,
+  ): boolean {
+    if (!prevResult) {
+      return true
+    }
+
+    const { notifyOnChangeProps } = this.options
+
+    if (notifyOnChangeProps === 'none') {
+      return false
+    }
+
+    if (notifyOnChangeProps === 'all' || !this.#trackedProps.size) {
+      return !shallowEqualObjects(result, prevResult)
+    }
+
+    if (result.error !== prevResult.error) {
+      return true
+    }
+
+    for (const key of this.#trackedProps) {
+      if (result[key] !== prevResult[key]) {
+        return true
+      }
+    }
+    return false
+  }
+
+  /**
    * Returns the `Query` instance this observer is currently observing.
    * @returns The observed query.
    */
@@ -870,34 +909,7 @@ export class QueryObserver<
 
     this.#currentResult = nextResult
 
-    const shouldNotifyListeners = (): boolean => {
-      if (!prevResult) {
-        return true
-      }
-
-      const { notifyOnChangeProps } = this.options
-
-      if (notifyOnChangeProps === 'none') {
-        return false
-      }
-
-      if (
-        notifyOnChangeProps === 'all' ||
-        !this.#trackedProps.size ||
-        this.#currentResult.error !== prevResult.error
-      ) {
-        return true
-      }
-
-      for (const key of this.#trackedProps) {
-        if (this.#currentResult[key] !== prevResult[key]) {
-          return true
-        }
-      }
-      return false
-    }
-
-    const notifyListeners = shouldNotifyListeners()
+    const notifyListeners = this.shouldNotifyListeners(nextResult, prevResult)
 
     notifyManager.batch(() => {
       // First, trigger the listeners
