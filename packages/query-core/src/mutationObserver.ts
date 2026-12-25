@@ -45,12 +45,12 @@ export class MutationObserver<
   options!: MutationObserverOptions<TData, TError, TVariables, TOnMutateResult>
 
   #client: QueryClient
-  #currentResult: MutationObserverResult<
+  #currentResult!: MutationObserverResult<
     TData,
     TError,
     TVariables,
     TOnMutateResult
-  > = undefined!
+  >
   #currentMutation?: Mutation<TData, TError, TVariables, TOnMutateResult>
   #mutateOptions?: MutateOptions<TData, TError, TVariables, TOnMutateResult>
 
@@ -255,9 +255,18 @@ export class MutationObserver<
       // Without the snapshot, onSettled would fire with the *next* mutation's
       // options but the *current* mutation's data/variables.
       const mutateOptions = this.#mutateOptions
-      if (mutateOptions && this.hasListeners()) {
-        const variables = this.#currentResult.variables!
-        const onMutateResult = this.#currentResult.context
+      const isSuccess = action?.type === 'success'
+      if (
+        mutateOptions &&
+        this.hasListeners() &&
+        (isSuccess || action?.type === 'error')
+      ) {
+        const {
+          data,
+          error,
+          variables,
+          context: onMutateResult,
+        } = this.#currentResult
 
         const context = {
           client: this.#client,
@@ -265,50 +274,35 @@ export class MutationObserver<
           mutationKey: this.options.mutationKey,
         } satisfies MutationFunctionContext
 
-        if (action?.type === 'success') {
-          try {
+        try {
+          if (isSuccess) {
             mutateOptions.onSuccess?.(
-              action.data,
-              variables,
+              data as TData,
+              variables as TVariables,
               onMutateResult,
               context,
             )
-          } catch (e) {
-            void Promise.reject(e)
-          }
-          try {
-            mutateOptions.onSettled?.(
-              action.data,
-              null,
-              variables,
-              onMutateResult,
-              context,
-            )
-          } catch (e) {
-            void Promise.reject(e)
-          }
-        } else if (action?.type === 'error') {
-          try {
+          } else {
             mutateOptions.onError?.(
-              action.error,
-              variables,
+              error as TError,
+              variables as TVariables,
               onMutateResult,
               context,
             )
-          } catch (e) {
-            void Promise.reject(e)
           }
-          try {
-            mutateOptions.onSettled?.(
-              undefined,
-              action.error,
-              variables,
-              onMutateResult,
-              context,
-            )
-          } catch (e) {
-            void Promise.reject(e)
-          }
+        } catch (e) {
+          void Promise.reject(e)
+        }
+        try {
+          mutateOptions.onSettled?.(
+            data,
+            error,
+            variables as TVariables,
+            onMutateResult,
+            context,
+          )
+        } catch (e) {
+          void Promise.reject(e)
         }
       }
 

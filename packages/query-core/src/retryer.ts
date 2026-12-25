@@ -228,13 +228,11 @@ export function createRetryer<TData = unknown, TError = DefaultError>(
 
     let promiseOrValue: any
 
-    // we can re-use config.initialPromise on the first call of run()
-    const initialPromise =
-      failureCount === 0 ? config.initialPromise : undefined
-
     // Execute query
     try {
-      promiseOrValue = initialPromise ?? config.fn()
+      // we can re-use config.initialPromise on the first call of run()
+      promiseOrValue =
+        (failureCount === 0 && config.initialPromise) || config.fn()
     } catch (error) {
       promiseOrValue = Promise.reject(error)
     }

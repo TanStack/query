@@ -20,8 +20,6 @@ import type {
   DefaultError,
   FetchStatus,
   InitialDataFunction,
-  OmitKeyof,
-  QueryFunctionContext,
   QueryKey,
   QueryMeta,
   QueryOptions,
@@ -393,13 +391,30 @@ export class Query<
   ): TData {
     const data = replaceData(this.state.data, newData, this.options)
 
+    const state = {
+      ...this.state,
+      ...successState(data, options?.updatedAt),
+      dataUpdateCount: this.state.dataUpdateCount + 1,
+      ...(!options?.manual && {
+        fetchStatus: 'idle' as const,
+        fetchFailureCount: 0,
+        fetchFailureReason: null,
+      }),
+    }
+    // If fetching ends successfully, we don't need revertState as a fallback anymore.
+    // For manual updates, capture the state to revert to it in case of a cancellation.
+    this.#revertState = options?.manual ? state : undefined
+
     // Set data and mark it as cached
-    this.#dispatch({
-      data,
-      type: 'success',
-      dataUpdatedAt: options?.updatedAt,
-      manual: options?.manual,
-    })
+    this.#dispatch(
+      {
+        data,
+        type: 'success',
+        dataUpdatedAt: options?.updatedAt,
+        manual: options?.manual,
+      },
+      state,
+    )
 
     return data
   }
@@ -411,7 +426,7 @@ export class Query<
    * @param state - The partial state to merge into the query's state.
    */
   setState(state: Partial<QueryState<TData, TError>>): void {
-    this.#dispatch({ type: 'setState', state })
+    this.#dispatch({ type: 'setState', state }, { ...this.state, ...state })
   }
 
   /**
@@ -484,7 +499,7 @@ export class Query<
    * @returns `true` if the query is disabled.
    */
   isDisabled(): boolean {
-    if (this.getObserversCount() > 0) {
+    if (this.observers.length) {
       return !this.isActive()
     }
     // if a query has no observers, it should still be considered disabled if it never attempted a fetch
@@ -506,18 +521,13 @@ export class Query<
    * @returns `true` if the query is static.
    */
   isStatic(): boolean {
-    if (this.state.data === undefined) {
-      return false
-    }
-
-    if (this.getObserversCount() > 0) {
-      return this.observers.some(
+    return (
+      this.state.data !== undefined &&
+      this.observers.some(
         (observer) =>
           resolveQueryValue(observer.options.staleTime, this) === 'static',
       )
-    }
-
-    return false
+    )
   }
 
   /**
@@ -539,7 +549,7 @@ export class Query<
   isStale(): boolean {
     // check observers first, their `isStale` has the source of truth
     // calculated with `isStaleByTime` and it takes `enabled` into account
-    if (this.getObserversCount() > 0) {
+    if (this.observers.length) {
       return this.observers.some(
         (observer) => observer.getCurrentResult().isStale,
       )
@@ -685,7 +695,10 @@ export class Query<
    */
   invalidate(): void {
     if (!this.state.isInvalidated) {
-      this.#dispatch({ type: 'invalidate' })
+      this.#dispatch(
+        { type: 'invalidate' },
+        { ...this.state, isInvalidated: true },
+      )
     }
   }
 
@@ -755,7 +768,9 @@ export class Query<
     // Adds an enumerable signal property to the object that
     // which sets abortSignalConsumed to true when the signal
     // is read.
-    const addSignalProperty = (object: object) => {
+    const addSignalProperty: (
+      object: object,
+    ) => asserts object is { signal: AbortSignal } = (object) => {
       Object.defineProperties(object, {
         [fetchSignal]: { value: abortController.signal, enumerable: true },
         signal: {
@@ -772,21 +787,12 @@ export class Query<
     const fetchFn = () => {
       const queryFn = ensureQueryFn(this.options, fetchOptions)
 
-      // Create query function context
-      const createQueryFnContext = (): QueryFunctionContext<TQueryKey> => {
-        const queryFnContext: OmitKeyof<
-          QueryFunctionContext<TQueryKey>,
-          'signal'
-        > = {
-          client: this.#client,
-          queryKey: this.queryKey,
-          meta: this.meta,
-        }
-        addSignalProperty(queryFnContext)
-        return queryFnContext as QueryFunctionContext<TQueryKey>
+      const queryFnContext = {
+        client: this.#client,
+        queryKey: this.queryKey,
+        meta: this.meta,
       }
-
-      const queryFnContext = createQueryFnContext()
+      addSignalProperty(queryFnContext)
 
       this.#abortSignalConsumed = false
       if (this.options.persister) {
@@ -801,29 +807,15 @@ export class Query<
     }
 
     // Trigger behavior hook
-    const createFetchContext = (): FetchContext<
-      TQueryFnData,
-      TError,
-      TData,
-      TQueryKey
-    > => {
-      const context: OmitKeyof<
-        FetchContext<TQueryFnData, TError, TData, TQueryKey>,
-        'signal'
-      > = {
-        fetchOptions,
-        options: this.options,
-        queryKey: this.queryKey,
-        client: this.#client,
-        state: this.state,
-        fetchFn,
-      }
-
-      addSignalProperty(context)
-      return context as FetchContext<TQueryFnData, TError, TData, TQueryKey>
+    const context = {
+      fetchOptions,
+      options: this.options,
+      queryKey: this.queryKey,
+      client: this.#client,
+      state: this.state,
+      fetchFn,
     }
-
-    const context = createFetchContext()
+    addSignalProperty(context)
 
     const behavior =
       this.#queryType === 'infinite'
@@ -841,7 +833,14 @@ export class Query<
       this.state.fetchStatus === 'idle' ||
       this.state.fetchMeta !== context.fetchOptions?.meta
     ) {
-      this.#dispatch({ type: 'fetch', meta: context.fetchOptions?.meta })
+      this.#dispatch(
+        { type: 'fetch', meta: context.fetchOptions?.meta },
+        {
+          ...this.state,
+          ...fetchState(this.state.data, this.options),
+          fetchMeta: context.fetchOptions?.meta ?? null,
+        },
+      )
     }
 
     // Try to fetch the data
@@ -860,13 +859,26 @@ export class Query<
         abortController.abort()
       },
       onFail: (failureCount, error) => {
-        this.#dispatch({ type: 'failed', failureCount, error })
+        this.#dispatch(
+          { type: 'failed', failureCount, error },
+          {
+            ...this.state,
+            fetchFailureCount: failureCount,
+            fetchFailureReason: error,
+          },
+        )
       },
       onPause: () => {
-        this.#dispatch({ type: 'pause' })
+        this.#dispatch(
+          { type: 'pause' },
+          { ...this.state, fetchStatus: 'paused' },
+        )
       },
       onContinue: () => {
-        this.#dispatch({ type: 'continue' })
+        this.#dispatch(
+          { type: 'continue' },
+          { ...this.state, fetchStatus: 'fetching' },
+        )
       },
       retry: context.options.retry,
       retryDelay: context.options.retryDelay,
@@ -916,10 +928,22 @@ export class Query<
             return this.state.data
           }
         }
-        this.#dispatch({
-          type: 'error',
-          error: error as TError,
-        })
+        this.#dispatch(
+          { type: 'error', error: error as TError },
+          {
+            ...this.state,
+            error: error as TError,
+            errorUpdateCount: this.state.errorUpdateCount + 1,
+            errorUpdatedAt: Date.now(),
+            fetchFailureCount: this.state.fetchFailureCount + 1,
+            fetchFailureReason: error as TError,
+            fetchStatus: 'idle',
+            status: 'error',
+            // flag existing data as invalidated if we get a background error
+            // note that "no data" always means stale so we can set unconditionally here
+            isInvalidated: true,
+          },
+        )
 
         // Notify cache callback
         this.#cache.config.onError?.(
@@ -958,80 +982,11 @@ export class Query<
     }
   }
 
-  #dispatch(action: Action<TData, TError>): void {
-    const reducer = (
-      state: QueryState<TData, TError>,
-    ): QueryState<TData, TError> => {
-      switch (action.type) {
-        case 'failed':
-          return {
-            ...state,
-            fetchFailureCount: action.failureCount,
-            fetchFailureReason: action.error,
-          }
-        case 'pause':
-          return {
-            ...state,
-            fetchStatus: 'paused',
-          }
-        case 'continue':
-          return {
-            ...state,
-            fetchStatus: 'fetching',
-          }
-        case 'fetch':
-          return {
-            ...state,
-            ...fetchState(state.data, this.options),
-            fetchMeta: action.meta ?? null,
-          }
-        case 'success': {
-          const newState = {
-            ...state,
-            ...successState(action.data, action.dataUpdatedAt),
-            dataUpdateCount: state.dataUpdateCount + 1,
-            ...(!action.manual && {
-              fetchStatus: 'idle' as const,
-              fetchFailureCount: 0,
-              fetchFailureReason: null,
-            }),
-          }
-          // If fetching ends successfully, we don't need revertState as a fallback anymore.
-          // For manual updates, capture the state to revert to it in case of a cancellation.
-          this.#revertState = action.manual ? newState : undefined
-
-          return newState
-        }
-        case 'error': {
-          const error = action.error
-          return {
-            ...state,
-            error,
-            errorUpdateCount: state.errorUpdateCount + 1,
-            errorUpdatedAt: Date.now(),
-            fetchFailureCount: state.fetchFailureCount + 1,
-            fetchFailureReason: error,
-            fetchStatus: 'idle',
-            status: 'error',
-            // flag existing data as invalidated if we get a background error
-            // note that "no data" always means stale so we can set unconditionally here
-            isInvalidated: true,
-          }
-        }
-        case 'invalidate':
-          return {
-            ...state,
-            isInvalidated: true,
-          }
-        case 'setState':
-          return {
-            ...state,
-            ...action.state,
-          }
-      }
-    }
-
-    this.state = reducer(this.state)
+  #dispatch(
+    action: Action<TData, TError>,
+    state: QueryState<TData, TError>,
+  ): void {
+    this.state = state
 
     notifyManager.batch(() => {
       // Keep the current iteration stable if an observer unsubscribes
@@ -1109,18 +1064,10 @@ function getDefaultState<
       ? (options.initialData as InitialDataFunction<TData>)()
       : options.initialData
 
-  const hasData = data !== undefined
-
-  const initialDataUpdatedAt = hasData
-    ? typeof options.initialDataUpdatedAt === 'function'
-      ? options.initialDataUpdatedAt()
-      : options.initialDataUpdatedAt
-    : 0
-
   return {
     data,
     dataUpdateCount: 0,
-    dataUpdatedAt: hasData ? (initialDataUpdatedAt ?? Date.now()) : 0,
+    dataUpdatedAt: 0,
     error: null,
     errorUpdateCount: 0,
     errorUpdatedAt: 0,
@@ -1128,7 +1075,14 @@ function getDefaultState<
     fetchFailureReason: null,
     fetchMeta: null,
     isInvalidated: false,
-    status: hasData ? 'success' : 'pending',
+    status: 'pending',
     fetchStatus: 'idle',
+    ...(data !== undefined &&
+      successState(
+        data,
+        typeof options.initialDataUpdatedAt === 'function'
+          ? options.initialDataUpdatedAt()
+          : options.initialDataUpdatedAt,
+      )),
   }
 }

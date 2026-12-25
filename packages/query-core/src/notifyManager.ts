@@ -67,17 +67,15 @@ export function createNotifyManager() {
      * @returns The return value of `callback`.
      */
     batch: <T>(callback: () => T): T => {
-      let result
       transactions++
       try {
-        result = callback()
+        return callback()
       } finally {
         transactions--
         if (!transactions) {
           flush()
         }
       }
-      return result
     },
     /**
      * All calls to the wrapped function will be batched.

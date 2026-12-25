@@ -82,9 +82,9 @@ export class QueryClient {
   #queryCache: QueryCache
   #mutationCache: MutationCache
   #defaultOptions: DefaultOptions
-  #queryDefaults: Map<string, QueryDefaults>
-  #mutationDefaults: Map<string, MutationDefaults>
-  #mountCount: number
+  #queryDefaults = new Map<string, QueryDefaults>()
+  #mutationDefaults = new Map<string, MutationDefaults>()
+  #mountCount = 0
   #unsubscribeFocus?: () => void
   #unsubscribeOnline?: () => void
 
@@ -92,9 +92,6 @@ export class QueryClient {
     this.#queryCache = config.queryCache || new QueryCache()
     this.#mutationCache = config.mutationCache || new MutationCache()
     this.#defaultOptions = config.defaultOptions || {}
-    this.#queryDefaults = new Map()
-    this.#mutationDefaults = new Map()
-    this.#mountCount = 0
   }
 
   /**
@@ -131,10 +128,7 @@ export class QueryClient {
     if (this.#mountCount !== 0) return
 
     this.#unsubscribeFocus?.()
-    this.#unsubscribeFocus = undefined
-
     this.#unsubscribeOnline?.()
-    this.#unsubscribeOnline = undefined
   }
 
   /**
@@ -225,10 +219,8 @@ export class QueryClient {
       return this.fetchQuery(options)
     }
 
-    if (
-      options.revalidateIfStale &&
-      query.isStaleByTime(resolveQueryValue(defaultedOptions.staleTime, query))
-    ) {
+    if (options.revalidateIfStale) {
+      // Only fetches if the data is stale
       // oxlint-disable-next-line tanstack-query/no-restricted-syntax
       void this.prefetchQuery(defaultedOptions)
     }
@@ -465,7 +457,7 @@ export class QueryClient {
    */
   cancelQueries<TTaggedQueryKey extends QueryKey = QueryKey>(
     filters?: QueryFilters<TTaggedQueryKey>,
-    cancelOptions: CancelOptions = {},
+    cancelOptions?: CancelOptions,
   ): Promise<void> {
     const defaultedCancelOptions = { revert: true, ...cancelOptions }
 
@@ -498,7 +490,7 @@ export class QueryClient {
    */
   invalidateQueries<TTaggedQueryKey extends QueryKey = QueryKey>(
     filters?: InvalidateQueryFilters<TTaggedQueryKey>,
-    options: InvalidateOptions = {},
+    options?: InvalidateOptions,
   ): Promise<void> {
     return notifyManager.batch(() => {
       this.#queryCache.findAll(filters).forEach((query) => {
@@ -543,11 +535,11 @@ export class QueryClient {
    */
   refetchQueries<TTaggedQueryKey extends QueryKey = QueryKey>(
     filters?: RefetchQueryFilters<TTaggedQueryKey>,
-    options: RefetchOptions = {},
+    options?: RefetchOptions,
   ): Promise<void> {
     const fetchOptions = {
       ...options,
-      cancelRefetch: options.cancelRefetch ?? true,
+      cancelRefetch: options?.cancelRefetch ?? true,
     }
     const promises = notifyManager.batch(() =>
       this.#queryCache
@@ -620,9 +612,7 @@ export class QueryClient {
     const defaultedOptions = this.defaultQueryOptions(options)
 
     // https://github.com/tannerlinsley/react-query/issues/652
-    if (defaultedOptions.retry === undefined) {
-      defaultedOptions.retry = false
-    }
+    defaultedOptions.retry ??= false
 
     const query = this.#queryCache.build(this, defaultedOptions)
 
@@ -670,9 +660,7 @@ export class QueryClient {
     const defaultedOptions = this.defaultQueryOptions(options)
 
     // https://github.com/tannerlinsley/react-query/issues/652
-    if (defaultedOptions.retry === undefined) {
-      defaultedOptions.retry = false
-    }
+    defaultedOptions.retry ??= false
 
     const query = this.#queryCache.build(this, defaultedOptions)
 
@@ -975,18 +963,16 @@ export class QueryClient {
   getQueryDefaults(
     queryKey: QueryKey,
   ): OmitKeyof<QueryObserverOptions<any, any, any, any, any>, 'queryKey'> {
-    const defaults = [...this.#queryDefaults.values()]
-
     const result: OmitKeyof<
       QueryObserverOptions<any, any, any, any, any>,
       'queryKey'
     > = {}
 
-    defaults.forEach((queryDefault) => {
+    for (const queryDefault of this.#queryDefaults.values()) {
       if (partialMatchKey(queryKey, queryDefault.queryKey)) {
         Object.assign(result, queryDefault.defaultOptions)
       }
-    })
+    }
     return result
   }
 
@@ -1035,18 +1021,16 @@ export class QueryClient {
   getMutationDefaults(
     mutationKey: MutationKey,
   ): OmitKeyof<MutationObserverOptions<any, any, any, any>, 'mutationKey'> {
-    const defaults = [...this.#mutationDefaults.values()]
-
     const result: OmitKeyof<
       MutationObserverOptions<any, any, any, any>,
       'mutationKey'
     > = {}
 
-    defaults.forEach((queryDefault) => {
+    for (const queryDefault of this.#mutationDefaults.values()) {
       if (partialMatchKey(mutationKey, queryDefault.mutationKey)) {
         Object.assign(result, queryDefault.defaultOptions)
       }
-    })
+    }
 
     return result
   }
@@ -1108,24 +1092,18 @@ export class QueryClient {
       _defaulted: true,
     }
 
-    if (!defaultedOptions.queryHash) {
-      defaultedOptions.queryHash = hashQueryKeyByOptions(
-        defaultedOptions.queryKey,
-        defaultedOptions,
-      )
-    }
+    defaultedOptions.queryHash ||= hashQueryKeyByOptions(
+      defaultedOptions.queryKey,
+      defaultedOptions,
+    )
 
     // dependent default values
-    if (defaultedOptions.refetchOnReconnect === undefined) {
-      defaultedOptions.refetchOnReconnect =
-        defaultedOptions.networkMode !== 'always'
-    }
-    if (defaultedOptions.throwOnError === undefined) {
-      defaultedOptions.throwOnError = !!defaultedOptions.suspense
-    }
+    defaultedOptions.refetchOnReconnect ??=
+      defaultedOptions.networkMode !== 'always'
+    defaultedOptions.throwOnError ??= !!defaultedOptions.suspense
 
-    if (!defaultedOptions.networkMode && defaultedOptions.persister) {
-      defaultedOptions.networkMode = 'offlineFirst'
+    if (defaultedOptions.persister) {
+      defaultedOptions.networkMode ||= 'offlineFirst'
     }
 
     if (defaultedOptions.queryFn === skipToken) {

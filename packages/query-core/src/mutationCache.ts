@@ -121,15 +121,13 @@ type MutationCacheListener = (event: MutationCacheNotifyEvent) => void
  * ```
  */
 export class MutationCache extends Subscribable<MutationCacheListener> {
-  #mutations: Set<Mutation<any, any, any, any>>
-  #scopes: Map<string, Array<Mutation<any, any, any, any>>>
-  #mutationId: number
+  #mutations = new Set<Mutation<any, any, any, any>>()
+  // Mutations without a scope are never added, so there's no entry for `undefined`
+  #scopes = new Map<string | undefined, Array<Mutation<any, any, any, any>>>()
+  #mutationId = 0
 
   constructor(public config: MutationCacheConfig = {}) {
     super()
-    this.#mutations = new Set()
-    this.#scopes = new Map()
-    this.#mutationId = 0
   }
 
   /**
@@ -187,18 +185,11 @@ export class MutationCache extends Subscribable<MutationCacheListener> {
     if (this.#mutations.delete(mutation)) {
       mutation.destroy()
       const scope = scopeFor(mutation)
-      if (typeof scope === 'string') {
-        const scopedMutations = this.#scopes.get(scope)
-        if (scopedMutations) {
-          if (scopedMutations.length > 1) {
-            const index = scopedMutations.indexOf(mutation)
-            if (index !== -1) {
-              scopedMutations.splice(index, 1)
-            }
-          } else if (scopedMutations[0] === mutation) {
-            this.#scopes.delete(scope)
-          }
-        }
+      const remaining = this.#scopes.get(scope)?.filter((x) => x !== mutation)
+      if (remaining?.length) {
+        this.#scopes.set(scope, remaining)
+      } else {
+        this.#scopes.delete(scope)
       }
     }
 
@@ -226,19 +217,14 @@ export class MutationCache extends Subscribable<MutationCacheListener> {
    */
   canRun(mutation: Mutation<any, any, any, any>): boolean {
     const scope = scopeFor(mutation)
-    if (typeof scope === 'string') {
-      const mutationsWithSameScope = this.#scopes.get(scope)
-      const firstPendingMutation = mutationsWithSameScope?.find(
-        (m) => m.state.status === 'pending',
-      )
-      // we can run if there is no current pending mutation (start use-case)
-      // or if WE are the first pending mutation (continue use-case)
-      return !firstPendingMutation || firstPendingMutation === mutation
-    } else {
-      // For unscoped mutations there are never any pending mutations in front of the
-      // current mutation
-      return true
-    }
+    // For unscoped mutations there are never any pending mutations in front of the
+    // current mutation
+    const firstPendingMutation =
+      scope !== undefined &&
+      this.#scopes.get(scope)?.find((m) => m.state.status === 'pending')
+    // we can run if there is no current pending mutation (start use-case)
+    // or if WE are the first pending mutation (continue use-case)
+    return !firstPendingMutation || firstPendingMutation === mutation
   }
 
   /**
@@ -249,16 +235,11 @@ export class MutationCache extends Subscribable<MutationCacheListener> {
    * or immediately if there is none.
    */
   runNext(mutation: Mutation<any, any, any, any>): Promise<unknown> {
-    const scope = scopeFor(mutation)
-    if (typeof scope === 'string') {
-      const foundMutation = this.#scopes
-        .get(scope)
-        ?.find((m) => m !== mutation && m.state.isPaused)
+    const foundMutation = this.#scopes
+      .get(scopeFor(mutation))
+      ?.find((m) => m !== mutation && m.state.isPaused)
 
-      return foundMutation?.continue() ?? Promise.resolve()
-    } else {
-      return Promise.resolve()
-    }
+    return foundMutation?.continue() ?? Promise.resolve()
   }
 
   /**

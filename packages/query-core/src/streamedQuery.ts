@@ -93,7 +93,7 @@ export function streamedQuery<
 
     const query = context.client
       .getQueryCache()
-      .find({ queryKey: context.queryKey, exact: true })
+      .find({ queryKey: context.queryKey })
     const isRefetch = !!query && query.isFetched()
     if (isRefetch && refetchMode === 'reset') {
       query.setState({
@@ -120,7 +120,7 @@ export function streamedQuery<
       signal,
     )
 
-    const isStreamInactive = () => cancelled || signal?.aborted === true
+    const isStreamInactive = () => cancelled || signal?.aborted
     const stream = await streamFn(streamFnContext)
 
     const isReplaceRefetch = isRefetch && refetchMode === 'replace'

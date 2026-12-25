@@ -206,48 +206,19 @@ export function matchQuery(
   filters: QueryFilters,
   query: Query<any, any, any, any>,
 ): boolean {
-  const {
-    type = 'all',
-    exact,
-    fetchStatus,
-    predicate,
-    queryKey,
-    stale,
-  } = filters
+  const { type, exact, fetchStatus, predicate, queryKey, stale } = filters
 
-  if (queryKey) {
-    if (exact) {
-      if (query.queryHash !== hashQueryKeyByOptions(queryKey, query.options)) {
-        return false
-      }
-    } else if (!partialMatchKey(query.queryKey, queryKey)) {
-      return false
-    }
-  }
-
-  if (type !== 'all') {
-    const isActive = query.isActive()
-    if (type === 'active' && !isActive) {
-      return false
-    }
-    if (type === 'inactive' && isActive) {
-      return false
-    }
-  }
-
-  if (typeof stale === 'boolean' && query.isStale() !== stale) {
-    return false
-  }
-
-  if (fetchStatus && fetchStatus !== query.state.fetchStatus) {
-    return false
-  }
-
-  if (predicate && !predicate(query)) {
-    return false
-  }
-
-  return true
+  return (
+    (!queryKey ||
+      (exact
+        ? query.queryHash === hashQueryKeyByOptions(queryKey, query.options)
+        : partialMatchKey(query.queryKey, queryKey))) &&
+    (type !== 'active' || query.isActive()) &&
+    (type !== 'inactive' || !query.isActive()) &&
+    (typeof stale !== 'boolean' || query.isStale() === stale) &&
+    (!fetchStatus || fetchStatus === query.state.fetchStatus) &&
+    (!predicate || predicate(query))
+  )
 }
 
 /**
@@ -271,28 +242,17 @@ export function matchMutation(
   mutation: Mutation<any, any>,
 ): boolean {
   const { exact, status, predicate, mutationKey } = filters
-  if (mutationKey) {
-    if (!mutation.options.mutationKey) {
-      return false
-    }
-    if (exact) {
-      if (hashKey(mutation.options.mutationKey) !== hashKey(mutationKey)) {
-        return false
-      }
-    } else if (!partialMatchKey(mutation.options.mutationKey, mutationKey)) {
-      return false
-    }
-  }
+  const key = mutation.options.mutationKey
 
-  if (status && mutation.state.status !== status) {
-    return false
-  }
-
-  if (predicate && !predicate(mutation)) {
-    return false
-  }
-
-  return true
+  return (
+    (!mutationKey ||
+      (!!key &&
+        (exact
+          ? hashKey(key) === hashKey(mutationKey)
+          : partialMatchKey(key, mutationKey)))) &&
+    (!status || mutation.state.status === status) &&
+    (!predicate || predicate(mutation))
+  )
 }
 
 /**
@@ -605,7 +565,7 @@ export function addToArray<T>(
   prepend?: boolean,
 ): Array<T> {
   const newItems = prepend ? [item, ...items] : [...items, item]
-  if (max && newItems.length > max) {
+  if (max) {
     return prepend ? newItems.slice(0, max) : newItems.slice(-max)
   }
   return newItems
@@ -662,7 +622,7 @@ export function ensureQueryFn<
     return () => fetchOptions.initialPromise!
   }
 
-  if (!options.queryFn || options.queryFn === skipToken) {
+  if (typeof options.queryFn !== 'function') {
     return () =>
       Promise.reject(new Error(`Missing queryFn: '${options.queryHash}'`))
   }
@@ -726,7 +686,6 @@ export function addConsumeAwareSignal<T extends object>(
   onCancelled: () => void,
   internalSignal?: AbortSignal,
 ): T & { signal: AbortSignal } {
-  let consumed = false
   let signal: AbortSignal | undefined
 
   Object.defineProperties(object, {
@@ -734,16 +693,13 @@ export function addConsumeAwareSignal<T extends object>(
     signal: {
       enumerable: true,
       get: () => {
-        signal ??= getSignal()
-        if (consumed) {
-          return signal
-        }
-
-        consumed = true
-        if (signal.aborted) {
-          onCancelled()
-        } else {
-          signal.addEventListener('abort', onCancelled, { once: true })
+        if (!signal) {
+          signal = getSignal()
+          if (signal.aborted) {
+            onCancelled()
+          } else {
+            signal.addEventListener('abort', onCancelled, { once: true })
+          }
         }
 
         return signal

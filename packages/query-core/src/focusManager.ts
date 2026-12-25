@@ -15,25 +15,20 @@ export class FocusManager extends Subscribable<Listener> {
   #focused?: boolean
   #cleanup?: () => void
 
-  #setup: SetupFn
+  #setup: SetupFn = (onFocus) => {
+    // addEventListener does not exist in React Native, but window does
+    // oxlint-disable-next-line typescript/no-unnecessary-condition
+    if (typeof window !== 'undefined' && window.addEventListener) {
+      const listener = () => onFocus()
+      // Listen to visibilitychange
+      window.addEventListener('visibilitychange', listener)
 
-  constructor() {
-    super()
-    this.#setup = (onFocus) => {
-      // addEventListener does not exist in React Native, but window does
-      // oxlint-disable-next-line typescript/no-unnecessary-condition
-      if (typeof window !== 'undefined' && window.addEventListener) {
-        const listener = () => onFocus()
-        // Listen to visibilitychange
-        window.addEventListener('visibilitychange', listener, false)
-
-        return () => {
-          // Be sure to unsubscribe if a new handler is set
-          window.removeEventListener('visibilitychange', listener)
-        }
+      return () => {
+        // Be sure to unsubscribe if a new handler is set
+        window.removeEventListener('visibilitychange', listener)
       }
-      return
     }
+    return
   }
 
   protected override onSubscribe(): void {
@@ -128,13 +123,12 @@ export class FocusManager extends Subscribable<Listener> {
    * @returns The focus state set with `setFocused`, or otherwise whether the document is visible.
    */
   isFocused(): boolean {
-    if (typeof this.#focused === 'boolean') {
-      return this.#focused
-    }
-
-    // document global can be unavailable in react native
-    // oxlint-disable-next-line typescript/no-unnecessary-condition
-    return globalThis.document?.visibilityState !== 'hidden'
+    return (
+      this.#focused ??
+      // document global can be unavailable in react native
+      // oxlint-disable-next-line typescript/no-unnecessary-condition
+      globalThis.document?.visibilityState !== 'hidden'
+    )
   }
 }
 
