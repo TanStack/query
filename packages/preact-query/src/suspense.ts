@@ -38,39 +38,32 @@ export const ensureSuspenseTimers = (
     // Handle staleTime to ensure minimum 1000ms in Suspense mode
     // This prevents unnecessary refetching when components remount after suspending
     const MIN_SUSPENSE_TIME_MS = 1000
+    const { staleTime, gcTime } = defaultedOptions
 
     const clamp = (value: number | 'static' | undefined) =>
-      value === 'static'
-        ? value
-        : Math.max(value ?? MIN_SUSPENSE_TIME_MS, MIN_SUSPENSE_TIME_MS)
+      value === 'static' ? value : Math.max(value ?? 0, MIN_SUSPENSE_TIME_MS)
 
-    const originalStaleTime = defaultedOptions.staleTime
     defaultedOptions.staleTime =
-      typeof originalStaleTime === 'function'
-        ? (...args) => clamp(originalStaleTime(...args))
-        : clamp(originalStaleTime)
+      typeof staleTime === 'function'
+        ? (query) => clamp(staleTime(query))
+        : clamp(staleTime)
 
-    if (typeof defaultedOptions.gcTime === 'number') {
-      defaultedOptions.gcTime = Math.max(
-        defaultedOptions.gcTime,
-        MIN_SUSPENSE_TIME_MS,
-      )
+    if (typeof gcTime === 'number') {
+      defaultedOptions.gcTime = Math.max(gcTime, MIN_SUSPENSE_TIME_MS)
     }
   }
 }
 
 /**
  * Checks whether a query should suspend: `suspense` is enabled and the result is still `pending`.
- * @param defaultedOptions - The defaulted query options, if any.
+ * @param defaultedOptions - The defaulted query options.
  * @param result - The current result of the observer.
  * @returns `true` if the component should suspend.
  */
 export const shouldSuspend = (
-  defaultedOptions:
-    | DefaultedQueryObserverOptions<any, any, any, any, any>
-    | undefined,
+  defaultedOptions: DefaultedQueryObserverOptions<any, any, any, any, any>,
   result: QueryObserverResult<any, any>,
-) => defaultedOptions?.suspense && result.isPending
+) => defaultedOptions.suspense && result.isPending
 
 /**
  * Fetches the query for a suspending component, without affecting the observer's own result. If

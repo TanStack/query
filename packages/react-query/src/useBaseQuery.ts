@@ -79,12 +79,12 @@ export function useBaseQuery<
     }
   }
 
-  const subscribed = options.subscribed !== false
+  const shouldSubscribe = !isRestoring && options.subscribed !== false
 
   // Make sure results are optimistically set in fetching state before subscribing or updating options
   defaultedOptions._optimisticResults = isRestoring
     ? 'isRestoring'
-    : subscribed
+    : shouldSubscribe
       ? 'optimistic'
       : undefined
 
@@ -107,7 +107,7 @@ export function useBaseQuery<
     observer.setOptions(defaultedOptions)
   }, [defaultedOptions, observer])
 
-  const shouldSubscribe = !isRestoring && subscribed
+  const getSnapshot = () => observer.getCurrentResult()
   React.useSyncExternalStore(
     React.useCallback(
       (onStoreChange) => {
@@ -123,8 +123,8 @@ export function useBaseQuery<
       },
       [observer, shouldSubscribe],
     ),
-    () => observer.getCurrentResult(),
-    () => observer.getCurrentResult(),
+    getSnapshot,
+    getSnapshot,
   )
 
   // Handle suspense

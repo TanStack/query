@@ -46,7 +46,7 @@ export interface QueryErrorResetBoundaryState {
   /**
    * Whether the boundary has been reset and not yet cleared.
    */
-  isReset: boolean
+  isReset?: boolean
   /**
    * The functions of the boundary, created on first use.
    */
@@ -68,9 +68,7 @@ function getValue(
     reset: () => {
       state.isReset = true
     },
-    isReset: () => {
-      return state.isReset
-    },
+    isReset: () => !!state.isReset,
   })
 }
 
@@ -78,7 +76,7 @@ function getValue(
  * The state of the nearest `QueryErrorResetBoundary`, or the global one.
  */
 export const QueryErrorResetBoundaryContext =
-  createContext<QueryErrorResetBoundaryState>({ isReset: false })
+  createContext<QueryErrorResetBoundaryState>({})
 
 // HOOK
 
@@ -184,9 +182,7 @@ export interface QueryErrorResetBoundaryProps {
 export const QueryErrorResetBoundary = ({
   children,
 }: QueryErrorResetBoundaryProps) => {
-  const [state] = useState<QueryErrorResetBoundaryState>(() => ({
-    isReset: false,
-  }))
+  const [state] = useState<QueryErrorResetBoundaryState>({})
   return (
     <QueryErrorResetBoundaryContext.Provider value={state}>
       {typeof children === 'function' ? children(getValue(state)) : children}

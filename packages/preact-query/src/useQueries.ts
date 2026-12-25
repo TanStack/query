@@ -339,7 +339,7 @@ export function useQueries<
   const client = useQueryClient(queryClient)
   const isRestoring = useIsRestoring()
   const errorResetBoundary = useContext(QueryErrorResetBoundaryContext)
-  const subscribed = options.subscribed !== false
+  const shouldSubscribe = !isRestoring && options.subscribed !== false
 
   const defaultedQueries = useMemo(
     () =>
@@ -351,13 +351,13 @@ export function useQueries<
         // Make sure the results are already in fetching state before subscribing or updating options
         defaultedOptions._optimisticResults = isRestoring
           ? 'isRestoring'
-          : subscribed
+          : shouldSubscribe
             ? 'optimistic'
             : undefined
 
         return defaultedOptions
       }),
-    [queries, client, isRestoring, subscribed],
+    [queries, client, isRestoring, shouldSubscribe],
   )
 
   defaultedQueries.forEach((queryOptions) => {
@@ -391,7 +391,6 @@ export function useQueries<
     )
   }, [defaultedQueries, options, observer])
 
-  const shouldSubscribe = !isRestoring && subscribed
   useSyncExternalStore(
     useCallback(
       (onStoreChange) =>
@@ -403,21 +402,20 @@ export function useQueries<
     () => observer.getCurrentResult(),
   )
 
-  const shouldAtLeastOneSuspend = optimisticResult.some((result, index) =>
-    shouldSuspend(defaultedQueries[index], result),
-  )
+  const suspensePromises: Array<Promise<unknown>> = []
+  optimisticResult.forEach((result, index) => {
+    const opts = defaultedQueries[index]
 
-  const suspensePromises = shouldAtLeastOneSuspend
-    ? optimisticResult.flatMap((result, index) => {
-        const opts = defaultedQueries[index]
-
-        if (opts && shouldSuspend(opts, result)) {
-          const queryObserver = new QueryObserver(client, opts)
-          return fetchOptimistic(opts, queryObserver, errorResetBoundary)
-        }
-        return []
-      })
-    : []
+    if (opts && shouldSuspend(opts, result)) {
+      suspensePromises.push(
+        fetchOptimistic(
+          opts,
+          new QueryObserver(client, opts),
+          errorResetBoundary,
+        ),
+      )
+    }
+  })
 
   if (suspensePromises.length > 0) {
     throw Promise.all(suspensePromises)

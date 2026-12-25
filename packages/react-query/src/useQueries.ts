@@ -385,7 +385,7 @@ export function useQueries<
   const client = useQueryClient(queryClient)
   const isRestoring = useIsRestoring()
   const errorResetBoundary = React.useContext(QueryErrorResetBoundaryContext)
-  const subscribed = options.subscribed !== false
+  const shouldSubscribe = !isRestoring && options.subscribed !== false
 
   const defaultedQueries = React.useMemo(
     () =>
@@ -397,13 +397,13 @@ export function useQueries<
         // Make sure the results are already in fetching state before subscribing or updating options
         defaultedOptions._optimisticResults = isRestoring
           ? 'isRestoring'
-          : subscribed
+          : shouldSubscribe
             ? 'optimistic'
             : undefined
 
         return defaultedOptions
       }),
-    [queries, client, isRestoring, subscribed],
+    [queries, client, isRestoring, shouldSubscribe],
   )
 
   defaultedQueries.forEach((queryOptions) => {
@@ -437,7 +437,7 @@ export function useQueries<
     )
   }, [defaultedQueries, options, observer])
 
-  const shouldSubscribe = !isRestoring && subscribed
+  const getSnapshot = () => observer.getCurrentResult()
   React.useSyncExternalStore(
     React.useCallback(
       (onStoreChange) =>
@@ -446,25 +446,24 @@ export function useQueries<
           : noop,
       [observer, shouldSubscribe],
     ),
-    () => observer.getCurrentResult(),
-    () => observer.getCurrentResult(),
+    getSnapshot,
+    getSnapshot,
   )
 
-  const shouldAtLeastOneSuspend = optimisticResult.some((result, index) =>
-    shouldSuspend(defaultedQueries[index], result),
-  )
+  const suspensePromises: Array<Promise<unknown>> = []
+  optimisticResult.forEach((result, index) => {
+    const opts = defaultedQueries[index]
 
-  const suspensePromises = shouldAtLeastOneSuspend
-    ? optimisticResult.flatMap((result, index) => {
-        const opts = defaultedQueries[index]
-
-        if (opts && shouldSuspend(opts, result)) {
-          const queryObserver = new QueryObserver(client, opts)
-          return fetchOptimistic(opts, queryObserver, errorResetBoundary)
-        }
-        return []
-      })
-    : []
+    if (opts && shouldSuspend(opts, result)) {
+      suspensePromises.push(
+        fetchOptimistic(
+          opts,
+          new QueryObserver(client, opts),
+          errorResetBoundary,
+        ),
+      )
+    }
+  })
 
   if (suspensePromises.length > 0) {
     throw Promise.all(suspensePromises)

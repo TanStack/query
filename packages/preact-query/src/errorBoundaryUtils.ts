@@ -33,19 +33,18 @@ export const ensurePreventErrorBoundaryRetry = <
   errorResetBoundary: QueryErrorResetBoundaryState,
   query: Query<TQueryFnData, TError, TQueryData, TQueryKey> | undefined,
 ) => {
-  const throwOnError =
-    query?.state.status === 'error'
-      ? shouldThrowError(options.throwOnError, [
-          query.state.error as TError,
-          query,
-        ])
-      : options.throwOnError
-
-  if (options.suspense || throwOnError) {
-    // Prevent retrying failed query if the error boundary has not been reset yet
-    if (!errorResetBoundary.isReset) {
-      options.retryOnMount = false
-    }
+  // Prevent retrying failed query if the error boundary has not been reset yet
+  if (
+    !errorResetBoundary.isReset &&
+    (options.suspense ||
+      (query?.state.status === 'error'
+        ? shouldThrowError(options.throwOnError, [
+            query.state.error as TError,
+            query,
+          ])
+        : options.throwOnError))
+  ) {
+    options.retryOnMount = false
   }
 }
 
