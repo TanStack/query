@@ -95,8 +95,8 @@ export const fetchOptimistic = <
     TQueryKey
   >,
   observer: QueryObserver<TQueryFnData, TError, TData, TQueryData, TQueryKey>,
-  errorResetBoundary: QueryErrorResetBoundaryValue,
+  errorResetBoundary: QueryErrorResetBoundaryValue | undefined,
 ) =>
   observer.fetchOptimistic(defaultedOptions).catch(() => {
-    errorResetBoundary.clearReset()
+    errorResetBoundary?.clearReset()
   })
