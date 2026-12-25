@@ -244,12 +244,7 @@ type QueryPatch<TData, TError> = {
   failed: { fetchFailureCount: number; fetchFailureReason: TError }
   fetch: ReturnType<typeof fetchState> & { fetchMeta: FetchMeta | null }
   setState: Partial<QueryState<TData, TError>>
-  success: ReturnType<typeof successState<TData>> & {
-    dataUpdateCount: number
-    fetchStatus?: 'idle'
-    fetchFailureCount?: 0
-    fetchFailureReason?: null
-  }
+  success: QueryState<TData, TError> & ReturnType<typeof successState<TData>>
   error: {
     error: TError
     errorUpdateCount: number
@@ -394,19 +389,19 @@ export class Query<
   ): TData {
     const data = replaceData(this.state.data, newData, this.options)
 
-    this.#dispatch(
-      { ...options, data, type: 'success' },
-      {
-        ...successState(data, options.updatedAt),
-        dataUpdateCount: this.state.dataUpdateCount + 1,
-        ...(!options.manual &&
-          ({
-            fetchStatus: 'idle',
-            fetchFailureCount: 0,
-            fetchFailureReason: null,
-          } as const)),
-      },
-    )
+    const state = {
+      ...this.state,
+      ...successState(data, options.updatedAt),
+      dataUpdateCount: this.state.dataUpdateCount + 1,
+      ...(!options.manual && {
+        fetchStatus: 'idle' as const,
+        fetchFailureCount: 0,
+        fetchFailureReason: null,
+      }),
+    }
+    // Cancelling an in-flight fetch must preserve manual cache updates.
+    this.#revertState = options.manual ? state : undefined
+    this.#dispatch({ ...options, data, type: 'success' }, state)
 
     return data
   }
@@ -970,11 +965,6 @@ export class Query<
     patch: QueryPatch<TData, TError>[TAction['type']],
   ): void {
     this.state = { ...this.state, ...patch }
-
-    if (action.type === 'success') {
-      // Cancelling an in-flight fetch must preserve manual cache updates.
-      this.#revertState = action.manual ? this.state : undefined
-    }
 
     notifyManager.batch(() => {
       // Keep the current iteration stable if an observer unsubscribes
