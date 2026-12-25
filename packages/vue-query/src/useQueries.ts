@@ -410,10 +410,11 @@ export function useQueries<
     })
   })
 
+  // `combine` only runs in `getOptimisticResult`, with results whose `refetch`
+  // uses the current queries. So the observer has to notify about every change.
   const observer = new QueriesObserver<TCombinedResult>(
     client,
     defaultedQueries.value,
-    options as QueriesObserverOptions<TCombinedResult>,
   )
 
   const getOptimisticResult = () => {
@@ -463,10 +464,7 @@ export function useQueries<
   }
 
   watch(defaultedQueries, (queriesValue) => {
-    observer.setQueries(
-      queriesValue,
-      options as QueriesObserverOptions<TCombinedResult>,
-    )
+    observer.setQueries(queriesValue)
     state.value = getOptimisticResult()
   })
 
