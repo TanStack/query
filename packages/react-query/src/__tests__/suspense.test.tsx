@@ -59,20 +59,21 @@ describe('Suspense Timer Tests', () => {
     const errorResetBoundary = { isReset: false }
 
     const firstPromise = getSuspensePromise(
+      observer.createResultReader(options).getSnapshot(),
       options,
-      observer,
-      errorResetBoundary,
-      observer.getCurrentQuery(),
       queryClient,
+      errorResetBoundary,
+      observer,
     )
     const secondPromise = getSuspensePromise(
+      observer.createResultReader(options).getSnapshot(),
       options,
-      observer,
-      errorResetBoundary,
-      observer.getCurrentQuery(),
       queryClient,
+      errorResetBoundary,
+      observer,
     )
 
+    expect(firstPromise).toBeInstanceOf(Promise)
     expect(secondPromise).toBe(firstPromise)
 
     await vi.advanceTimersByTimeAsync(10)
@@ -89,24 +90,26 @@ describe('Suspense Timer Tests', () => {
     const errorResetBoundary = { isReset: false }
 
     const firstPromise = getSuspensePromise(
+      observer.createResultReader(options).getSnapshot(),
       options,
-      observer,
-      errorResetBoundary,
-      observer.getCurrentQuery(),
       queryClient,
+      errorResetBoundary,
+      observer,
     )
 
     await vi.advanceTimersByTimeAsync(10)
     await firstPromise
+    await queryClient.resetQueries({ queryKey: key })
 
     const secondPromise = getSuspensePromise(
+      observer.createResultReader(options).getSnapshot(),
       options,
-      observer,
-      errorResetBoundary,
-      observer.getCurrentQuery(),
       queryClient,
+      errorResetBoundary,
+      observer,
     )
 
+    expect(secondPromise).toBeInstanceOf(Promise)
     expect(secondPromise).not.toBe(firstPromise)
 
     await vi.advanceTimersByTimeAsync(10)

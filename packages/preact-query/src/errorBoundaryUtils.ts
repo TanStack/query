@@ -29,25 +29,25 @@ export const prepareErrorBoundaryOptions = <
   >,
   errorResetBoundary: QueryErrorResetBoundaryState,
   query: Query<TQueryFnData, TError, TQueryData, TQueryKey> | undefined,
-  suspense: boolean,
+  suspense: object | undefined,
 ) => {
   if (options.notifyOnChangeProps === 'none') {
     options.throwOnError = false
   }
 
-  const throwOnError =
-    query?.state.status === 'error'
-      ? shouldThrowError(options.throwOnError, [
-          query.state.error as TError,
-          query,
-        ])
-      : options.throwOnError
-
-  if (suspense || throwOnError) {
-    // Prevent retrying failed query if the error boundary has not been reset yet
-    if (!errorResetBoundary.isReset) {
-      options.retryOnMount = false
-    }
+  // Prevent retrying failed query if the error boundary has not been reset yet
+  if (
+    !errorResetBoundary.isReset &&
+    (suspense ||
+      (query?.state.status === 'error'
+        ? shouldThrowError(
+            options.throwOnError,
+            query.state.error as TError,
+            query,
+          )
+        : options.throwOnError))
+  ) {
+    options.retryOnMount = false
   }
 }
 
@@ -88,7 +88,7 @@ export const getHasError = <
     | ThrowOnError<TQueryFnData, TError, TQueryData, TQueryKey>
     | undefined,
   query: Query<TQueryFnData, TError, TQueryData, TQueryKey> | undefined,
-  suspense: boolean | undefined,
+  suspense: object | undefined,
 ) => {
   return (
     result.isError &&
@@ -96,6 +96,6 @@ export const getHasError = <
     !result.isFetching &&
     query &&
     ((suspense && result.data === undefined) ||
-      shouldThrowError(throwOnError, [result.error, query]))
+      shouldThrowError(throwOnError, result.error, query))
   )
 }

@@ -83,12 +83,12 @@ export function useBaseQuery<
     }
   }
 
-  const subscribed = options.subscribed !== false
+  const shouldSubscribe = !isRestoring && options.subscribed !== false
 
   // Make sure results are optimistically set in fetching state before subscribing or updating options
   defaultedOptions._optimisticResults = isRestoring
     ? 'isRestoring'
-    : subscribed
+    : shouldSubscribe
       ? 'optimistic'
       : undefined
 
@@ -97,7 +97,7 @@ export function useBaseQuery<
     defaultedOptions,
     errorResetBoundary,
     query,
-    !!suspense,
+    suspense,
   )
   useClearResetErrorBoundary(errorResetBoundary)
 
@@ -114,32 +114,18 @@ export function useBaseQuery<
     suspense?.canFetchOnQueryChange,
   )
 
-  suspense?.readQuery(
-    defaultedOptions,
-    reader,
-    observer,
-    client,
-    errorResetBoundary,
-  )
+  suspense?.read(reader, defaultedOptions, client, errorResetBoundary, observer)
 
   React.useEffect(() => {
     reader.commit()
   }, [reader])
 
-  const shouldSubscribe = !isRestoring && subscribed
   const result = React.useSyncExternalStore(
     React.useCallback(
-      (onStoreChange) => {
-        const unsubscribe = shouldSubscribe
+      (onStoreChange) =>
+        shouldSubscribe
           ? observer.subscribe(notifyManager.batchCalls(onStoreChange))
-          : noop
-
-        // Update result to make sure we did not miss any query updates
-        // between creating the observer and subscribing to it.
-        observer.updateResult()
-
-        return unsubscribe
-      },
+          : noop,
       [observer, shouldSubscribe],
     ),
     reader.getSnapshot,
@@ -153,7 +139,7 @@ export function useBaseQuery<
       errorResetBoundary,
       defaultedOptions.throwOnError,
       query,
-      !!suspense,
+      suspense,
     )
   ) {
     throw result.error

@@ -96,44 +96,34 @@ export const HydrationBoundary = ({
 
   // Hydrate new queries during render so children can read their data.
   // Hydrate existing queries after commit so an aborted transition cannot update them.
-  const hydrationQueue: DehydratedState['queries'] | undefined =
-    React.useMemo(() => {
-      const queryCache = client.getQueryCache()
+  const hydrationQueue = React.useMemo(() => {
+    const queryCache = client.getQueryCache()
 
-      const newQueries: DehydratedState['queries'] = []
-      const existingQueries: DehydratedState['queries'] = []
-      for (const dehydratedQuery of state.queries) {
-        const existingQuery = queryCache.get(dehydratedQuery.queryHash)
+    const newQueries: DehydratedState['queries'] = []
+    const existingQueries: DehydratedState['queries'] = []
+    for (const dehydratedQuery of state.queries) {
+      const existingState = queryCache.get(dehydratedQuery.queryHash)?.state
 
-        if (!existingQuery) {
-          newQueries.push(dehydratedQuery)
-          continue
-        }
-
-        const hydrationIsNewer =
-          dehydratedQuery.state.dataUpdatedAt >
-            existingQuery.state.dataUpdatedAt ||
-          (dehydratedQuery.promise &&
-            existingQuery.state.status !== 'pending' &&
-            existingQuery.state.fetchStatus !== 'fetching' &&
-            dehydratedQuery.dehydratedAt > existingQuery.state.dataUpdatedAt)
-
-        if (hydrationIsNewer) {
-          existingQueries.push(dehydratedQuery)
-        }
+      if (!existingState) {
+        newQueries.push(dehydratedQuery)
+      } else if (
+        dehydratedQuery.state.dataUpdatedAt > existingState.dataUpdatedAt ||
+        (dehydratedQuery.promise &&
+          existingState.status !== 'pending' &&
+          existingState.fetchStatus !== 'fetching' &&
+          dehydratedQuery.dehydratedAt > existingState.dataUpdatedAt)
+      ) {
+        existingQueries.push(dehydratedQuery)
       }
+    }
 
-      if (newQueries.length > 0) {
-        // oxlint-disable-next-line react/refs -- new queries are hydrated during render on purpose, and 'options' is read through a ref so that a new 'options' object does not rerun this memo
-        hydrateQueries(client, newQueries, optionsRef.current)
-      }
-      return existingQueries.length > 0 ? existingQueries : undefined
-    }, [client, state])
+    // oxlint-disable-next-line react/refs -- new queries are hydrated during render on purpose, and 'options' is read through a ref so that a new 'options' object does not rerun this memo
+    hydrateQueries(client, newQueries, optionsRef.current)
+    return existingQueries
+  }, [client, state])
 
   React.useEffect(() => {
-    if (hydrationQueue) {
-      hydrateQueries(client, hydrationQueue, optionsRef.current)
-    }
+    hydrateQueries(client, hydrationQueue, optionsRef.current)
   }, [client, hydrationQueue])
 
   return children as React.ReactElement

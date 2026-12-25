@@ -97,42 +97,33 @@ export const HydrationBoundary = ({
 
   // Hydrate new queries during render so children can read their data.
   // Hydrate existing queries after commit so an aborted transition cannot update them.
-  const hydrationQueue: DehydratedState['queries'] | undefined = useMemo(() => {
+  const hydrationQueue = useMemo(() => {
     const queryCache = client.getQueryCache()
 
     const newQueries: DehydratedState['queries'] = []
     const existingQueries: DehydratedState['queries'] = []
     for (const dehydratedQuery of state.queries) {
-      const existingQuery = queryCache.get(dehydratedQuery.queryHash)
+      const existingState = queryCache.get(dehydratedQuery.queryHash)?.state
 
-      if (!existingQuery) {
+      if (!existingState) {
         newQueries.push(dehydratedQuery)
-        continue
-      }
-
-      const hydrationIsNewer =
-        dehydratedQuery.state.dataUpdatedAt >
-          existingQuery.state.dataUpdatedAt ||
+      } else if (
+        dehydratedQuery.state.dataUpdatedAt > existingState.dataUpdatedAt ||
         (dehydratedQuery.promise &&
-          existingQuery.state.status !== 'pending' &&
-          existingQuery.state.fetchStatus !== 'fetching' &&
-          dehydratedQuery.dehydratedAt > existingQuery.state.dataUpdatedAt)
-
-      if (hydrationIsNewer) {
+          existingState.status !== 'pending' &&
+          existingState.fetchStatus !== 'fetching' &&
+          dehydratedQuery.dehydratedAt > existingState.dataUpdatedAt)
+      ) {
         existingQueries.push(dehydratedQuery)
       }
     }
 
-    if (newQueries.length > 0) {
-      hydrateQueries(client, newQueries, optionsRef.current)
-    }
-    return existingQueries.length > 0 ? existingQueries : undefined
+    hydrateQueries(client, newQueries, optionsRef.current)
+    return existingQueries
   }, [client, state])
 
   useEffect(() => {
-    if (hydrationQueue) {
-      hydrateQueries(client, hydrationQueue, optionsRef.current)
-    }
+    hydrateQueries(client, hydrationQueue, optionsRef.current)
   }, [client, hydrationQueue])
 
   return <Fragment>{children}</Fragment>

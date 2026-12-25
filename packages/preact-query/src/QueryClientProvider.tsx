@@ -19,11 +19,8 @@ export const QueryClientContext = createContext<QueryClient | undefined>(
  * component tree.
  */
 export const useQueryClient = (queryClient?: QueryClient) => {
-  const client = useContext(QueryClientContext)
-
-  if (queryClient) {
-    return queryClient
-  }
+  const contextClient = useContext(QueryClientContext)
+  const client = queryClient || contextClient
 
   if (!client) {
     throw new Error('No QueryClient set, use QueryClientProvider to set one')
