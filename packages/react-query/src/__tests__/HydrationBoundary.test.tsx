@@ -561,6 +561,125 @@ describe('React hydration', () => {
     queryClient.clear()
   })
 
+  describe('when nested boundaries hold the same query', () => {
+    const queryKey = ['post']
+    const queryFn = () => sleep(10).then(() => 'fetched')
+
+    const hooks = {
+      useQuery: () => useQuery({ queryKey, queryFn, staleTime: Infinity }),
+      useQueries: () =>
+        useQueries({
+          queries: [{ queryKey, queryFn, staleTime: Infinity }],
+        })[0],
+      useSuspenseQuery: () =>
+        useSuspenseQuery({ queryKey, queryFn, staleTime: Infinity }),
+    }
+
+    function createState(data: string, updatedAt: number): DehydratedState {
+      const prefetchClient = new QueryClient()
+      prefetchClient.setQueryData(queryKey, data, { updatedAt })
+      return JSON.parse(JSON.stringify(dehydrate(prefetchClient)))
+    }
+
+    function createPendingState(promise: Promise<unknown>): DehydratedState {
+      const prefetchClient = new QueryClient()
+      void prefetchClient.query({ queryKey, queryFn: () => promise })
+      return dehydrate(prefetchClient, { shouldDehydrateQuery: () => true })
+    }
+
+    async function renderAndHydrate(
+      useHook: () => { data: string | undefined },
+      outer: DehydratedState,
+      inner: DehydratedState,
+    ) {
+      const renders: Array<string | undefined> = []
+
+      function Page() {
+        const { data } = useHook()
+        renders.push(data)
+        return <div>{data ?? 'pending'}</div>
+      }
+
+      const createApp = () => (
+        <QueryClientProvider client={new QueryClient()}>
+          <HydrationBoundary state={outer}>
+            <HydrationBoundary state={inner}>
+              <Page />
+            </HydrationBoundary>
+          </HydrationBoundary>
+        </QueryClientProvider>
+      )
+
+      const container = document.createElement('div')
+      document.body.appendChild(container)
+      container.innerHTML = renderToString(createApp())
+      const serverText = container.textContent
+      renders.length = 0
+
+      const onRecoverableError = vi.fn<(error: unknown) => void>()
+      render(createApp(), { container, hydrate: true, onRecoverableError })
+      await vi.advanceTimersByTimeAsync(0)
+
+      expect(onRecoverableError).not.toHaveBeenCalled()
+      return { serverText, renders, container }
+    }
+
+    describe.each(Object.entries(hooks))('%s', (_name, useHook) => {
+      it('should render the data of the outer boundary when it is newer', async () => {
+        const { serverText, renders } = await renderAndHydrate(
+          useHook,
+          createState('outer', 2000),
+          createState('inner', 1000),
+        )
+
+        expect(serverText).toBe('outer')
+        expect(renders).toStrictEqual(['outer'])
+      })
+
+      it('should render the data of the inner boundary when it is newer', async () => {
+        const { serverText, renders, container } = await renderAndHydrate(
+          useHook,
+          createState('outer', 1000),
+          createState('inner', 2000),
+        )
+
+        expect(serverText).toBe('inner')
+        expect(renders[0]).toBe('inner')
+        expect(container.textContent).toBe('inner')
+      })
+
+      it('should render the data of the outer boundary while the query of the inner boundary is pending', async () => {
+        const { serverText, renders, container } = await renderAndHydrate(
+          useHook,
+          createState('outer', 1000),
+          createPendingState(sleep(100).then(() => 'streamed')),
+        )
+
+        expect(serverText).toBe('outer')
+        expect(renders[0]).toBe('outer')
+        expect(container.textContent).toBe('outer')
+
+        await vi.advanceTimersByTimeAsync(100)
+        expect(container.textContent).toBe('streamed')
+      })
+    })
+
+    // A Suspense hook waits for the pending query instead.
+    it.each([hooks.useQuery, hooks.useQueries])(
+      'should render the data of the inner boundary when the query of the outer boundary is pending',
+      async (useHook) => {
+        const { serverText, renders } = await renderAndHydrate(
+          useHook,
+          createPendingState(new Promise(noop)),
+          createState('inner', 1000),
+        )
+
+        expect(serverText).toBe('inner')
+        expect(renders[0]).toBe('inner')
+      },
+    )
+  })
+
   it('should render the streamed data with useSuspenseQuery when the query was pending at dehydration', async () => {
     const prefetchClient = new QueryClient()
     void prefetchClient

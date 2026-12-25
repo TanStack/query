@@ -14,12 +14,14 @@ interface DehydratedSource {
   client: QueryClient
   /** When the query was dehydrated. */
   dehydratedAt: number
+  /** When its data was updated, which is 0 without data. */
+  dataUpdatedAt: number
 }
 
 /**
- * Finds a query exactly as the nearest `HydrationBoundary` received it. That
- * state is the only thing the server render and the hydrating client share, so hooks read it as
- * their server snapshot. Only a boundary that hydrates the `QueryClient` of the hook answers.
+ * Finds a query exactly as a `HydrationBoundary` received it: the one with the newest data, and the
+ * nearest of those. That state is the only thing the server render and the hydrating client share, so
+ * hooks read it as their server snapshot. Only a boundary that hydrates the `QueryClient` of the hook answers.
  * Returns `undefined` for a query that no such boundary carries.
  */
 export type DehydratedSnapshot = (
@@ -37,7 +39,8 @@ export const DehydratedSnapshotContext = React.createContext<
  * @param owner - The `QueryClient` the boundary hydrates. Hooks of other clients are passed to `parent`.
  * @param state - The dehydrated state the boundary received.
  * @param getDeserializeData - Reads the transform that reverses `serializeData`, if any.
- * @param parent - The snapshot of the enclosing boundary, asked for queries this state lacks.
+ * @param parent - The snapshot of the enclosing boundary, used for queries this state lacks or has
+ *   older data for. The real cache keeps the newest data too.
  * @returns A lookup from a query hash and the client of a hook to that query as dehydrated.
  */
 export function createDehydratedSnapshot(
@@ -53,8 +56,13 @@ export function createDehydratedSnapshot(
       hookClient === owner
         ? state.queries.find((query) => query.queryHash === queryHash)
         : undefined
-    if (!dehydratedQuery) {
-      return parent?.(queryHash, hookClient)
+    const inherited = parent?.(queryHash, hookClient)
+    if (
+      !dehydratedQuery ||
+      (inherited &&
+        inherited.dataUpdatedAt > dehydratedQuery.state.dataUpdatedAt)
+    ) {
+      return inherited
     }
 
     client ??= new QueryClient()
@@ -83,7 +91,12 @@ export function createDehydratedSnapshot(
         { ...dehydratedState, data },
       )
     }
-    return { client, dehydratedAt: dehydratedQuery.dehydratedAt }
+    return {
+      client,
+      dehydratedAt: dehydratedQuery.dehydratedAt,
+      // Not read from the client, because `initialData` of a hook can update its query.
+      dataUpdatedAt: dehydratedQuery.state.dataUpdatedAt,
+    }
   }
 }
 
