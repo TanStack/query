@@ -287,7 +287,9 @@ export class QueryObserver<
       TQueryKey
     >,
   ): QueryObserverResult<TData, TError> {
-    const result = this.createOptimisticResult(options)
+    const query = this.#client.getQueryCache().build(this.#client, options)
+
+    const result = this.createResult(query, options)
 
     if (!shallowEqualObjects(this.getCurrentResult(), result)) {
       // this assigns the optimistic result to the current Observer
@@ -310,25 +312,6 @@ export class QueryObserver<
       this.#currentResultOptions = options
     }
     return result
-  }
-
-  /**
-   * Computes an optimistic result without replacing the current result.
-   * @internal
-   * @param options - The defaulted options for the query to preview.
-   * @returns The result for the given options.
-   */
-  createOptimisticResult(
-    options: DefaultedQueryObserverOptions<
-      TQueryFnData,
-      TError,
-      TData,
-      TQueryData,
-      TQueryKey
-    >,
-  ): QueryObserverResult<TData, TError> {
-    const query = this.#client.getQueryCache().build(this.#client, options)
-    return this.createResult(query, options)
   }
 
   /**

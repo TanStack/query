@@ -23,7 +23,11 @@ describe('queriesObserver', () => {
     const first = { queryKey: createKey(), enabled: false, placeholderData: 1 }
     const second = { queryKey: createKey(), enabled: false, placeholderData: 2 }
     const third = { queryKey: createKey(), enabled: false, placeholderData: 3 }
-    const observer = new QueriesObserver(queryClient, [first, second])
+    const combine = (results: Array<QueryObserverResult>) =>
+      results.map((result) => result.data)
+    const observer = new QueriesObserver(queryClient, [first, second], {
+      combine,
+    })
     const current = observer.getCurrentResult()
 
     const [optimistic] = observer.getOptimisticResult(
@@ -36,14 +40,20 @@ describe('queriesObserver', () => {
 
     const listener = vi.fn<(result: Array<QueryObserverResult>) => void>()
     const unsubscribe = observer.subscribe(listener)
-    observer.getOptimisticResult(
+    const [, getCombinedResult, trackResult] = observer.getOptimisticResult(
       [{ ...first, placeholderData: 5 }, third],
-      undefined,
+      combine,
     )
+    expect(getCombinedResult(trackResult())).toStrictEqual([5, 3])
     queryClient.setQueryData(second.queryKey, 6)
     expect(listener).toHaveBeenCalledWith([
       expect.objectContaining({ data: 1 }),
       expect.objectContaining({ data: 6 }),
+    ])
+    queryClient.setQueryData(second.queryKey, 7)
+    expect(listener).toHaveBeenLastCalledWith([
+      expect.objectContaining({ data: 1 }),
+      expect.objectContaining({ data: 7 }),
     ])
     unsubscribe()
   })
@@ -844,16 +854,11 @@ describe('queriesObserver', () => {
     listener.mockClear()
 
     void queryClient.refetchQueries({ queryKey: key })
-    const fetching = observer.getCurrentResult()
-    expect(fetching[0]?.isRefetching).toBe(true)
-    expect(observer.getCurrentResult()).toBe(fetching)
-
     await vi.advanceTimersByTimeAsync(10)
-    expect(observer.getCurrentResult()[0]).toMatchObject({
+    expect(observer.getObservers()[0]?.getCurrentResult()).toMatchObject({
       fetchStatus: 'idle',
       isRefetching: false,
     })
-    expect(fetching[0]?.isRefetching).toBe(true)
     expect(listener).not.toHaveBeenCalled()
 
     unsubscribe()

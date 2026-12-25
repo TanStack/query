@@ -1000,6 +1000,42 @@ describe('useQueries', () => {
     expect(renders).toBe(2)
   })
 
+  it('should stop loading when combine first reads isFetching after a refetch', async () => {
+    const profileKey = createKey()
+    const permissionsKey = createKey()
+    queryClient.setQueryData(permissionsKey, 'allowed')
+
+    function Page() {
+      const loading = useQueries({
+        queries: [
+          {
+            queryKey: profileKey,
+            queryFn: () => sleep(20).then(() => 'profile'),
+          },
+          {
+            queryKey: permissionsKey,
+            queryFn: () => sleep(10).then(() => 'allowed'),
+          },
+        ],
+        combine: ([profile, permissions]) =>
+          profile.isPending || permissions.isFetching,
+      })
+
+      return <p>{loading ? 'Loading' : 'Ready'}</p>
+    }
+
+    const rendered = renderWithClient(queryClient, <Page />)
+    expect(queryClient.isFetching()).toBe(2)
+
+    await vi.advanceTimersByTimeAsync(10)
+    expect(queryClient.isFetching()).toBe(1)
+    expect(rendered.getByText('Loading')).toBeInTheDocument()
+
+    await vi.advanceTimersByTimeAsync(11)
+    expect(queryClient.isFetching()).toBe(0)
+    expect(rendered.getByText('Ready')).toBeInTheDocument()
+  })
+
   it('should track properties correctly with combine', async () => {
     const key1 = createKey()
     const key2 = createKey()

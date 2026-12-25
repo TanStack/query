@@ -2,4 +2,4 @@
 '@tanstack/query-core': patch
 ---
 
-Keep `QueriesObserver.getCurrentResult()` up to date when a query changes a property that `combine` does not read. For example, `isRefetching` now reflects a refetch even when `combine` only reads `data` and the data stays the same.
+Fix a case where `useQueries` could stay in a loading state after all requests finished. This could happen when `combine` first read a query's `isFetching` flag after another query finished loading.
