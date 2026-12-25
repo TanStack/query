@@ -205,6 +205,11 @@ export interface FetchOptions<TData = unknown> {
    * restored by `hydrate`.
    */
   initialPromise?: Promise<TData>
+  /**
+   * Called after the result of `initialPromise` is stored, never for a retry.
+   * @internal
+   */
+  onHydrated?: (query: Query, data: unknown, dataUpdateCount: number) => void
 }
 
 interface FailedAction<TError> {
@@ -845,10 +850,9 @@ export class Query<
     }
 
     // Try to fetch the data
+    let initialPromise = fetchOptions?.initialPromise
     const retryer = (this.#retryer = createRetryer({
-      initialPromise: fetchOptions?.initialPromise as
-        | Promise<TData>
-        | undefined,
+      initialPromise: initialPromise as Promise<TData> | undefined,
       fn: context.fetchFn as () => Promise<TData>,
       onCancel: (error) => {
         if (error instanceof CancelledError && error.revert) {
@@ -860,6 +864,7 @@ export class Query<
         abortController.abort()
       },
       onFail: (failureCount, error) => {
+        initialPromise = undefined
         this.#dispatch({ type: 'failed', failureCount, error })
       },
       onPause: () => {
@@ -887,7 +892,8 @@ export class Query<
           throw new Error(`${this.queryHash} data is undefined`)
         }
 
-        this.setData(data)
+        const previousState = this.state
+        const cachedData = this.setData(data)
 
         // Notify cache callback
         this.#cache.config.onSuccess?.(data, this as Query<any, any, any, any>)
@@ -896,6 +902,13 @@ export class Query<
           this.state.error as any,
           this as Query<any, any, any, any>,
         )
+        if (initialPromise) {
+          fetchOptions?.onHydrated?.(
+            this as Query<any, any, any, any>,
+            cachedData,
+            previousState.dataUpdateCount + 1,
+          )
+        }
         return data
       } catch (error) {
         if (error instanceof CancelledError) {

@@ -331,6 +331,9 @@ If you set a finite `gcTime` on the server, call [`queryClient.clear()`](../refe
 - `defaultOptions.mutations` — default mutation options for the hydrated mutations.
 - `defaultOptions.queries` — default query options for the hydrated queries.
 - `defaultOptions.deserializeData?: (data) => any` — transforms (deserializes) data before it's put into the cache.
+- `defaultOptions.onQueryHydrated?: (query) => void | Promise<void>` — receives the live query each time the cache accepts a successful snapshot or the result of a pending promise. Skipped snapshots, cancellations and client retries don't trigger it. Hydration doesn't wait for the callback and logs callback errors.
+
+Set `defaultOptions.hydrate.onQueryHydrated` on the `QueryClient` to observe all hydration calls, including restores from persistent storage. To observe only server data, pass the callback to `hydrate` instead. A per-call callback overrides the client default even for promises that settle later.
 
 One caveat with `hydrate`: if a query being hydrated already exists in the cache, it's only overwritten when the incoming data is newer than what's already there — otherwise it's silently skipped.
 
