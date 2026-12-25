@@ -8,7 +8,7 @@ import type {
   QueryKey,
   QueryObserverResult,
 } from '@tanstack/query-core'
-import type { QueryErrorResetBoundaryValue } from './QueryErrorResetBoundary'
+import type { QueryErrorResetBoundaryState } from './QueryErrorResetBoundary'
 
 const suspensePromises = new WeakMap<
   Query<any, any, any, any>,
@@ -71,7 +71,7 @@ const shouldFetchInBackground = (result: QueryObserverResult<any, any>) =>
  * Starts or reuses a Suspense fetch without affecting the observer's own result.
  * @param defaultedOptions - The defaulted query options to fetch with.
  * @param observer - The observer of the query.
- * @param errorResetBoundary - The value of the nearest `QueryErrorResetBoundary`.
+ * @param errorResetBoundary - The state of the nearest `QueryErrorResetBoundary`.
  * @param query - The query used to key the promise cache.
  * @param client - The client that owns the query.
  * @returns A promise that resolves once the fetch settles. It never rejects.
@@ -91,13 +91,15 @@ export const getSuspensePromise = <
     TQueryKey
   >,
   observer: QueryObserver<TQueryFnData, TError, TData, TQueryData, TQueryKey>,
-  errorResetBoundary: QueryErrorResetBoundaryValue,
+  errorResetBoundary: QueryErrorResetBoundaryState,
   query: Query<TQueryFnData, TError, TQueryData, TQueryKey>,
   client: QueryClient,
 ): Promise<void> => {
   const cached = suspensePromises.get(query)
   if (cached) {
-    cached.fetchPromise.catch(() => errorResetBoundary.clearReset())
+    cached.fetchPromise.catch(() => {
+      errorResetBoundary.isReset = false
+    })
     return cached.promise
   }
 
@@ -109,7 +111,7 @@ export const getSuspensePromise = <
 
   suspensePromises.set(query, { fetchPromise, promise })
   fetchPromise.catch(() => {
-    errorResetBoundary.clearReset()
+    errorResetBoundary.isReset = false
   })
   return promise
 }
@@ -123,7 +125,7 @@ const useReadSuspenseQuery = (
   reader: SnapshotReader<SuspenseResult>,
   observer: QueryObserver<any, any, any, any, any>,
   client: QueryClient,
-  errorResetBoundary: QueryErrorResetBoundaryValue,
+  errorResetBoundary: QueryErrorResetBoundaryState,
 ) => {
   const result = reader.getSnapshot()
   const suspend = result.isPending
@@ -154,7 +156,7 @@ const useReadSuspenseQueries = (
   defaultedQueries: Array<SuspenseOptions>,
   reader: SnapshotReader<Array<SuspenseResult>>,
   client: QueryClient,
-  errorResetBoundary: QueryErrorResetBoundaryValue,
+  errorResetBoundary: QueryErrorResetBoundaryState,
 ) => {
   const suspensePromises = reader.getSnapshot().flatMap((result, index) => {
     const options = defaultedQueries[index]

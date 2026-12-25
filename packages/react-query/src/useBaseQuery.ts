@@ -3,7 +3,7 @@ import { noop, notifyManager } from '@tanstack/query-core'
 import * as React from 'react'
 import { useIsRestoring } from './IsRestoringProvider'
 import { useQueryClient } from './QueryClientProvider'
-import { useQueryErrorResetBoundary } from './QueryErrorResetBoundary'
+import { QueryErrorResetBoundaryContext } from './QueryErrorResetBoundary'
 import {
   getHasError,
   prepareErrorBoundaryOptions,
@@ -59,7 +59,7 @@ export function useBaseQuery<
   }
 
   const isRestoring = useIsRestoring()
-  const errorResetBoundary = useQueryErrorResetBoundary()
+  const errorResetBoundary = React.useContext(QueryErrorResetBoundaryContext)
   const client = useQueryClient(queryClient)
   const defaultedOptions: DefaultedQueryOptions<
     TQueryFnData,

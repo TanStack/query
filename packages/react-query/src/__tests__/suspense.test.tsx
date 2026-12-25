@@ -56,11 +56,7 @@ describe('Suspense Timer Tests', () => {
       queryFn: () => sleep(10).then(() => 'data'),
     })
     const observer = new QueryObserver(queryClient, options)
-    const errorResetBoundary = {
-      clearReset: vi.fn<() => void>(),
-      isReset: () => false,
-      reset: vi.fn<() => void>(),
-    }
+    const errorResetBoundary = { isReset: false }
 
     const firstPromise = getSuspensePromise(
       options,
@@ -90,11 +86,7 @@ describe('Suspense Timer Tests', () => {
       queryFn: () => sleep(10).then(() => 'data'),
     })
     const observer = new QueryObserver(queryClient, options)
-    const errorResetBoundary = {
-      clearReset: vi.fn<() => void>(),
-      isReset: () => false,
-      reset: vi.fn<() => void>(),
-    }
+    const errorResetBoundary = { isReset: false }
 
     const firstPromise = getSuspensePromise(
       options,
