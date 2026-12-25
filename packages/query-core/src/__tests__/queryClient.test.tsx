@@ -1585,6 +1585,32 @@ describe('queryClient', () => {
       })
     })
 
+    it('should keep a manual update when a cache listener cancels the fetch', async () => {
+      const queryKey = createKey()
+      const pending = queryClient.query({
+        queryKey,
+        queryFn: () => sleep(1000).then(() => 'server'),
+      })
+      let wasFetching = false
+      const unsubscribe = queryCache.subscribe((event) => {
+        if (event.type === 'updated' && event.action.type === 'success') {
+          wasFetching = event.query.state.fetchStatus === 'fetching'
+          void queryClient.cancelQueries({ queryKey })
+        }
+      })
+
+      queryClient.setQueryData(queryKey, 'manual')
+      unsubscribe()
+
+      expect(wasFetching).toBe(true)
+      await expect(pending).resolves.toBe('manual')
+      expect(queryClient.getQueryState(queryKey)).toMatchObject({
+        data: 'manual',
+        status: 'success',
+        fetchStatus: 'idle',
+      })
+    })
+
     it('should not revert if revert option is set to false', async () => {
       const key1 = createKey()
       await queryClient.query({
