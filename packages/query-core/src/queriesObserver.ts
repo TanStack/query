@@ -78,6 +78,7 @@ export class QueriesObserver<
   #lastResult?: Array<QueryObserverResult>
   #lastQueryHashes?: Array<string>
   #observerMatches: Array<QueryObserverMatch> = []
+  #hasOptimisticQueryChange = false
 
   constructor(
     client: QueryClient,
@@ -164,6 +165,7 @@ export class QueriesObserver<
       const newResult = newObservers.map((observer) =>
         observer.getCurrentResult(),
       )
+      this.#hasOptimisticQueryChange = false
 
       const hasLengthChange = prevObservers.length !== newObservers.length
       const hasIndexChange = newObservers.some(
@@ -261,16 +263,17 @@ export class QueriesObserver<
     const result = matches.map((match) =>
       match.observer.getOptimisticResult(match.defaultedQueryOptions),
     )
-    // The observers now hold the optimistic results as their current results.
-    // Hold them here too, so that `setQueries` does not find a change (and
-    // notify) for results that the caller already has.
+    // A different list can leave optimistic results on shared observers.
+    // Keep those results out of the current list until setQueries runs.
+    this.#hasOptimisticQueryChange =
+      matches.length !== this.#observers.length ||
+      matches.some((match, index) => match.observer !== this.#observers[index])
     if (
-      matches.length === this.#observers.length &&
+      !this.#hasOptimisticQueryChange &&
       matches.some(
         (match, index) =>
           match.observer.getCurrentResult() !== this.#result[index],
-      ) &&
-      matches.every((match, index) => match.observer === this.#observers[index])
+      )
     ) {
       this.#result = matches.map((match) => match.observer.getCurrentResult())
     }
@@ -410,8 +413,13 @@ export class QueriesObserver<
   #onUpdate(observer: QueryObserver, result: QueryObserverResult): void {
     const index = this.#observers.indexOf(observer)
     if (index !== -1) {
-      this.#result = this.#result.slice()
-      this.#result[index] = result
+      if (this.#options?.combine && !this.#hasOptimisticQueryChange) {
+        // combine can read a property that it skipped on the previous call.
+        this.#result = this.#observers.map((child) => child.getCurrentResult())
+      } else {
+        this.#result = this.#result.slice()
+        this.#result[index] = result
+      }
       this.#notify()
     }
   }

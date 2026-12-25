@@ -806,6 +806,7 @@ describe('useQueries', () => {
 
     // one extra call due to recomputing the combined result on rerender
     expect(spy).toHaveBeenCalledTimes(4)
+    spy.mockClear()
 
     value = 1
 
@@ -816,8 +817,11 @@ describe('useQueries', () => {
       rendered.getByText('data: true first result:1,second result:1'),
     ).toBeInTheDocument()
 
-    // refetch with new values triggers: both pending -> one pending -> both resolved
-    expect(spy).toHaveBeenCalledTimes(7)
+    // Each new data value runs combine once, even while the other query refetches.
+    expect(spy.mock.calls.map(([result]) => result.res)).toStrictEqual([
+      'first result:1,second result:0',
+      'first result:1,second result:1',
+    ])
   })
 
   it('should re-run combine if the functional reference changes', async () => {
@@ -994,6 +998,42 @@ describe('useQueries', () => {
 
     // one with pending, one with foo
     expect(renders).toBe(2)
+  })
+
+  it('should stop loading when combine first reads isFetching after a refetch', async () => {
+    const profileKey = createKey()
+    const permissionsKey = createKey()
+    queryClient.setQueryData(permissionsKey, 'allowed')
+
+    function Page() {
+      const loading = useQueries({
+        queries: [
+          {
+            queryKey: profileKey,
+            queryFn: () => sleep(20).then(() => 'profile'),
+          },
+          {
+            queryKey: permissionsKey,
+            queryFn: () => sleep(10).then(() => 'allowed'),
+          },
+        ],
+        combine: ([profile, permissions]) =>
+          profile.isPending || permissions.isFetching,
+      })
+
+      return <p>{loading ? 'Loading' : 'Ready'}</p>
+    }
+
+    const rendered = renderWithClient(queryClient, <Page />)
+    expect(queryClient.isFetching()).toBe(2)
+
+    await vi.advanceTimersByTimeAsync(10)
+    expect(queryClient.isFetching()).toBe(1)
+    expect(rendered.getByText('Loading')).toBeInTheDocument()
+
+    await vi.advanceTimersByTimeAsync(11)
+    expect(queryClient.isFetching()).toBe(0)
+    expect(rendered.getByText('Ready')).toBeInTheDocument()
   })
 
   it('should track properties correctly with combine', async () => {

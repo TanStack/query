@@ -23,7 +23,11 @@ describe('queriesObserver', () => {
     const first = { queryKey: createKey(), enabled: false, placeholderData: 1 }
     const second = { queryKey: createKey(), enabled: false, placeholderData: 2 }
     const third = { queryKey: createKey(), enabled: false, placeholderData: 3 }
-    const observer = new QueriesObserver(queryClient, [first, second])
+    const combine = (results: Array<QueryObserverResult>) =>
+      results.map((result) => result.data)
+    const observer = new QueriesObserver(queryClient, [first, second], {
+      combine,
+    })
     const current = observer.getCurrentResult()
 
     const [optimistic] = observer.getOptimisticResult(
@@ -33,6 +37,25 @@ describe('queriesObserver', () => {
 
     expect(optimistic.map((result) => result.data)).toStrictEqual([4, 3])
     expect(observer.getCurrentResult()).toBe(current)
+
+    const listener = vi.fn<(result: Array<QueryObserverResult>) => void>()
+    const unsubscribe = observer.subscribe(listener)
+    const [, getCombinedResult, trackResult] = observer.getOptimisticResult(
+      [{ ...first, placeholderData: 5 }, third],
+      combine,
+    )
+    expect(getCombinedResult(trackResult())).toStrictEqual([5, 3])
+    queryClient.setQueryData(second.queryKey, 6)
+    expect(listener).toHaveBeenCalledWith([
+      expect.objectContaining({ data: 1 }),
+      expect.objectContaining({ data: 6 }),
+    ])
+    queryClient.setQueryData(second.queryKey, 7)
+    expect(listener).toHaveBeenLastCalledWith([
+      expect.objectContaining({ data: 1 }),
+      expect.objectContaining({ data: 7 }),
+    ])
+    unsubscribe()
   })
 
   it('should return an array with all query results', async () => {
@@ -837,6 +860,40 @@ describe('queriesObserver', () => {
       isRefetching: false,
     })
     expect(listener).not.toHaveBeenCalled()
+
+    unsubscribe()
+  })
+
+  it('should include the latest fetch status when another query changes', async () => {
+    const key = createKey()
+    const otherKey = createKey()
+    queryClient.setQueryData(key, 'cached')
+    const combine = vi.fn<
+      (results: Array<QueryObserverResult>) => Array<unknown>
+    >((results) => results.map((result) => result.data))
+    const observer = new QueriesObserver(
+      queryClient,
+      [
+        { queryKey: key, queryFn: () => sleep(10).then(() => 'cached') },
+        { queryKey: otherKey, enabled: false },
+      ],
+      { combine },
+    )
+    const listener = vi.fn<(result: Array<QueryObserverResult>) => void>()
+    const unsubscribe = observer.subscribe(listener)
+    expect(observer.getCurrentResult()[0]?.isRefetching).toBe(true)
+    listener.mockClear()
+    combine.mockClear()
+
+    await vi.advanceTimersByTimeAsync(10)
+    expect(listener).not.toHaveBeenCalled()
+    expect(combine).not.toHaveBeenCalled()
+
+    queryClient.setQueryData(otherKey, 'updated')
+    expect(listener).toHaveBeenCalledWith([
+      expect.objectContaining({ data: 'cached', fetchStatus: 'idle' }),
+      expect.objectContaining({ data: 'updated' }),
+    ])
 
     unsubscribe()
   })
