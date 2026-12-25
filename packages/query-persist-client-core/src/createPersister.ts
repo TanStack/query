@@ -1,4 +1,9 @@
-import { hashKey, matchQuery, partialMatchKey } from '@tanstack/query-core'
+import {
+  hashKey,
+  matchQuery,
+  noop,
+  partialMatchKey,
+} from '@tanstack/query-core'
 import type {
   Query,
   QueryClient,
@@ -112,22 +117,20 @@ export const PERSISTER_KEY_PREFIX = 'tanstack-query'
 
 /**
  * Warning: experimental feature.
- * This utility function enables fine-grained query persistence.
- * Simple add it as a `persister` parameter to `useQuery` or `defaultOptions` on `queryClient`.
+ * Persists individual queries. Pass `persisterFn` to a query or set it in the client defaults.
+ * To save results that arrive through hydration, subscribe before the client starts loading data.
  *
- * ```
- * useQuery({
- *   queryKey: ['myKey'],
- *   queryFn: fetcher,
- *   persister: createPersister({
- *     storage: localStorage,
- *   }),
+ * ```ts
+ * const persister = experimental_createQueryPersister({ storage: localStorage })
+ * const queryClient = new QueryClient({
+ *   defaultOptions: { queries: { persister: persister.persisterFn } },
  * })
+ * const unsubscribe = persister.subscribe(queryClient)
  * ```
  * @param options - The storage to persist to, and the options for serializing, expiring, and
  * filtering persisted queries.
- * @returns The `persisterFn` to pass as a query's `persister`, plus functions to persist, retrieve,
- * restore, remove, and garbage collect persisted queries manually.
+ * @returns The `persisterFn` to pass as a query's `persister`, an optional `subscribe` function
+ * for hydration, and functions to persist, retrieve, restore, remove, and garbage collect queries.
  */
 export function experimental_createQueryPersister<TStorageValue = string>({
   storage,
@@ -143,6 +146,8 @@ export function experimental_createQueryPersister<TStorageValue = string>({
   refetchOnRestore = true,
   filters: persistFilters,
 }: StoragePersisterOptions<TStorageValue>) {
+  let handledPromises: WeakSet<Promise<unknown>> | undefined
+
   /**
    * Checks the fields used to filter, expire, and restore a deserialized query.
    * @param value - The deserialized value to check.
@@ -289,6 +294,51 @@ export function experimental_createQueryPersister<TStorageValue = string>({
   }
 
   /**
+   * Saves hydrated data and successful streamed results that bypass `persisterFn`. Cache events
+   * can also include `initialData` and snapshots from other plugins. Skips `setQueryData` writes.
+   * Subscribe once before hydration and fetching. Only queries that use this instance's
+   * `persisterFn` and match its `filters` are saved.
+   * @param queryClient - The client whose cache to watch.
+   * @returns A function that stops watching the cache.
+   */
+  function subscribe(queryClient: QueryClient): () => void {
+    if (storage == null) {
+      return noop
+    }
+
+    handledPromises ??= new WeakSet()
+    const cache = queryClient.getQueryCache()
+    return cache.subscribe((event) => {
+      const { query } = event
+      const action = event.type === 'updated' ? event.action : undefined
+      const state = action?.type === 'setState' ? action.state : undefined
+      const mayBeRevert = state?.fetchStatus === 'idle' && query.promise
+      const hasSnapshot =
+        event.type === 'added' || (state?.data !== undefined && !mayBeRevert)
+      const skippedPersister =
+        action?.type === 'success' &&
+        !action.manual &&
+        query.promise &&
+        !handledPromises?.has(query.promise)
+
+      if (
+        (hasSnapshot || skippedPersister) &&
+        query.options.persister === persisterFn &&
+        query.state.status === 'success' &&
+        query.state.data !== undefined &&
+        cache.get(query.queryHash) === query &&
+        (!persistFilters || matchQuery(persistFilters, query))
+      ) {
+        persistQuery(query).catch((error) => {
+          if (process.env.NODE_ENV !== 'production') {
+            console.error(error)
+          }
+        })
+      }
+    })
+  }
+
+  /**
    * The `persister` of a query: restores its data from storage if the query has none yet, otherwise
    * runs `queryFn` and persists the result.
    * @param queryFn - The query's own query function.
@@ -301,6 +351,10 @@ export function experimental_createQueryPersister<TStorageValue = string>({
     ctx: QueryFunctionContext<TQueryKey>,
     query: Query,
   ) {
+    if (handledPromises && query.promise) {
+      handledPromises.add(query.promise)
+    }
+
     const matchesFilter = persistFilters
       ? matchQuery(persistFilters, query)
       : true
@@ -489,6 +543,7 @@ export function experimental_createQueryPersister<TStorageValue = string>({
 
   return {
     persisterFn,
+    subscribe,
     persistQuery,
     persistQueryByKey,
     retrieveQuery,
