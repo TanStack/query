@@ -600,11 +600,7 @@ export class Mutation<
       TOnMutateResult
     >[TAction['type']],
   ): void {
-    // A pending mutation starts with a complete, fresh state.
-    this.state =
-      'status' in patch && patch.status === 'pending'
-        ? patch
-        : { ...this.state, ...patch }
+    this.state = { ...this.state, ...patch }
 
     notifyManager.batch(() => {
       this.#observers.forEach((observer) => {
