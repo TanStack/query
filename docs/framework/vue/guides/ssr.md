@@ -335,3 +335,19 @@ If you set a finite `gcTime` on the server, call [`queryClient.clear()`](../refe
 One caveat with `hydrate`: if a query being hydrated already exists in the cache, it's only overwritten when the incoming data is newer than what's already there — otherwise it's silently skipped.
 
 Alternatively, you can set a smaller `gcTime`.
+
+### Listening for hydrated data
+
+Subscribe before calling `hydrate` to tell restored data apart from client fetches and manual writes:
+
+```ts
+const unsubscribe = queryClient.getQueryCache().subscribe((event) => {
+  if ((event.type === 'added' || event.type === 'updated') && event.hydrated) {
+    console.log(event.query.queryKey, event.query.state.data)
+  }
+})
+```
+
+`hydrate` marks the existing `added` or `updated` event once per accepted result, including promises it can read synchronously. If the promise is still pending, only the `updated` event when it resolves carries the flag. Skipped snapshots, errors and client retries don't set it.
+
+The flag identifies `hydrate`, whether the data came from the server or a persisted client cache. A per-query persister returning data during a fetch doesn't set it. `event.query` is live when the listener runs. Other listeners or cache callbacks can still change it.
