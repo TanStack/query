@@ -1,5 +1,5 @@
 'use client'
-import { QueryClient } from '@tanstack/query-core'
+import { QueryClient, replaceEqualDeep } from '@tanstack/query-core'
 import * as React from 'react'
 import type {
   DefaultedQueryObserverOptions,
@@ -33,6 +33,32 @@ export const DehydratedSnapshotContext = React.createContext<
   DehydratedSnapshot | undefined
 >(undefined)
 
+type DeserializeData = (data: any) => any
+
+/** The serialized data that a boundary deserialized each data object from. */
+const serializedDataOf = new WeakMap<object, unknown>()
+
+/**
+ * Makes a transform remember what it deserialized, so that data in the cache can be compared with
+ * dehydrated data without deserializing that too.
+ * @param deserializeData - The transform that reverses `serializeData`, if any.
+ * @returns The transform to hydrate the cache with.
+ */
+export function trackDeserializeData(
+  deserializeData: DeserializeData | undefined,
+): DeserializeData | undefined {
+  return (
+    deserializeData &&
+    ((serialized) => {
+      const data = deserializeData(serialized)
+      if (typeof data === 'object' && data) {
+        serializedDataOf.set(data, serialized)
+      }
+      return data
+    })
+  )
+}
+
 /**
  * Creates the snapshot of one `HydrationBoundary`. Its client is built on first use, which only
  * happens on the server and while hydrating.
@@ -46,7 +72,7 @@ export const DehydratedSnapshotContext = React.createContext<
 export function createDehydratedSnapshot(
   owner: QueryClient,
   state: DehydratedState,
-  getDeserializeData: () => ((data: any) => any) | undefined,
+  getDeserializeData: () => DeserializeData | undefined,
   parent: DehydratedSnapshot | undefined,
 ): DehydratedSnapshot {
   let client: QueryClient | undefined
@@ -71,19 +97,21 @@ export function createDehydratedSnapshot(
     if (!queryCache.get(queryHash)) {
       const { queryKey, meta, queryType } = dehydratedQuery
       const { state: dehydratedState } = dehydratedQuery
-      const liveState = owner.getQueryCache().get(queryHash)?.state
+      const liveData: any = owner.getQueryCache().get(queryHash)?.state.data
       const deserializeData = getDeserializeData()
       let { data } = dehydratedState
-      // Share the data of the real cache when it holds the same version. A copy would look like a
-      // change once the hook reads the real cache.
-      if (
-        liveState?.dataUpdatedAt === dehydratedState.dataUpdatedAt &&
-        liveState.dataUpdateCount === dehydratedState.dataUpdateCount &&
-        data !== undefined
-      ) {
-        data = liveState.data
-      } else if (data !== undefined && deserializeData) {
-        data = deserializeData(data)
+      if (data !== undefined) {
+        // Share the data of the real cache when it is equal. A copy would look like a change once
+        // the hook reads the real cache. Compare the data itself, because the cache can hold other
+        // data with the same `dataUpdatedAt`, such as from a persister that omits a field.
+        const comparable = deserializeData
+          ? serializedDataOf.get(liveData)
+          : liveData
+        if (replaceEqualDeep(comparable, data) === comparable) {
+          data = liveData
+        } else if (deserializeData) {
+          data = deserializeData(data)
+        }
       }
       queryCache.build(
         client,

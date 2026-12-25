@@ -28,7 +28,7 @@ interface Setup {
   /** The server is done with the part below the component, but its code is not loaded yet. */
   isPartLazy?: boolean
   /** Runs before the browser hydrates. */
-  beforeHydration?: (client: QueryClient) => void
+  beforeHydration?: (client: QueryClient, state: DehydratedState) => void
   /** The part below the component in the browser. */
   clientPart?: React.ComponentType<{ result: any }>
 }
@@ -177,7 +177,7 @@ describe.each(Object.keys(hooks))('hydrating %s', (name) => {
     log = []
     effects = 0
     client = new QueryClient()
-    beforeHydration?.(client)
+    beforeHydration?.(client, states[0]!)
     await act(() => {
       hydrateRoot(
         container,
@@ -291,6 +291,38 @@ describe.each(Object.keys(hooks))('hydrating %s', (name) => {
       expect(container.textContent).toContain('new')
     },
   )
+
+  it.each([false, true])(
+    'should hydrate when the browser has other data of the same version, with deserializeData %s',
+    async (isSerialized) => {
+      const container = await hydrate({
+        options: { staleTime: Infinity },
+        show: (result) => JSON.stringify(result.data),
+        serializeData: isSerialized ? (json) => ({ json }) : undefined,
+        deserializeData: isSerialized ? ({ json }) => ({ ...json }) : undefined,
+        // Such as a persister that does not store every field.
+        beforeHydration: (queryClient, state) =>
+          queryClient.setQueryData(key, withTitle('restored'), {
+            updatedAt: state.queries[0]!.state.dataUpdatedAt,
+          }),
+      })
+
+      expect(onRecoverableError).not.toHaveBeenCalled()
+      expect(log[0]).toContain('old')
+      expect(container.textContent).toContain('restored')
+    },
+  )
+
+  it('should render once when two boundaries have a copy of data that deserializes to an object with a date', async () => {
+    const container = await hydrate({
+      options: { staleTime: Infinity },
+      serializeData: (json) => ({ json }),
+      deserializeData: ({ json }) => ({ ...json, date: new Date(0) }),
+      boundaries: 2,
+    })
+
+    expect(getOutcome(container)).toStrictEqual(renderedOnce)
+  })
 
   it('should show newer data of the browser when only a child that hydrates later reads it', async () => {
     let loadPart!: () => void

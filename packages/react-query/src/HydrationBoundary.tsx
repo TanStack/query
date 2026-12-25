@@ -5,6 +5,7 @@ import { useQueryClient } from './QueryClientProvider'
 import {
   DehydratedSnapshotContext,
   createDehydratedSnapshot,
+  trackDeserializeData,
 } from './dehydratedSnapshot'
 import type {
   DehydratedState,
@@ -42,6 +43,20 @@ export interface HydrationBoundaryProps {
    */
   queryClient?: QueryClient
 }
+
+type BoundaryOptions = NonNullable<HydrationBoundaryProps['options']>
+
+const getDeserializeData = (client: QueryClient, options: BoundaryOptions) =>
+  options.defaultOptions?.deserializeData ??
+  client.getDefaultOptions().hydrate?.deserializeData
+
+const getHydrateOptions = (client: QueryClient, options: BoundaryOptions) => ({
+  ...options,
+  defaultOptions: {
+    ...options.defaultOptions,
+    deserializeData: trackDeserializeData(getDeserializeData(client, options)),
+  },
+})
 
 /**
  * `HydrationBoundary` adds a previously dehydrated state into the `queryClient` that would be returned by
@@ -128,15 +143,23 @@ export const HydrationBoundary = ({
       }
 
       if (newQueries.length > 0) {
-        // oxlint-disable-next-line react/refs -- new queries are hydrated during render on purpose, and 'options' is read through a ref so that a new 'options' object does not rerun this memo
-        hydrateQueries(client, newQueries, optionsRef.current)
+        hydrateQueries(
+          client,
+          newQueries,
+          // oxlint-disable-next-line react/refs -- new queries are hydrated during render on purpose, and 'options' is read through a ref so that a new 'options' object does not rerun this memo
+          getHydrateOptions(client, optionsRef.current),
+        )
       }
       return existingQueries.length > 0 ? existingQueries : undefined
     }, [client, state])
 
   React.useEffect(() => {
     if (hydrationQueue) {
-      hydrateQueries(client, hydrationQueue, optionsRef.current)
+      hydrateQueries(
+        client,
+        hydrationQueue,
+        getHydrateOptions(client, optionsRef.current),
+      )
     }
   }, [client, hydrationQueue])
 
@@ -148,9 +171,7 @@ export const HydrationBoundary = ({
         client,
         state,
         // oxlint-disable-next-line react-hooks-js/refs -- 'options' is read through a ref when a hook asks for its server snapshot, so that a new 'options' object does not give every hook below a new context value
-        () =>
-          optionsRef.current.defaultOptions?.deserializeData ??
-          client.getDefaultOptions().hydrate?.deserializeData,
+        () => getDeserializeData(client, optionsRef.current),
         parentSnapshot,
       ),
     [client, state, parentSnapshot],
