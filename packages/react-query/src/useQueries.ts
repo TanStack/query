@@ -8,7 +8,7 @@ import {
 import * as React from 'react'
 import { useIsRestoring } from './IsRestoringProvider'
 import { useQueryClient } from './QueryClientProvider'
-import { useQueryErrorResetBoundary } from './QueryErrorResetBoundary'
+import { QueryErrorResetBoundaryContext } from './QueryErrorResetBoundary'
 import {
   ensurePreventErrorBoundaryRetry,
   getHasError,
@@ -384,7 +384,7 @@ export function useQueries<
 ): TCombinedResult {
   const client = useQueryClient(queryClient)
   const isRestoring = useIsRestoring()
-  const errorResetBoundary = useQueryErrorResetBoundary()
+  const errorResetBoundary = React.useContext(QueryErrorResetBoundaryContext)
   const subscribed = options.subscribed !== false
 
   const defaultedQueries = React.useMemo(
@@ -474,13 +474,12 @@ export function useQueries<
       const query = defaultedQueries[index]
       return (
         query &&
-        getHasError({
+        getHasError(
           result,
           errorResetBoundary,
-          throwOnError: query.throwOnError,
-          query: client.getQueryCache().get(query.queryHash),
-          suspense: query.suspense,
-        })
+          query,
+          client.getQueryCache().get(query.queryHash),
+        )
       )
     },
   )

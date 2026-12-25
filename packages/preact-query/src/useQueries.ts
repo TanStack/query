@@ -4,10 +4,16 @@ import {
   noop,
   notifyManager,
 } from '@tanstack/query-core'
-import { useCallback, useEffect, useMemo, useState } from 'preact/hooks'
+import {
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+} from 'preact/hooks'
 import { useIsRestoring } from './IsRestoringProvider'
 import { useQueryClient } from './QueryClientProvider'
-import { useQueryErrorResetBoundary } from './QueryErrorResetBoundary'
+import { QueryErrorResetBoundaryContext } from './QueryErrorResetBoundary'
 import {
   ensurePreventErrorBoundaryRetry,
   getHasError,
@@ -332,7 +338,7 @@ export function useQueries<
 ): TCombinedResult {
   const client = useQueryClient(queryClient)
   const isRestoring = useIsRestoring()
-  const errorResetBoundary = useQueryErrorResetBoundary()
+  const errorResetBoundary = useContext(QueryErrorResetBoundaryContext)
   const subscribed = options.subscribed !== false
 
   const defaultedQueries = useMemo(
@@ -421,13 +427,12 @@ export function useQueries<
       const query = defaultedQueries[index]
       return (
         query &&
-        getHasError({
+        getHasError(
           result,
           errorResetBoundary,
-          throwOnError: query.throwOnError,
-          query: client.getQueryCache().get(query.queryHash),
-          suspense: query.suspense,
-        })
+          query,
+          client.getQueryCache().get(query.queryHash),
+        )
       )
     },
   )

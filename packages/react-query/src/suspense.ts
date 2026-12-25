@@ -6,7 +6,7 @@ import type {
   QueryObserver,
   QueryObserverResult,
 } from '@tanstack/query-core'
-import type { QueryErrorResetBoundaryValue } from './QueryErrorResetBoundary'
+import type { QueryErrorResetBoundaryState } from './QueryErrorResetBoundary'
 
 /**
  * The default `throwOnError` of the suspense hooks: throws the error to the nearest error boundary
@@ -77,7 +77,7 @@ export const shouldSuspend = (
  * the fetch fails, the reset state of the error boundary is cleared, so the error is thrown to it.
  * @param defaultedOptions - The defaulted query options to fetch with.
  * @param observer - The observer of the query.
- * @param errorResetBoundary - The value of the nearest `QueryErrorResetBoundary`.
+ * @param errorResetBoundary - The state of the nearest `QueryErrorResetBoundary`.
  * @returns A promise that resolves once the fetch settles. It never rejects.
  */
 export const fetchOptimistic = <
@@ -95,8 +95,8 @@ export const fetchOptimistic = <
     TQueryKey
   >,
   observer: QueryObserver<TQueryFnData, TError, TData, TQueryData, TQueryKey>,
-  errorResetBoundary: QueryErrorResetBoundaryValue,
+  errorResetBoundary: QueryErrorResetBoundaryState,
 ) =>
   observer.fetchOptimistic(defaultedOptions).catch(() => {
-    errorResetBoundary.clearReset()
+    errorResetBoundary.isReset = false
   })

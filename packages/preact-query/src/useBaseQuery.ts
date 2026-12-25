@@ -1,8 +1,8 @@
 import { noop, notifyManager } from '@tanstack/query-core'
-import { useCallback, useEffect, useState } from 'preact/hooks'
+import { useCallback, useContext, useEffect, useState } from 'preact/hooks'
 import { useIsRestoring } from './IsRestoringProvider'
 import { useQueryClient } from './QueryClientProvider'
-import { useQueryErrorResetBoundary } from './QueryErrorResetBoundary'
+import { QueryErrorResetBoundaryContext } from './QueryErrorResetBoundary'
 import {
   ensurePreventErrorBoundaryRetry,
   getHasError,
@@ -61,7 +61,7 @@ export function useBaseQuery<
   }
 
   const isRestoring = useIsRestoring()
-  const errorResetBoundary = useQueryErrorResetBoundary()
+  const errorResetBoundary = useContext(QueryErrorResetBoundaryContext)
   const client = useQueryClient(queryClient)
   const defaultedOptions = client.defaultQueryOptions(options)
 
@@ -133,15 +133,7 @@ export function useBaseQuery<
   }
 
   // Handle error boundary
-  if (
-    getHasError({
-      result,
-      errorResetBoundary,
-      throwOnError: defaultedOptions.throwOnError,
-      query,
-      suspense: defaultedOptions.suspense,
-    })
-  ) {
+  if (getHasError(result, errorResetBoundary, defaultedOptions, query)) {
     throw result.error
   }
 
