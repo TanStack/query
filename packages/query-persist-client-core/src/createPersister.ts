@@ -1,9 +1,4 @@
-import {
-  hashKey,
-  matchQuery,
-  noop,
-  partialMatchKey,
-} from '@tanstack/query-core'
+import { hashKey, matchQuery, partialMatchKey } from '@tanstack/query-core'
 import type {
   Query,
   QueryClient,
@@ -168,22 +163,7 @@ export function experimental_createQueryPersister<TStorageValue = string>({
   refetchOnRestore = true,
   filters: persistFilters,
 }: StoragePersisterOptions<TStorageValue>) {
-  const scheduledSaves = new Map<
-    string,
-    { query: Query; timer: ReturnType<typeof setTimeout> }
-  >()
-
-  /**
-   * Cancels the queued save before a later save or removal.
-   * @param queryHash - Identifies the storage entry.
-   */
-  function cancelScheduledSave(queryHash: string) {
-    const save = scheduledSaves.get(queryHash)
-    if (save) {
-      clearTimeout(save.timer)
-      scheduledSaves.delete(queryHash)
-    }
-  }
+  const scheduledSaves = new Map<ReturnType<typeof setTimeout>, Query>()
 
   /**
    * Checks the fields used to filter, expire, and restore a deserialized query.
@@ -311,28 +291,17 @@ export function experimental_createQueryPersister<TStorageValue = string>({
   }
 
   /**
-   * Persists the current state, replacing any scheduled saves for this storage key.
+   * Writes a query's state, key, hash, and `buster` to storage.
    * @param query - The query to persist.
    * @returns A promise that resolves once the entry is serialized and written.
    */
-  function persistQuery(query: Query) {
-    cancelScheduledSave(query.queryHash)
-    return persistQueryState(query, query.state)
-  }
-
-  /**
-   * Writes a snapshot of the query to storage.
-   * @param query - The query that identifies the storage entry.
-   * @param state - The state at the time of the fetch or explicit save.
-   * @returns A promise that resolves once the entry is written.
-   */
-  async function persistQueryState(query: Query, state: QueryState) {
+  async function persistQuery(query: Query) {
     if (storage != null) {
       const storageKey = `${prefix}-${query.queryHash}`
       await storage.setItem(
         storageKey,
         await serialize({
-          state,
+          state: query.state,
           queryKey: query.queryKey,
           queryHash: query.queryHash,
           buster: buster,
@@ -342,42 +311,8 @@ export function experimental_createQueryPersister<TStorageValue = string>({
   }
 
   /**
-   * Queues the fetch result for persistence after Query applies it to the cache.
-   * @param query - The query being fetched.
-   * @param fetchPromise - The promise for this fetch.
-   */
-  function scheduleSave(query: Query, fetchPromise: Promise<unknown>) {
-    const { queryHash } = query
-    const dataUpdateCount = query.state.dataUpdateCount + 1
-    const dataUpdatedAt = Date.now()
-    let fetchedState: QueryState | undefined
-
-    // Query applies the result before this handler runs. A cancelled fetch rejects.
-    fetchPromise.then((data) => {
-      const state = query.state
-      if (state.status === 'success') {
-        // A synchronous listener can already have replaced the fetched data.
-        fetchedState =
-          state.dataUpdateCount === dataUpdateCount
-            ? state
-            : { ...state, data, dataUpdatedAt, dataUpdateCount }
-      }
-    }, noop)
-
-    cancelScheduledSave(queryHash)
-    const timer = setTimeout(() => {
-      scheduledSaves.delete(queryHash)
-      if (fetchedState) {
-        persistQueryState(query, fetchedState)
-      }
-    }, 0)
-    scheduledSaves.set(queryHash, { query, timer })
-  }
-
-  /**
    * The `persister` of a query: restores its data from storage if the query has none yet, otherwise
-   * runs `queryFn` and persists the result. Later `setQueryData` updates stay in memory
-   * unless explicitly persisted.
+   * runs `queryFn` and persists the result.
    * @param queryFn - The query's own query function.
    * @param ctx - The context passed to `queryFn`.
    * @param query - The query being fetched.
@@ -388,7 +323,6 @@ export function experimental_createQueryPersister<TStorageValue = string>({
     ctx: QueryFunctionContext<TQueryKey>,
     query: Query,
   ) {
-    const fetchPromise = query.promise
     const matchesFilter = persistFilters
       ? matchQuery(persistFilters, query)
       : true
@@ -430,13 +364,13 @@ export function experimental_createQueryPersister<TStorageValue = string>({
     // If we did not restore, or restoration failed - fetch
     const queryFnResult = await queryFn(ctx)
 
-    if (
-      matchesFilter &&
-      storage != null &&
-      fetchPromise &&
-      fetchPromise === query.promise
-    ) {
-      scheduleSave(query, fetchPromise)
+    if (matchesFilter && storage != null) {
+      // Wait for the query to apply the fetched data before persisting its state.
+      const timer = setTimeout(() => {
+        scheduledSaves.delete(timer)
+        persistQuery(query)
+      }, 0)
+      scheduledSaves.set(timer, query)
     }
 
     return Promise.resolve(queryFnResult)
@@ -539,9 +473,10 @@ export function experimental_createQueryPersister<TStorageValue = string>({
     filters: Pick<QueryFilters, 'queryKey' | 'exact'> = {},
   ): Promise<void> {
     if (storage?.entries) {
-      for (const [queryHash, { query }] of scheduledSaves) {
+      for (const [timer, query] of scheduledSaves) {
         if (matchesPersistedQuery(query, filters)) {
-          cancelScheduledSave(queryHash)
+          clearTimeout(timer)
+          scheduledSaves.delete(timer)
         }
       }
 
