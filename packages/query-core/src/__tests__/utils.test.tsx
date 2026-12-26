@@ -636,6 +636,14 @@ describe('core/utils', () => {
       expect(hashKey(nested1)).toStrictEqual(hashKey(nested2))
     })
 
+    it('should sort the keys of objects inside nested arrays', () => {
+      const key1 = ['todos', [1, [{ b: 2, a: 1 }]]]
+      const key2 = ['todos', [1, [{ a: 1, b: 2 }]]]
+
+      expect(hashKey(key1)).toStrictEqual(hashKey(key2))
+      expect(hashKey(key1)).toBe('["todos",[1,[{"a":1,"b":2}]]]')
+    })
+
     it('should hash undefined object properties the same as missing properties', () => {
       const withUndefined = ['todos', { filters: undefined }]
       const withoutProperty = ['todos', {}]

@@ -321,6 +321,11 @@ export function hashQueryKeyByOptions<TQueryKey extends QueryKey = QueryKey>(
  * ```
  */
 export function hashKey(queryKey: QueryKey | MutationKey): string {
+  // Only objects need their keys sorted. Without any, the replacer can't change
+  // the output, and `JSON.stringify` is several times faster without one.
+  if (!hasObjectItem(queryKey)) {
+    return JSON.stringify(queryKey)
+  }
   return JSON.stringify(queryKey, (_, val) =>
     isPlainObject(val)
       ? Object.keys(val)
@@ -331,6 +336,18 @@ export function hashKey(queryKey: QueryKey | MutationKey): string {
           }, {} as any)
       : val,
   )
+}
+
+/**
+ * Checks whether a key holds an object at any depth, looking inside arrays.
+ * @param value - The key, or a part of it.
+ * @returns `true` if `value` is, or an array in it contains, a non-array object.
+ */
+function hasObjectItem(value: unknown): boolean {
+  if (typeof value !== 'object' || value === null) {
+    return false
+  }
+  return !Array.isArray(value) || value.some(hasObjectItem)
 }
 
 /**
