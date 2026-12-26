@@ -110,6 +110,14 @@ export interface StoragePersisterOptions<TStorageValue = string> {
 
 export const PERSISTER_KEY_PREFIX = 'tanstack-query'
 
+type PendingPersist = {
+  query: Query
+  seq: number
+  timeoutId?: ReturnType<typeof setTimeout>
+  cancelled?: boolean
+  superseded?: boolean
+}
+
 /**
  * Warning: experimental feature.
  * This utility function enables fine-grained query persistence.
@@ -143,6 +151,152 @@ export function experimental_createQueryPersister<TStorageValue = string>({
   refetchOnRestore = true,
   filters: persistFilters,
 }: StoragePersisterOptions<TStorageValue>) {
+  const pendingPersists = new Set<PendingPersist>()
+  const activeSavesByHash = new Map<string, Set<PendingPersist>>()
+  const pendingCleanups = new Map<string, Promise<void>>()
+  const failedCleanupGenByKey = new Map<string, number>()
+  const pendingKeyOps = new Map<string, Promise<void>>()
+  const lastCommittedSeqByHash = new Map<string, number>()
+  const invalidationEpochByKey = new Map<string, number>()
+  const activeReadsByKey = new Map<string, number>()
+  let activeBulkReads = 0
+  let nextPersistSeq = 0
+
+  const pruneInvalidation = (storageKey?: string) => {
+    if (activeBulkReads > 0) return
+    if (storageKey !== undefined) {
+      if (!activeReadsByKey.has(storageKey)) {
+        invalidationEpochByKey.delete(storageKey)
+      }
+      return
+    }
+    for (const key of invalidationEpochByKey.keys()) {
+      if (!activeReadsByKey.has(key)) invalidationEpochByKey.delete(key)
+    }
+  }
+
+  const releaseRead = (storageKey: string) => {
+    const remaining = (activeReadsByKey.get(storageKey) ?? 1) - 1
+    if (remaining <= 0) {
+      activeReadsByKey.delete(storageKey)
+      pruneInvalidation(storageKey)
+    } else {
+      activeReadsByKey.set(storageKey, remaining)
+    }
+  }
+
+  const bumpInvalidation = (storageKey: string) => {
+    if (activeBulkReads === 0 && !activeReadsByKey.has(storageKey)) return
+    invalidationEpochByKey.set(
+      storageKey,
+      (invalidationEpochByKey.get(storageKey) ?? 0) + 1,
+    )
+  }
+
+  const isInactive = (entry: PendingPersist) =>
+    Boolean(entry.cancelled || entry.superseded)
+
+  const shouldCleanup = (entry: PendingPersist) =>
+    Boolean(entry.cancelled && !entry.superseded)
+
+  const hasCancelledActiveSave = (queryHash: string) => {
+    const storageKey = `${prefix}-${queryHash}`
+    if (
+      pendingCleanups.has(storageKey) ||
+      failedCleanupGenByKey.has(storageKey)
+    ) {
+      return true
+    }
+    const active = activeSavesByHash.get(queryHash)
+    if (!active) return false
+    const lastCommittedSeq = lastCommittedSeqByHash.get(queryHash) ?? -1
+    for (const entry of active) {
+      if (!entry.cancelled) continue
+      if (lastCommittedSeq > entry.seq) {
+        continue
+      }
+      return true
+    }
+    return false
+  }
+
+  const runWithKeyLock = <T>(
+    storageKey: string,
+    fn: () => Promise<T>,
+  ): Promise<T> => {
+    const prev = pendingKeyOps.get(storageKey) ?? Promise.resolve()
+    const result = prev.then(fn, fn)
+    const settled = result.then(
+      () => undefined,
+      () => undefined,
+    )
+    pendingKeyOps.set(storageKey, settled)
+    void settled.finally(() => {
+      if (pendingKeyOps.get(storageKey) === settled) {
+        pendingKeyOps.delete(storageKey)
+      }
+    })
+    return result
+  }
+
+  const clearFailedGen = (key: string, gen?: number) => {
+    if (gen !== undefined && failedCleanupGenByKey.get(key) === gen) {
+      failedCleanupGenByKey.delete(key)
+    }
+  }
+
+  const runCleanup = (storageKey: string) => {
+    if (storage == null) return Promise.resolve()
+    const op = Promise.resolve().then(async () => {
+      const genBefore = failedCleanupGenByKey.get(storageKey)
+      try {
+        await storage.removeItem(storageKey)
+        bumpInvalidation(storageKey)
+        clearFailedGen(storageKey, genBefore)
+      } catch (err) {
+        failedCleanupGenByKey.set(storageKey, nextPersistSeq++)
+        throw err
+      } finally {
+        if (pendingCleanups.get(storageKey) === op) {
+          pendingCleanups.delete(storageKey)
+        }
+      }
+    })
+    pendingCleanups.set(storageKey, op)
+    return op
+  }
+
+  const removeStoredKey = async (storageKey: string) => {
+    if (storage == null) return
+    bumpInvalidation(storageKey)
+    const genBefore = failedCleanupGenByKey.get(storageKey)
+    await storage.removeItem(storageKey)
+    bumpInvalidation(storageKey)
+    clearFailedGen(storageKey, genBefore)
+  }
+
+  const matchesKeyFilter = (
+    candidateKey: QueryKey,
+    filters: Pick<QueryFilters, 'queryKey' | 'exact'>,
+  ) =>
+    !filters.queryKey ||
+    (filters.exact
+      ? hashKey(candidateKey) === hashKey(filters.queryKey)
+      : partialMatchKey(candidateKey, filters.queryKey))
+
+  const cancelPending = (filters: Pick<QueryFilters, 'queryKey' | 'exact'>) => {
+    for (const entry of pendingPersists) {
+      if (!matchesKeyFilter(entry.query.queryKey, filters)) continue
+      bumpInvalidation(`${prefix}-${entry.query.queryHash}`)
+      if (entry.timeoutId !== undefined) {
+        clearTimeout(entry.timeoutId)
+        pendingPersists.delete(entry)
+        continue
+      }
+      entry.cancelled = true
+    }
+  }
+
   /**
    * Checks the fields used to filter, expire, and restore a deserialized query.
    * @param value - The deserialized value to check.
@@ -203,7 +357,15 @@ export function experimental_createQueryPersister<TStorageValue = string>({
     afterRestoreMacroTask?: (persistedQuery: PersistedQuery) => void,
   ) {
     if (storage != null) {
+      if (hasCancelledActiveSave(queryHash)) {
+        return
+      }
       const storageKey = `${prefix}-${queryHash}`
+      activeReadsByKey.set(
+        storageKey,
+        (activeReadsByKey.get(storageKey) ?? 0) + 1,
+      )
+      const readEpoch = invalidationEpochByKey.get(storageKey) ?? 0
       try {
         const storedData = await storage.getItem(storageKey)
         if (storedData != null) {
@@ -215,6 +377,13 @@ export function experimental_createQueryPersister<TStorageValue = string>({
             }
           } catch {
             await storage.removeItem(storageKey)
+            return
+          }
+
+          if (
+            (invalidationEpochByKey.get(storageKey) ?? 0) !== readEpoch ||
+            hasCancelledActiveSave(queryHash)
+          ) {
             return
           }
 
@@ -237,6 +406,8 @@ export function experimental_createQueryPersister<TStorageValue = string>({
           )
         }
         await storage.removeItem(storageKey)
+      } finally {
+        releaseRead(storageKey)
       }
     }
 
@@ -276,15 +447,61 @@ export function experimental_createQueryPersister<TStorageValue = string>({
   async function persistQuery(query: Query) {
     if (storage != null) {
       const storageKey = `${prefix}-${query.queryHash}`
-      await storage.setItem(
-        storageKey,
-        await serialize({
+      let activeForHash = activeSavesByHash.get(query.queryHash)
+      if (!activeForHash) {
+        activeForHash = new Set()
+        activeSavesByHash.set(query.queryHash, activeForHash)
+      }
+      const pending: PendingPersist = { query, seq: nextPersistSeq++ }
+      pendingPersists.add(pending)
+      activeForHash.add(pending)
+      try {
+        const serialized = await serialize({
           state: query.state,
           queryKey: query.queryKey,
           queryHash: query.queryHash,
           buster: buster,
-        }),
-      )
+        })
+        if (isInactive(pending)) return
+        await runWithKeyLock(storageKey, async () => {
+          if (isInactive(pending)) return
+          try {
+            await storage.setItem(storageKey, serialized)
+          } catch (err) {
+            if (shouldCleanup(pending)) {
+              await runCleanup(storageKey).catch(() => undefined)
+            }
+            throw err
+          }
+          if (!pending.cancelled) {
+            const wasBlocked = hasCancelledActiveSave(query.queryHash)
+            for (const active of activeForHash) {
+              if (active !== pending && active.seq < pending.seq) {
+                active.superseded = true
+              }
+            }
+            failedCleanupGenByKey.delete(storageKey)
+            const prevCommitted =
+              lastCommittedSeqByHash.get(query.queryHash) ?? -1
+            if (pending.seq > prevCommitted) {
+              lastCommittedSeqByHash.set(query.queryHash, pending.seq)
+            }
+            if (wasBlocked) {
+              bumpInvalidation(storageKey)
+            }
+          }
+          if (shouldCleanup(pending)) {
+            await runCleanup(storageKey)
+          }
+        })
+      } finally {
+        pendingPersists.delete(pending)
+        activeForHash.delete(pending)
+        if (activeForHash.size === 0) {
+          activeSavesByHash.delete(query.queryHash)
+          lastCommittedSeqByHash.delete(query.queryHash)
+        }
+      }
     }
   }
 
@@ -335,9 +552,19 @@ export function experimental_createQueryPersister<TStorageValue = string>({
 
     if (matchesFilter && storage != null) {
       // Wait for the query to apply the fetched data before persisting its state.
-      setTimeout(() => {
-        persistQuery(query)
-      }, 0)
+      const pending: PendingPersist = {
+        query,
+        seq: nextPersistSeq++,
+        timeoutId: setTimeout(() => {
+          pendingPersists.delete(pending)
+          void persistQuery(query).catch((err) => {
+            if (process.env.NODE_ENV === 'development') {
+              console.error(err)
+            }
+          })
+        }, 0),
+      }
+      pendingPersists.add(pending)
     }
 
     return Promise.resolve(queryFnResult)
@@ -390,8 +617,19 @@ export function experimental_createQueryPersister<TStorageValue = string>({
   ): Promise<void> {
     const { exact, queryKey } = filters
 
-    if (storage?.entries) {
-      const storageKeyPrefix = `${prefix}-`
+    if (!storage?.entries) {
+      if (process.env.NODE_ENV === 'development') {
+        throw new Error(
+          'Provided storage does not implement `entries` method. Restoration of all stored entries is not possible without ability to iterate over storage items.',
+        )
+      }
+      return
+    }
+
+    const storageKeyPrefix = `${prefix}-`
+    activeBulkReads++
+    const readEpochs = new Map(invalidationEpochByKey)
+    try {
       const entries = await storage.entries()
       for (const [key, value] of entries) {
         if (key.startsWith(storageKeyPrefix)) {
@@ -407,6 +645,14 @@ export function experimental_createQueryPersister<TStorageValue = string>({
           }
           if (isExpiredOrBusted(persistedQuery)) {
             await storage.removeItem(key)
+            continue
+          }
+
+          if (
+            (invalidationEpochByKey.get(key) ?? 0) !==
+              (readEpochs.get(key) ?? 0) ||
+            hasCancelledActiveSave(persistedQuery.queryHash)
+          ) {
             continue
           }
 
@@ -429,10 +675,9 @@ export function experimental_createQueryPersister<TStorageValue = string>({
           )
         }
       }
-    } else if (process.env.NODE_ENV === 'development') {
-      throw new Error(
-        'Provided storage does not implement `entries` method. Restoration of all stored entries is not possible without ability to iterate over storage items.',
-      )
+    } finally {
+      activeBulkReads--
+      pruneInvalidation()
     }
   }
 
@@ -446,15 +691,16 @@ export function experimental_createQueryPersister<TStorageValue = string>({
   async function removeQueries(
     filters: Pick<QueryFilters, 'queryKey' | 'exact'> = {},
   ): Promise<void> {
-    const { exact, queryKey } = filters
+    const { queryKey } = filters
 
     if (storage?.entries) {
+      cancelPending(filters)
       const entries = await storage.entries()
       const storageKeyPrefix = `${prefix}-`
       for (const [key, value] of entries) {
         if (key.startsWith(storageKeyPrefix)) {
           if (!queryKey) {
-            await storage.removeItem(key)
+            await removeStoredKey(key)
             continue
           }
 
@@ -465,19 +711,13 @@ export function experimental_createQueryPersister<TStorageValue = string>({
               throw new Error('Invalid persisted query')
             }
           } catch {
-            await storage.removeItem(key)
+            await removeStoredKey(key)
             continue
           }
 
-          if (exact) {
-            if (persistedQuery.queryHash !== hashKey(queryKey)) {
-              continue
-            }
-          } else if (!partialMatchKey(persistedQuery.queryKey, queryKey)) {
-            continue
-          }
+          if (!matchesKeyFilter(persistedQuery.queryKey, filters)) continue
 
-          await storage.removeItem(key)
+          await removeStoredKey(key)
         }
       }
     } else if (process.env.NODE_ENV === 'development') {
