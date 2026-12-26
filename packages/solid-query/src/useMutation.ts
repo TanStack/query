@@ -1,11 +1,18 @@
 import { MutationObserver, noop, shouldThrowError } from '@tanstack/query-core'
-import { createComputed, createMemo, on, onCleanup } from 'solid-js'
+import {
+  createComputed,
+  createMemo,
+  createSignal,
+  on,
+  onCleanup,
+} from 'solid-js'
 import { createStore } from 'solid-js/store'
 import { useQueryClientResolver } from './QueryClientProvider'
 import type { DefaultError } from '@tanstack/query-core'
 import type { Accessor } from 'solid-js'
 import type { QueryClient } from './QueryClient'
 import type {
+  UseMutateAsyncFunction,
   UseMutateFunction,
   UseMutationOptions,
   UseMutationResult,
@@ -179,12 +186,12 @@ export function useMutation<
   const resolveClient = useQueryClientResolver(queryClient)
   const client = createMemo(() => resolveClient())
 
-  const observer = new MutationObserver<
-    TData,
-    TError,
-    TVariables,
-    TOnMutateResult
-  >(client(), options())
+  const [observer, setObserver] = createSignal(
+    new MutationObserver<TData, TError, TVariables, TOnMutateResult>(
+      client(),
+      options(),
+    ),
+  )
 
   const mutate: UseMutateFunction<
     TData,
@@ -192,19 +199,28 @@ export function useMutation<
     TVariables,
     TOnMutateResult
   > = (...args) => {
-    observer.mutate(args[0] as TVariables, args[1]).catch(noop)
+    observer()
+      .mutate(args[0] as TVariables, args[1])
+      .catch(noop)
   }
+
+  const mutateAsync: UseMutateAsyncFunction<
+    TData,
+    TError,
+    TVariables,
+    TOnMutateResult
+  > = (...args) => observer().mutate(args[0] as TVariables, args[1])
 
   const [state, setState] = createStore<
     UseMutationResult<TData, TError, TVariables, TOnMutateResult>
   >({
-    ...observer.getCurrentResult(),
+    ...observer().getCurrentResult(),
     mutate,
-    mutateAsync: observer.getCurrentResult().mutate,
+    mutateAsync,
   })
 
   createComputed(() => {
-    observer.setOptions(options())
+    observer().setOptions(options())
   })
 
   createComputed(
@@ -213,7 +229,7 @@ export function useMutation<
       () => {
         if (
           state.isError &&
-          shouldThrowError(observer.options.throwOnError, [state.error])
+          shouldThrowError(observer().options.throwOnError, [state.error])
         ) {
           throw state.error
         }
@@ -221,15 +237,41 @@ export function useMutation<
     ),
   )
 
-  const unsubscribe = observer.subscribe((result) => {
-    setState({
-      ...result,
-      mutate,
-      mutateAsync: result.mutate,
+  const subscribeToObserver = () =>
+    observer().subscribe((result) => {
+      setState({
+        ...result,
+        mutate,
+        mutateAsync,
+      })
     })
-  })
 
-  onCleanup(unsubscribe)
+  let unsubscribe = subscribeToObserver()
+
+  createComputed(
+    on(
+      client,
+      (c) => {
+        unsubscribe()
+        const newObserver = new MutationObserver<
+          TData,
+          TError,
+          TVariables,
+          TOnMutateResult
+        >(c, options())
+        setObserver(newObserver)
+        setState({
+          ...newObserver.getCurrentResult(),
+          mutate,
+          mutateAsync,
+        })
+        unsubscribe = subscribeToObserver()
+      },
+      { defer: true },
+    ),
+  )
+
+  onCleanup(() => unsubscribe())
 
   return state
 }
