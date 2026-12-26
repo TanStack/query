@@ -110,6 +110,48 @@ describe('SvelteQueryDevtools', () => {
     expect(mountMock).not.toHaveBeenCalled()
   })
 
+  it('should forward "shadowDOMTarget" to the devtools constructor', async () => {
+    const { TanstackQueryDevtools } = await import('@tanstack/query-devtools')
+    const shadowDOMTarget = document
+      .createElement('div')
+      .attachShadow({ mode: 'open' })
+
+    render(SvelteQueryDevtools, {
+      props: { client: queryClient, shadowDOMTarget },
+    })
+
+    await vi.dynamicImportSettled()
+    expect(TanstackQueryDevtools).toHaveBeenCalledWith(
+      expect.objectContaining({ shadowDOMTarget }),
+    )
+  })
+
+  it('should forward "hideDisabledQueries" to the devtools constructor', async () => {
+    const { TanstackQueryDevtools } = await import('@tanstack/query-devtools')
+    render(SvelteQueryDevtools, {
+      props: { client: queryClient, hideDisabledQueries: true },
+    })
+
+    await vi.dynamicImportSettled()
+    expect(TanstackQueryDevtools).toHaveBeenCalledWith(
+      expect.objectContaining({ hideDisabledQueries: true }),
+    )
+  })
+
+  it('should forward "trustedTypesPolicy" to the devtools constructor', async () => {
+    const { TanstackQueryDevtools } = await import('@tanstack/query-devtools')
+    const trustedTypesPolicy = { createHTML: (html: string) => html }
+
+    render(SvelteQueryDevtools, {
+      props: { client: queryClient, trustedTypesPolicy },
+    })
+
+    await vi.dynamicImportSettled()
+    expect(TanstackQueryDevtools).toHaveBeenCalledWith(
+      expect.objectContaining({ trustedTypesPolicy }),
+    )
+  })
+
   it('should forward the initial "position" to the devtools instance', async () => {
     render(SvelteQueryDevtools, {
       props: { client: queryClient, position: 'left' },
@@ -138,7 +180,9 @@ describe('SvelteQueryDevtools', () => {
   })
 
   it('should forward the initial "errorTypes" to the devtools instance', async () => {
-    const errorTypes = [{ name: 'Error', initializer: () => new Error() }]
+    const errorTypes = [
+      { name: 'Network', initializer: () => new Error('Network') },
+    ]
     render(SvelteQueryDevtools, {
       props: { client: queryClient, errorTypes },
     })
@@ -212,7 +256,9 @@ describe('SvelteQueryDevtools', () => {
     await vi.dynamicImportSettled()
     setErrorTypesMock.mockClear()
 
-    const errorTypes = [{ name: 'Error', initializer: () => new Error() }]
+    const errorTypes = [
+      { name: 'Network', initializer: () => new Error('Network') },
+    ]
     await rerender({ client: queryClient, errorTypes })
 
     expect(setErrorTypesMock).toHaveBeenCalledWith(errorTypes)

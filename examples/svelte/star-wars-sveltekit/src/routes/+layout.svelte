@@ -27,9 +27,9 @@
   >
     <a class="uppercase hover:underline" href={resolve('/')}>Home</a>
     <a class="uppercase hover:underline" href={resolve('/films')}>Films</a>
-    <a class="uppercase hover:underline" href={resolve('/characters')}
-      >Characters</a
-    >
+    <a class="uppercase hover:underline" href={resolve('/characters')}>
+      Characters
+    </a>
   </nav>
   <div class="p-2">
     {@render children()}

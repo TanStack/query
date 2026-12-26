@@ -8,8 +8,24 @@ import type {
   DevtoolsButtonPosition,
   DevtoolsErrorType,
   DevtoolsPosition,
+  TanstackQueryDevtoolsConfig,
   Theme,
 } from '@tanstack/query-devtools'
+
+vi.mock(import('@tanstack/query-devtools'), async (importOriginal) => {
+  const actual = await importOriginal()
+  const MockTanstackQueryDevtools = vi.fn<
+    (config: TanstackQueryDevtoolsConfig) => TanstackQueryDevtools
+  >(function (config) {
+    return new actual.TanstackQueryDevtools(config)
+  })
+  MockTanstackQueryDevtools.prototype = actual.TanstackQueryDevtools.prototype
+  return {
+    ...actual,
+    TanstackQueryDevtools:
+      MockTanstackQueryDevtools as unknown as typeof actual.TanstackQueryDevtools,
+  }
+})
 
 describe('SolidQueryDevtools', () => {
   let queryClient: QueryClient
@@ -147,6 +163,48 @@ describe('SolidQueryDevtools', () => {
 
     expect(setClient).toHaveBeenCalledWith(
       expect.toSatisfy((client) => client === queryClient),
+    )
+  })
+
+  it('should forward "shadowDOMTarget" to the devtools constructor', () => {
+    const shadowDOMTarget = document
+      .createElement('div')
+      .attachShadow({ mode: 'open' })
+
+    render(() => (
+      <SolidQueryDevtools
+        client={queryClient}
+        shadowDOMTarget={shadowDOMTarget}
+      />
+    ))
+
+    expect(TanstackQueryDevtools).toHaveBeenLastCalledWith(
+      expect.objectContaining({ shadowDOMTarget }),
+    )
+  })
+
+  it('should forward "hideDisabledQueries" to the devtools constructor', () => {
+    render(() => (
+      <SolidQueryDevtools client={queryClient} hideDisabledQueries={true} />
+    ))
+
+    expect(TanstackQueryDevtools).toHaveBeenLastCalledWith(
+      expect.objectContaining({ hideDisabledQueries: true }),
+    )
+  })
+
+  it('should forward "trustedTypesPolicy" to the devtools constructor', () => {
+    const trustedTypesPolicy = { createHTML: (html: string) => html }
+
+    render(() => (
+      <SolidQueryDevtools
+        client={queryClient}
+        trustedTypesPolicy={trustedTypesPolicy}
+      />
+    ))
+
+    expect(TanstackQueryDevtools).toHaveBeenLastCalledWith(
+      expect.objectContaining({ trustedTypesPolicy }),
     )
   })
 

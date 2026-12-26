@@ -454,12 +454,12 @@ export class Query<
   }
 
   /**
-   * Resets the query back to its initial state (the state it had when it was
-   * first created, e.g. any `initialData`), destroying it first to cancel any
-   * in-flight fetch.
+   * Silently cancels any in-flight fetch and restores the query's initial
+   * state, including any `initialData`. An idle query keeps its existing
+   * garbage collection timer.
    */
   reset(): void {
-    this.destroy()
+    this.cancel({ silent: true })
     this.setState(this.resetState)
   }
 
