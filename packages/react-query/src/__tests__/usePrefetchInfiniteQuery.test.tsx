@@ -10,6 +10,7 @@ import {
   useSuspenseInfiniteQuery,
 } from '..'
 import { renderWithClient } from './utils'
+import type { QueryKey } from '..'
 
 describe('usePrefetchInfiniteQuery', () => {
   let queryCache: QueryCache
@@ -87,6 +88,44 @@ describe('usePrefetchInfiniteQuery', () => {
     ).toBeInTheDocument()
     expect(Fallback).toHaveBeenCalledTimes(1)
     expect(queryOpts.queryFn).toHaveBeenCalledTimes(3)
+  })
+
+  it('should not prefetch an infinite query if query state exists for a custom queryKeyHashFn', async () => {
+    const queryOpts = {
+      queryKey: createKey(),
+      queryKeyHashFn: (queryKey: QueryKey) =>
+        `custom:${JSON.stringify(queryKey)}`,
+      queryFn: vi
+        .fn<(context: { pageParam: number }) => Promise<string>>()
+        .mockImplementation(({ pageParam }) =>
+          sleep(10).then(() => `page ${pageParam}`),
+        ),
+      initialPageParam: 0,
+      getNextPageParam: () => undefined,
+    }
+
+    function Page() {
+      const state = useSuspenseInfiniteQuery(queryOpts)
+      return <div>data: {state.data.pages.join(', ')}</div>
+    }
+
+    function App() {
+      usePrefetchInfiniteQuery(queryOpts)
+
+      return (
+        <React.Suspense fallback="Loading...">
+          <Page />
+        </React.Suspense>
+      )
+    }
+
+    void queryClient.infiniteQuery(queryOpts).catch(noop)
+    await vi.advanceTimersByTimeAsync(10)
+    queryOpts.queryFn.mockClear()
+    const rendered = renderWithClient(queryClient, <App />)
+
+    expect(rendered.getByText('data: page 0')).toBeInTheDocument()
+    expect(queryOpts.queryFn).not.toHaveBeenCalled()
   })
 
   it('should not display fallback if the query cache is already populated', async () => {
