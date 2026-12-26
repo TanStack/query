@@ -115,6 +115,8 @@ projectsQuery = injectInfiniteQuery(() => ({
 projectsQuery = injectInfiniteQuery(() => ({
   queryKey: ['projects'],
   queryFn: fetchProjects,
+  initialPageParam: 0,
+  getNextPageParam: (lastPage) => lastPage.nextCursor,
   select: (data) => ({
     pages: [...data.pages].reverse(),
     pageParams: [...data.pageParams].reverse(),
