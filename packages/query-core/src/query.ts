@@ -849,7 +849,7 @@ export class Query<
       this.#dispatch({ type: 'fetch', meta: context.fetchOptions?.meta })
     }
 
-    this.fetchSnapshot = context.options.persister ? {} : undefined
+    this.fetchSnapshot = undefined
 
     // Try to fetch the data
     const retryer = (this.#retryer = createRetryer({

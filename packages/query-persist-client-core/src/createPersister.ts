@@ -331,7 +331,7 @@ export function experimental_createQueryPersister<TStorageValue = string>({
     ctx: QueryFunctionContext<TQueryKey>,
     query: Query,
   ) {
-    const snapshot = query.fetchSnapshot
+    const fetchPromise = query.promise
     const matchesFilter = persistFilters
       ? matchQuery(persistFilters, query)
       : true
@@ -376,9 +376,11 @@ export function experimental_createQueryPersister<TStorageValue = string>({
     if (
       matchesFilter &&
       storage != null &&
-      snapshot &&
-      query.fetchSnapshot === snapshot
+      fetchPromise &&
+      query.promise === fetchPromise
     ) {
+      const snapshot: { state?: QueryState } = {}
+      query.fetchSnapshot = snapshot
       const { queryHash, queryKey } = query
       const save = { queryHash, queryKey }
       scheduledSaves.set(queryHash, save)

@@ -470,6 +470,27 @@ describe('createPersister', () => {
     })
   })
 
+  it('should keep a queued save when a listener starts a fetch without persistence', async () => {
+    const { client, queryKey, queryHash, persister } = setupPersister(
+      ['posts'],
+      {
+        storage: getFreshStorage(),
+      },
+    )
+    const unsubscribe = client.getQueryCache().subscribe((event) => {
+      if (event.type === 'updated' && event.action.type === 'success') {
+        unsubscribe()
+        void client.query({ queryKey, queryFn: () => 49, persister: undefined })
+      }
+    })
+
+    await client.query({ queryKey, queryFn: () => 42 })
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(client.getQueryData(queryKey)).toBe(49)
+    await expect(persister.retrieveQuery(queryHash)).resolves.toBe(42)
+  })
+
   it('should let an explicit save replace queued fetch results', async () => {
     const { client, queryKey, queryHash, persister } = setupPersister(
       ['posts'],
