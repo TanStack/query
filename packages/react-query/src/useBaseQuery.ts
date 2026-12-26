@@ -1,7 +1,7 @@
 'use client'
 import { noop, notifyManager } from '@tanstack/query-core'
 import * as React from 'react'
-import { useIsRestoring } from './IsRestoringProvider'
+import { useRestoringContext } from './IsRestoringProvider'
 import { useQueryClient } from './QueryClientProvider'
 import { useQueryErrorResetBoundary } from './QueryErrorResetBoundary'
 import {
@@ -15,12 +15,17 @@ import {
   shouldSuspend,
 } from './suspense'
 import type {
+  InfiniteQueryObserverResult,
   QueryClient,
   QueryKey,
   QueryObserver,
   QueryObserverResult,
+  QueryState,
 } from '@tanstack/query-core'
 import type { UseBaseQueryOptions } from './types'
+
+// React reads this marker only while hydrating a query that persistence changed.
+const preRestoreSnapshot = Symbol()
 
 /**
  * Base implementation shared by `useQuery`, `useInfiniteQuery`, `useSuspenseQuery`, and
@@ -60,7 +65,9 @@ export function useBaseQuery<
     }
   }
 
-  const isRestoring = useIsRestoring()
+  const restoration = useRestoringContext()
+  const isRestoring =
+    typeof restoration === 'boolean' ? restoration : restoration.isRestoring
   const errorResetBoundary = useQueryErrorResetBoundary()
   const client = useQueryClient(queryClient)
   const defaultedOptions = client.defaultQueryOptions(options)
@@ -101,14 +108,22 @@ export function useBaseQuery<
   )
 
   // note: this must be called before useSyncExternalStore
-  const result = observer.getOptimisticResult(defaultedOptions)
+  const optimisticResult = observer.getOptimisticResult(defaultedOptions)
 
   React.useEffect(() => {
     observer.setOptions(defaultedOptions)
   }, [defaultedOptions, observer])
 
   const shouldSubscribe = !isRestoring && subscribed
-  React.useSyncExternalStore(
+  const restoreSnapshot =
+    typeof restoration !== 'boolean' &&
+    restoration.client === client &&
+    !defaultedOptions.suspense
+      ? restoration
+      : undefined
+  const subscribedResult = React.useSyncExternalStore<
+    QueryObserverResult<TData, TError> | typeof preRestoreSnapshot
+  >(
     React.useCallback(
       (onStoreChange) => {
         const unsubscribe = shouldSubscribe
@@ -124,8 +139,75 @@ export function useBaseQuery<
       [observer, shouldSubscribe],
     ),
     () => observer.getCurrentResult(),
-    () => observer.getCurrentResult(),
+    () =>
+      restoreSnapshot?.states.has(defaultedOptions.queryHash)
+        ? preRestoreSnapshot
+        : observer.getCurrentResult(),
   )
+
+  let result = optimisticResult
+  if (subscribedResult === preRestoreSnapshot && restoreSnapshot) {
+    const replayClient = restoreSnapshot.getReplayClient()
+    const state = restoreSnapshot.states.get(defaultedOptions.queryHash) as
+      | QueryState<TQueryData, TError>
+      | undefined
+    const snapshotOptions = {
+      ...defaultedOptions,
+      _optimisticResults: 'isRestoring' as const,
+      gcTime: Infinity,
+    }
+    // Hooks for the same key need to share initialData as they do during SSR.
+    const replayQuery = replayClient
+      .getQueryCache()
+      .build(replayClient, snapshotOptions, state)
+    const snapshotObserver = new Observer<
+      TQueryFnData,
+      TError,
+      TData,
+      TQueryData,
+      TQueryKey
+    >(replayClient, snapshotOptions)
+    const snapshotResult = snapshotObserver.getCurrentResult()
+    let isStale = snapshotResult.isStale
+    // Preserve live freshness for time-based staleness with the same duration.
+    if (
+      isStale !== optimisticResult.isStale &&
+      snapshotResult.isEnabled &&
+      optimisticResult.isEnabled &&
+      replayQuery.state.data !== undefined &&
+      query?.state.data !== undefined &&
+      !replayQuery.state.isInvalidated &&
+      !query.state.isInvalidated
+    ) {
+      const staleTime = defaultedOptions.staleTime ?? 0
+      const liveStaleTime =
+        typeof staleTime === 'function' ? staleTime(query) : staleTime
+      if (
+        Number.isFinite(liveStaleTime) &&
+        (typeof staleTime !== 'function' ||
+          liveStaleTime === staleTime(replayQuery))
+      ) {
+        isStale = optimisticResult.isStale
+      }
+    }
+
+    result = {
+      ...snapshotResult,
+      isStale,
+      refetch: optimisticResult.refetch,
+    }
+    if ('fetchNextPage' in optimisticResult) {
+      const live = optimisticResult as InfiniteQueryObserverResult<
+        TData,
+        TError
+      >
+      Object.assign(result, {
+        fetchNextPage: live.fetchNextPage,
+        fetchPreviousPage: live.fetchPreviousPage,
+      })
+    }
+    snapshotObserver.destroy()
+  }
 
   // Handle suspense
   if (shouldSuspend(defaultedOptions, result)) {
