@@ -1031,7 +1031,8 @@ export class Query<
       }
     }
 
-    this.state = reducer(this.state)
+    const state = reducer(this.state)
+    this.state = state
 
     notifyManager.batch(() => {
       // Keep the current iteration stable if an observer unsubscribes
@@ -1040,7 +1041,7 @@ export class Query<
         observer.onQueryUpdate()
       })
 
-      this.#cache.notify({ query: this, type: 'updated', action })
+      this.#cache.notify({ query: this, type: 'updated', action, state })
     })
   }
 }

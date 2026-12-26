@@ -184,14 +184,17 @@ describe('queryCache', () => {
       >()
     })
 
-    it('should carry an action only on the updated event', () => {
+    it('should include the action and resulting state on the updated event', () => {
       type Updated = Extract<QueryCacheNotifyEvent, { type: 'updated' }>
 
-      expectTypeOf<keyof Updated>().toEqualTypeOf<'type' | 'query' | 'action'>()
+      expectTypeOf<keyof Updated>().toEqualTypeOf<
+        'type' | 'query' | 'action' | 'state'
+      >()
       expectTypeOf<Updated['query']>().toEqualTypeOf<
         Query<any, any, any, any>
       >()
       expectTypeOf<Updated['action']>().toEqualTypeOf<Action<any, any>>()
+      expectTypeOf<Updated['state']>().toEqualTypeOf<QueryState<any, any>>()
     })
 
     it('should declare only a query on the added event', () => {

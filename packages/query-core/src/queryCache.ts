@@ -52,6 +52,8 @@ interface NotifyEventQueryUpdated extends NotifyEvent {
   type: 'updated'
   query: Query<any, any, any, any>
   action: Action<any, any>
+  /** The state produced by this action, even if a listener has since updated the query. */
+  state: QueryState<any, any>
 }
 
 interface NotifyEventQueryObserverAdded extends NotifyEvent {

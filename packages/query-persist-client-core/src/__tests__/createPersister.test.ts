@@ -396,22 +396,17 @@ describe('createPersister', () => {
 
   it('should store item after successful fetch', async () => {
     const storage = getFreshStorage()
-    const {
-      context,
-      persister,
-      query,
-      queryFn,
-      queryHash,
-      queryKey,
-      storageKey,
-    } = setupPersister(['foo'], {
-      storage,
-    })
+    const { fetchQuery, queryFn, queryHash, queryKey, storageKey } =
+      setupPersister(['foo'], {
+        storage,
+      })
 
-    await persister.persisterFn(queryFn, context, query)
-    query.setData('baz')
+    queryFn.mockReturnValue('baz')
+    await fetchQuery()
     await vi.advanceTimersByTimeAsync(0)
-    expect(queryFn).toHaveBeenCalledExactlyOnceWith(context)
+    expect(queryFn).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ queryKey }),
+    )
 
     expect(JSON.parse(await storage.getItem(storageKey))).toMatchObject({
       buster: '',
@@ -421,6 +416,75 @@ describe('createPersister', () => {
         data: 'baz',
       },
     })
+  })
+
+  it('should persist the fetched value when the cache is updated before the save', async () => {
+    const { client, queryKey, queryHash, persister } = setupPersister(
+      ['posts'],
+      {
+        storage: getFreshStorage(),
+      },
+    )
+
+    await client.query({ queryKey, queryFn: () => 42 })
+    client.setQueryData(queryKey, 43)
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(client.getQueryData(queryKey)).toBe(43)
+    await expect(persister.retrieveQuery(queryHash)).resolves.toBe(42)
+  })
+
+  it('should preserve the fetched pages and timestamp when a listener updates the cache', async () => {
+    const storage = getFreshStorage()
+    const { client, queryKey, storageKey } = setupPersister(['posts'], {
+      storage,
+    })
+    const unsubscribe = client.getQueryCache().subscribe((event) => {
+      if (
+        event.type === 'updated' &&
+        event.action.type === 'success' &&
+        !event.action.manual
+      ) {
+        client.setQueryData(
+          queryKey,
+          { pages: [43], pageParams: [1] },
+          { updatedAt: 1 },
+        )
+      }
+    })
+
+    const fetchedAt = Date.now()
+    await client.infiniteQuery({
+      queryKey,
+      queryFn: () => 42,
+      initialPageParam: 1,
+      getNextPageParam: () => undefined,
+    })
+    unsubscribe()
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(JSON.parse(await storage.getItem(storageKey)).state).toMatchObject({
+      data: { pages: [42], pageParams: [1] },
+      dataUpdatedAt: fetchedAt,
+      dataUpdateCount: 1,
+    })
+  })
+
+  it('should let an explicit save replace queued fetch results', async () => {
+    const { client, queryKey, queryHash, persister } = setupPersister(
+      ['posts'],
+      {
+        storage: getFreshStorage(),
+      },
+    )
+
+    await client.query({ queryKey, queryFn: () => 41 })
+    await client.query({ queryKey, queryFn: () => 42 })
+    client.setQueryData(queryKey, 43)
+    await persister.persistQueryByKey(queryKey, client)
+    await vi.advanceTimersByTimeAsync(0)
+
+    await expect(persister.retrieveQuery(queryHash)).resolves.toBe(43)
   })
 
   it('should skip stored item if not matched by filters', async () => {
@@ -476,24 +540,19 @@ describe('createPersister', () => {
 
   it('should store item after successful fetch with async serializer', async () => {
     const storage = getFreshStorage()
-    const {
-      context,
-      persister,
-      query,
-      queryFn,
-      queryHash,
-      queryKey,
-      storageKey,
-    } = setupPersister(['foo'], {
-      storage,
-      serialize: (persistedQuery) =>
-        new Promise((resolve) => resolve(JSON.stringify(persistedQuery))),
-    })
+    const { fetchQuery, queryFn, queryHash, queryKey, storageKey } =
+      setupPersister(['foo'], {
+        storage,
+        serialize: (persistedQuery) =>
+          new Promise((resolve) => resolve(JSON.stringify(persistedQuery))),
+      })
 
-    await persister.persisterFn(queryFn, context, query)
-    query.setData('baz')
+    queryFn.mockReturnValue('baz')
+    await fetchQuery()
     await vi.advanceTimersByTimeAsync(0)
-    expect(queryFn).toHaveBeenCalledExactlyOnceWith(context)
+    expect(queryFn).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ queryKey }),
+    )
 
     expect(JSON.parse(await storage.getItem(storageKey))).toMatchObject({
       buster: '',
