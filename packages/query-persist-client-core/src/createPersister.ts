@@ -331,7 +331,7 @@ export function experimental_createQueryPersister<TStorageValue = string>({
     ctx: QueryFunctionContext<TQueryKey>,
     query: Query,
   ) {
-    const fetchPromise = query.promise
+    const snapshot = query.fetchSnapshot
     const matchesFilter = persistFilters
       ? matchQuery(persistFilters, query)
       : true
@@ -376,34 +376,20 @@ export function experimental_createQueryPersister<TStorageValue = string>({
     if (
       matchesFilter &&
       storage != null &&
-      fetchPromise &&
-      query.promise === fetchPromise
+      snapshot &&
+      query.fetchSnapshot === snapshot
     ) {
       const { queryHash, queryKey } = query
       const save = { queryHash, queryKey }
       scheduledSaves.set(queryHash, save)
-
-      let fetchedState: QueryState | undefined
-      const unsubscribe = ctx.client.getQueryCache().subscribe((event) => {
-        if (
-          event.type === 'updated' &&
-          event.query === query &&
-          event.action.type === 'success' &&
-          !event.action.manual
-        ) {
-          fetchedState = event.state
-        }
-      })
-
-      fetchPromise.then(unsubscribe, unsubscribe)
 
       setTimeout(() => {
         if (scheduledSaves.get(queryHash) !== save) {
           return
         }
         scheduledSaves.delete(queryHash)
-        if (fetchedState) {
-          writeQuery({ ...save, state: fetchedState, buster })
+        if (snapshot.state) {
+          writeQuery({ ...save, state: snapshot.state, buster })
         }
       }, 0)
     }
