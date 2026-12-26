@@ -1,4 +1,5 @@
-import { AST_NODE_TYPES, ESLintUtils } from '@typescript-eslint/utils'
+import { AST_NODE_TYPES } from '@typescript-eslint/types'
+import * as ESLintUtils from '@typescript-eslint/utils/eslint-utils'
 import { detectTanstackQueryImports } from './detect-react-query-imports'
 import { getDocsUrl } from './get-docs-url'
 import { sortDataByOrder } from './sort-data-by-order'
