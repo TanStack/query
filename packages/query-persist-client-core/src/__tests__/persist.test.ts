@@ -4,6 +4,7 @@ import {
   QueryClient,
   dehydrate,
 } from '@tanstack/query-core'
+import { sleep } from '@tanstack/query-test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   persistQueryClient,
@@ -60,14 +61,13 @@ describe('persist', () => {
         persister,
       })
 
-      // Triggers 2 saves: the query being added and its data being updated
+      // Triggers 1 save: the query being added and its data being updated
       queryClient.setQueryData(['key'], 'data')
-      await vi.waitFor(() => expect(consoleErrorMock).toHaveBeenCalledTimes(2))
+      await vi.waitFor(() => expect(consoleErrorMock).toHaveBeenCalledTimes(1))
 
-      expect(persister.persistClient).toHaveBeenCalledTimes(2)
-      expect(consoleErrorMock).toHaveBeenNthCalledWith(1, persistError)
-      expect(consoleErrorMock).toHaveBeenNthCalledWith(2, persistError)
-      expect(consoleWarnMock).toHaveBeenCalledTimes(2)
+      expect(persister.persistClient).toHaveBeenCalledTimes(1)
+      expect(consoleErrorMock).toHaveBeenCalledWith(persistError)
+      expect(consoleWarnMock).toHaveBeenCalledTimes(1)
 
       unsubscribe()
       consoleErrorMock.mockRestore()
@@ -95,23 +95,80 @@ describe('persist', () => {
         },
       })
 
-      // Triggers 2 saves: the query being added and its data being updated
+      // Triggers 1 save: the query being added and its data being updated
       queryClient.setQueryData(['key'], 'data')
-      await vi.waitFor(() => expect(consoleErrorMock).toHaveBeenCalledTimes(2))
+      await vi.waitFor(() => expect(consoleErrorMock).toHaveBeenCalledTimes(1))
 
       expect(persister.persistClient).not.toHaveBeenCalled()
-      expect(consoleErrorMock).toHaveBeenNthCalledWith(1, dehydrateError)
-      expect(consoleErrorMock).toHaveBeenNthCalledWith(2, dehydrateError)
-      expect(consoleWarnMock).toHaveBeenCalledTimes(2)
+      expect(consoleErrorMock).toHaveBeenCalledWith(dehydrateError)
+      expect(consoleWarnMock).toHaveBeenCalledTimes(1)
 
       unsubscribe()
       consoleErrorMock.mockRestore()
       consoleWarnMock.mockRestore()
     })
+
+    it('should save several cache changes in a row once', async () => {
+      const persister = createSpyPersister()
+
+      const unsubscribe = persistQueryClientSubscribe({
+        queryClient,
+        persister,
+      })
+
+      queryClient.setQueryData(['a'], 'a')
+      queryClient.setQueryData(['b'], 'b')
+      queryClient.removeQueries({ queryKey: ['a'] })
+      expect(persister.persistClient).not.toHaveBeenCalled()
+
+      await vi.waitFor(() =>
+        expect(persister.persistClient).toHaveBeenCalledTimes(1),
+      )
+      expect(persister.persistClient).toHaveBeenCalledWith(
+        expect.objectContaining({
+          clientState: expect.objectContaining({
+            queries: [expect.objectContaining({ queryKey: ['b'] })],
+          }),
+        }),
+      )
+
+      queryClient.setQueryData(['b'], 'c')
+      await vi.waitFor(() =>
+        expect(persister.persistClient).toHaveBeenCalledTimes(2),
+      )
+
+      unsubscribe()
+    })
+
+    it('should save queued changes when unsubscribing, and nothing after that', async () => {
+      const persister = createSpyPersister()
+
+      const unsubscribe = persistQueryClientSubscribe({
+        queryClient,
+        persister,
+      })
+
+      queryClient.setQueryData(['key'], 'data')
+      unsubscribe()
+      expect(persister.persistClient).toHaveBeenCalledTimes(1)
+      expect(persister.persistClient).toHaveBeenCalledWith(
+        expect.objectContaining({
+          clientState: expect.objectContaining({
+            queries: [expect.objectContaining({ queryKey: ['key'] })],
+          }),
+        }),
+      )
+
+      await persister.removeClient()
+      queryClient.setQueryData(['key'], 'other data')
+      await sleep(10)
+
+      expect(persister.persistClient).toHaveBeenCalledTimes(1)
+    })
   })
 
   describe('persistQueryClientSave', () => {
-    it('should not be triggered on observer type events', () => {
+    it('should not be triggered on observer type events', async () => {
       const persister = createSpyPersister()
 
       const unsubscribe = persistQueryClientSubscribe({
@@ -120,27 +177,32 @@ describe('persist', () => {
       })
 
       const queryKey = ['test']
+      queryClient.setQueryData(queryKey, 1)
+      await vi.waitFor(() =>
+        expect(persister.persistClient).toHaveBeenCalledTimes(1),
+      )
+
       const queryFn = vi.fn<() => number>().mockReturnValue(1)
-      const observer = new QueriesObserver(queryClient, [{ queryKey, queryFn }])
+      const observer = new QueriesObserver(queryClient, [
+        { queryKey, queryFn, staleTime: Infinity },
+      ])
       const unsubscribeObserver = observer.subscribe(vi.fn())
-      observer
-        .getObservers()[0]
-        ?.setOptions({ queryKey, refetchOnWindowFocus: false })
+      observer.getObservers()[0]?.setOptions({
+        queryKey,
+        staleTime: Infinity,
+        refetchOnWindowFocus: false,
+      })
       unsubscribeObserver()
+      await sleep(10)
 
-      queryClient.setQueryData(queryKey, 2)
-
-      // persistClient should be called 3 times:
-      // 1. When query is added
-      // 2. When queryFn is resolved
-      // 3. When setQueryData is called
       // All events fired by manipulating observers are ignored
-      expect(persister.persistClient).toHaveBeenCalledTimes(3)
+      expect(queryFn).not.toHaveBeenCalled()
+      expect(persister.persistClient).toHaveBeenCalledTimes(1)
 
       unsubscribe()
     })
 
-    it('should not be triggered on mutation observer type events', () => {
+    it('should not be triggered on mutation observer type events', async () => {
       const persister = createSpyPersister()
 
       const unsubscribe = persistQueryClientSubscribe({
@@ -154,6 +216,7 @@ describe('persist', () => {
       const unsubscribeObserver = observer.subscribe(vi.fn())
       observer.setOptions({ mutationKey: ['test'] })
       unsubscribeObserver()
+      await sleep(10)
 
       // Events fired by manipulating the mutation observer are not cache
       // events, so they must not trigger a persist.
@@ -324,12 +387,14 @@ describe('persist', () => {
       await restorePromise
 
       queryClient.setQueryData(['key'], 'data')
-      expect(persister.persistClient).toHaveBeenCalledWith(
-        expect.objectContaining({
-          clientState: expect.objectContaining({
-            queries: [expect.objectContaining({ queryKey: ['key'] })],
+      await vi.waitFor(() =>
+        expect(persister.persistClient).toHaveBeenCalledWith(
+          expect.objectContaining({
+            clientState: expect.objectContaining({
+              queries: [expect.objectContaining({ queryKey: ['key'] })],
+            }),
           }),
-        }),
+        ),
       )
 
       unsubscribe()
@@ -353,6 +418,7 @@ describe('persist', () => {
       await restorePromise
 
       queryClient.setQueryData(['key'], 'data')
+      await sleep(10)
       expect(persister.persistClient).not.toHaveBeenCalled()
     })
   })
