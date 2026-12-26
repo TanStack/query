@@ -1,0 +1,41 @@
+name: Size Limit
+description: Compare PR bundle sizes with the base commit and update the PR report.
+runs:
+  using: composite
+  steps:
+    - name: Build base packages
+      env:
+        BASE_SHA: ${{ github.event.pull_request.base.sha }}
+      shell: bash
+      run: |
+        git fetch --no-tags --depth=1 origin "$BASE_SHA"
+        git worktree add --detach "$RUNNER_TEMP/size-limit-base" "$BASE_SHA"
+        cd "$RUNNER_TEMP/size-limit-base"
+        pnpm install --frozen-lockfile
+        pnpm run build:all
+    - name: Compare bundle sizes
+      id: size
+      shell: bash
+      run: |
+        node "$GITHUB_ACTION_PATH/size-limit.mjs" "$RUNNER_TEMP/size-limit-base" |
+          tee "$RUNNER_TEMP/size-limit.md" >> "$GITHUB_STEP_SUMMARY"
+    - name: Update size-limit comment
+      if: >-
+        !cancelled() && steps.size.outputs.measured == 'true' &&
+        github.event.pull_request.head.repo.full_name == github.repository &&
+        github.event.pull_request.user.login != 'dependabot[bot]'
+      env:
+        GH_TOKEN: ${{ github.token }}
+        PR_NUMBER: ${{ github.event.pull_request.number }}
+      shell: bash
+      run: |
+        issues="repos/$GITHUB_REPOSITORY/issues"
+        comments="$issues/$PR_NUMBER/comments"
+        id=$(gh api --paginate --slurp "$comments?per_page=100" | jq -r '
+          first(.[][] | select(.user.login == "github-actions[bot]" and
+            (.body | startswith("## size-limit report 📦"))) | .id) // empty')
+        if [[ -n "$id" ]]; then
+          gh api --silent --method PATCH "$issues/comments/$id" -F "body=@$RUNNER_TEMP/size-limit.md"
+        else
+          gh api --silent --method POST "$comments" -F "body=@$RUNNER_TEMP/size-limit.md"
+        fi
