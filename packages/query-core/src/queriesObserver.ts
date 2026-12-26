@@ -245,7 +245,8 @@ export class QueriesObserver<
   /**
    * Returns the most recently computed array of `QueryObserverResult`s, one
    * per observed query, in the same order as the queries passed to the
-   * constructor or `setQueries`.
+   * constructor or `setQueries`. Each notification includes the current
+   * result of every query, including changes to untracked properties.
    * @returns The current results.
    * @example
    * ```ts
@@ -413,22 +414,13 @@ export class QueriesObserver<
   #subscribeTo(observer: QueryObserver): void {
     // Create the listener here, not in `setQueries`: a listener created there
     // keeps the previous observers, and their queries, alive (#12656)
-    observer.subscribe((result) => {
-      if (this.#updatingQueries) return
+    observer.subscribe(() => {
+      if (this.#updatingQueries || !this.#observers.includes(observer)) return
 
-      const index = this.#observers.indexOf(observer)
-      if (index !== -1) {
-        if (this.#options?.combine) {
-          // combine can read a property that it skipped on the previous call.
-          this.#result = this.#observers.map((child) =>
-            child.getCurrentResult(),
-          )
-        } else {
-          this.#result = this.#result.slice()
-          this.#result[index] = result
-        }
-        this.#notify()
-      }
+      // Listeners and combine can start reading a previously untracked field
+      // on a different query.
+      this.#result = this.#observers.map((child) => child.getCurrentResult())
+      this.#notify()
     })
   }
 

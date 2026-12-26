@@ -428,23 +428,27 @@ export function useQueries<
     ),
   )
 
-  const readResult = () => {
-    const current = reader.value
-    return current.combineResult(
-      current.getSnapshot().map((result, index) => ({
+  // Notifications still refer to the old list until the new reader commits.
+  let current = reader.value
+  const commit = () => {
+    current = reader.value
+    current.commit()
+  }
+  const readResult = (results = current.getSnapshot()) =>
+    current.combineResult(
+      results.map((result, index) => ({
         ...result,
         refetch: async (
           ...args: Parameters<QueryObserverResult['refetch']>
         ) => {
-          reader.value.commit()
+          commit()
           return observer.getObservers()[index]!.refetch(...args)
         },
       })),
     )
-  }
 
   const state = shallowRef(readResult())
-  reader.value.commit()
+  commit()
 
   let unsubscribe = () => {
     // noop
@@ -456,8 +460,8 @@ export function useQueries<
       (isRestoring) => {
         if (!isRestoring) {
           unsubscribe()
-          unsubscribe = observer.subscribe(() => {
-            state.value = readResult()
+          unsubscribe = observer.subscribe((results) => {
+            state.value = readResult(results)
           })
 
           state.value = readResult()
@@ -467,8 +471,8 @@ export function useQueries<
     )
   }
 
-  watch(reader, (current) => {
-    current.commit()
+  watch(reader, () => {
+    commit()
     state.value = readResult()
   })
 

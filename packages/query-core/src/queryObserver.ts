@@ -45,7 +45,11 @@ interface ObserverFetchOptions extends FetchOptions {
 
 /** A cached view of an observer for one set of render options. */
 export interface QueryObserverResultReader<TResult> {
-  /** Read the result, retaining its reference while all fields are unchanged. */
+  /**
+   * Read the full result until commit. After commit, compare only tracked
+   * fields, errors and whether an errored query is fetching. Compare all
+   * fields if none are tracked or `notifyOnChangeProps` is set.
+   */
   getSnapshot: () => TResult
   /** Apply this reader's options and reusable computation state after commit. */
   commit: () => void
@@ -374,9 +378,9 @@ export class QueryObserver<
 
   /**
    * Creates a result reader that captures the supplied query options.
-   * Reads cache the complete result locally and retain its reference while its
-   * fields are unchanged. They do not update this observer's committed result,
-   * options, or selection state. Missing queries are built in the query cache.
+   * Use a new reader for each render to see the latest values of fields that
+   * were not previously tracked. Reads do not update this observer's committed
+   * result, options, or selection state. Missing queries are built in the query cache.
    * Call `commit` after the render commits to apply the options and reuse the
    * reader's computation. An abandoned reader needs no cleanup.
    * @param options - The defaulted options used to read and commit the query result.
@@ -396,6 +400,7 @@ export class QueryObserver<
     const readerOptions = { ...options }
     const context = { ...this.#resultContext }
     let result = this.#currentResult
+    let tracked = false
 
     const getSnapshot = () => {
       const query = this.#client
@@ -408,7 +413,13 @@ export class QueryObserver<
         result,
         canFetch,
       )
-      if (!shallowEqualObjects(nextResult, result)) {
+      const changed =
+        tracked && this.#trackedProps.length
+          ? this.#hasTrackedChange(result, nextResult) ||
+            // An error boundary can handle the same error once a refetch ends.
+            (nextResult.isError && nextResult.isFetching !== result.isFetching)
+          : !shallowEqualObjects(nextResult, result)
+      if (changed) {
         result = nextResult
       }
       return result
@@ -419,6 +430,7 @@ export class QueryObserver<
       commit: () => {
         // Reuse selections computed since the last read.
         getSnapshot()
+        tracked = !readerOptions.notifyOnChangeProps
         this.#resultContext = { ...context }
         this.setOptions(readerOptions, canFetch)
       },
@@ -827,6 +839,16 @@ export class QueryObserver<
     return nextResult
   }
 
+  #hasTrackedChange(
+    prevResult: QueryObserverResult<TData, TError>,
+    nextResult: QueryObserverResult<TData, TError>,
+  ) {
+    return (
+      nextResult.error !== prevResult.error ||
+      this.#trackedProps.some((key) => nextResult[key] !== prevResult[key])
+    )
+  }
+
   /**
    * Recomputes and stores the current result from the current query/options, notifying listeners
    * if it changed. Framework adapters call this right after subscribing to make sure no query
@@ -855,8 +877,7 @@ export class QueryObserver<
         notifyOnChangeProps !== 'none' &&
         (notifyOnChangeProps === 'all' ||
           !this.#trackedProps.length ||
-          nextResult.error !== prevResult.error ||
-          this.#trackedProps.some((key) => nextResult[key] !== prevResult[key]))
+          this.#hasTrackedChange(prevResult, nextResult))
       ) {
         this.listeners.forEach((listener) => {
           listener(this.#currentResult)

@@ -18,6 +18,55 @@ describe('useQueries', () => {
     vi.useRealTimers()
   })
 
+  it('shows the latest data when another query makes it visible', () => {
+    const client = new QueryClient()
+    const access = createKey()
+    const profile = createKey()
+    client.setQueryData(profile, 'old')
+    const result = useQueries(
+      {
+        queries: [
+          { queryKey: access, queryFn: () => true, enabled: false },
+          { queryKey: profile, queryFn: () => 'new', enabled: false },
+        ],
+      },
+      client,
+    )
+    const visible = computed(() =>
+      result.value[0].isSuccess ? result.value[1].data : 'waiting',
+    )
+    expect(visible.value).toBe('waiting')
+
+    client.setQueryData(profile, 'new')
+    client.setQueryData(access, true)
+    expect(visible.value).toBe('new')
+  })
+
+  it('handles a cache update while adding a query', async () => {
+    const client = new QueryClient()
+    const first = {
+      queryKey: createKey(),
+      queryFn: () => 'first',
+      enabled: false,
+    }
+    const second = {
+      queryKey: createKey(),
+      queryFn: () => 'second',
+      enabled: false,
+    }
+    const queries = ref([first])
+    const result = useQueries({ queries }, client)
+    expect(result.value[0]?.data).toBeUndefined()
+
+    queries.value = [first, second]
+    client.setQueryData(first.queryKey, 'updated')
+    await vi.advanceTimersByTimeAsync(0)
+    expect(result.value.map((query) => query.data)).toStrictEqual([
+      'updated',
+      undefined,
+    ])
+  })
+
   it('should return result for each query', () => {
     const key1 = createKey()
     const key2 = createKey()

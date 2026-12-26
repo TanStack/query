@@ -91,6 +91,51 @@ describe('query observer result readers', () => {
     unsubscribe()
   })
 
+  it('filters unread changes after commit and reads all fields on the next render', () => {
+    const queryKey = createKey()
+    const options = client.defaultQueryOptions({
+      queryKey,
+      initialData: 'a',
+      staleTime: Infinity,
+    })
+    const observer = new QueryObserver(client, options)
+    const first = observer.createResultReader(options)
+    const snapshot = first.getSnapshot()
+    expect(observer.trackResult(snapshot).isStale).toBe(false)
+    first.commit()
+
+    client.setQueryData(queryKey, 'b')
+    expect(first.getSnapshot()).toBe(snapshot)
+
+    // The next render starts reading data. It must see both changes.
+    const second = observer.createResultReader(options)
+    expect(observer.trackResult(second.getSnapshot()).data).toBe('b')
+    second.commit()
+    client.setQueryData(queryKey, 'a')
+    expect(second.getSnapshot().data).toBe('a')
+  })
+
+  it('exposes a refetch that settles with the same error when tracking only data', async () => {
+    const error = new Error('failed')
+    const options = client.defaultQueryOptions({
+      queryKey: createKey(),
+      queryFn: () => Promise.reject<string>(error),
+      initialData: 'cached',
+      retry: false,
+    })
+    const observer = new QueryObserver(client, options)
+    await observer.refetch()
+    const refetch = observer.refetch()
+    const reader = observer.createResultReader(options)
+    const snapshot = reader.getSnapshot()
+    expect(snapshot).toMatchObject({ error, isFetching: true })
+    expect(observer.trackResult(snapshot).data).toBe('cached')
+    reader.commit()
+
+    await refetch
+    expect(reader.getSnapshot()).toMatchObject({ error, isFetching: false })
+  })
+
   it('retains its snapshot when a subscription starts the predicted fetch', async () => {
     const queryFn = vi.fn<() => Promise<{ value: number }>>(() =>
       sleep(10).then(() => ({ value: 1 })),

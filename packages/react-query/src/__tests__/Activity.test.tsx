@@ -9,7 +9,7 @@ import {
   useSuspenseQueries,
   useSuspenseQuery,
 } from '..'
-import { renderWithSuspense } from './utils'
+import { renderWithClient, renderWithSuspense } from './utils'
 
 type Options = {
   queryKey: Array<string>
@@ -46,6 +46,48 @@ describe.each([
   afterEach(() => {
     queryClient.clear()
     vi.useRealTimers()
+  })
+
+  it('should only render on reveal when the data it reads changed', async () => {
+    const key = createKey()
+    queryClient.setQueryDefaults(key, {
+      staleTime: Infinity,
+      refetchOnMount: false,
+    })
+    queryClient.setQueryData(key, 'a')
+    const onRender = vi.fn<() => void>()
+
+    const Page = React.memo(function Page() {
+      const data = useTestQuery({
+        queryKey: key,
+        queryFn: () => Promise.resolve('a'),
+      })
+      onRender()
+      return <p>data: {data}</p>
+    })
+
+    function App({ mode }: { mode: 'visible' | 'hidden' }) {
+      return (
+        <React.Activity mode={mode}>
+          <Page />
+        </React.Activity>
+      )
+    }
+
+    const rendered = renderWithClient(queryClient, <App mode="visible" />)
+    expect(rendered.getByText('data: a')).toBeVisible()
+
+    await act(() => rendered.rerender(<App mode="hidden" />))
+    await queryClient.invalidateQueries({ queryKey: key, refetchType: 'none' })
+    onRender.mockClear()
+    await act(() => rendered.rerender(<App mode="visible" />))
+    expect(rendered.getByText('data: a')).toBeVisible()
+    expect(onRender).not.toHaveBeenCalled()
+
+    await act(() => rendered.rerender(<App mode="hidden" />))
+    queryClient.setQueryData(key, 'b')
+    await act(() => rendered.rerender(<App mode="visible" />))
+    expect(rendered.getByText('data: b')).toBeVisible()
   })
 
   it('should not fetch the old key when revealed after a hidden key change', async () => {

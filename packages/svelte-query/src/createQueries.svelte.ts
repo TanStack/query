@@ -303,30 +303,25 @@ export function createQueries<
     } as QueriesObserverOptions<TCombinedResult>),
   )
 
-  /**
-   * Computes the combined result of the observer's queries for the resolved options.
-   * @returns The combined result, built from the tracked per-query results.
-   */
-  function createResult() {
-    return reader.combineResult(reader.getSnapshot())
-  }
-
+  // Notifications still refer to the old list until the new reader commits.
+  let current = untrack(() => reader)
   // @ts-expect-error - the crazy-complex TCombinedResult type doesn't like being called an array
-  // svelte-ignore state_referenced_locally
-  const [results, update] = createRawRef<TCombinedResult>(createResult())
+  const [results, update] = createRawRef<TCombinedResult>(
+    current.combineResult(current.getSnapshot()),
+  )
 
   $effect(() => {
     const unsubscribe = isRestoring.current
       ? () => undefined
-      : observer.subscribe(() => update(createResult()))
+      : observer.subscribe((results) => update(current.combineResult(results)))
     return unsubscribe
   })
 
   $effect.pre(() => {
-    const current = reader
+    current = reader
     untrack(() => {
       current.commit()
-      update(createResult())
+      update(current.combineResult(current.getSnapshot()))
     })
   })
 

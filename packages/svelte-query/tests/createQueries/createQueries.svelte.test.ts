@@ -67,6 +67,62 @@ describe('createQueries', () => {
   )
 
   it(
+    'shows the latest data when another query makes it visible',
+    withEffectRoot(async () => {
+      const access = createKey()
+      const profile = createKey()
+      queryClient.setQueryData(profile, 'old')
+      const result = createQueries(
+        () => ({
+          queries: [
+            { queryKey: access, queryFn: () => true, enabled: false },
+            { queryKey: profile, queryFn: () => 'new', enabled: false },
+          ],
+        }),
+        () => queryClient,
+      )
+      const visible = $derived(result[0].isSuccess ? result[1].data : 'waiting')
+      await vi.advanceTimersByTimeAsync(0)
+      expect(visible).toBe('waiting')
+
+      queryClient.setQueryData(profile, 'new')
+      queryClient.setQueryData(access, true)
+      expect(visible).toBe('new')
+    }),
+  )
+
+  it(
+    'handles a cache update while adding a query',
+    withEffectRoot(async () => {
+      const first = {
+        queryKey: createKey(),
+        queryFn: () => 'first',
+        enabled: false,
+      }
+      const second = {
+        queryKey: createKey(),
+        queryFn: () => 'second',
+        enabled: false,
+      }
+      const queries = ref([first])
+      const result = createQueries(
+        () => ({ queries: queries.value }),
+        () => queryClient,
+      )
+      await vi.advanceTimersByTimeAsync(0)
+      expect(result[0]?.data).toBeUndefined()
+
+      queries.value = [first, second]
+      queryClient.setQueryData(first.queryKey, 'updated')
+      await vi.advanceTimersByTimeAsync(0)
+      expect(result.map((query) => query.data)).toStrictEqual([
+        'updated',
+        undefined,
+      ])
+    }),
+  )
+
+  it(
     'should track results',
     withEffectRoot(async () => {
       const key1 = createKey()
