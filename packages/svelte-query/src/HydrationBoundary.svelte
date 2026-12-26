@@ -1,5 +1,7 @@
 <script lang="ts">
   import { useHydrate } from './useHydrate.js'
+  import { useQueryClient } from './useQueryClient.js'
+  import { watchChanges } from './utils.svelte.js'
   import type {
     DehydratedState,
     HydrateOptions,
@@ -16,7 +18,18 @@
 
   let { children, state, options, queryClient }: Props = $props()
 
-  useHydrate(state, options, queryClient)
+  const client = $derived(useQueryClient(queryClient))
+
+  // svelte-ignore state_referenced_locally
+  useHydrate(state, options, client)
+
+  watchChanges(
+    () => [state, client],
+    'pre',
+    () => {
+      useHydrate({ queries: state.queries }, options, client)
+    },
+  )
 </script>
 
 {@render children()}
