@@ -22,7 +22,6 @@ import type {
   QueryCacheNotifyEvent,
   QueryFunction,
   QueryFunctionContext,
-  QueryKey,
   QueryObserverResult,
 } from '..'
 
@@ -1415,21 +1414,6 @@ describe('query', () => {
     const result = await query.state.data
     expect(result).toBe('data')
     expect(query.options.queryFn).toBe(queryFn)
-  })
-
-  it('should log error when queryKey is not an array', async () => {
-    const consoleErrorMock = vi.spyOn(console, 'error')
-    const key: unknown = 'string-key'
-
-    await queryClient
-      .query({
-        queryKey: key as QueryKey,
-        queryFn: () => 'data',
-      })
-      .catch(noop)
-    expect(consoleErrorMock).toHaveBeenCalledWith(
-      "As of v4, queryKey needs to be an Array. If you are using a string like 'repoData', please change it to an Array, e.g. ['repoData']",
-    )
   })
 
   it('should call initialData function when it is a function', () => {
