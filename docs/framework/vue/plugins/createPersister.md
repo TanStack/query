@@ -120,7 +120,7 @@ The filter object supports the following properties:
 - `queryKey?: QueryKey`
   - Set this property to define a query key to match on.
 - `exact?: boolean`
-  - If you don't want to search queries inclusively by query key, you can pass the `exact: true` option to return only the query with the exact query key you have passed.
+  - Set `exact: true` to restore only the matching query. If you use a custom `queryKeyHashFn`, configure it in the restoring client's `defaultOptions.queries` or with `setQueryDefaults` for that key.
 
 For this function to work, your storage must expose `entries` method that would return a `key-value tuple array`.  
 For example `Object.entries(localStorage)` for `localStorage` or `entries` from `idb-keyval`.
