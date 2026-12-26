@@ -889,6 +889,7 @@ describe('query', () => {
         | 'observers'
         | 'meta'
         | 'promise'
+        | 'fetchSnapshot'
         | 'queryType'
         | 'resetState'
         | 'gcTime'

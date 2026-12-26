@@ -287,6 +287,11 @@ export class Query<
   queryHash: string
   options!: QueryOptions<TQueryFnData, TError, TData, TQueryKey>
   state: QueryState<TData, TError>
+  /**
+   * Shared with the persister so its scheduled save can read the state produced by this fetch.
+   * @internal
+   */
+  fetchSnapshot?: { state?: QueryState<TData, TError> }
   #queryType?: 'infinite'
 
   #initialState: QueryState<TData, TError>
@@ -401,6 +406,9 @@ export class Query<
     }
     // Cancelling an in-flight fetch must preserve manual cache updates.
     this.#revertState = options.manual ? state : undefined
+    if (!options.manual && this.fetchSnapshot) {
+      this.fetchSnapshot.state = state
+    }
     this.#dispatch({ ...options, data, type: 'success' }, state)
 
     return data
@@ -821,6 +829,8 @@ export class Query<
       )
     }
 
+    this.fetchSnapshot = {}
+
     // Try to fetch the data
     const retryer = (this.#retryer = createRetryer({
       initialPromise: fetchOptions?.initialPromise as
@@ -933,6 +943,7 @@ export class Query<
         if (this.#retryer === retryer) {
           this.#retryer = undefined
           this.#fetchPromise = undefined
+          this.fetchSnapshot = undefined
         }
         this.#scheduleGcIfCached()
       }
