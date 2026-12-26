@@ -91,7 +91,7 @@ describe('query observer result readers', () => {
     unsubscribe()
   })
 
-  it('filters unread changes after commit and reads all fields on the next render', () => {
+  it('filters unread changes after the first read and reads all fields on the next render', () => {
     const queryKey = createKey()
     const options = client.defaultQueryOptions({
       queryKey,
@@ -102,9 +102,10 @@ describe('query observer result readers', () => {
     const first = observer.createResultReader(options)
     const snapshot = first.getSnapshot()
     expect(observer.trackResult(snapshot).isStale).toBe(false)
-    first.commit()
 
     client.setQueryData(queryKey, 'b')
+    expect(first.getSnapshot()).toBe(snapshot)
+    first.commit()
     expect(first.getSnapshot()).toBe(snapshot)
 
     // The next render starts reading data. It must see both changes.

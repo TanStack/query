@@ -48,47 +48,61 @@ describe.each([
     vi.useRealTimers()
   })
 
-  it('should only render on reveal when the data it reads changed', async () => {
-    const key = createKey()
-    queryClient.setQueryDefaults(key, {
-      staleTime: Infinity,
-      refetchOnMount: false,
-    })
-    queryClient.setQueryData(key, 'a')
-    const onRender = vi.fn<() => void>()
-
-    const Page = React.memo(function Page() {
-      const data = useTestQuery({
-        queryKey: key,
-        queryFn: () => Promise.resolve('a'),
+  it.each([
+    { scenario: 'without a hidden render', hiddenLabel: 'data' },
+    { scenario: 'after a hidden render', hiddenLabel: 'updated' },
+  ])(
+    'should only render on reveal if data changed $scenario',
+    async ({ hiddenLabel }) => {
+      const key = createKey()
+      queryClient.setQueryDefaults(key, {
+        staleTime: Infinity,
+        refetchOnMount: false,
       })
-      onRender()
-      return <p>data: {data}</p>
-    })
+      queryClient.setQueryData(key, 'a')
+      const onRender = vi.fn<() => void>()
 
-    function App({ mode }: { mode: 'visible' | 'hidden' }) {
-      return (
-        <React.Activity mode={mode}>
-          <Page />
-        </React.Activity>
-      )
-    }
+      const Page = React.memo(function Page({ label }: { label: string }) {
+        const data = useTestQuery({
+          queryKey: key,
+          queryFn: () => Promise.resolve('a'),
+        })
+        onRender()
+        return (
+          <p>
+            {label}: {data}
+          </p>
+        )
+      })
 
-    const rendered = renderWithClient(queryClient, <App mode="visible" />)
-    expect(rendered.getByText('data: a')).toBeVisible()
+      function page(mode: 'visible' | 'hidden', label: string) {
+        return (
+          <React.Activity mode={mode}>
+            <Page label={label} />
+          </React.Activity>
+        )
+      }
 
-    await act(() => rendered.rerender(<App mode="hidden" />))
-    await queryClient.invalidateQueries({ queryKey: key, refetchType: 'none' })
-    onRender.mockClear()
-    await act(() => rendered.rerender(<App mode="visible" />))
-    expect(rendered.getByText('data: a')).toBeVisible()
-    expect(onRender).not.toHaveBeenCalled()
+      const rendered = renderWithClient(queryClient, page('visible', 'data'))
+      expect(rendered.getByText('data: a')).toBeVisible()
 
-    await act(() => rendered.rerender(<App mode="hidden" />))
-    queryClient.setQueryData(key, 'b')
-    await act(() => rendered.rerender(<App mode="visible" />))
-    expect(rendered.getByText('data: b')).toBeVisible()
-  })
+      await act(() => rendered.rerender(page('hidden', hiddenLabel)))
+      expect(rendered.getByText(`${hiddenLabel}: a`)).not.toBeVisible()
+      await queryClient.invalidateQueries({
+        queryKey: key,
+        refetchType: 'none',
+      })
+      onRender.mockClear()
+      await act(() => rendered.rerender(page('visible', hiddenLabel)))
+      expect(rendered.getByText(`${hiddenLabel}: a`)).toBeVisible()
+      expect(onRender).not.toHaveBeenCalled()
+
+      await act(() => rendered.rerender(page('hidden', 'data')))
+      queryClient.setQueryData(key, 'b')
+      await act(() => rendered.rerender(page('visible', 'data')))
+      expect(rendered.getByText('data: b')).toBeVisible()
+    },
+  )
 
   it('should not fetch the old key when revealed after a hidden key change', async () => {
     const key = createKey()

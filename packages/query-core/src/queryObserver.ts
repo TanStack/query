@@ -46,9 +46,9 @@ interface ObserverFetchOptions extends FetchOptions {
 /** A cached view of an observer for one set of render options. */
 export interface QueryObserverResultReader<TResult> {
   /**
-   * Read the full result until commit. After commit, compare only tracked
-   * fields, errors and whether an errored query is fetching. Compare all
-   * fields if none are tracked or `notifyOnChangeProps` is set.
+   * The first read compares all fields. Later reads compare only tracked
+   * fields, errors and whether an errored query is fetching. All reads
+   * compare every field if none are tracked or `notifyOnChangeProps` is set.
    */
   getSnapshot: () => TResult
   /** Apply this reader's options and reusable computation state after commit. */
@@ -422,6 +422,7 @@ export class QueryObserver<
       if (changed) {
         result = nextResult
       }
+      tracked = !readerOptions.notifyOnChangeProps
       return result
     }
 
@@ -430,7 +431,6 @@ export class QueryObserver<
       commit: () => {
         // Reuse selections computed since the last read.
         getSnapshot()
-        tracked = !readerOptions.notifyOnChangeProps
         this.#resultContext = { ...context }
         this.setOptions(readerOptions, canFetch)
       },
