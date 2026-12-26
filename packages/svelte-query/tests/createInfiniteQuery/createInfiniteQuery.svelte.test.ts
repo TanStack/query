@@ -1,8 +1,10 @@
 import { QueryClient, skipToken } from '@tanstack/query-core'
 import { createKey, sleep } from '@tanstack/query-test-utils'
 import { fireEvent, render } from '@testing-library/svelte'
+import { flushSync } from 'svelte'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { ref } from '../utils.svelte.js'
+import { createInfiniteQuery } from '../../src/index.js'
+import { promiseWithResolvers, ref, withEffectRoot } from '../utils.svelte.js'
 import Base from './Base.svelte'
 import ChangeClient from './ChangeClient.svelte'
 import InitialData from './InitialData.svelte'
@@ -230,4 +232,36 @@ describe('createInfiniteQuery', () => {
       rendered.getByText('Data: {"pages":[7,8],"pageParams":[7,8]}'),
     ).toBeInTheDocument()
   })
+
+  it(
+    'should expose fresh data when first read after settling without re-running effects on unchanged keys',
+    withEffectRoot(async () => {
+      const key = createKey()
+      const { promise, resolve } = promiseWithResolvers<string>()
+      const isErrorStates: Array<boolean> = []
+
+      const query = createInfiniteQuery(
+        () => ({
+          queryKey: key,
+          queryFn: () => promise,
+          initialPageParam: 0,
+          getNextPageParam: () => undefined,
+        }),
+        () => queryClient,
+      )
+
+      $effect(() => {
+        isErrorStates.push(query.isError)
+      })
+
+      flushSync()
+      expect(isErrorStates).toStrictEqual([false])
+
+      resolve('page-0')
+      await vi.advanceTimersByTimeAsync(0)
+
+      expect(query.data).toStrictEqual({ pages: ['page-0'], pageParams: [0] })
+      expect(isErrorStates).toStrictEqual([false])
+    }),
+  )
 })

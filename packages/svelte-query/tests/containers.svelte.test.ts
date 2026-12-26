@@ -185,6 +185,62 @@ describe('createRawRef', () => {
     expect(bAccessed).toBe(false)
   })
 
+  it(
+    'should eagerly access values and skip unchanged-key reactions when `lazy` is `false`',
+    withEffectRoot(() => {
+      let aAccessed = false
+      let bAccessed = false
+      const [ref, update] = createRawRef(
+        {
+          get a() {
+            aAccessed = true
+            return 1
+          },
+          get b() {
+            bAccessed = true
+            return 2
+          },
+        },
+        { lazy: false },
+      )
+
+      expect(aAccessed).toBe(true)
+      expect(bAccessed).toBe(true)
+
+      const aStates: Array<number> = []
+      const bStates: Array<number> = []
+      $effect(() => {
+        aStates.push(ref.a)
+      })
+      $effect(() => {
+        bStates.push(ref.b)
+      })
+
+      flushSync()
+      expect(aStates).toStrictEqual([1])
+      expect(bStates).toStrictEqual([2])
+
+      aAccessed = false
+      bAccessed = false
+      update({
+        get a() {
+          aAccessed = true
+          return 1
+        },
+        get b() {
+          bAccessed = true
+          return 3
+        },
+      })
+      expect(aAccessed).toBe(true)
+      expect(bAccessed).toBe(true)
+
+      flushSync()
+      expect(aStates).toStrictEqual([1])
+      expect(bStates).toStrictEqual([2, 3])
+    }),
+  )
+
   it('should handle arrays', () => {
     const [ref, update] = createRawRef([1, 2, 3])
 
