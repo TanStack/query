@@ -356,6 +356,9 @@ importers:
       oxlint:
         specifier: ^1.98.0
         version: 1.98.0(oxlint-tsgolint@7.0.2009)
+      oxlint-plugin-eslint:
+        specifier: ^1.98.0
+        version: 1.98.0
       oxlint-tsgolint:
         specifier: ^7.0.2009
         version: 7.0.2009
@@ -20888,6 +20891,10 @@ packages:
         optional: true
       vite-plus:
         optional: true
+
+  oxlint-plugin-eslint@1.98.0:
+    resolution: {integrity: sha512-uVfgLcGpqgAo8GslKoXHcF310xqUXLn1JCq/h1hVXqpUo4hpC3mILRnlNrnYbIVTNEzjoLcaVttj5XtY+o/n7w==}
+    engines: {node: ^20.19.0 || >=22.12.0}
 
   oxlint-tsgolint@7.0.2009:
     resolution: {integrity: sha512-KlIxq6cR8+O71Q9iUyFbkFat98FPfKwXMUIYXl91sdD2Cb4vBCDzviB9Yafk9OyUmYMGpqiDegn+aaGwHYCiog==}
@@ -42074,6 +42081,8 @@ snapshots:
       '@oxfmt/binding-win32-ia32-msvc': 0.83.0
       '@oxfmt/binding-win32-x64-msvc': 0.83.0
       svelte: 5.57.1(@typescript-eslint/types@8.72.2)
+
+  oxlint-plugin-eslint@1.98.0: {}
 
   oxlint-tsgolint@7.0.2009:
     optionalDependencies:
