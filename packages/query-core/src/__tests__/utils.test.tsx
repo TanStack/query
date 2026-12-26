@@ -1,3 +1,4 @@
+import { runInNewContext } from 'node:vm'
 import { createKey } from '@tanstack/query-test-utils'
 import { describe, expect, it, vi } from 'vitest'
 import { QueryClient } from '..'
@@ -7,7 +8,7 @@ import {
   addToArray,
   ensureQueryFn,
   hashKey,
-  hashQueryKeyByOptions,
+  hashKeyByOptions,
   isPlainArray,
   isPlainObject,
   isValidTimeout,
@@ -16,19 +17,18 @@ import {
   partialMatchKey,
   replaceEqualDeep,
   shallowEqualObjects,
-  shouldThrowError,
   skipToken,
 } from '../utils'
 import type { QueryFunctionContext } from '..'
 
 describe('core/utils', () => {
-  describe('hashQueryKeyByOptions', () => {
+  describe('hashKeyByOptions', () => {
     it('should use custom hash function when provided in options', () => {
       const key = ['test', { a: 1, b: 2 }]
       const customHashFn = vi.fn<() => string>(() => 'custom-hash')
 
-      const result = hashQueryKeyByOptions(key, {
-        queryKeyHashFn: customHashFn,
+      const result = hashKeyByOptions(key, {
+        hashFn: customHashFn,
       })
 
       expect(customHashFn).toHaveBeenCalledWith(key)
@@ -38,7 +38,7 @@ describe('core/utils', () => {
     it('should use default hash function when no options provided', () => {
       const key = ['test', { a: 1, b: 2 }]
       const defaultResult = hashKey(key)
-      const result = hashQueryKeyByOptions(key)
+      const result = hashKeyByOptions(key, undefined)
 
       expect(result).toStrictEqual(defaultResult)
     })
@@ -88,6 +88,57 @@ describe('core/utils', () => {
       ).toBe(false)
       expect(shallowEqualObjects({ a: 1, b: 2 }, { a: 1, c: 2 })).toBe(false)
     })
+
+    it('should return `true` for the same keys in a different order', () => {
+      expect(shallowEqualObjects({ a: 1, b: 2 }, { b: 2, a: 1 })).toBe(true)
+    })
+
+    it('should return `false` when a missing key matches an `undefined` value', () => {
+      expect(
+        shallowEqualObjects<Record<string, unknown>>(
+          { x: undefined },
+          { y: 1 },
+        ),
+      ).toBe(false)
+      expect(
+        shallowEqualObjects<Record<string, unknown>>(
+          { a: undefined, b: 1 },
+          { b: 1, c: undefined },
+        ),
+      ).toBe(false)
+    })
+
+    it('should return `false` when a key matches an inherited property of `b`', () => {
+      expect(
+        shallowEqualObjects<Record<string, unknown>>(
+          { x: 1, constructor: Object },
+          { x: 1, y: 2 },
+        ),
+      ).toBe(false)
+      expect(
+        shallowEqualObjects(
+          { a: 1, b: 1 },
+          Object.create(
+            { a: 1 },
+            {
+              b: { value: 1, enumerable: true },
+              c: { value: 1, enumerable: true },
+            },
+          ),
+        ),
+      ).toBe(false)
+    })
+
+    it('should compare only own properties when `a` has inherited enumerable properties', () => {
+      const a = Object.create(
+        { inherited: 1 },
+        { own: { value: 1, enumerable: true } },
+      )
+
+      expect(shallowEqualObjects(a, { own: 1 })).toBe(true)
+      expect(shallowEqualObjects({ own: 1 }, a)).toBe(true)
+      expect(shallowEqualObjects(a, { own: 2 })).toBe(false)
+    })
   })
 
   describe('isPlainObject', () => {
@@ -111,7 +162,7 @@ describe('core/utils', () => {
       expect(isPlainObject(undefined)).toBe(false)
     })
 
-    it('should return `true` for object with an undefined constructor', () => {
+    it('should return `true` for an object with a null prototype', () => {
       expect(isPlainObject(Object.create(null))).toBe(true)
     })
 
@@ -138,6 +189,15 @@ describe('core/utils', () => {
       expect(isPlainObject(Object.create(Graph))).toBe(false)
     })
 
+    it('should return `true` for an object that inherits from a null-prototype object', () => {
+      expect(isPlainObject(Object.create(Object.create(null)))).toBe(true)
+    })
+
+    it('should return `false` for a plain object from another realm', () => {
+      // The devtools edit such objects. Structural sharing must not read them.
+      expect(isPlainObject(runInNewContext('({ a: 1 })'))).toBe(false)
+    })
+
     it('should return `false` for object with custom prototype', () => {
       const CustomProto = Object.create({ a: 1 })
       const obj = Object.create(CustomProto)
@@ -158,6 +218,38 @@ describe('core/utils', () => {
   })
 
   describe('partialMatchKey', () => {
+    it('should use a custom equality function', () => {
+      const equalityFn = (a: unknown, b: unknown) =>
+        typeof a === 'string' && typeof b === 'string'
+          ? a.toLowerCase() === b.toLowerCase()
+          : a === b
+      const a = ['todos', { status: 'done' }]
+      const b = ['TODOS', { status: 'DONE' }]
+
+      expect(partialMatchKey(a, b)).toBe(false)
+      expect(partialMatchKey(a, b, equalityFn)).toBe(true)
+    })
+
+    it('should not structurally match different non-plain objects', () => {
+      const equalityFn = (a: unknown, b: unknown) => {
+        if (a instanceof Date && b instanceof Date) {
+          return a.toISOString() === b.toISOString()
+        }
+        return a === b
+      }
+      const a = ['report', { from: new Date('2021-06-25') }]
+      const b = ['report', { from: new Date('2020-01-01') }]
+
+      expect(partialMatchKey(a, b, equalityFn)).toBe(false)
+      expect(
+        partialMatchKey(
+          a,
+          ['report', { from: new Date('2021-06-25') }],
+          equalityFn,
+        ),
+      ).toBe(true)
+    })
+
     it('should return `true` if a includes b', () => {
       const a = [{ a: { b: 'b' }, c: 'c', d: [{ d: 'd ' }] }]
       const b = [{ a: { b: 'b' }, c: 'c', d: [] }]
@@ -168,6 +260,15 @@ describe('core/utils', () => {
       const a = [{ a: { b: 'b' }, c: 'c', d: [] }]
       const b = [{ a: { b: 'b' }, c: 'c', d: [{ d: 'd ' }] }]
       expect(partialMatchKey(a, b)).toBe(false)
+    })
+
+    it('should match arrays with extra properties by index, like hashKey', () => {
+      const a = ['todos', Object.assign([1, 2], { input: 'x' })]
+      const b = ['todos', [1, 2]]
+
+      expect(hashKey(a)).toBe(hashKey(b))
+      expect(partialMatchKey(a, b)).toBe(true)
+      expect(partialMatchKey(a, ['todos', [1, 3]])).toBe(false)
     })
 
     it('should return `true` if array a includes array b', () => {
@@ -249,6 +350,17 @@ describe('core/utils', () => {
       expect(replaceEqualDeep(true, false)).toBe(false)
       expect(replaceEqualDeep(false, true)).toBe(true)
       expect(replaceEqualDeep(date1, date2)).toBe(date2)
+    })
+
+    it('should use a custom equality function for value objects', () => {
+      const equalityFn = (a: unknown, b: unknown) =>
+        a === b ||
+        (a instanceof Date && b instanceof Date && a.getTime() === b.getTime())
+      const prev = { date: new Date(0) }
+      const next = { date: new Date(0) }
+
+      expect(replaceEqualDeep(prev, next)).not.toBe(prev)
+      expect(replaceEqualDeep(prev, next, equalityFn)).toBe(prev)
     })
 
     it('should return the next value when the previous value is a different type', () => {
@@ -636,12 +748,49 @@ describe('core/utils', () => {
       expect(hashKey(nested1)).toStrictEqual(hashKey(nested2))
     })
 
-    it('should sort the keys of objects inside nested arrays', () => {
-      const key1 = ['todos', [1, [{ b: 2, a: 1 }]]]
-      const key2 = ['todos', [1, [{ a: 1, b: 2 }]]]
+    it('should sort the keys of an object that inherits from a null-prototype object', () => {
+      // Routers and query-string parsers return objects with this prototype chain.
+      const params = Object.assign(Object.create(Object.create(null)), {
+        userId: '1',
+        postId: '2',
+      })
 
-      expect(hashKey(key1)).toStrictEqual(hashKey(key2))
-      expect(hashKey(key1)).toBe('["todos",[1,[{"a":1,"b":2}]]]')
+      expect(hashKey(['post', params])).toBe(
+        '["post",{"postId":"2","userId":"1"}]',
+      )
+    })
+
+    it('should hash undefined object properties the same as missing properties', () => {
+      const withUndefined = ['todos', { filters: undefined }]
+      const withoutProperty = ['todos', {}]
+
+      expect(hashKey(withUndefined)).toStrictEqual(hashKey(withoutProperty))
+    })
+
+    it('should hash keys without objects to their JSON string', () => {
+      expect(hashKey([])).toBe('[]')
+      expect(hashKey(['todos', 'list', 1])).toBe('["todos","list",1]')
+      expect(hashKey([-0, 1.5])).toBe('[0,1.5]')
+      expect(hashKey([true, false, null, undefined])).toBe(
+        '[true,false,null,null]',
+      )
+    })
+
+    it('should hash values that JSON cannot represent to `null`', () => {
+      expect(hashKey([Number.NaN, Number.POSITIVE_INFINITY])).toBe(
+        '[null,null]',
+      )
+      expect(hashKey([() => 1, Symbol('key')])).toBe('[null,null]')
+    })
+
+    it('should hash nested arrays and sort the keys of objects inside them', () => {
+      expect(hashKey(['todos', ['nested', 1]])).toBe('["todos",["nested",1]]')
+      expect(hashKey(['todos', [{ status: 'done', page: 1 }]])).toBe(
+        '["todos",[{"page":1,"status":"done"}]]',
+      )
+      expect(hashKey(['todos', [[{ b: 1, a: 2 }]]])).toBe(
+        '["todos",[[{"a":2,"b":1}]]]',
+      )
     })
 
     it('should keep the same hash when a nested array serializes to an object', () => {
@@ -653,11 +802,26 @@ describe('core/utils', () => {
       expect(hashKey(key)).toBe(hashKey(JSON.parse(JSON.stringify(key))))
     })
 
-    it('should hash undefined object properties the same as missing properties', () => {
-      const withUndefined = ['todos', { filters: undefined }]
-      const withoutProperty = ['todos', {}]
+    it('should hash keys that mix primitives, dates, arrays, and objects', () => {
+      const date = new Date(0)
 
-      expect(hashKey(withUndefined)).toStrictEqual(hashKey(withoutProperty))
+      expect(hashKey([date])).toBe('["1970-01-01T00:00:00.000Z"]')
+      expect(hashKey(['todos', { status: 'done', page: 1 }])).toBe(
+        '["todos",{"page":1,"status":"done"}]',
+      )
+      expect(hashKey([{ b: { d: 1, c: 2 }, a: [1, { y: 1, x: 2 }] }])).toBe(
+        '[{"a":[1,{"x":2,"y":1}],"b":{"c":2,"d":1}}]',
+      )
+      expect(
+        hashKey(['todos', 1, null, undefined, ['a'], date, { b: 1, a: 2 }]),
+      ).toBe(
+        '["todos",1,null,null,["a"],"1970-01-01T00:00:00.000Z",{"a":2,"b":1}]',
+      )
+    })
+
+    it('should throw for a bigint with and without objects in the key', () => {
+      expect(() => hashKey([1n])).toThrow(TypeError)
+      expect(() => hashKey([1n, { a: 1 }])).toThrow(TypeError)
     })
   })
 
@@ -732,24 +896,6 @@ describe('core/utils', () => {
       await expect(resolved(context)).rejects.toThrow(
         'Missing queryFn: \'["skip"]\'',
       )
-    })
-  })
-
-  describe('shouldThrowError', () => {
-    it('should return the result of executing throwOnError if throwOnError parameter is a function', () => {
-      const throwOnError = (error: Error) => error.message === 'test error'
-      expect(shouldThrowError(throwOnError, [new Error('test error')])).toBe(
-        true,
-      )
-      expect(shouldThrowError(throwOnError, [new Error('other error')])).toBe(
-        false,
-      )
-    })
-
-    it('should return throwOnError parameter itself if throwOnError is not a function', () => {
-      expect(shouldThrowError(true, [new Error('test error')])).toBe(true)
-      expect(shouldThrowError(false, [new Error('test error')])).toBe(false)
-      expect(shouldThrowError(undefined, [new Error('test error')])).toBe(false)
     })
   })
 

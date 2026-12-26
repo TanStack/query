@@ -1,14 +1,13 @@
-import { Mutation } from './mutation'
 import { notifyManager } from './notifyManager'
 import { Subscribable } from './subscribable'
 import { matchMutation, noop } from './utils'
-import type { Action, MutationState } from './mutation'
+import type { Action, Mutation } from './mutation'
 import type { MutationObserver } from './mutationObserver'
-import type { QueryClient } from './queryClient'
 import type {
+  CacheKeyConfig,
   DefaultError,
   MutationFunctionContext,
-  MutationOptions,
+  MutationKey,
   NotifyEvent,
 } from './types'
 import type { MutationFilters } from './utils'
@@ -24,6 +23,12 @@ import type { MutationFilters } from './utils'
  * If a callback returns a promise, it will be awaited before the mutation continues.
  */
 export interface MutationCacheConfig {
+  /**
+   * Configures mutation key comparison and hashing globally.
+   * `equalityFn` compares individual values during partial matching and defaults to strict equality.
+   * `hashFn` hashes mutation keys for exact matching and mutation defaults.
+   */
+  mutationKey?: CacheKeyConfig<MutationKey>
   /** Called when any mutation in the cache encounters an error. */
   onError?: (
     error: DefaultError,
@@ -121,41 +126,33 @@ type MutationCacheListener = (event: MutationCacheNotifyEvent) => void
  * ```
  */
 export class MutationCache extends Subscribable<MutationCacheListener> {
-  #mutations: Set<Mutation<any, any, any, any>>
-  #scopes: Map<string, Array<Mutation<any, any, any, any>>>
-  #mutationId: number
+  #mutations = new Set<Mutation<any, any, any, any>>()
+  /**
+   * The mutations of each scope, in the order in which they were added. The `Mutation` class
+   * maintains it.
+   * @internal
+   */
+  readonly scopes: Map<
+    string | undefined,
+    Array<Mutation<any, any, any, any>>
+  > = new Map()
+  #mutationId = 0
 
   constructor(public config: MutationCacheConfig = {}) {
     super()
-    this.#mutations = new Set()
-    this.#scopes = new Map()
-    this.#mutationId = 0
   }
 
   /**
-   * Creates a mutation and adds it to the cache.
+   * Assigns the next cache-local ID and registers the mutation.
    * @internal
-   * @param client - The client the mutation belongs to, used to default its options.
-   * @param options - The mutation options. They are defaulted with {@link
-   * QueryClient#defaultMutationOptions}.
-   * @param state - The initial state of the mutation, e.g. when restoring a dehydrated mutation.
-   * @returns The new mutation, already added to the cache.
+   * @param create - Constructs the mutation with the assigned ID.
+   * @returns The mutation added to this cache.
    */
-  build<TData, TError, TVariables, TOnMutateResult>(
-    client: QueryClient,
-    options: MutationOptions<TData, TError, TVariables, TOnMutateResult>,
-    state?: MutationState<TData, TError, TVariables, TOnMutateResult>,
-  ): Mutation<TData, TError, TVariables, TOnMutateResult> {
-    const mutation = new Mutation({
-      client,
-      mutationCache: this,
-      mutationId: ++this.#mutationId,
-      options: client.defaultMutationOptions(options),
-      state,
-    })
-
+  register<T extends Mutation<any, any, any, any>>(
+    create: (id: number) => T,
+  ): T {
+    const mutation = create(++this.#mutationId)
     this.add(mutation)
-
     return mutation
   }
 
@@ -166,15 +163,7 @@ export class MutationCache extends Subscribable<MutationCacheListener> {
    */
   add(mutation: Mutation<any, any, any, any>): void {
     this.#mutations.add(mutation)
-    const scope = scopeFor(mutation)
-    if (typeof scope === 'string') {
-      const scopedMutations = this.#scopes.get(scope)
-      if (scopedMutations) {
-        scopedMutations.push(mutation)
-      } else {
-        this.#scopes.set(scope, [mutation])
-      }
-    }
+    mutation.addToScope()
     this.notify({ type: 'added', mutation })
   }
 
@@ -186,20 +175,7 @@ export class MutationCache extends Subscribable<MutationCacheListener> {
   remove(mutation: Mutation<any, any, any, any>): void {
     if (this.#mutations.delete(mutation)) {
       mutation.destroy()
-      const scope = scopeFor(mutation)
-      if (typeof scope === 'string') {
-        const scopedMutations = this.#scopes.get(scope)
-        if (scopedMutations) {
-          if (scopedMutations.length > 1) {
-            const index = scopedMutations.indexOf(mutation)
-            if (index !== -1) {
-              scopedMutations.splice(index, 1)
-            }
-          } else if (scopedMutations[0] === mutation) {
-            this.#scopes.delete(scope)
-          }
-        }
-      }
+      mutation.removeFromScope()
     }
 
     // Currently we notify the removal even if the mutation was already removed.
@@ -218,50 +194,6 @@ export class MutationCache extends Subscribable<MutationCacheListener> {
   }
 
   /**
-   * Checks whether a mutation can run now, given the other mutations in its `scope`.
-   * @internal
-   * @param mutation - The mutation to check.
-   * @returns `true` if the mutation has no `scope`, or no other mutation in its scope is pending
-   * ahead of it.
-   */
-  canRun(mutation: Mutation<any, any, any, any>): boolean {
-    const scope = scopeFor(mutation)
-    if (typeof scope === 'string') {
-      const mutationsWithSameScope = this.#scopes.get(scope)
-      const firstPendingMutation = mutationsWithSameScope?.find(
-        (m) => m.state.status === 'pending',
-      )
-      // we can run if there is no current pending mutation (start use-case)
-      // or if WE are the first pending mutation (continue use-case)
-      return !firstPendingMutation || firstPendingMutation === mutation
-    } else {
-      // For unscoped mutations there are never any pending mutations in front of the
-      // current mutation
-      return true
-    }
-  }
-
-  /**
-   * Continues the next paused mutation in the same `scope` after a mutation finishes.
-   * @internal
-   * @param mutation - The mutation that finished.
-   * @returns A promise that resolves once the next paused mutation in the same scope has continued,
-   * or immediately if there is none.
-   */
-  runNext(mutation: Mutation<any, any, any, any>): Promise<unknown> {
-    const scope = scopeFor(mutation)
-    if (typeof scope === 'string') {
-      const foundMutation = this.#scopes
-        .get(scope)
-        ?.find((m) => m !== mutation && m.state.isPaused)
-
-      return foundMutation?.continue() ?? Promise.resolve()
-    } else {
-      return Promise.resolve()
-    }
-  }
-
-  /**
    * Removes all mutations and clears their garbage collection timers.
    * Mutations that are already running continue to execute.
    * @example
@@ -275,7 +207,7 @@ export class MutationCache extends Subscribable<MutationCacheListener> {
     notifyManager.batch(() => {
       const mutations = this.getAll()
       this.#mutations.clear()
-      this.#scopes.clear()
+      this.scopes.clear()
       mutations.forEach((mutation) => mutation.destroy())
       mutations.forEach((mutation) => {
         this.notify({ type: 'removed', mutation })
@@ -327,7 +259,7 @@ export class MutationCache extends Subscribable<MutationCacheListener> {
     const defaultedFilters = { exact: true, ...filters }
 
     return this.getAll().find((mutation) =>
-      matchMutation(defaultedFilters, mutation),
+      matchMutation(defaultedFilters, mutation, this.config.mutationKey),
     ) as Mutation<TData, TError, TVariables, TOnMutateResult> | undefined
   }
 
@@ -348,7 +280,9 @@ export class MutationCache extends Subscribable<MutationCacheListener> {
    * ```
    */
   findAll(filters: MutationFilters = {}): Array<Mutation> {
-    return this.getAll().filter((mutation) => matchMutation(filters, mutation))
+    return this.getAll().filter((mutation) =>
+      matchMutation(filters, mutation, this.config.mutationKey),
+    )
   }
 
   /**
@@ -378,13 +312,4 @@ export class MutationCache extends Subscribable<MutationCacheListener> {
       ),
     )
   }
-}
-
-/**
- * Returns the scope id of a mutation, used to run mutations with the same scope one after another.
- * @param mutation - The mutation to read the scope of.
- * @returns The mutation's `scope.id`, or `undefined` if it has no scope.
- */
-function scopeFor(mutation: Mutation<any, any, any, any>) {
-  return mutation.options.scope?.id
 }

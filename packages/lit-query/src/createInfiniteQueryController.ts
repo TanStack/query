@@ -3,6 +3,7 @@ import { createValueAccessor, readAccessor } from './accessor.js'
 import { createMissingQueryClientError } from './context.js'
 import { BaseController } from './controllers/BaseController.js'
 import { QueryObserverResultTracker } from './queryObserverResultTracker.js'
+import { renderResult } from './render.js'
 import type {
   DefaultError,
   DefaultedInfiniteQueryObserverOptions,
@@ -14,6 +15,7 @@ import type {
 } from '@tanstack/query-core'
 import type { ReactiveControllerHost } from 'lit'
 import type { Accessor, ValueAccessor } from './accessor.js'
+import type { RendererResult, ResultRenderers } from './render.js'
 
 /**
  * Options accepted by `createInfiniteQueryController`.
@@ -56,6 +58,14 @@ export type InfiniteQueryResultAccessor<TData, TError> = ValueAccessor<
   >['fetchPreviousPage']
   /** Removes the controller from its Lit host and unsubscribes observers. */
   destroy: () => void
+  /** Renders the query result using the appropriate renderer from the given set, based on the result's `status`. Returns `undefined` if no renderer matches. */
+  render: <
+    TRenderers extends ResultRenderers<
+      InfiniteQueryObserverResult<TData, TError>
+    >,
+  >(
+    renderers: TRenderers,
+  ) => RendererResult<InfiniteQueryObserverResult<TData, TError>, TRenderers>
 }
 
 /**
@@ -79,7 +89,6 @@ function createPendingInfiniteQueryResult<
     isFetched: false,
     isFetchedAfterMount: false,
     isFetching: false,
-    isInitialLoading: false,
     isLoading: false,
     isLoadingError: false,
     isPaused: false,
@@ -166,7 +175,7 @@ class InfiniteQueryController<
     const observer = new InfiniteQueryObserver(queryClient, defaulted)
     this.queryClient = queryClient
     this.observer = observer
-    this.assignObserverResult(observer.getOptimisticResult(defaulted))
+    this.setObserverResult(observer.createResultReader(defaulted).getSnapshot())
   }
 
   protected override onConnected(): void {
@@ -285,7 +294,9 @@ class InfiniteQueryController<
     this.queryClient = nextClient
     const options = this.defaultOptions(this.queryClient)
     this.observer = new InfiniteQueryObserver(this.queryClient, options)
-    this.setObserverResult(this.observer.getOptimisticResult(options))
+    this.setObserverResult(
+      this.observer.createResultReader(options).getSnapshot(),
+    )
     return true
   }
 
@@ -426,6 +437,13 @@ export function createInfiniteQueryController<
       fetchNextPage: controller.fetchNextPage,
       fetchPreviousPage: controller.fetchPreviousPage,
       destroy: () => controller.destroy(),
+      render: <
+        TRenderers extends ResultRenderers<
+          InfiniteQueryObserverResult<TData, TError>
+        >,
+      >(
+        renderers: TRenderers,
+      ) => renderResult(controller.readCurrent(), renderers),
     },
   )
 }

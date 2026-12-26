@@ -3,7 +3,6 @@ import { afterEach, beforeEach, describe, expectTypeOf, it } from 'vitest'
 import { InfiniteQueryObserver, QueryClient } from '..'
 import type {
   DefaultError,
-  DefaultedInfiniteQueryObserverOptions,
   DefinedInfiniteQueryObserverResult,
   FetchNextPageOptions,
   FetchPreviousPageOptions,
@@ -24,7 +23,6 @@ import type {
   QueryObserverResult,
   QueryPersister,
 } from '..'
-import type { QueryBehavior } from '../query'
 
 class CustomError extends Error {
   override name = 'CustomError' as const
@@ -202,37 +200,6 @@ describe('infiniteQueryObserver', () => {
       })
     })
 
-    describe('behavior', () => {
-      it('should be typed from the paged data it produces', () => {
-        expectTypeOf<
-          InfiniteQueryObserverOptions<
-            { value: string },
-            CustomError,
-            InfiniteData<{ value: string }, number>,
-            ReadonlyArray<unknown>,
-            number
-          >['behavior']
-        >().toEqualTypeOf<
-          | QueryBehavior<
-              { value: string },
-              CustomError,
-              InfiniteData<{ value: string }, number>,
-              ReadonlyArray<unknown>
-            >
-          | undefined
-        >()
-      })
-
-      it('should only accept an object with an onFetch callback', () => {
-        expectTypeOf<
-          InfiniteQueryObserverOptions<{ value: string }>['behavior']
-        >()
-          .exclude<undefined>()
-          .toHaveProperty('onFetch')
-          .toBeFunction()
-      })
-    })
-
     describe('queryFn', () => {
       it('should type the page param of the context it is given', () => {
         new InfiniteQueryObserver(queryClient, {
@@ -241,20 +208,6 @@ describe('infiniteQueryObserver', () => {
           getNextPageParam: () => 1,
           queryFn: (context) => {
             expectTypeOf(context.pageParam).toEqualTypeOf<number>()
-            return Promise.resolve('data')
-          },
-        })
-      })
-
-      it('should type the direction of the context it is given', () => {
-        new InfiniteQueryObserver(queryClient, {
-          queryKey: createKey(),
-          initialPageParam: 1,
-          getNextPageParam: () => 1,
-          queryFn: (context) => {
-            expectTypeOf(context.direction).toEqualTypeOf<
-              'forward' | 'backward'
-            >()
             return Promise.resolve('data')
           },
         })
@@ -288,17 +241,11 @@ describe('infiniteQueryObserver', () => {
         expectTypeOf<
           'pageParam' extends OptionalKeys ? true : false
         >().toEqualTypeOf<false>()
-        expectTypeOf<
-          'direction' extends OptionalKeys ? true : false
-        >().toEqualTypeOf<false>()
       })
 
       it('should leave the page param unknown on an unpaged context type', () => {
         expectTypeOf<
           QueryFunctionContext<ReadonlyArray<unknown>>['pageParam']
-        >().toEqualTypeOf<unknown>()
-        expectTypeOf<
-          QueryFunctionContext<ReadonlyArray<unknown>>['direction']
         >().toEqualTypeOf<unknown>()
       })
     })
@@ -1047,7 +994,6 @@ describe('infiniteQueryObserver', () => {
       >[0]
 
       expectTypeOf<Context['pageParam']>().toEqualTypeOf<unknown>()
-      expectTypeOf<Context['direction']>().toEqualTypeOf<unknown>()
     })
 
     it('should expose the paged data type through the options it holds', () => {
@@ -1064,70 +1010,6 @@ describe('infiniteQueryObserver', () => {
           ) => InfiniteData<{ value: string }, unknown>)
         | undefined
       >()
-    })
-  })
-
-  describe('getOptimisticResult', () => {
-    it('should be typed from the options it is given', () => {
-      const observer = new InfiniteQueryObserver(queryClient, {
-        queryKey: createKey(),
-        queryFn: () => Promise.resolve({ value: 'data' }),
-        initialPageParam: 1,
-        getNextPageParam: () => 1,
-      })
-
-      const options: DefaultedInfiniteQueryObserverOptions<
-        { value: string },
-        DefaultError,
-        InfiniteData<{ value: string }, unknown>,
-        Array<string>,
-        number
-      > = {
-        queryKey: createKey(),
-        queryFn: () => Promise.resolve({ value: 'data' }),
-        initialPageParam: 1,
-        getNextPageParam: () => 1,
-        queryHash: 'hash',
-        throwOnError: false,
-        refetchOnReconnect: true,
-      }
-
-      expectTypeOf(observer.getOptimisticResult(options)).toEqualTypeOf<
-        InfiniteQueryObserverResult<
-          InfiniteData<{ value: string }, unknown>,
-          DefaultError
-        >
-      >()
-    })
-
-    it('should require the options that are always defaulted', () => {
-      const observer = new InfiniteQueryObserver(queryClient, {
-        queryKey: createKey(),
-        queryFn: () => Promise.resolve({ value: 'data' }),
-        initialPageParam: 1,
-        getNextPageParam: () => 1,
-      })
-
-      type Options = Parameters<typeof observer.getOptimisticResult>[0]
-      type OptionalKeys = {
-        [K in keyof Options]-?: {} extends Pick<Options, K> ? K : never
-      }[keyof Options]
-
-      expectTypeOf<
-        'throwOnError' extends OptionalKeys ? true : false
-      >().toEqualTypeOf<false>()
-      expectTypeOf<
-        'refetchOnReconnect' extends OptionalKeys ? true : false
-      >().toEqualTypeOf<false>()
-      expectTypeOf<
-        'queryHash' extends OptionalKeys ? true : false
-      >().toEqualTypeOf<false>()
-      expectTypeOf<
-        'initialPageParam' extends OptionalKeys ? true : false
-      >().toEqualTypeOf<false>()
-      expectTypeOf<
-        'getNextPageParam' extends OptionalKeys ? true : false
-      >().toEqualTypeOf<false>()
     })
   })
 

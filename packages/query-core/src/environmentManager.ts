@@ -1,9 +1,9 @@
-import { isServer as defaultIsServer } from './utils'
-
 /**
  * A function that returns whether the code is running on the server.
  */
 export type IsServerValue = () => boolean
+
+const defaultIsServer = typeof window === 'undefined' || 'Deno' in globalThis
 
 let isServerFn: IsServerValue = () => defaultIsServer
 
@@ -15,9 +15,9 @@ export const isServer = (): boolean => isServerFn()
 
 /**
  * Manages how TanStack Query detects whether the current runtime should be treated as
- * server-side, which disables scheduling refetch timers and changes the default `retry` count
- * and `gcTime`. By default, the detection treats a missing `window` (or the presence of a
- * `Deno` global) as server.
+ * server-side. The default timeout provider skips timers on the server.
+ * By default, a missing `window` or the
+ * presence of a `Deno` global indicates a server environment.
  *
  * Override this for runtimes where that default detection would give the wrong answer — for
  * example, a Service Worker, where `window` is undefined even though the environment should

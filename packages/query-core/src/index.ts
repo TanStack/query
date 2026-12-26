@@ -9,6 +9,7 @@ export {
   dehydrate,
   dehydrateQuery,
   hydrate,
+  hydrateQueries,
 } from './hydration'
 export { InfiniteQueryObserver } from './infiniteQueryObserver'
 export { MutationCache } from './mutationCache'
@@ -25,8 +26,9 @@ export { QueriesObserver } from './queriesObserver'
 export { QueryCache } from './queryCache'
 export type { QueryCacheNotifyEvent } from './queryCache'
 export { QueryClient } from './queryClient'
-export { QueryObserver } from './queryObserver'
-export { CancelledError, isCancelledError } from './retryer'
+export { QueryObserver, fetchOptimistic } from './queryObserver'
+export type { QueryObserverResultReader } from './queryObserver'
+export { CancelledError } from './retryer'
 export {
   timeoutManager,
   type ManagedTimerId,
@@ -36,19 +38,24 @@ export {
 } from './timeoutManager'
 export {
   hashKey,
-  isServer,
   keepPreviousData,
   matchMutation,
   matchQuery,
   noop,
   partialMatchKey,
   replaceEqualDeep,
-  shouldThrowError,
+  defaultQueryFn,
   skipToken,
 } from './utils'
-export type { MutationFilters, QueryFilters, SkipToken, Updater } from './utils'
+export type {
+  DefaultQueryFn,
+  MutationFilters,
+  QueryFilters,
+  SkipToken,
+  Updater,
+} from './utils'
 
-export { streamedQuery as experimental_streamedQuery } from './streamedQuery'
+export { streamedQuery } from './streamedQuery'
 
 // Types
 export type {
@@ -56,10 +63,13 @@ export type {
   DehydrateOptions,
   HydrateOptions,
 } from './hydration'
-export { Mutation } from './mutation'
+export { Mutation, defaultMutationOptions } from './mutation'
 export type { MutationState } from './mutation'
 export type { MutationCacheConfig } from './mutationCache'
-export type { QueriesObserverOptions } from './queriesObserver'
+export type {
+  QueriesObserverOptions,
+  QueriesObserverResultReader,
+} from './queriesObserver'
 export { Query } from './query'
 export type { QueryState } from './query'
 export type { QueryCacheConfig } from './queryCache'
@@ -87,7 +97,9 @@ export type {
   InitialDataFunction,
   PlaceholderDataFunction,
   QueriesPlaceholderDataFunction,
-  QueryKeyHashFunction,
+  EqualityFn,
+  CacheKeyHashFunction,
+  CacheKeyConfig,
   GetPreviousPageParamFunction,
   GetNextPageParamFunction,
   InfiniteData,
@@ -97,18 +109,13 @@ export type {
   QueryOptions,
   InitialPageParam,
   InfiniteQueryPageParamsOptions,
-  ThrowOnError,
   QueryObserverOptions,
   WithRequired,
   DefaultedQueryObserverOptions,
   InfiniteQueryObserverOptions,
   DefaultedInfiniteQueryObserverOptions,
   QueryExecuteOptions,
-  FetchQueryOptions,
-  EnsureQueryDataOptions,
-  EnsureInfiniteQueryDataOptions,
   InfiniteQueryExecuteOptions,
-  FetchInfiniteQueryOptions,
   ResultOptions,
   RefetchOptions,
   InvalidateQueryFilters,

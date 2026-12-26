@@ -5,6 +5,7 @@ import { describe, expectTypeOf, it } from 'vitest'
 import { createQueriesController } from '../createQueriesController.js'
 import { queryOptions } from '../queryOptions.js'
 import type {
+  DefaultQueryFn,
   OmitKeyof,
   QueryFunction,
   QueryFunctionContext,
@@ -561,7 +562,7 @@ describe('createQueriesController', () => {
       const key5 = createKey()
 
       type BizError = { code: number }
-      const throwOnError = (_error: BizError) => true
+      const retry = (_failureCount: number, _error: BizError) => true
 
       // Array.map preserves TQueryFnData
       const result1 = createQueriesController(
@@ -588,7 +589,7 @@ describe('createQueriesController', () => {
           queries: Array(50).map((_, i) => ({
             queryKey: ['key', i] as const,
             queryFn: () => i + 10,
-            throwOnError,
+            retry,
           })),
         },
         new QueryClient(),
@@ -624,7 +625,7 @@ describe('createQueriesController', () => {
             queryKey: ['key', i] as const,
             queryFn: () => i + 10,
             select: (data: number) => data.toString(),
-            throwOnError,
+            retry,
           })),
         },
         new QueryClient(),
@@ -653,7 +654,7 @@ describe('createQueriesController', () => {
             {
               queryKey: key5,
               queryFn: () => 'string',
-              throwOnError,
+              retry,
             },
           ],
         },
@@ -673,7 +674,7 @@ describe('createQueriesController', () => {
       expectTypeOf(result3[3].data).toEqualTypeOf<string | undefined>()
       // select takes precedence over queryFn
       expectTypeOf(result3[2].data).toEqualTypeOf<number | undefined>()
-      // infer TError from throwOnError
+      // infer TError from retry
       expectTypeOf(result3[3].error).toEqualTypeOf<BizError | null>()
 
       // initialData/placeholderData are enforced
@@ -700,7 +701,7 @@ describe('createQueriesController', () => {
         new QueryClient(),
       )()
 
-      // select and throwOnError params are "indirectly" enforced
+      // select and retry params are "indirectly" enforced
       createQueriesController(
         new Host(),
         {
@@ -728,7 +729,7 @@ describe('createQueriesController', () => {
             {
               queryKey: key5,
               queryFn: () => 'string',
-              throwOnError,
+              retry,
             },
           ],
         },
@@ -781,7 +782,7 @@ describe('createQueriesController', () => {
               queryKey: key5,
               queryFn: () => 'string',
               select: (a: string) => parseInt(a),
-              throwOnError,
+              retry,
             },
           ],
         },
@@ -833,7 +834,7 @@ describe('createQueriesController', () => {
             {
               queryKey: key5,
               queryFn: () => 'string',
-              throwOnError,
+              retry,
             },
           ],
         } as const,
@@ -968,19 +969,19 @@ describe('createQueriesController', () => {
                 const { queryFn: fn, queryKey: key } = query
                 expectTypeOf(fn).toEqualTypeOf<
                   | typeof skipToken
+                  | DefaultQueryFn
                   | QueryFunction<TQueryFnData, TQueryKey, never>
-                  | undefined
                 >()
                 return {
                   queryKey: key,
                   queryFn:
-                    fn && fn !== skipToken
+                    typeof fn === 'function'
                       ? (ctx: QueryFunctionContext<TQueryKey>) => {
                           // oxlint-disable-next-line vitest/valid-expect -- matchers cannot compare against an unresolved type parameter, so the type argument checks that 'ctx.queryKey' is assignable to 'TQueryKey'
                           expectTypeOf<TQueryKey>(ctx.queryKey)
                           return fn.call({}, ctx)
                         }
-                      : undefined,
+                      : fn,
                 }
               },
             ),

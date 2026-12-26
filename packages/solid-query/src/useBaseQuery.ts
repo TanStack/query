@@ -1,7 +1,7 @@
 // Had to disable the lint rule because isServer type is defined as false
 // in solid-js/web package. I'll create a GitHub issue with them to see
 // why that happens.
-import { hydrate, notifyManager, shouldThrowError } from '@tanstack/query-core'
+import { hydrateQueries, notifyManager } from '@tanstack/query-core'
 import {
   createComputed,
   createMemo,
@@ -14,7 +14,9 @@ import { createStore, reconcile, unwrap } from 'solid-js/store'
 import { isServer } from 'solid-js/web'
 import { useQueryClientResolver } from './QueryClientProvider'
 import { useIsRestoring } from './isRestoring'
+import { shouldThrowError } from './utils'
 import type {
+  DefaultedQueryObserverOptions,
   Query,
   QueryKey,
   QueryObserver,
@@ -22,7 +24,7 @@ import type {
 } from '@tanstack/query-core'
 import type { Accessor, Signal } from 'solid-js'
 import type { QueryClient } from './QueryClient'
-import type { UseBaseQueryOptions } from './types'
+import type { ThrowOnError, UseBaseQueryOptions } from './types'
 
 /**
  * Applies the `reconcile` option when writing a new observer result into the store.
@@ -146,7 +148,15 @@ export function useBaseQuery<
   let unsubscribeQueued = false
 
   const defaultedOptions = createMemo(() => {
-    const defaultOptions = client().defaultQueryOptions(options())
+    const defaultOptions: DefaultedQueryObserverOptions<
+      TQueryFnData,
+      TError,
+      TData,
+      TQueryData,
+      TQueryKey
+    > & {
+      throwOnError?: ThrowOnError<TQueryFnData, TError, TQueryData, TQueryKey>
+    } = client().defaultQueryOptions(options())
     defaultOptions._optimisticResults = isRestoring()
       ? 'isRestoring'
       : 'optimistic'
@@ -163,7 +173,9 @@ export function useBaseQuery<
     new Observer(client(), defaultedOptions()),
   )
 
-  let observerResult = observer().getOptimisticResult(defaultedOptions())
+  const initialReader = observer().createResultReader(initialOptions)
+  let observerResult = initialReader.getSnapshot()
+  initialReader.commit()
   const [state, setState] =
     createStore<QueryObserverResult<TData, TError>>(observerResult)
 
@@ -275,12 +287,15 @@ export function useBaseQuery<
           unsubscribe = createClientSubscriber()
         }
         obs.updateResult()
+        const observerOptions: typeof obs.options &
+          Pick<typeof initialOptions, 'throwOnError'> = obs.options
 
         if (
           observerResult.isError &&
           !observerResult.isFetching &&
           !isRestoring() &&
-          shouldThrowError(obs.options.throwOnError, [
+          observerOptions.notifyOnChangeProps !== 'none' &&
+          shouldThrowError(observerOptions.throwOnError, [
             observerResult.error,
             obs.getCurrentQuery(),
           ])
@@ -317,10 +332,10 @@ export function useBaseQuery<
        */
       onHydrated(_k, info) {
         if (info.value && 'hydrationData' in info.value) {
-          hydrate(client(), {
+          hydrateQueries(client(), [
             // @ts-expect-error - hydrationData is not correctly typed internally
-            queries: [{ ...info.value.hydrationData }],
-          })
+            { ...info.value.hydrationData },
+          ])
         }
 
         if (unsubscribe) return
@@ -337,8 +352,9 @@ export function useBaseQuery<
         }
         // Setting the options as an immutable object to prevent
         // wonky behavior with observer subscriptions
-        observer().setOptions(newOptions)
-        setStateWithReconciliation(observer().getOptimisticResult(newOptions))
+        const reader = observer().createResultReader(newOptions)
+        reader.commit()
+        setStateWithReconciliation(reader.getSnapshot())
         unsubscribe = createClientSubscriber()
       },
     },
@@ -392,8 +408,9 @@ export function useBaseQuery<
     on(
       [observer, defaultedOptions],
       ([obs, opts]) => {
-        obs.setOptions(opts)
-        setStateWithReconciliation(obs.getOptimisticResult(opts))
+        const reader = obs.createResultReader(opts)
+        reader.commit()
+        setStateWithReconciliation(reader.getSnapshot())
         refetch()
       },
       { defer: true },

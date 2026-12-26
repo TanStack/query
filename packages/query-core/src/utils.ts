@@ -1,8 +1,9 @@
-import { timeoutManager } from './timeoutManager'
 import type { Mutation } from './mutation'
 import type { FetchOptions, Query } from './query'
 import type {
+  CacheKeyConfig,
   DefaultError,
+  EqualityFn,
   FetchStatus,
   MutationKey,
   MutationStatus,
@@ -111,11 +112,6 @@ export type QueryTypeFilter = 'all' | 'active' | 'inactive'
 // UTILS
 
 /**
- * @deprecated use `environmentManager.isServer()` instead.
- */
-export const isServer = typeof window === 'undefined' || 'Deno' in globalThis
-
-/**
  * A function that does nothing.
  */
 export function noop(): void
@@ -192,6 +188,7 @@ export function resolveQueryValue<
  * Every filter that is specified must match; filters that are left unspecified are ignored.
  * @param filters - The filters to check the query against.
  * @param query - The query to check.
+ * @param keyConfig - The cache configuration for key comparison and hashing.
  * @returns `true` if the query matches every specified filter.
  * @example
  * ```ts
@@ -205,49 +202,21 @@ export function resolveQueryValue<
 export function matchQuery(
   filters: QueryFilters,
   query: Query<any, any, any, any>,
+  keyConfig?: CacheKeyConfig<QueryKey>,
 ): boolean {
-  const {
-    type = 'all',
-    exact,
-    fetchStatus,
-    predicate,
-    queryKey,
-    stale,
-  } = filters
+  const { type, exact, fetchStatus, predicate, queryKey, stale } = filters
 
-  if (queryKey) {
-    if (exact) {
-      if (query.queryHash !== hashQueryKeyByOptions(queryKey, query.options)) {
-        return false
-      }
-    } else if (!partialMatchKey(query.queryKey, queryKey)) {
-      return false
-    }
-  }
-
-  if (type !== 'all') {
-    const isActive = query.isActive()
-    if (type === 'active' && !isActive) {
-      return false
-    }
-    if (type === 'inactive' && isActive) {
-      return false
-    }
-  }
-
-  if (typeof stale === 'boolean' && query.isStale() !== stale) {
-    return false
-  }
-
-  if (fetchStatus && fetchStatus !== query.state.fetchStatus) {
-    return false
-  }
-
-  if (predicate && !predicate(query)) {
-    return false
-  }
-
-  return true
+  return (
+    (!fetchStatus || fetchStatus === query.state.fetchStatus) &&
+    (!queryKey ||
+      (exact
+        ? query.queryHash === hashKeyByOptions(queryKey, keyConfig)
+        : partialMatchKey(query.queryKey, queryKey, keyConfig?.equalityFn))) &&
+    (type !== 'active' || query.isActive()) &&
+    (type !== 'inactive' || !query.isActive()) &&
+    (typeof stale !== 'boolean' || query.isStale() === stale) &&
+    (!predicate || predicate(query))
+  )
 }
 
 /**
@@ -256,6 +225,7 @@ export function matchQuery(
  * If a `mutationKey` filter is provided but the mutation has no `mutationKey` of its own, it does not match.
  * @param filters - The filters to check the mutation against.
  * @param mutation - The mutation to check.
+ * @param keyConfig - The cache configuration for key comparison and hashing.
  * @returns `true` if the mutation matches every specified filter.
  * @example
  * ```ts
@@ -269,44 +239,37 @@ export function matchQuery(
 export function matchMutation(
   filters: MutationFilters,
   mutation: Mutation<any, any>,
+  keyConfig?: CacheKeyConfig<MutationKey>,
 ): boolean {
   const { exact, status, predicate, mutationKey } = filters
-  if (mutationKey) {
-    if (!mutation.options.mutationKey) {
-      return false
-    }
-    if (exact) {
-      if (hashKey(mutation.options.mutationKey) !== hashKey(mutationKey)) {
-        return false
-      }
-    } else if (!partialMatchKey(mutation.options.mutationKey, mutationKey)) {
-      return false
-    }
-  }
+  const key = mutation.options.mutationKey
 
-  if (status && mutation.state.status !== status) {
-    return false
-  }
-
-  if (predicate && !predicate(mutation)) {
-    return false
-  }
-
-  return true
+  return (
+    (!status || mutation.state.status === status) &&
+    (!mutationKey ||
+      (!!key &&
+        (exact
+          ? hashKeyByOptions(key, keyConfig) ===
+            hashKeyByOptions(mutationKey, keyConfig)
+          : partialMatchKey(key, mutationKey, keyConfig?.equalityFn)))) &&
+    (!predicate || predicate(mutation))
+  )
 }
 
 /**
- * Hashes a query key with the query's `queryKeyHashFn` option, falling back to {@link hashKey}.
- * @param queryKey - The query key to hash.
- * @param options - The query options that may provide a custom `queryKeyHashFn`.
- * @returns The query hash, a string that identifies the query in the cache.
+ * Hashes a cache key with the cache's `hashFn`, falling back to {@link hashKey}.
+ * @param cacheKey - The query or mutation key to hash.
+ * @param keyConfig - The cache configuration that may provide a custom `hashFn`.
+ * @returns The hash, a string that identifies the key in the cache.
  */
-export function hashQueryKeyByOptions<TQueryKey extends QueryKey = QueryKey>(
-  queryKey: TQueryKey,
-  options?: Pick<QueryOptions<any, any, any, any>, 'queryKeyHashFn'>,
+export function hashKeyByOptions<
+  TCacheKey extends ReadonlyArray<unknown> = ReadonlyArray<unknown>,
+>(
+  cacheKey: TCacheKey,
+  keyConfig: CacheKeyConfig<TCacheKey> | undefined,
 ): string {
-  const hashFn = options?.queryKeyHashFn || hashKey
-  return hashFn(queryKey)
+  const hashFn = keyConfig?.hashFn ?? hashKey
+  return hashFn(cacheKey)
 }
 
 /**
@@ -321,58 +284,80 @@ export function hashQueryKeyByOptions<TQueryKey extends QueryKey = QueryKey>(
  * ```
  */
 export function hashKey(queryKey: QueryKey | MutationKey): string {
-  // Flat keys with only primitive values need no sorting.
-  if (queryKey.every((item) => item === null || typeof item !== 'object')) {
-    return JSON.stringify(queryKey)
+  // Without objects, the replacer changes nothing, so skip it.
+  // An array is an object here too, so the first level is enough.
+  for (const part of queryKey) {
+    if (typeof part === 'object' && part !== null) {
+      return JSON.stringify(queryKey, sortObjectKeys)
+    }
   }
-
-  return JSON.stringify(queryKey, (_, val) =>
-    isPlainObject(val)
-      ? Object.keys(val)
-          .sort()
-          .reduce((result, key) => {
-            result[key] = val[key]
-            return result
-          }, {} as any)
-      : val,
-  )
+  return JSON.stringify(queryKey)
 }
+
+/**
+ * `JSON.stringify` replacer that sorts the keys of plain objects.
+ * @param _ - The property name, unused.
+ * @param val - The value to serialize.
+ * @returns A copy of a plain object with sorted keys, or the value itself.
+ */
+function sortObjectKeys(_: string, val: unknown): unknown {
+  return isPlainObject(val)
+    ? Object.keys(val)
+        .sort()
+        .reduce((result, key) => {
+          result[key] = val[key]
+          return result
+        }, {} as any)
+    : val
+}
+
+const defaultEqualityFn: EqualityFn = (a, b) => a === b
 
 /**
  * Checks if key `b` partially matches with key `a`.
  * @param a - The key to check, e.g. a query's own key.
  * @param b - The (partial) key to match against `a`.
+ * @param equalityFn - Compares individual key values. Defaults to strict equality.
  * @returns `true` if every array element or object property in `b` matches the one at the same
  * position in `a`.
  */
-export function partialMatchKey(a: QueryKey, b: QueryKey): boolean
-export function partialMatchKey(a: any, b: any): boolean {
-  if (a === b) {
+export function partialMatchKey(
+  a: QueryKey,
+  b: QueryKey,
+  equalityFn?: EqualityFn,
+): boolean
+export function partialMatchKey(
+  a: unknown,
+  b: unknown,
+  equalityFn?: EqualityFn,
+): boolean
+export function partialMatchKey(
+  a: any,
+  b: any,
+  equalityFn: EqualityFn = defaultEqualityFn,
+): boolean {
+  if (equalityFn(a, b)) {
     return true
   }
 
-  if (typeof a !== typeof b) {
+  if (typeof a !== 'object' || typeof b !== 'object') {
     return false
   }
 
-  if (a && b && typeof a === 'object' && typeof b === 'object') {
-    if (Array.isArray(a) !== Array.isArray(b)) {
-      return false
-    }
-
-    if (Array.isArray(a) && Array.isArray(b)) {
-      if (b.length > a.length) return false
-      for (let i = 0; i < b.length; i++) {
-        if (!partialMatchKey(a[i], b[i])) {
-          return false
-        }
+  if (Array.isArray(a) && Array.isArray(b)) {
+    if (b.length > a.length) return false
+    for (let i = 0; i < b.length; i++) {
+      if (!partialMatchKey(a[i], b[i], equalityFn)) {
+        return false
       }
-      return true
     }
+    return true
+  }
 
+  if (isPlainObject(a) && isPlainObject(b)) {
     const bKeys = Object.keys(b)
     for (const key of bKeys) {
-      if (!partialMatchKey(a[key], b[key])) {
+      if (!partialMatchKey(a[key], b[key], equalityFn)) {
         return false
       }
     }
@@ -382,21 +367,45 @@ export function partialMatchKey(a: any, b: any): boolean {
   return false
 }
 
-const hasOwn = Object.prototype.hasOwnProperty
-
 /**
  * This function returns `a` if `b` is deeply equal.
  * If not, it will replace any deeply equal children of `b` with those of `a`.
  * This can be used for structural sharing between JSON values for example.
+ * An optional equality function can be used for custom value types.
  * @param a - The previous value, whose deeply equal parts are reused.
  * @param b - The new value.
- * @param depth - The current recursion depth. Past a depth of `500`, `b` is returned as is.
+ * @param equalityFn - Compares values for structural sharing. Defaults to strict equality.
  * @returns `a` if `b` is deeply equal to it, otherwise `b` with its deeply equal parts replaced by
  * those of `a`.
  */
-export function replaceEqualDeep<T>(a: unknown, b: T, depth?: number): T
-export function replaceEqualDeep(a: any, b: any, depth = 0): any {
-  if (a === b) {
+export function replaceEqualDeep<T>(
+  a: unknown,
+  b: T,
+  equalityFn?: EqualityFn,
+): T
+export function replaceEqualDeep(
+  a: any,
+  b: any,
+  equalityFn: EqualityFn = defaultEqualityFn,
+): any {
+  return replaceEqualDeepInternal(a, b, equalityFn, 0)
+}
+
+/**
+ * Reuses deeply equal values while limiting recursion to 500 levels.
+ * @param a - The previous value.
+ * @param b - The new value.
+ * @param equalityFn - Compares values for structural sharing.
+ * @param depth - The current recursion depth.
+ * @returns The new value with deeply equal parts of the previous value reused.
+ */
+function replaceEqualDeepInternal(
+  a: any,
+  b: any,
+  equalityFn: EqualityFn,
+  depth: number,
+): any {
+  if (equalityFn(a, b)) {
     return a
   }
 
@@ -419,9 +428,9 @@ export function replaceEqualDeep(a: any, b: any, depth = 0): any {
     const aItem = a[key]
     const bItem = b[key]
 
-    if (aItem === bItem) {
+    if (equalityFn(aItem, bItem)) {
       copy[key] = aItem
-      if (array ? i < aSize : hasOwn.call(a, key)) equalItems++
+      if (array ? i < aSize : Object.hasOwn(a, key)) equalItems++
       continue
     }
 
@@ -435,7 +444,7 @@ export function replaceEqualDeep(a: any, b: any, depth = 0): any {
       continue
     }
 
-    const v = replaceEqualDeep(aItem, bItem, depth + 1)
+    const v = replaceEqualDeepInternal(aItem, bItem, equalityFn, depth + 1)
     copy[key] = v
     if (v === aItem) equalItems++
   }
@@ -453,13 +462,41 @@ export function shallowEqualObjects<T extends Record<string, any>>(
   a: T,
   b: T | undefined,
 ): boolean {
-  if (!b || Object.keys(a).length !== Object.keys(b).length) {
+  if (!b) {
+    return false
+  }
+  const keysA = Object.keys(a)
+  const keysB = Object.keys(b)
+  const length = keysA.length
+  if (length !== keysB.length) {
     return false
   }
 
-  for (const key of Object.keys(a)) {
-    if (!hasOwn.call(b, key) || a[key] !== b[key]) {
-      return false
+  // For a plain object, `for...in` visits only its own keys and is faster.
+  if (Object.getPrototypeOf(a) === Object.prototype) {
+    for (const key in a) {
+      if (a[key] !== b[key]) {
+        return false
+      }
+    }
+  } else {
+    for (let i = 0; i < length; i++) {
+      const key = keysA[i]!
+      if (a[key] !== b[key]) {
+        return false
+      }
+    }
+  }
+
+  // Equal key lists in the same order are the same key set.
+  for (let i = 0; i < length; i++) {
+    if (keysA[i] !== keysB[i]) {
+      for (let j = i; j < length; j++) {
+        if (!Object.hasOwn(b, keysA[j]!)) {
+          return false
+        }
+      }
+      return true
     }
   }
 
@@ -475,67 +512,27 @@ export function isPlainArray(value: unknown): value is Array<unknown> {
   return Array.isArray(value) && value.length === Object.keys(value).length
 }
 
-// Copied from: https://github.com/jonschlinkert/is-plain-object
 /**
- * Checks whether a value is a plain object, e.g. created with an object literal or
- * `Object.create(null)`.
- * @param o - The value to check.
- * @returns `true` if `o` is a plain object.
+ * Checks whether a value has the `[object Object]` tag and a prototype of
+ * `null`, `Object.prototype`, or an object without a `constructor`.
+ * @param value - The value to check.
+ * @returns `true` if the value is a plain object.
  */
-export function isPlainObject(o: any): o is Record<PropertyKey, unknown> {
-  if (!hasObjectPrototype(o)) {
+export function isPlainObject(
+  value: any,
+): value is Record<PropertyKey, unknown> {
+  if (Object.prototype.toString.call(value) !== '[object Object]') {
     return false
   }
 
-  // If has no constructor
-  const objectPrototype = Object.getPrototypeOf(o)
-  const ctor = objectPrototype?.constructor
-  if (ctor === undefined) {
-    return true
-  }
-
-  if (typeof ctor !== 'function') {
-    return false
-  }
-
-  // If has modified prototype
-  const prot = ctor.prototype
-  if (!hasObjectPrototype(prot)) {
-    return false
-  }
-
-  // If constructor does not have an Object-specific method
-  if (!prot.hasOwnProperty('isPrototypeOf')) {
-    return false
-  }
-
-  // Handles Objects created by Object.create(<arbitrary prototype>)
-  if (objectPrototype !== Object.prototype) {
-    return false
-  }
-
-  // Most likely a plain Object
-  return true
-}
-
-/**
- * Checks whether a value's `Object.prototype.toString` tag is `[object Object]`.
- * @param o - The value to check.
- * @returns `true` if the tag is `[object Object]`.
- */
-function hasObjectPrototype(o: any): boolean {
-  return Object.prototype.toString.call(o) === '[object Object]'
-}
-
-/**
- * Waits for the given time, using the configured {@link timeoutManager}.
- * @param timeout - The time to wait, in milliseconds.
- * @returns A promise that resolves after `timeout` milliseconds.
- */
-export function sleep(timeout: number): Promise<void> {
-  return new Promise((resolve) => {
-    timeoutManager.setTimeout(resolve, timeout)
-  })
+  const prototype = Object.getPrototypeOf(value)
+  // Routers and query-string parsers return objects whose prototype is a
+  // null-prototype object. Such a prototype has no `constructor`.
+  return (
+    prototype === null ||
+    prototype === Object.prototype ||
+    prototype.constructor === undefined
+  )
 }
 
 /**
@@ -610,7 +607,7 @@ export function addToArray<T>(
   prepend?: boolean,
 ): Array<T> {
   const newItems = prepend ? [item, ...items] : [...items, item]
-  if (max && newItems.length > max) {
+  if (max) {
     return prepend ? newItems.slice(0, max) : newItems.slice(-max)
   }
   return newItems
@@ -635,9 +632,19 @@ export const skipToken = Symbol()
 export type SkipToken = typeof skipToken
 
 /**
+ * Pass this as `queryFn` to use the query function configured on the client.
+ * The defaults for the query key take precedence over the client's global query defaults.
+ * If no query function is configured, a fetch fails with a `Missing queryFn` error.
+ */
+export const defaultQueryFn = Symbol()
+
+/** The type of the {@link defaultQueryFn} sentinel value. */
+export type DefaultQueryFn = typeof defaultQueryFn
+
+/**
  * Returns the function to call for a fetch. If there is no `queryFn` but the fetch was started from
- * an `initialPromise`, that promise is returned instead. If there is no usable `queryFn` (missing or
- * {@link skipToken}), the returned function rejects with a `Missing queryFn` error.
+ * an `initialPromise`, that promise is returned instead. If there is no usable `queryFn`, the returned
+ * function rejects with a `Missing queryFn` error.
  * @param options - The query options with the `queryFn`, and the `queryHash` used in error messages.
  * @param fetchOptions - The fetch options, which may carry an `initialPromise`.
  * @returns The function to call for the fetch.
@@ -647,7 +654,10 @@ export function ensureQueryFn<
   TQueryKey extends QueryKey = QueryKey,
 >(
   options: {
-    queryFn?: QueryFunction<TQueryFnData, TQueryKey> | SkipToken
+    queryFn?:
+      | QueryFunction<TQueryFnData, TQueryKey>
+      | SkipToken
+      | DefaultQueryFn
     queryHash?: string
   },
   fetchOptions?: FetchOptions<TQueryFnData>,
@@ -667,42 +677,12 @@ export function ensureQueryFn<
     return () => fetchOptions.initialPromise!
   }
 
-  if (!options.queryFn || options.queryFn === skipToken) {
+  if (typeof options.queryFn !== 'function') {
     return () =>
       Promise.reject(new Error(`Missing queryFn: '${options.queryHash}'`))
   }
 
   return options.queryFn
-}
-
-/**
- * Resolves a `throwOnError` option to a boolean.
- * If `throwOnError` is a function, it is called with `params` (e.g. the error and, depending on the caller,
- * additional context such as the query or mutation) and its result is returned, allowing the throwing
- * behavior to be decided per error. Otherwise, `throwOnError` itself is coerced to a boolean (`undefined`
- * resolves to `false`).
- * @param throwOnError - The `throwOnError` option: a boolean, a function that decides per error, or
- * `undefined`.
- * @param params - The arguments passed to `throwOnError` if it is a function.
- * @returns Whether the error should be thrown.
- * @example
- * ```ts
- * const throwOnError =
- *   query.state.error && typeof options.throwOnError === 'function'
- *     ? shouldThrowError(options.throwOnError, [query.state.error, query])
- *     : options.throwOnError
- * ```
- */
-export function shouldThrowError<T extends (...args: Array<any>) => boolean>(
-  throwOnError: boolean | T | undefined,
-  params: Parameters<T>,
-): boolean {
-  // Allow throwOnError function to override throwing behavior on a per-error basis
-  if (typeof throwOnError === 'function') {
-    return throwOnError(...params)
-  }
-
-  return !!throwOnError
 }
 
 export const fetchSignal = Symbol()
@@ -731,7 +711,6 @@ export function addConsumeAwareSignal<T extends object>(
   onCancelled: () => void,
   internalSignal?: AbortSignal,
 ): T & { signal: AbortSignal } {
-  let consumed = false
   let signal: AbortSignal | undefined
 
   Object.defineProperties(object, {
@@ -739,16 +718,13 @@ export function addConsumeAwareSignal<T extends object>(
     signal: {
       enumerable: true,
       get: () => {
-        signal ??= getSignal()
-        if (consumed) {
-          return signal
-        }
-
-        consumed = true
-        if (signal.aborted) {
-          onCancelled()
-        } else {
-          signal.addEventListener('abort', onCancelled, { once: true })
+        if (!signal) {
+          signal = getSignal()
+          if (signal.aborted) {
+            onCancelled()
+          } else {
+            signal.addEventListener('abort', onCancelled, { once: true })
+          }
         }
 
         return signal

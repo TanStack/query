@@ -15,4 +15,4 @@ export const useIsRestoring = () => React.useContext(IsRestoringContext)
  * The Provider that `PersistQueryClientProvider` uses to signal whether a persisted client is currently
  * being restored, read by `useIsRestoring`.
  */
-export const IsRestoringProvider = IsRestoringContext.Provider
+export const IsRestoringProvider: React.Provider<boolean> = IsRestoringContext

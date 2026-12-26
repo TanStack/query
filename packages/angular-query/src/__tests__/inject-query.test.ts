@@ -25,6 +25,7 @@ import {
   injectQuery,
   keepPreviousData,
   provideTanStackQuery,
+  skipToken,
   toResource,
 } from '..'
 import { provideIsRestoring } from '../internal'
@@ -55,7 +56,7 @@ describe('injectQuery', () => {
   it('should keep failed refetch state and cached data readable without global reporting', async () => {
     vi.useRealTimers()
     queryClient.setDefaultOptions({
-      queries: { retry: false, throwOnError: true },
+      queries: { retry: false },
     })
     const report = vi.spyOn(TestBed.inject(ErrorHandler), 'handleError')
     const error = new Error('query failed')
@@ -985,6 +986,7 @@ describe('injectQuery', () => {
     const query = TestBed.runInInjectionContext(() =>
       injectQuery(() => ({
         queryKey: ['test'],
+        queryFn: skipToken,
         initialData: 'initial data',
       })),
     )

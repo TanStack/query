@@ -10,12 +10,13 @@ import {
   QueryCache,
   QueryClient,
   QueryObserver,
+  defaultQueryFn,
   dehydrate,
   focusManager,
   hydrate,
   noop,
 } from '..'
-import { hashQueryKeyByOptions } from '../utils'
+import { hashKeyByOptions } from '../utils'
 import { mockOnlineManagerIsOnline, setIsServer } from './utils'
 import type {
   QueryCacheNotifyEvent,
@@ -88,31 +89,55 @@ describe('query', () => {
     }
   })
 
-  it('should use the longest garbage collection time it has seen', async () => {
+  it('should use the garbage collection time of the options that were applied last', async () => {
     const key = createKey()
-    await queryClient
-      .query({
-        queryKey: key,
-        queryFn: () => 'data',
-        gcTime: 100,
-      })
-      .catch(noop)
-    await queryClient
-      .query({
-        queryKey: key,
-        queryFn: () => 'data',
-        gcTime: 200,
-      })
-      .catch(noop)
-    await queryClient
-      .query({
-        queryKey: key,
-        queryFn: () => 'data',
-        gcTime: 10,
-      })
-      .catch(noop)
-    const query = queryCache.find({ queryKey: key })!
-    expect(query.gcTime).toBe(200)
+
+    await queryClient.query({
+      queryKey: key,
+      queryFn: () => 'data',
+      gcTime: 100,
+    })
+    await queryClient.query({
+      queryKey: key,
+      queryFn: () => 'data',
+      gcTime: 200,
+    })
+    await queryClient.query({
+      queryKey: key,
+      queryFn: () => 'data',
+      gcTime: 10,
+    })
+
+    await vi.advanceTimersByTimeAsync(9)
+    expect(queryCache.find({ queryKey: key })).toBeDefined()
+    await vi.advanceTimersByTimeAsync(1)
+    expect(queryCache.find({ queryKey: key })).toBeUndefined()
+  })
+
+  it('should not keep an infinite garbage collection time when later options set a finite one', async () => {
+    const key = createKey()
+    const firstObserver = new QueryObserver(queryClient, {
+      queryKey: key,
+      queryFn: () => 'data',
+      gcTime: Infinity,
+    })
+    const unsubscribeFirst = firstObserver.subscribe(noop)
+    await vi.advanceTimersByTimeAsync(0)
+    unsubscribeFirst()
+
+    const secondObserver = new QueryObserver(queryClient, {
+      queryKey: key,
+      queryFn: () => 'data',
+      gcTime: 10,
+    })
+    const unsubscribeSecond = secondObserver.subscribe(noop)
+    await vi.advanceTimersByTimeAsync(0)
+    unsubscribeSecond()
+
+    await vi.advanceTimersByTimeAsync(9)
+    expect(queryCache.find({ queryKey: key })).toBeDefined()
+    await vi.advanceTimersByTimeAsync(1)
+    expect(queryCache.find({ queryKey: key })).toBeUndefined()
   })
 
   it('should continue retry after focus regain and resolve all promises', async () => {
@@ -278,7 +303,7 @@ describe('query', () => {
     expect(count).toBe(0)
   })
 
-  it('should not throw a CancelledError when fetchQuery is in progress and the last observer unsubscribes when AbortSignal is consumed', async () => {
+  it('should not throw a CancelledError when query is in progress and the last observer unsubscribes when AbortSignal is consumed', async () => {
     const key = createKey()
 
     const observer = new QueryObserver(queryClient, {
@@ -344,6 +369,7 @@ describe('query', () => {
     // Subscribe and unsubscribe to simulate cancellation because the last observer unsubscribed
     const observer = new QueryObserver(queryClient, {
       queryKey: key,
+      queryFn: defaultQueryFn,
       enabled: false,
     })
     const unsubscribe = observer.subscribe(() => undefined)
@@ -374,6 +400,7 @@ describe('query', () => {
     // Subscribe and unsubscribe to simulate cancellation because the last observer unsubscribed
     const observer = new QueryObserver(queryClient, {
       queryKey: key,
+      queryFn: defaultQueryFn,
       enabled: false,
     })
     const unsubscribe = observer.subscribe(() => undefined)
@@ -506,7 +533,7 @@ describe('query', () => {
     expect(query.state.fetchStatus).toBe('idle') // not be loading any longer
     expect(query.state.data).toBeUndefined() // have no data
 
-    // the call to fetchQuery must reject
+    // the call to query must reject
     // because it was reset and not reverted
     // so it would resolve with undefined otherwise
     expect(error).toBeInstanceOf(CancelledError)
@@ -860,6 +887,7 @@ describe('query', () => {
 
     const observer = new QueryObserver(queryClient, {
       queryKey: key,
+      queryFn: defaultQueryFn,
     })
 
     expect(query.getObserversCount()).toBe(0)
@@ -880,6 +908,7 @@ describe('query', () => {
     const query = queryCache.find({ queryKey: key })!
     const observer = new QueryObserver(queryClient, {
       queryKey: key,
+      queryFn: defaultQueryFn,
     })
 
     expect(query.getObserversCount()).toBe(0)
@@ -891,7 +920,11 @@ describe('query', () => {
 
   it('should notify remaining observers when one unsubscribes during an update', () => {
     const key = createKey()
-    const options = { queryKey: key, enabled: false }
+    const options = {
+      queryKey: key,
+      queryFn: defaultQueryFn,
+      enabled: false,
+    } as const
     const firstObserver = new QueryObserver(queryClient, options)
     const secondObserver = new QueryObserver(queryClient, options)
     const secondListener =
@@ -966,7 +999,7 @@ describe('query', () => {
 
     const observer = new QueryObserver(queryClient, {
       queryKey: key,
-      queryFn: undefined,
+      queryFn: defaultQueryFn,
       retry: false,
     })
 
@@ -1031,21 +1064,6 @@ describe('query', () => {
     expect(count).toBe(1)
 
     resetIsServer()
-  })
-
-  it('should use an infinite garbage collection time on the server', () => {
-    const resetIsServer = setIsServer(true)
-
-    try {
-      const query = queryCache.build(queryClient, {
-        queryKey: createKey(),
-        queryFn: () => 'data',
-      })
-
-      expect(query.gcTime).toBe(Infinity)
-    } finally {
-      resetIsServer()
-    }
   })
 
   it('should call initialDataUpdatedAt in constructor if defined as a function', async () => {
@@ -1347,6 +1365,32 @@ describe('query', () => {
     expect(query.state.data).toBe('persisted data')
   })
 
+  it('should apply the data of a persister with the `dataUpdatedAt` it sets', async () => {
+    const key = createKey()
+    const dataUpdatedAt = Date.now() - 1000
+    const updates: Array<number> = []
+    const unsubscribe = queryCache.subscribe(({ query }) => {
+      if (query.state.data !== undefined) {
+        updates.push(query.state.dataUpdatedAt)
+      }
+    })
+
+    await queryClient.query({
+      queryKey: key,
+      queryFn: () => 'data',
+      persister: (_queryFn, _context, _query, setDataUpdatedAt) => {
+        setDataUpdatedAt(dataUpdatedAt)
+        return 'persisted data'
+      },
+    })
+
+    expect(queryCache.find({ queryKey: key })!.state.data).toBe(
+      'persisted data',
+    )
+    expect(new Set(updates)).toStrictEqual(new Set([dataUpdatedAt]))
+    unsubscribe()
+  })
+
   it('should use queryFn from observer if not provided in options', async () => {
     const key = createKey()
     const queryFn = () => Promise.resolve('data')
@@ -1358,7 +1402,10 @@ describe('query', () => {
     const query = new Query({
       client: queryClient,
       queryKey: key,
-      queryHash: hashQueryKeyByOptions(key),
+      queryHash: hashKeyByOptions(
+        key,
+        queryClient.getQueryCache().config.queryKey,
+      ),
     })
 
     query.addObserver(observer)
@@ -1376,7 +1423,10 @@ describe('query', () => {
     const query = new Query({
       client: queryClient,
       queryKey: key,
-      queryHash: hashQueryKeyByOptions(key),
+      queryHash: hashKeyByOptions(
+        key,
+        queryClient.getQueryCache().config.queryKey,
+      ),
       options: {
         queryFn: () => 'data',
         initialData: initialDataFn,
@@ -1459,7 +1509,10 @@ describe('query', () => {
     const query = new Query({
       client: queryClient,
       queryKey: key,
-      queryHash: hashQueryKeyByOptions(key),
+      queryHash: hashKeyByOptions(
+        key,
+        queryClient.getQueryCache().config.queryKey,
+      ),
       options: { queryFn },
     })
 

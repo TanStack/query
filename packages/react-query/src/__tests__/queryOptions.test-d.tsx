@@ -1,6 +1,7 @@
 import { QueryClient, dataTagSymbol, skipToken } from '@tanstack/query-core'
 import { createKey } from '@tanstack/query-test-utils'
 import { assertType, describe, expectTypeOf, it } from 'vitest'
+import { defaultQueryFn } from '..'
 import { queryOptions } from '../queryOptions'
 import { useQueries } from '../useQueries'
 import { useQuery } from '../useQuery'
@@ -17,6 +18,7 @@ import type { AnyUseQueryOptions } from '../types'
 // internal data tag symbols into the consumer's .d.ts output.
 export const exportedQueryOptions = queryOptions({
   queryKey: ['invalid'],
+  queryFn: defaultQueryFn,
 })
 
 describe('queryOptions', () => {
@@ -72,17 +74,6 @@ describe('queryOptions', () => {
     expectTypeOf(data).toEqualTypeOf<number>()
   })
 
-  it('should work when passed to fetchQuery', async () => {
-    const options = queryOptions({
-      queryKey: createKey(),
-      queryFn: () => Promise.resolve(5),
-    })
-
-    // oxlint-disable-next-line tanstack-query/no-restricted-syntax -- grandfathered direct test
-    const data = await new QueryClient().fetchQuery(options)
-    expectTypeOf(data).toEqualTypeOf<number>()
-  })
-
   it('should work when passed to query with select', async () => {
     const options = queryOptions({
       queryKey: ['key'],
@@ -105,26 +96,15 @@ describe('queryOptions', () => {
     expectTypeOf(data).toEqualTypeOf<number>()
   })
 
-  it('should work when passed to query with skipToken', async () => {
+  it('should allow undefined data when queryFn can be skipToken', async () => {
     const options = queryOptions({
       queryKey: ['key'],
-      queryFn: skipToken,
+      queryFn: Math.random() > 0.5 ? skipToken : () => Promise.resolve(5),
+      select: (data) => data.toFixed(),
     })
 
     const data = await new QueryClient().query(options)
-    expectTypeOf(data).toEqualTypeOf<unknown>()
-  })
-
-  it('should ignore select when passed to fetchQuery', async () => {
-    const options = queryOptions({
-      queryKey: ['key'],
-      queryFn: () => Promise.resolve(5),
-      select: (data) => data.toString(),
-    })
-
-    // oxlint-disable-next-line tanstack-query/no-restricted-syntax -- grandfathered direct test
-    const data = await new QueryClient().fetchQuery(options)
-    expectTypeOf(data).toEqualTypeOf<number>()
+    expectTypeOf(data).toEqualTypeOf<string | undefined>()
   })
 
   it('should work when passed to useQueries', () => {
@@ -158,9 +138,10 @@ describe('queryOptions', () => {
     expectTypeOf(tagged[dataTagSymbol]).toEqualTypeOf<number>()
   })
 
-  it('should tag the queryKey with unknown if there is no queryFn', () => {
+  it('should tag the queryKey with unknown when using defaultQueryFn', () => {
     const { queryKey: tagged } = queryOptions({
       queryKey: createKey(),
+      queryFn: defaultQueryFn,
     })
 
     expectTypeOf(tagged[dataTagSymbol]).toEqualTypeOf<unknown>()
@@ -297,14 +278,13 @@ describe('queryOptions', () => {
     expectTypeOf(options.queryKey[dataTagSymbol]).toEqualTypeOf<unknown>()
   })
 
-  it('should throw a type error when using queryFn with skipToken in a suspense query', () => {
+  it('should allow undefined data when passing options with skipToken to useSuspenseQuery', () => {
     const options = queryOptions({
       queryKey: createKey(),
       queryFn: Math.random() > 0.5 ? skipToken : () => Promise.resolve(5),
     })
-    // @ts-expect-error TS2345
     const { data } = useSuspenseQuery(options)
-    expectTypeOf(data).toEqualTypeOf<number>()
+    expectTypeOf(data).toEqualTypeOf<number | undefined>()
   })
 
   it('should allow undefined response in initialData', () => {
@@ -393,7 +373,7 @@ describe('queryOptions', () => {
       persister,
     })
 
-    expectTypeOf(options.queryFn!).returns.toEqualTypeOf<
+    expectTypeOf(options.queryFn).returns.toEqualTypeOf<
       string | Promise<string>
     >()
   })

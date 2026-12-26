@@ -1,8 +1,8 @@
-import { getDefaultState } from './mutation'
+import { Mutation, defaultMutationOptions, getDefaultState } from './mutation'
 import { notifyManager } from './notifyManager'
 import { Subscribable } from './subscribable'
-import { hashKey, shallowEqualObjects } from './utils'
-import type { Action, Mutation } from './mutation'
+import { hashKeyByOptions, shallowEqualObjects } from './utils'
+import type { Action } from './mutation'
 import type { QueryClient } from './queryClient'
 import type {
   DefaultError,
@@ -45,12 +45,12 @@ export class MutationObserver<
   options!: MutationObserverOptions<TData, TError, TVariables, TOnMutateResult>
 
   #client: QueryClient
-  #currentResult: MutationObserverResult<
+  #currentResult!: MutationObserverResult<
     TData,
     TError,
     TVariables,
     TOnMutateResult
-  > = undefined!
+  >
   #currentMutation?: Mutation<TData, TError, TVariables, TOnMutateResult>
   #mutateOptions?: MutateOptions<TData, TError, TVariables, TOnMutateResult>
 
@@ -88,7 +88,7 @@ export class MutationObserver<
    * observing. Otherwise, if the currently observed mutation is still
    * `pending`, its options are updated in place as well.
    * @param options - The new mutation observer options. They are defaulted with {@link
-   * QueryClient#defaultMutationOptions} before being applied.
+   * defaultMutationOptions} before being applied.
    * @example
    * ```ts
    * observer.setOptions({
@@ -108,9 +108,10 @@ export class MutationObserver<
     const prevOptions = this.options as
       | MutationObserverOptions<TData, TError, TVariables, TOnMutateResult>
       | undefined
-    this.options = this.#client.defaultMutationOptions(options)
+    const mutationCache = this.#client.getMutationCache()
+    this.options = defaultMutationOptions(this.#client, options)
     if (prevOptions && !shallowEqualObjects(this.options, prevOptions)) {
-      this.#client.getMutationCache().notify({
+      mutationCache.notify({
         type: 'observerOptionsUpdated',
         mutation: this.#currentMutation,
         observer: this,
@@ -120,7 +121,14 @@ export class MutationObserver<
     if (
       prevOptions?.mutationKey &&
       this.options.mutationKey &&
-      hashKey(prevOptions.mutationKey) !== hashKey(this.options.mutationKey)
+      hashKeyByOptions(
+        prevOptions.mutationKey,
+        mutationCache.config.mutationKey,
+      ) !==
+        hashKeyByOptions(
+          this.options.mutationKey,
+          mutationCache.config.mutationKey,
+        )
     ) {
       this.reset()
     } else if (this.#currentMutation?.state.status === 'pending') {
@@ -222,9 +230,7 @@ export class MutationObserver<
 
     this.#currentMutation?.removeObserver(this)
 
-    this.#currentMutation = this.#client
-      .getMutationCache()
-      .build(this.#client, this.options)
+    this.#currentMutation = Mutation.build(this.#client, this.options)
 
     this.#currentMutation.addObserver(this)
 
@@ -255,9 +261,18 @@ export class MutationObserver<
       // Without the snapshot, onSettled would fire with the *next* mutation's
       // options but the *current* mutation's data/variables.
       const mutateOptions = this.#mutateOptions
-      if (mutateOptions && this.hasListeners()) {
-        const variables = this.#currentResult.variables!
-        const onMutateResult = this.#currentResult.context
+      const isSuccess = action?.type === 'success'
+      if (
+        mutateOptions &&
+        this.hasListeners() &&
+        (isSuccess || action?.type === 'error')
+      ) {
+        const {
+          data,
+          error,
+          variables,
+          context: onMutateResult,
+        } = this.#currentResult
 
         const context = {
           client: this.#client,
@@ -265,50 +280,35 @@ export class MutationObserver<
           mutationKey: this.options.mutationKey,
         } satisfies MutationFunctionContext
 
-        if (action?.type === 'success') {
-          try {
+        try {
+          if (isSuccess) {
             mutateOptions.onSuccess?.(
-              action.data,
-              variables,
+              data as TData,
+              variables as TVariables,
               onMutateResult,
               context,
             )
-          } catch (e) {
-            void Promise.reject(e)
-          }
-          try {
-            mutateOptions.onSettled?.(
-              action.data,
-              null,
-              variables,
-              onMutateResult,
-              context,
-            )
-          } catch (e) {
-            void Promise.reject(e)
-          }
-        } else if (action?.type === 'error') {
-          try {
+          } else {
             mutateOptions.onError?.(
-              action.error,
-              variables,
+              error as TError,
+              variables as TVariables,
               onMutateResult,
               context,
             )
-          } catch (e) {
-            void Promise.reject(e)
           }
-          try {
-            mutateOptions.onSettled?.(
-              undefined,
-              action.error,
-              variables,
-              onMutateResult,
-              context,
-            )
-          } catch (e) {
-            void Promise.reject(e)
-          }
+        } catch (e) {
+          void Promise.reject(e)
+        }
+        try {
+          mutateOptions.onSettled?.(
+            data,
+            error,
+            variables as TVariables,
+            onMutateResult,
+            context,
+          )
+        } catch (e) {
+          void Promise.reject(e)
         }
       }
 

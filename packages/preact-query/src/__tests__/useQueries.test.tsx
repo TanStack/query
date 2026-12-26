@@ -1,8 +1,14 @@
 import { createKey, sleep } from '@tanstack/query-test-utils'
 import { fireEvent, render } from '@testing-library/preact'
-import { useCallback, useEffect, useState } from 'preact/hooks'
+import { useCallback, useEffect, useLayoutEffect, useState } from 'preact/hooks'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { IsRestoringProvider, QueryCache, QueryClient, useQueries } from '..'
+import {
+  IsRestoringProvider,
+  QueryCache,
+  QueryClient,
+  defaultQueryFn,
+  useQueries,
+} from '..'
 import { ErrorBoundary } from './ErrorBoundary'
 import { renderWithClient } from './utils'
 import type { QueryObserverResult, UseQueryResult } from '..'
@@ -21,6 +27,105 @@ describe('useQueries', () => {
     queryClient.clear()
     vi.useRealTimers()
   })
+
+  it('reads cache updates on an unrelated render while unsubscribed', async () => {
+    const key = createKey()
+    queryClient.setQueryData(key, 'first')
+    const combine = (results: Array<QueryObserverResult>) =>
+      results[0]!.data as string
+    function Page() {
+      const [count, setCount] = useState(0)
+      const data = useQueries({
+        queries: [{ queryKey: key, queryFn: defaultQueryFn }],
+        subscribed: false,
+        combine,
+      })
+      return (
+        <button onClick={() => setCount(count + 1)}>
+          {count}: {data}
+        </button>
+      )
+    }
+    const rendered = renderWithClient(queryClient, <Page />)
+    queryClient.setQueryData(key, 'second')
+    fireEvent.click(rendered.getByRole('button'))
+    await vi.advanceTimersByTimeAsync(1)
+    expect(rendered.getByText('1: second')).toBeInTheDocument()
+  })
+
+  it('runs a data effect once when changing a memoized selection with combine', async () => {
+    const key = createKey()
+    queryClient.setQueryData(key, [1, 2, 3])
+    const effect = vi.fn<(data: Array<number>) => void>()
+    const combine = (results: Array<QueryObserverResult>) =>
+      results[0]!.data as Array<number>
+    function Page() {
+      const [minimum, setMinimum] = useState(1)
+      const select = useCallback(
+        (data: Array<number>) => data.filter((value) => value >= minimum),
+        [minimum],
+      )
+      const data = useQueries({
+        queries: [
+          {
+            queryKey: key,
+            queryFn: () => Promise.resolve([1, 2, 3]),
+            select,
+            staleTime: Infinity,
+            structuralSharing: false,
+          },
+        ],
+        combine,
+      })
+      useEffect(() => {
+        effect(data)
+      }, [data])
+      return <button onClick={() => setMinimum(2)}>{data.join(',')}</button>
+    }
+    const rendered = renderWithClient(queryClient, <Page />)
+    await vi.advanceTimersByTimeAsync(1)
+    effect.mockClear()
+    fireEvent.click(rendered.getByRole('button'))
+    await vi.advanceTimersByTimeAsync(1)
+    expect(rendered.getByText('2,3')).toBeInTheDocument()
+    expect(effect).toHaveBeenCalledTimes(1)
+    expect(effect).toHaveBeenCalledWith([2, 3])
+  })
+
+  it.each([true, false])(
+    'reads updates between render and commit when subscribed is %s',
+    async (subscribed) => {
+      const keys = [createKey(), createKey()]
+      queryClient.setQueryData(keys[0]!, 'first')
+      queryClient.setQueryData(keys[1]!, 'second')
+      const combine = (results: Array<QueryObserverResult>) =>
+        results[0]!.data as string
+      function Page() {
+        const [index, setIndex] = useState(0)
+        useLayoutEffect(() => {
+          queryClient.setQueryData(keys[index]!, `updated ${index}`)
+        }, [index])
+        const data = useQueries({
+          queries: [
+            {
+              queryKey: keys[index]!,
+              queryFn: defaultQueryFn,
+              staleTime: Infinity,
+            },
+          ],
+          subscribed,
+          combine,
+        })
+        return <button onClick={() => setIndex(1)}>{data}</button>
+      }
+      const rendered = renderWithClient(queryClient, <Page />)
+      await vi.advanceTimersByTimeAsync(1)
+      expect(rendered.getByText('updated 0')).toBeInTheDocument()
+      fireEvent.click(rendered.getByRole('button'))
+      await vi.advanceTimersByTimeAsync(1)
+      expect(rendered.getByText('updated 1')).toBeInTheDocument()
+    },
+  )
 
   it.each([false, true])(
     'should settle after fetched data reaches an inline selector (throws: %s)',
@@ -368,48 +473,83 @@ describe('useQueries', () => {
     expect(rendered.getByText('error boundary')).toBeInTheDocument()
   })
 
-  it("should throw error if in one of queries' queryFn throws and throwOnError is in use while the combined result does not change", async () => {
+  it('sends an error to the boundary when combined data stays the same', async () => {
     vi.spyOn(console, 'error').mockReturnValue(undefined)
-    const key = createKey()
+    const queryKey = createKey()
 
     function Page() {
       const data = useQueries({
         queries: [
           {
-            queryKey: key,
+            queryKey,
             queryFn: () =>
-              sleep(10).then(() =>
-                Promise.reject(new Error('single query error')),
-              ),
-            throwOnError: true,
+              sleep(10).then(() => {
+                throw new Error('query failed')
+              }),
             retry: false,
+            throwOnError: true,
           },
         ],
         combine: (results) => results.map((result) => result.data),
       })
-
       return <div>data: {String(data[0])}</div>
     }
 
     const rendered = renderWithClient(
       queryClient,
-      <ErrorBoundary
-        fallbackRender={({ error }) => (
-          <div>
-            <div>error boundary</div>
-            <div>{error.message}</div>
-          </div>
-        )}
-      >
+      <ErrorBoundary fallbackRender={({ error }) => <div>{error.message}</div>}>
         <Page />
       </ErrorBoundary>,
     )
 
     expect(rendered.getByText('data: undefined')).toBeInTheDocument()
+    await vi.advanceTimersByTimeAsync(10)
+    expect(rendered.getByText('query failed')).toBeInTheDocument()
+  })
 
-    await vi.advanceTimersByTimeAsync(11)
-    expect(rendered.getByText('error boundary')).toBeInTheDocument()
-    expect(rendered.getByText('single query error')).toBeInTheDocument()
+  it('reports the query error before calling combine with a failed result', async () => {
+    vi.spyOn(console, 'error').mockReturnValue(undefined)
+    const queryKey = createKey()
+    const queryError = new Error('query failed')
+    const queryFn = () => Promise.reject(queryError)
+    const onError = vi.fn<(error: Error) => void>()
+    queryCache.config.onError = onError
+
+    function Page() {
+      const data = useQueries({
+        queries: [
+          {
+            queryKey,
+            queryFn,
+            enabled: false,
+            retry: false,
+            throwOnError: true,
+          },
+        ],
+        combine: ([result]) => {
+          if (result.isError) {
+            throw new Error('combine received a failed result')
+          }
+          return result.data
+        },
+      })
+      return <div>data: {String(data)}</div>
+    }
+
+    const rendered = renderWithClient(
+      queryClient,
+      <ErrorBoundary fallbackRender={({ error }) => <div>{error.message}</div>}>
+        <Page />
+      </ErrorBoundary>,
+    )
+
+    expect(rendered.getByText('data: undefined')).toBeInTheDocument()
+    await expect(
+      queryClient.query({ queryKey, queryFn, retry: false }),
+    ).rejects.toBe(queryError)
+    await vi.advanceTimersByTimeAsync(0)
+    expect(onError).toHaveBeenCalledWith(queryError, expect.anything())
+    expect(rendered.getByText('query failed')).toBeInTheDocument()
   })
 
   it('should use provided custom queryClient', async () => {
@@ -438,6 +578,37 @@ describe('useQueries', () => {
 
     await vi.advanceTimersByTimeAsync(0)
     expect(rendered.getByText('data: custom client')).toBeInTheDocument()
+  })
+
+  it('reads each query a few times when all queries update in one tick', async () => {
+    const keys = Array.from({ length: 20 }, () => createKey())
+    keys.forEach((key, index) => queryClient.setQueryData(key, index))
+    const staleTime = vi.fn<() => number>(() => Infinity)
+
+    function Page() {
+      const results = useQueries({
+        queries: keys.map((key) => ({
+          queryKey: key,
+          queryFn: () => Promise.resolve(0),
+          staleTime,
+        })),
+      })
+
+      return <div>data: {results.map((result) => result.data).join(',')}</div>
+    }
+
+    const rendered = renderWithClient(queryClient, <Page />)
+    await vi.advanceTimersByTimeAsync(0)
+    expect(rendered.getByText(/^data: 0,1,2,/)).toBeInTheDocument()
+
+    staleTime.mockClear()
+    keys.forEach((key, index) => queryClient.setQueryData(key, index + 100))
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(rendered.getByText(/^data: 100,101,102,/)).toBeInTheDocument()
+    // One store notification per updated query reads all results each time,
+    // which grows with the square of the number of queries.
+    expect(staleTime.mock.calls.length).toBeLessThan(keys.length * 20)
   })
 
   it('should combine queries', async () => {
@@ -837,6 +1008,7 @@ describe('useQueries', () => {
 
     // one extra call due to recomputing the combined result on rerender
     expect(spy).toHaveBeenCalledTimes(4)
+    spy.mockClear()
 
     value = 1
 
@@ -847,8 +1019,11 @@ describe('useQueries', () => {
       rendered.getByText('data: true first result:1,second result:1'),
     ).toBeInTheDocument()
 
-    // refetch with new values triggers: both pending -> one pending -> both resolved
-    expect(spy).toHaveBeenCalledTimes(7)
+    // Each new data value runs combine once, even while the other query refetches.
+    expect(spy.mock.calls.map(([result]) => result.res)).toStrictEqual([
+      'first result:1,second result:0',
+      'first result:1,second result:1',
+    ])
   })
 
   it('should re-run combine if the functional reference changes', async () => {

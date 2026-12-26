@@ -1,4 +1,4 @@
-import { MutationObserver, shouldThrowError } from '@tanstack/query-core'
+import { MutationObserver, defaultMutationOptions } from '@tanstack/query-core'
 import {
   computed,
   getCurrentScope,
@@ -9,16 +9,16 @@ import {
   shallowReadonly,
   toRefs,
   watch,
-} from 'vue-demi'
+} from 'vue'
 import { useQueryClient } from './useQueryClient'
-import { cloneDeepUnref, updateState } from './utils'
+import { cloneDeepUnref, shouldThrowError, updateState } from './utils'
 import type {
   DefaultError,
   DistributiveOmit,
   MutateFunction,
   MutationObserverResult,
 } from '@tanstack/query-core'
-import type { ToRefs } from 'vue-demi'
+import type { ToRefs } from 'vue'
 import type { QueryClient } from './queryClient'
 import type { MaybeRefDeep, MutationOptions } from './types'
 
@@ -254,7 +254,7 @@ export function useMutation<
   const client = queryClient || useQueryClient()
   const defaultedOptions = computed(() => {
     const resolvedOptions = typeof options === 'function' ? options() : options
-    return client.defaultMutationOptions(cloneDeepUnref(resolvedOptions))
+    return defaultMutationOptions(client, cloneDeepUnref(resolvedOptions))
   })
   const observer = new MutationObserver(client, defaultedOptions.value)
   const state = defaultedOptions.value.shallow

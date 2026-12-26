@@ -1,8 +1,8 @@
 import { createKey, sleep } from '@tanstack/query-test-utils'
 import { assertType, describe, expectTypeOf, it } from 'vitest'
-import { computed, reactive, ref } from 'vue-demi'
-import { queryOptions, skipToken, useQuery } from '..'
-import type { Ref } from 'vue-demi'
+import { computed, reactive, ref } from 'vue'
+import { defaultQueryFn, queryOptions, skipToken, useQuery } from '..'
+import type { Ref } from 'vue'
 import type {
   OmitKeyof,
   QueryObserverResult,
@@ -151,6 +151,7 @@ describe('useQuery', () => {
       const { data } = reactive(
         useQuery({
           queryKey: key,
+          queryFn: defaultQueryFn,
           initialData: 42,
         }),
       )

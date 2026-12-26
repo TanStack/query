@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { MutationObserver, QueryClient, QueryObserver } from '..'
+import { Mutation } from '../mutation'
 
 describe('garbage collection after cache removal', () => {
   let client: QueryClient
@@ -21,7 +22,7 @@ describe('garbage collection after cache removal', () => {
 
   it('should clear an existing mutation timer on clear', () => {
     const cache = client.getMutationCache()
-    cache.build(client, {})
+    Mutation.build(client, {})
     expect(vi.getTimerCount()).toBe(1)
 
     cache.clear()
@@ -32,7 +33,7 @@ describe('garbage collection after cache removal', () => {
 
   it('should clear an existing mutation timer on remove', () => {
     const cache = client.getMutationCache()
-    const mutation = cache.build(client, {})
+    const mutation = Mutation.build(client, {})
     expect(vi.getTimerCount()).toBe(1)
 
     cache.remove(mutation)
@@ -76,9 +77,11 @@ describe('garbage collection after cache removal', () => {
 
   it('should not schedule query GC when an observer unsubscribes after clear', async () => {
     const queryKey = ['observed']
-    await client.query({ queryKey, queryFn: () => Promise.resolve('data') })
+    const queryFn = () => Promise.resolve('data')
+    await client.query({ queryKey, queryFn })
     const observer = new QueryObserver(client, {
       queryKey,
+      queryFn,
       staleTime: Infinity,
     })
     const unsubscribe = observer.subscribe(() => {})

@@ -5,10 +5,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   QueryCache,
   QueryClient,
+  keepPreviousData,
   skipToken,
   useSuspenseInfiniteQuery,
 } from '..'
-import { renderWithClient } from './utils'
+import { renderWithSuspense } from './utils'
 import type { InfiniteData, UseSuspenseInfiniteQueryResult } from '..'
 
 describe('useSuspenseInfiniteQuery', () => {
@@ -24,6 +25,47 @@ describe('useSuspenseInfiniteQuery', () => {
   afterEach(() => {
     queryClient.clear()
     vi.useRealTimers()
+  })
+
+  it('should render without fetching until skipToken is replaced by a query function', async () => {
+    const key = createKey()
+    const queryFn = vi.fn<() => Promise<string>>(() =>
+      sleep(10).then(() => 'fetched'),
+    )
+
+    function Page() {
+      const [ready, setReady] = React.useState(false)
+      const result = useSuspenseInfiniteQuery({
+        queryKey: key,
+        queryFn: ready ? queryFn : skipToken,
+        initialPageParam: 0,
+        getNextPageParam: () => undefined,
+      })
+
+      return (
+        <>
+          <button onClick={() => setReady(true)}>start</button>
+          <div>
+            {result.data?.pages[0] ?? `${result.status}/${result.fetchStatus}`}
+          </div>
+        </>
+      )
+    }
+
+    const rendered = await renderWithSuspense(queryClient, <Page />)
+
+    expect(rendered.getByText('pending/idle')).toBeInTheDocument()
+    expect(rendered.queryByText('loading')).not.toBeInTheDocument()
+    expect(queryFn).not.toHaveBeenCalled()
+
+    await act(() => {
+      fireEvent.click(rendered.getByRole('button', { name: 'start' }))
+    })
+
+    expect(rendered.getByText('loading')).toBeInTheDocument()
+    await act(() => vi.advanceTimersByTimeAsync(10))
+    expect(rendered.getByText('fetched')).toBeInTheDocument()
+    expect(queryFn).toHaveBeenCalledTimes(1)
   })
 
   it('should return the correct states for a successful infinite query', async () => {
@@ -51,12 +93,7 @@ describe('useSuspenseInfiniteQuery', () => {
       )
     }
 
-    const rendered = renderWithClient(
-      queryClient,
-      <React.Suspense fallback="loading">
-        <Page />
-      </React.Suspense>,
-    )
+    const rendered = await renderWithSuspense(queryClient, <Page />)
 
     expect(rendered.getByText('loading')).toBeInTheDocument()
     await act(() => vi.advanceTimersByTimeAsync(10))
@@ -68,7 +105,9 @@ describe('useSuspenseInfiniteQuery', () => {
       status: 'success',
     })
 
-    fireEvent.click(rendered.getByText('next'))
+    await act(() => {
+      fireEvent.click(rendered.getByText('next'))
+    })
     expect(rendered.getByText('loading')).toBeInTheDocument()
     await act(() => vi.advanceTimersByTimeAsync(10))
     expect(rendered.getByText('data: 2')).toBeInTheDocument()
@@ -80,111 +119,45 @@ describe('useSuspenseInfiniteQuery', () => {
     })
   })
 
-  it('should log an error when skipToken is passed as queryFn', () => {
-    const consoleErrorMock = vi
-      .spyOn(console, 'error')
-      .mockImplementation(() => {})
+  it('should use static placeholderData without suspending', async () => {
     const key = createKey()
+    const queryFn = vi.fn<() => Promise<number>>(() => sleep(10).then(() => 1))
+    const states: Array<UseSuspenseInfiniteQueryResult<InfiniteData<number>>> =
+      []
 
     function Page() {
-      useSuspenseInfiniteQuery({
+      const state = useSuspenseInfiniteQuery({
         queryKey: key,
+        queryFn,
         initialPageParam: 1,
-        getNextPageParam: () => 1,
-        // @ts-expect-error
-        queryFn: Math.random() >= 0 ? skipToken : () => Promise.resolve(5),
+        getNextPageParam: () => undefined,
+        placeholderData: { pages: [0], pageParams: [1] },
       })
 
-      return null
+      states.push(state)
+      return <div>data: {state.data.pages.join(',')}</div>
     }
 
-    function App() {
-      return (
-        <React.Suspense fallback="Loading...">
-          <Page />
-        </React.Suspense>
-      )
-    }
+    const rendered = await renderWithSuspense(queryClient, <Page />)
 
-    renderWithClient(queryClient, <App />)
+    expect(rendered.queryByText('loading')).not.toBeInTheDocument()
+    expect(rendered.getByText('data: 0')).toBeInTheDocument()
+    expect(states.at(-1)?.isPlaceholderData).toBe(true)
+    expect(queryFn).toHaveBeenCalledTimes(1)
 
-    expect(consoleErrorMock).toHaveBeenCalledWith(
-      'skipToken is not allowed for useSuspenseInfiniteQuery',
-    )
+    await act(() => vi.advanceTimersByTimeAsync(11))
+
+    expect(rendered.getByText('data: 1')).toBeInTheDocument()
+    expect(states.at(-1)?.isPlaceholderData).toBe(false)
+    expect(queryFn).toHaveBeenCalledTimes(1)
   })
 
-  it('should log an error when skipToken is used in development environment', () => {
-    const envCopy = process.env.NODE_ENV
-    process.env.NODE_ENV = 'development'
-
-    const consoleErrorMock = vi
-      .spyOn(console, 'error')
-      .mockReturnValue(undefined)
-    const key = createKey()
-
-    function Page() {
-      useSuspenseInfiniteQuery({
-        queryKey: key,
-        queryFn: skipToken as any,
-        initialPageParam: 1,
-        getNextPageParam: () => 1,
-      })
-
-      return null
-    }
-
-    renderWithClient(
-      queryClient,
-      <React.Suspense fallback="Loading...">
-        <Page />
-      </React.Suspense>,
-    )
-
-    expect(consoleErrorMock).toHaveBeenCalledWith(
-      'skipToken is not allowed for useSuspenseInfiniteQuery',
-    )
-
-    process.env.NODE_ENV = envCopy
-  })
-
-  it('should not log an error when skipToken is used in production environment', () => {
-    const envCopy = process.env.NODE_ENV
-    process.env.NODE_ENV = 'production'
-
-    const consoleErrorMock = vi
-      .spyOn(console, 'error')
-      .mockReturnValue(undefined)
-    const key = createKey()
-
-    function Page() {
-      useSuspenseInfiniteQuery({
-        queryKey: key,
-        queryFn: skipToken as any,
-        initialPageParam: 1,
-        getNextPageParam: () => 1,
-      })
-
-      return null
-    }
-
-    renderWithClient(
-      queryClient,
-      <React.Suspense fallback="Loading...">
-        <Page />
-      </React.Suspense>,
-    )
-
-    expect(consoleErrorMock).not.toHaveBeenCalled()
-
-    process.env.NODE_ENV = envCopy
-  })
-
-  it('should still suspense if queryClient has placeholderData config', async () => {
+  it('should use keepPreviousData from queryClient defaults', async () => {
     const key = createKey()
     const queryClientWithPlaceholder = new QueryClient({
       defaultOptions: {
         queries: {
-          placeholderData: (previousData: any) => previousData,
+          placeholderData: keepPreviousData,
         },
       },
     })
@@ -216,20 +189,82 @@ describe('useSuspenseInfiniteQuery', () => {
       )
     }
 
-    const rendered = renderWithClient(
+    const rendered = await renderWithSuspense(
       queryClientWithPlaceholder,
-      <React.Suspense fallback="loading">
-        <Page />
-      </React.Suspense>,
+      <Page />,
     )
 
     expect(rendered.getByText('loading')).toBeInTheDocument()
-    await act(() => vi.advanceTimersByTimeAsync(10))
+    await act(() => vi.advanceTimersByTimeAsync(11))
     expect(rendered.getByText('data: 1')).toBeInTheDocument()
 
-    fireEvent.click(rendered.getByLabelText('toggle'))
-    expect(rendered.getByText('loading')).toBeInTheDocument()
-    await act(() => vi.advanceTimersByTimeAsync(10))
+    await act(() => {
+      fireEvent.click(rendered.getByLabelText('toggle'))
+    })
+    expect(rendered.queryByText('loading')).not.toBeInTheDocument()
+    expect(rendered.getByText('data: 1')).toBeInTheDocument()
+    expect(states.at(-1)).toMatchObject({
+      data: { pages: [1], pageParams: [1] },
+      isPlaceholderData: true,
+      isFetching: true,
+    })
+    await act(() => vi.advanceTimersByTimeAsync(11))
     expect(rendered.getByText('data: 2')).toBeInTheDocument()
+    expect(states.at(-1)).toMatchObject({
+      data: { pages: [2], pageParams: [1] },
+      isPlaceholderData: false,
+      isFetching: false,
+    })
+  })
+
+  it('should start a keepPreviousData fetch during a transition', async () => {
+    const key = createKey()
+    const queryFn = vi.fn<(count: number) => Promise<number>>((count: number) =>
+      sleep(10).then(() => count),
+    )
+
+    function Page() {
+      const [count, setCount] = React.useState(0)
+      const state = useSuspenseInfiniteQuery({
+        queryKey: [...key, count],
+        queryFn: () => queryFn(count),
+        initialPageParam: 1,
+        getNextPageParam: () => undefined,
+        placeholderData: keepPreviousData,
+      })
+
+      return (
+        <div>
+          <button
+            onClick={() =>
+              React.startTransition(() => setCount((value) => value + 1))
+            }
+          >
+            next
+          </button>
+          <div>data: {state.data.pages.join(',')}</div>
+          <div>placeholder: {String(state.isPlaceholderData)}</div>
+        </div>
+      )
+    }
+
+    const rendered = await renderWithSuspense(queryClient, <Page />)
+
+    await act(() => vi.advanceTimersByTimeAsync(10))
+    expect(rendered.getByText('data: 0')).toBeInTheDocument()
+
+    await act(() => {
+      fireEvent.click(rendered.getByText('next'))
+    })
+
+    expect(rendered.getByText('data: 0')).toBeInTheDocument()
+    expect(rendered.getByText('placeholder: true')).toBeInTheDocument()
+    expect(rendered.queryByText('loading')).not.toBeInTheDocument()
+    expect(queryFn).toHaveBeenCalledTimes(2)
+
+    await act(() => vi.advanceTimersByTimeAsync(11))
+    expect(rendered.getByText('data: 1')).toBeInTheDocument()
+    expect(rendered.getByText('placeholder: false')).toBeInTheDocument()
+    expect(queryFn).toHaveBeenCalledTimes(2)
   })
 })

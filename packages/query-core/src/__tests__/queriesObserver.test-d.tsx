@@ -1,13 +1,9 @@
 import { createKey } from '@tanstack/query-test-utils'
 import { afterEach, beforeEach, describe, expectTypeOf, it } from 'vitest'
-import { QueriesObserver, QueryClient } from '..'
-import type {
-  Query,
-  QueryObserver,
-  QueryObserverOptions,
-  QueryObserverResult,
-} from '..'
+import { QueriesObserver, QueryClient, defaultQueryFn } from '..'
+import type { Query, QueryObserver, QueryObserverResult } from '..'
 import type { QueriesObserverOptions } from '../queriesObserver'
+import type { ObserverOptionsInput } from '../queryObserver'
 
 describe('queriesObserver', () => {
   let queryClient: QueryClient
@@ -31,7 +27,7 @@ describe('queriesObserver', () => {
         | 'getCurrentResult'
         | 'getQueries'
         | 'getObservers'
-        | 'getOptimisticResult'
+        | 'createResultReader'
       >()
     })
   })
@@ -53,7 +49,9 @@ describe('queriesObserver', () => {
 
     describe('combine', () => {
       it('should be optional', () => {
-        expectTypeOf<QueriesObserverOptions<number>>().toEqualTypeOf<{
+        expectTypeOf<
+          Pick<QueriesObserverOptions<number>, 'combine'>
+        >().toEqualTypeOf<{
           combine?: (result: Array<QueryObserverResult>) => number
         }>()
       })
@@ -98,7 +96,7 @@ describe('queriesObserver', () => {
 
     it('should reject an option it does not declare', () => {
       new QueriesObserver(queryClient, [], {
-        // @ts-expect-error combine is the only option
+        // @ts-expect-error select is not a queries observer option
         select: (results: Array<QueryObserverResult>) => results,
       })
 
@@ -126,7 +124,7 @@ describe('queriesObserver', () => {
       ])
 
       const observer = new QueriesObserver(queryClient, [
-        { queryKey: createKey(), staleTime: 1000 },
+        { queryFn: defaultQueryFn, queryKey: createKey(), staleTime: 1000 },
       ])
 
       expectTypeOf(observer).toEqualTypeOf<
@@ -141,7 +139,7 @@ describe('queriesObserver', () => {
 
       expectTypeOf(observer.setQueries)
         .parameter(0)
-        .toEqualTypeOf<Array<QueryObserverOptions>>()
+        .toEqualTypeOf<Array<ObserverOptionsInput>>()
     })
 
     it('should take the same options as the constructor', () => {
@@ -203,81 +201,6 @@ describe('queriesObserver', () => {
 
       expectTypeOf(observer.getObservers()).toEqualTypeOf<
         Array<QueryObserver>
-      >()
-    })
-  })
-
-  describe('getOptimisticResult', () => {
-    it('should take an array of query options', () => {
-      const observer = new QueriesObserver(queryClient, [])
-
-      expectTypeOf(observer.getOptimisticResult)
-        .parameter(0)
-        .toEqualTypeOf<Array<QueryObserverOptions>>()
-    })
-
-    it('should take a combine function that accepts undefined but is required', () => {
-      const observer = new QueriesObserver(queryClient, [], {
-        combine: (results) => results.length,
-      })
-
-      expectTypeOf(observer.getOptimisticResult)
-        .parameter(1)
-        .toEqualTypeOf<
-          ((result: Array<QueryObserverResult>) => number) | undefined
-        >()
-
-      expectTypeOf<
-        Parameters<typeof observer.getOptimisticResult>['length']
-      >().toEqualTypeOf<2>()
-
-      // @ts-expect-error the combine argument may be undefined but must be passed
-      observer.getOptimisticResult([])
-
-      observer.getOptimisticResult([], undefined)
-    })
-
-    it('should return the raw results as the first tuple member', () => {
-      const observer = new QueriesObserver(queryClient, [], {
-        combine: (results) => results.length,
-      })
-
-      expectTypeOf(
-        observer.getOptimisticResult([], undefined)[0],
-      ).toEqualTypeOf<Array<QueryObserverResult>>()
-    })
-
-    it('should return a combine function producing the combined result as the second tuple member', () => {
-      const observer = new QueriesObserver(queryClient, [], {
-        combine: (results) => results.length,
-      })
-
-      expectTypeOf(
-        observer.getOptimisticResult([], undefined)[1],
-      ).toEqualTypeOf<(r?: Array<QueryObserverResult>) => number>()
-    })
-
-    it('should return a track function producing the raw results as the third tuple member', () => {
-      const observer = new QueriesObserver(queryClient, [], {
-        combine: (results) => results.length,
-      })
-
-      expectTypeOf(
-        observer.getOptimisticResult([], undefined)[2],
-      ).toEqualTypeOf<() => Array<QueryObserverResult>>()
-    })
-
-    it('should return a tuple of exactly three members', () => {
-      const observer = new QueriesObserver(queryClient, [])
-
-      expectTypeOf(observer.getOptimisticResult([], undefined)).toEqualTypeOf<
-        [
-          rawResult: Array<QueryObserverResult>,
-          combineResult: (
-            r?: Array<QueryObserverResult>,
-          ) => Array<QueryObserverResult>,
-          trackResult: () => Array<QueryObserverResult>,
-        ]
       >()
     })
   })

@@ -2,9 +2,12 @@ import { createKey, sleep } from '@tanstack/query-test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   CancelledError,
+  MutationCache,
   MutationObserver,
+  QueryCache,
   QueryClient,
   QueryObserver,
+  defaultQueryFn,
   dehydrate,
   focusManager,
   hydrate,
@@ -16,7 +19,6 @@ import { mockOnlineManagerIsOnline } from './utils'
 import type {
   InfiniteData,
   Query,
-  QueryCache,
   QueryCacheNotifyEvent,
   QueryFunction,
   QueryObserverOptions,
@@ -40,6 +42,32 @@ describe('queryClient', () => {
   })
 
   describe('defaultOptions', () => {
+    it('should resolve defaultQueryFn using the matching query defaults first', async () => {
+      queryClient.setDefaultOptions({
+        queries: { queryFn: ({ queryKey }) => queryKey[0] },
+      })
+      queryClient.setQueryDefaults(['posts'], { queryFn: () => 'post' })
+
+      await expect(
+        queryClient.query({ queryKey: ['posts', 1], queryFn: defaultQueryFn }),
+      ).resolves.toBe('post')
+      await expect(
+        queryClient.query({ queryKey: ['todos'], queryFn: defaultQueryFn }),
+      ).resolves.toBe('todos')
+      await expect(
+        queryClient.query({
+          queryKey: ['posts', 2],
+          queryFn: () => 'override',
+        }),
+      ).resolves.toBe('override')
+    })
+
+    it('should reject defaultQueryFn when no query function is configured', async () => {
+      await expect(
+        queryClient.query({ queryKey: ['todos'], queryFn: defaultQueryFn }),
+      ).rejects.toThrow('Missing queryFn')
+    })
+
     it('should merge defaultOptions', () => {
       const key = createKey()
 
@@ -90,7 +118,10 @@ describe('queryClient', () => {
     it('should be able to override defaults', async () => {
       const key = createKey()
       queryClient.setQueryDefaults(key, { queryFn: () => 'data' })
-      const observer = new QueryObserver(queryClient, { queryKey: key })
+      const observer = new QueryObserver(queryClient, {
+        queryKey: key,
+        queryFn: defaultQueryFn,
+      })
       const { data } = await observer.refetch()
       expect(data).toBe('data')
     })
@@ -100,9 +131,30 @@ describe('queryClient', () => {
       queryClient.setQueryDefaults([key], { queryFn: () => 'data' })
       const observer = new QueryObserver(queryClient, {
         queryKey: [key, 'a'],
+        queryFn: defaultQueryFn,
       })
       const { data } = await observer.refetch()
       expect(data).toBe('data')
+    })
+
+    it('should use the QueryCache equality function when matching defaults', () => {
+      const equalityFn = (a: unknown, b: unknown) =>
+        typeof a === 'string' && typeof b === 'string'
+          ? a.toLowerCase() === b.toLowerCase()
+          : a === b
+      const testClient = new QueryClient({
+        queryCache: new QueryCache({ queryKey: { equalityFn } }),
+      })
+
+      testClient.setQueryDefaults(['todos', { status: 'done' }], {
+        staleTime: 1000,
+      })
+
+      expect(
+        testClient.getQueryDefaults(['TODOS', { status: 'DONE' }]),
+      ).toMatchObject({ staleTime: 1000 })
+
+      testClient.clear()
     })
 
     it('should not match if the query key is a subset', async () => {
@@ -112,6 +164,7 @@ describe('queryClient', () => {
       })
       const observer = new QueryObserver(queryClient, {
         queryKey: [key],
+        queryFn: defaultQueryFn,
         retry: false,
         enabled: false,
       })
@@ -127,6 +180,7 @@ describe('queryClient', () => {
       })
       const observer = new QueryObserver(queryClient, {
         queryKey: [key],
+        queryFn: defaultQueryFn,
       })
 
       expect(observer.getCurrentResult().status).toBe('pending')
@@ -146,14 +200,14 @@ describe('queryClient', () => {
     it('should merge defaultOptions', () => {
       const key = createKey()
 
-      queryClient.setQueryDefaults([...key, 'todo'], { suspense: true })
+      queryClient.setQueryDefaults([...key, 'todo'], { retry: false })
       queryClient.setQueryDefaults([...key, 'todo', 'detail'], {
         staleTime: 5000,
       })
 
       expect(
         queryClient.getQueryDefaults([...key, 'todo', 'detail']),
-      ).toMatchObject({ suspense: true, staleTime: 5000 })
+      ).toMatchObject({ retry: false, staleTime: 5000 })
     })
   })
 
@@ -216,10 +270,10 @@ describe('queryClient', () => {
       }).not.toThrow()
     })
 
-    it('should use default options', () => {
+    it('should use the configured query cache hash function', () => {
       const key = createKey()
       const testClient = new QueryClient({
-        defaultOptions: { queries: { queryKeyHashFn: () => 'someKey' } },
+        queryCache: new QueryCache({ queryKey: { hashFn: () => 'someKey' } }),
       })
       const testCache = testClient.getQueryCache()
       testClient.setQueryData(key, 'data')
@@ -432,6 +486,24 @@ describe('queryClient', () => {
       await vi.advanceTimersByTimeAsync(5)
       expect(queryClient.isFetching()).toBe(0)
     })
+
+    it('should not compare the keys of queries that are not fetching', () => {
+      const equalityFn = vi.fn<(a: unknown, b: unknown) => boolean>(
+        (a, b) => a === b,
+      )
+      const testClient = new QueryClient({
+        queryCache: new QueryCache({ queryKey: { equalityFn } }),
+      })
+      const key = createKey()
+      testClient.setQueryData([...key, 1], 'one')
+      testClient.setQueryData([...key, 2], 'two')
+      equalityFn.mockClear()
+
+      expect(testClient.isFetching({ queryKey: key })).toBe(0)
+      expect(equalityFn).not.toHaveBeenCalled()
+
+      testClient.clear()
+    })
   })
 
   describe('isMutating', () => {
@@ -452,6 +524,26 @@ describe('queryClient', () => {
       await vi.advanceTimersByTimeAsync(5)
       expect(queryClient.isMutating()).toBe(0)
     })
+
+    it('should not compare the keys of mutations that are not pending', async () => {
+      const equalityFn = vi.fn<(a: unknown, b: unknown) => boolean>(
+        (a, b) => a === b,
+      )
+      const testClient = new QueryClient({
+        mutationCache: new MutationCache({ mutationKey: { equalityFn } }),
+      })
+      const key = createKey()
+      await new MutationObserver(testClient, {
+        mutationKey: [...key, 1],
+        mutationFn: () => Promise.resolve('data'),
+      }).mutate()
+      equalityFn.mockClear()
+
+      expect(testClient.isMutating({ mutationKey: key })).toBe(0)
+      expect(equalityFn).not.toHaveBeenCalled()
+
+      testClient.clear()
+    })
   })
 
   describe('getQueryData', () => {
@@ -470,86 +562,6 @@ describe('queryClient', () => {
       const key = createKey()
       queryClient.setQueryData([key, 'id'], 'bar')
       expect(queryClient.getQueryData([key])).toBeUndefined()
-    })
-  })
-
-  /** @deprecated */
-  describe('ensureQueryData', () => {
-    it('should return the cached query data if the query is found', async () => {
-      const key = createKey()
-      const queryFn = () => Promise.resolve('data')
-
-      queryClient.setQueryData([key, 'id'], 'bar')
-      await expect(
-        // oxlint-disable-next-line tanstack-query/no-restricted-syntax -- grandfathered direct test
-        queryClient.ensureQueryData({ queryKey: [key, 'id'], queryFn }),
-      ).resolves.toBe('bar')
-    })
-
-    it('should return the cached query data if the query is found and cached query data is falsy', async () => {
-      const key = createKey()
-      const queryFn = () => Promise.resolve(0)
-
-      queryClient.setQueryData([key, 'id'], null)
-      await expect(
-        // oxlint-disable-next-line tanstack-query/no-restricted-syntax -- grandfathered direct test
-        queryClient.ensureQueryData({ queryKey: [key, 'id'], queryFn }),
-      ).resolves.toBeNull()
-    })
-
-    it('should call ensureQueryData and return its results if the query is not found', async () => {
-      const key = createKey()
-      const queryFn = () => Promise.resolve('data')
-
-      await expect(
-        // oxlint-disable-next-line tanstack-query/no-restricted-syntax -- grandfathered direct test
-        queryClient.ensureQueryData({ queryKey: [key], queryFn }),
-      ).resolves.toBe('data')
-    })
-
-    it('should return the cached query data if the query is found and preFetchQuery in the background when revalidateIfStale is set', async () => {
-      const TIMEOUT = 10
-      const key = createKey()
-      queryClient.setQueryData([key, 'id'], 'old')
-
-      const queryFn = () =>
-        new Promise((resolve) => {
-          setTimeout(() => resolve('new'), TIMEOUT)
-        })
-
-      await expect(
-        // oxlint-disable-next-line tanstack-query/no-restricted-syntax -- grandfathered direct test
-        queryClient.ensureQueryData({
-          queryKey: [key, 'id'],
-          queryFn,
-          revalidateIfStale: true,
-        }),
-      ).resolves.toBe('old')
-      await vi.advanceTimersByTimeAsync(TIMEOUT + 10)
-      await expect(
-        // oxlint-disable-next-line tanstack-query/no-restricted-syntax -- grandfathered direct test
-        queryClient.ensureQueryData({
-          queryKey: [key, 'id'],
-          queryFn,
-          revalidateIfStale: true,
-        }),
-      ).resolves.toBe('new')
-    })
-
-    it('should not fetch with initialData', async () => {
-      const key = createKey()
-      const queryFn = vi.fn<() => Promise<string>>().mockResolvedValue('data')
-
-      await expect(
-        // oxlint-disable-next-line tanstack-query/no-restricted-syntax -- grandfathered direct test
-        queryClient.ensureQueryData({
-          queryKey: [key, 'id'],
-          queryFn,
-          initialData: 'initial',
-        }),
-      ).resolves.toBe('initial')
-
-      expect(queryFn).toHaveBeenCalledTimes(0)
     })
   })
 
@@ -648,70 +660,6 @@ describe('queryClient', () => {
     })
   })
 
-  /** @deprecated */
-  describe('ensureInfiniteQueryData', () => {
-    it('should return the cached query data if the query is found', async () => {
-      const key = createKey()
-      const queryFn = () => Promise.resolve('data')
-
-      queryClient.setQueryData([key, 'id'], { pages: ['bar'], pageParams: [0] })
-      await expect(
-        // oxlint-disable-next-line tanstack-query/no-restricted-syntax -- grandfathered direct test
-        queryClient.ensureInfiniteQueryData({
-          queryKey: [key, 'id'],
-          queryFn,
-          initialPageParam: 1,
-          getNextPageParam: () => undefined,
-        }),
-      ).resolves.toStrictEqual({ pages: ['bar'], pageParams: [0] })
-    })
-
-    it('should fetch the query and return its results if the query is not found', async () => {
-      const key = createKey()
-      const queryFn = () => Promise.resolve('data')
-
-      await expect(
-        // oxlint-disable-next-line tanstack-query/no-restricted-syntax -- grandfathered direct test
-        queryClient.ensureInfiniteQueryData({
-          queryKey: [key, 'id'],
-          queryFn,
-          initialPageParam: 1,
-          getNextPageParam: () => undefined,
-        }),
-      ).resolves.toStrictEqual({ pages: ['data'], pageParams: [1] })
-    })
-
-    it('should return the cached query data if the query is found and preFetchQuery in the background when revalidateIfStale is set', async () => {
-      const TIMEOUT = 10
-      const key = createKey()
-      queryClient.setQueryData([key, 'id'], { pages: ['old'], pageParams: [0] })
-
-      const queryFn = () => sleep(TIMEOUT).then(() => 'new')
-
-      await expect(
-        // oxlint-disable-next-line tanstack-query/no-restricted-syntax -- grandfathered direct test
-        queryClient.ensureInfiniteQueryData({
-          queryKey: [key, 'id'],
-          queryFn,
-          initialPageParam: 1,
-          getNextPageParam: () => undefined,
-          revalidateIfStale: true,
-        }),
-      ).resolves.toStrictEqual({ pages: ['old'], pageParams: [0] })
-      await vi.advanceTimersByTimeAsync(TIMEOUT + 10)
-      await expect(
-        // oxlint-disable-next-line tanstack-query/no-restricted-syntax -- grandfathered direct test
-        queryClient.ensureInfiniteQueryData({
-          queryKey: [key, 'id'],
-          queryFn,
-          initialPageParam: 1,
-          getNextPageParam: () => undefined,
-          revalidateIfStale: true,
-        }),
-      ).resolves.toStrictEqual({ pages: ['new'], pageParams: [0] })
-    })
-  })
-
   describe('infiniteQuery with static staleTime', () => {
     it('should return the cached query data if the query is found', async () => {
       const key = createKey()
@@ -782,196 +730,6 @@ describe('queryClient', () => {
       })
 
       expect(result).toStrictEqual([[['key', 1], 1]])
-    })
-  })
-
-  /** @deprecated */
-  describe('fetchQuery', () => {
-    it('should not type-error with strict query key', async () => {
-      type StrictData = 'data'
-      type StrictQueryKey = ['strict', ...ReturnType<typeof createKey>]
-      const key: StrictQueryKey = ['strict', ...createKey()]
-
-      const fetchFn: QueryFunction<StrictData, StrictQueryKey> = () =>
-        Promise.resolve('data')
-
-      await expect(
-        // oxlint-disable-next-line tanstack-query/no-restricted-syntax -- grandfathered direct test
-        queryClient.fetchQuery<StrictData, any, StrictData, StrictQueryKey>({
-          queryKey: key,
-          queryFn: fetchFn,
-        }),
-      ).resolves.toBe('data')
-    })
-
-    // https://github.com/tannerlinsley/react-query/issues/652
-    it('should not retry by default', async () => {
-      const key = createKey()
-
-      await expect(
-        // oxlint-disable-next-line tanstack-query/no-restricted-syntax -- grandfathered direct test
-        queryClient.fetchQuery({
-          queryKey: key,
-          queryFn: (): Promise<unknown> => {
-            throw new Error('error')
-          },
-        }),
-      ).rejects.toStrictEqual(new Error('error'))
-    })
-
-    it('should return the cached data on cache hit', async () => {
-      const key = createKey()
-
-      const fetchFn = () => Promise.resolve('data')
-      // oxlint-disable-next-line tanstack-query/no-restricted-syntax -- grandfathered direct test
-      const first = await queryClient.fetchQuery({
-        queryKey: key,
-        queryFn: fetchFn,
-      })
-
-      // oxlint-disable-next-line tanstack-query/no-restricted-syntax -- grandfathered direct test
-      const second = await queryClient.fetchQuery({
-        queryKey: key,
-        queryFn: fetchFn,
-      })
-      expect(second).toBe(first)
-    })
-
-    it('should read from cache with static staleTime even if invalidated', async () => {
-      const key = createKey()
-
-      const fetchFn = vi.fn<() => Promise<{ data: string }>>(() =>
-        Promise.resolve({ data: 'data' }),
-      )
-
-      // oxlint-disable-next-line tanstack-query/no-restricted-syntax -- grandfathered direct test
-      const first = await queryClient.fetchQuery({
-        queryKey: key,
-        queryFn: fetchFn,
-        staleTime: 'static',
-      })
-      expect(first.data).toBe('data')
-      expect(fetchFn).toHaveBeenCalledTimes(1)
-
-      await queryClient.invalidateQueries({
-        queryKey: key,
-        refetchType: 'none',
-      })
-
-      // oxlint-disable-next-line tanstack-query/no-restricted-syntax -- grandfathered direct test
-      const second = await queryClient.fetchQuery({
-        queryKey: key,
-        queryFn: fetchFn,
-        staleTime: 'static',
-      })
-      expect(fetchFn).toHaveBeenCalledTimes(1)
-
-      expect(second).toBe(first)
-    })
-
-    it('should be able to fetch when garbage collection time is set to 0 and then be removed', async () => {
-      const key1 = createKey()
-      // oxlint-disable-next-line tanstack-query/no-restricted-syntax -- grandfathered direct test
-      const promise = queryClient.fetchQuery({
-        queryKey: key1,
-        queryFn: () => sleep(10).then(() => 1),
-        gcTime: 0,
-      })
-      await vi.advanceTimersByTimeAsync(10)
-      await expect(promise).resolves.toBe(1)
-      await vi.advanceTimersByTimeAsync(1)
-      expect(queryClient.getQueryData(key1)).toBeUndefined()
-    })
-
-    it('should keep a query in cache if garbage collection time is Infinity', async () => {
-      const key1 = createKey()
-      // oxlint-disable-next-line tanstack-query/no-restricted-syntax -- grandfathered direct test
-      const promise = queryClient.fetchQuery({
-        queryKey: key1,
-        queryFn: () => sleep(10).then(() => 1),
-        gcTime: Infinity,
-      })
-      await vi.advanceTimersByTimeAsync(10)
-      const result2 = queryClient.getQueryData(key1)
-      await expect(promise).resolves.toBe(1)
-      expect(result2).toBe(1)
-    })
-
-    it('should not force fetch', async () => {
-      const key = createKey()
-      queryClient.setQueryData(key, 'og')
-      const fetchFn = () => Promise.resolve('new')
-      // oxlint-disable-next-line tanstack-query/no-restricted-syntax -- grandfathered direct test
-      const first = await queryClient.fetchQuery({
-        queryKey: key,
-        queryFn: fetchFn,
-        initialData: 'initial',
-        staleTime: 100,
-      })
-      expect(first).toBe('og')
-    })
-
-    it('should only fetch if the data is older then the given stale time', async () => {
-      const key = createKey()
-
-      let count = 0
-      const queryFn = () => ++count
-
-      queryClient.setQueryData(key, count)
-      // oxlint-disable-next-line tanstack-query/no-restricted-syntax -- grandfathered direct test
-      const firstPromise = queryClient.fetchQuery({
-        queryKey: key,
-        queryFn,
-        staleTime: 100,
-      })
-      await expect(firstPromise).resolves.toBe(0)
-      await vi.advanceTimersByTimeAsync(10)
-      // oxlint-disable-next-line tanstack-query/no-restricted-syntax -- grandfathered direct test
-      const secondPromise = queryClient.fetchQuery({
-        queryKey: key,
-        queryFn,
-        staleTime: 10,
-      })
-      await expect(secondPromise).resolves.toBe(1)
-      // oxlint-disable-next-line tanstack-query/no-restricted-syntax -- grandfathered direct test
-      const thirdPromise = queryClient.fetchQuery({
-        queryKey: key,
-        queryFn,
-        staleTime: 10,
-      })
-      await expect(thirdPromise).resolves.toBe(1)
-      await vi.advanceTimersByTimeAsync(10)
-      // oxlint-disable-next-line tanstack-query/no-restricted-syntax -- grandfathered direct test
-      const fourthPromise = queryClient.fetchQuery({
-        queryKey: key,
-        queryFn,
-        staleTime: 10,
-      })
-      await expect(fourthPromise).resolves.toBe(2)
-    })
-
-    it('should allow new meta', async () => {
-      const key = createKey()
-
-      // oxlint-disable-next-line tanstack-query/no-restricted-syntax -- grandfathered direct test
-      const first = await queryClient.fetchQuery({
-        queryKey: key,
-        queryFn: ({ meta }) => Promise.resolve(meta),
-        meta: {
-          foo: true,
-        },
-      })
-      expect(first).toStrictEqual({ foo: true })
-
-      // oxlint-disable-next-line tanstack-query/no-restricted-syntax -- grandfathered direct test
-      const second = await queryClient.fetchQuery({
-        queryKey: key,
-        queryFn: ({ meta }) => Promise.resolve(meta),
-        meta: {
-          foo: false,
-        },
-      })
-      expect(second).toStrictEqual({ foo: false })
     })
   })
 
@@ -1101,8 +859,9 @@ describe('queryClient', () => {
       expect(booleanQueryFn).toHaveBeenCalledTimes(1)
     })
 
-    it('should throw when skipToken is provided and no cached data exists', async () => {
+    it('should leave a cache miss untouched when skipToken is provided', async () => {
       const key = createKey()
+      const initialData = vi.fn<() => string>(() => 'initial')
       const select = vi.fn<(data: unknown) => number>(
         (data: unknown) => (data as string).length,
       )
@@ -1112,13 +871,16 @@ describe('queryClient', () => {
           queryKey: key,
           queryFn: skipToken,
           select,
+          initialData,
         }),
-      ).rejects.toThrow('Missing queryFn')
+      ).resolves.toBeUndefined()
 
       expect(select).not.toHaveBeenCalled()
+      expect(initialData).not.toHaveBeenCalled()
+      expect(queryClient.getQueryState(key)).toBeUndefined()
     })
 
-    it('should return cached data when skipToken is provided', async () => {
+    it('should return stale cached data when skipToken is provided', async () => {
       const key = createKey()
 
       queryClient.setQueryData(key, 'cached-data')
@@ -1126,35 +888,22 @@ describe('queryClient', () => {
       const result = await queryClient.query({
         queryKey: key,
         queryFn: skipToken,
-        staleTime: 'static',
         select: (data: unknown) => (data as string).length,
       })
       expect(result).toBe('cached-data'.length)
     })
 
-    it('should return cached data when skipToken and enabled false are both provided', async () => {
-      const key = createKey()
+    it('should read the cache without waiting for an in-flight query', async () => {
+      const queryKey = createKey()
+      const { promise, resolve } = Promise.withResolvers<number>()
+      const fetching = queryClient.query({ queryKey, queryFn: () => promise })
 
-      queryClient.setQueryData(key, { value: 'cached-data' })
-
-      const result = await queryClient.query({
-        queryKey: key,
-        queryFn: skipToken,
-        // @ts-expect-error enabled is not supported for imperative queries
-        enabled: false,
-        staleTime: 'static',
-        select: (data: { value: string }) => data.value.toUpperCase(),
-      })
-      expect(result).toBe('CACHED-DATA')
-    })
-
-    it('should throw when skipToken is provided with no cached data', async () => {
       await expect(
-        queryClient.query({
-          queryKey: createKey(),
-          queryFn: skipToken,
-        }),
-      ).rejects.toThrow('Missing queryFn')
+        queryClient.query({ queryKey, queryFn: skipToken }),
+      ).resolves.toBeUndefined()
+
+      resolve(5)
+      await expect(fetching).resolves.toBe(5)
     })
 
     it('should fetch when enabled callback returns false', async () => {
@@ -1412,59 +1161,6 @@ describe('queryClient', () => {
     })
   })
 
-  /** @deprecated */
-  describe('fetchInfiniteQuery', () => {
-    it('should not type-error with strict query key', async () => {
-      type StrictData = string
-      type StrictQueryKey = ['strict', ...ReturnType<typeof createKey>]
-      const key: StrictQueryKey = ['strict', ...createKey()]
-
-      const data = {
-        pages: ['data'],
-        pageParams: [0],
-      } as const
-
-      const fetchFn: QueryFunction<StrictData, StrictQueryKey, number> = () =>
-        Promise.resolve(data.pages[0])
-
-      await expect(
-        // oxlint-disable-next-line tanstack-query/no-restricted-syntax -- grandfathered direct test
-        queryClient.fetchInfiniteQuery<
-          StrictData,
-          any,
-          StrictData,
-          StrictQueryKey,
-          number
-        >({
-          queryKey: key,
-          queryFn: fetchFn,
-          getNextPageParam: () => undefined,
-          initialPageParam: 0,
-        }),
-      ).resolves.toStrictEqual(data)
-    })
-
-    it('should return infinite query data', async () => {
-      const key = createKey()
-      // oxlint-disable-next-line tanstack-query/no-restricted-syntax -- grandfathered direct test
-      const result = await queryClient.fetchInfiniteQuery({
-        queryKey: key,
-        getNextPageParam: () => undefined,
-        initialPageParam: 10,
-        queryFn: ({ pageParam }) => Number(pageParam),
-      })
-      const result2 = queryClient.getQueryData(key)
-
-      const expected = {
-        pages: [10],
-        pageParams: [10],
-      }
-
-      expect(result).toStrictEqual(expected)
-      expect(result2).toStrictEqual(expected)
-    })
-  })
-
   describe('infiniteQuery', () => {
     it('should not type-error with strict query key', async () => {
       type StrictData = string
@@ -1560,7 +1256,7 @@ describe('queryClient', () => {
       expect(queryFn).toHaveBeenCalledTimes(1)
     })
 
-    it('should return cached data when skipToken is provided', async () => {
+    it('should return stale cached data when skipToken is provided', async () => {
       const key = createKey()
 
       queryClient.setQueryData(key, {
@@ -1573,7 +1269,6 @@ describe('queryClient', () => {
         queryFn: skipToken,
         getNextPageParam: () => undefined,
         initialPageParam: 0,
-        staleTime: 'static',
       })
       expect(result).toStrictEqual({
         pages: ['page-1'],
@@ -1581,7 +1276,7 @@ describe('queryClient', () => {
       })
     })
 
-    it('should throw when skipToken is provided and no cached data exists', async () => {
+    it('should leave a cache miss untouched when skipToken is provided', async () => {
       const key = createKey()
       const select = vi.fn<(data: { pages: Array<string> }) => number>(
         (data: { pages: Array<string> }) => data.pages.length,
@@ -1595,20 +1290,10 @@ describe('queryClient', () => {
           initialPageParam: 0,
           select,
         }),
-      ).rejects.toThrow('Missing queryFn')
+      ).resolves.toBeUndefined()
 
       expect(select).not.toHaveBeenCalled()
-    })
-
-    it('should throw when skipToken is provided with no cached data', async () => {
-      await expect(
-        queryClient.infiniteQuery({
-          queryKey: createKey(),
-          queryFn: skipToken,
-          getNextPageParam: () => undefined,
-          initialPageParam: 0,
-        }),
-      ).rejects.toThrow('Missing queryFn')
+      expect(queryClient.getQueryState(key)).toBeUndefined()
     })
 
     it('should evaluate staleTime callback and refetch when it returns stale', async () => {
@@ -1705,106 +1390,6 @@ describe('queryClient', () => {
         select: (data) => data.pages.map((page) => page * 2),
       })
       expect(result).toStrictEqual([20])
-    })
-  })
-
-  /** @deprecated */
-  describe('prefetchInfiniteQuery', () => {
-    it('should not type-error with strict query key', async () => {
-      type StrictData = 'data'
-      type StrictQueryKey = ['strict', ...ReturnType<typeof createKey>]
-      const key: StrictQueryKey = ['strict', ...createKey()]
-
-      const fetchFn: QueryFunction<StrictData, StrictQueryKey, number> = () =>
-        Promise.resolve('data')
-
-      // oxlint-disable-next-line tanstack-query/no-restricted-syntax -- grandfathered direct test
-      await queryClient.prefetchInfiniteQuery<
-        StrictData,
-        any,
-        StrictData,
-        StrictQueryKey,
-        number
-      >({
-        queryKey: key,
-        queryFn: fetchFn,
-        getNextPageParam: () => undefined,
-        initialPageParam: 0,
-      })
-
-      const result = queryClient.getQueryData(key)
-
-      expect(result).toStrictEqual({
-        pages: ['data'],
-        pageParams: [0],
-      })
-    })
-
-    it('should return infinite query data', async () => {
-      const key = createKey()
-
-      // oxlint-disable-next-line tanstack-query/no-restricted-syntax -- grandfathered direct test
-      await queryClient.prefetchInfiniteQuery({
-        queryKey: key,
-        queryFn: ({ pageParam }) => Number(pageParam),
-        getNextPageParam: () => undefined,
-        initialPageParam: 10,
-      })
-
-      const result = queryClient.getQueryData(key)
-
-      expect(result).toStrictEqual({
-        pages: [10],
-        pageParams: [10],
-      })
-    })
-
-    it('should prefetch multiple pages', async () => {
-      const key = createKey()
-
-      // oxlint-disable-next-line tanstack-query/no-restricted-syntax -- grandfathered direct test
-      await queryClient.prefetchInfiniteQuery({
-        queryKey: key,
-        queryFn: ({ pageParam }) => String(pageParam),
-        getNextPageParam: (_lastPage, _pages, lastPageParam) =>
-          lastPageParam + 5,
-        initialPageParam: 10,
-        pages: 3,
-      })
-
-      const result = queryClient.getQueryData(key)
-
-      expect(result).toStrictEqual({
-        pages: ['10', '15', '20'],
-        pageParams: [10, 15, 20],
-      })
-    })
-
-    it('should stop prefetching if getNextPageParam returns undefined', async () => {
-      const key = createKey()
-      let count = 0
-
-      // oxlint-disable-next-line tanstack-query/no-restricted-syntax -- grandfathered direct test
-      await queryClient.prefetchInfiniteQuery({
-        queryKey: key,
-        queryFn: ({ pageParam }) => String(pageParam),
-        getNextPageParam: (_lastPage, _pages, lastPageParam) => {
-          count++
-          return lastPageParam >= 20 ? undefined : lastPageParam + 5
-        },
-        initialPageParam: 10,
-        pages: 5,
-      })
-
-      const result = queryClient.getQueryData(key)
-
-      expect(result).toStrictEqual({
-        pages: ['10', '15', '20'],
-        pageParams: [10, 15, 20],
-      })
-
-      // this check ensures we're exiting the fetch loop early
-      expect(count).toBe(3)
     })
   })
 
@@ -1905,58 +1490,6 @@ describe('queryClient', () => {
     })
   })
 
-  /** @deprecated */
-  describe('prefetchQuery', () => {
-    it('should not type-error with strict query key', async () => {
-      type StrictData = 'data'
-      type StrictQueryKey = ['strict', ...ReturnType<typeof createKey>]
-      const key: StrictQueryKey = ['strict', ...createKey()]
-
-      const fetchFn: QueryFunction<StrictData, StrictQueryKey> = () =>
-        Promise.resolve('data')
-
-      // oxlint-disable-next-line tanstack-query/no-restricted-syntax -- grandfathered direct test
-      await queryClient.prefetchQuery<
-        StrictData,
-        any,
-        StrictData,
-        StrictQueryKey
-      >({ queryKey: key, queryFn: fetchFn })
-
-      const result = queryClient.getQueryData(key)
-
-      expect(result).toBe('data')
-    })
-
-    it('should return undefined when an error is thrown', async () => {
-      const key = createKey()
-
-      // oxlint-disable-next-line tanstack-query/no-restricted-syntax -- grandfathered direct test
-      const result = await queryClient.prefetchQuery({
-        queryKey: key,
-        queryFn: (): Promise<unknown> => {
-          throw new Error('error')
-        },
-        retry: false,
-      })
-      expect(result).toBeUndefined()
-    })
-
-    it('should be garbage collected after gcTime if unused', async () => {
-      const key = createKey()
-
-      // oxlint-disable-next-line tanstack-query/no-restricted-syntax -- grandfathered direct test
-      await queryClient.prefetchQuery({
-        queryKey: key,
-        queryFn: () => 'data',
-        gcTime: 10,
-      })
-      expect(queryCache.find({ queryKey: key })?.state.data).toBe('data')
-      await vi.advanceTimersByTimeAsync(15)
-      expect(queryCache.find({ queryKey: key })).toBeUndefined()
-    })
-  })
-
   describe('query used for prefetching', () => {
     it('should not type-error with strict query key', async () => {
       type StrictData = 'data'
@@ -2049,6 +1582,32 @@ describe('queryClient', () => {
       expect(state1).toMatchObject({
         data: 'data',
         status: 'success',
+      })
+    })
+
+    it('should keep a manual update when a cache listener cancels the fetch', async () => {
+      const queryKey = createKey()
+      const pending = queryClient.query({
+        queryKey,
+        queryFn: () => sleep(1000).then(() => 'server'),
+      })
+      let wasFetching = false
+      const unsubscribe = queryCache.subscribe((event) => {
+        if (event.type === 'updated' && event.action.type === 'success') {
+          wasFetching = event.query.state.fetchStatus === 'fetching'
+          void queryClient.cancelQueries({ queryKey })
+        }
+      })
+
+      queryClient.setQueryData(queryKey, 'manual')
+      unsubscribe()
+
+      expect(wasFetching).toBe(true)
+      await expect(pending).resolves.toBe('manual')
+      expect(queryClient.getQueryState(queryKey)).toMatchObject({
+        data: 'manual',
+        status: 'success',
+        fetchStatus: 'idle',
       })
     })
 
@@ -2213,7 +1772,7 @@ describe('queryClient', () => {
       queryClient.invalidateQueries({ queryKey: key1 })
       await queryClient.refetchQueries({ stale: true })
       unsubscribe()
-      // fetchQuery, observer mount, invalidation (cancels observer mount) and refetch
+      // query, observer mount, invalidation (cancels observer mount) and refetch
       expect(queryFn1).toHaveBeenCalledTimes(4)
       expect(queryFn2).toHaveBeenCalledTimes(1)
     })
@@ -2468,6 +2027,7 @@ describe('queryClient', () => {
       await queryClient.query({ queryKey: key2, queryFn: queryFn2 })
       const observer = new QueryObserver(queryClient, {
         queryKey: key1,
+        queryFn: queryFn1,
         enabled: false,
         staleTime: Infinity,
       })
@@ -2686,6 +2246,24 @@ describe('queryClient', () => {
   })
 
   describe('resetQueries', () => {
+    it('should preserve the garbage collection deadline of an unused query', async () => {
+      const key = createKey()
+      await queryClient.query({
+        queryKey: key,
+        queryFn: () => 'data',
+        gcTime: 1000,
+      })
+
+      vi.advanceTimersByTime(800)
+      await queryClient.resetQueries({ queryKey: key })
+
+      vi.advanceTimersByTime(199)
+      expect(queryClient.getQueryState(key)?.status).toBe('pending')
+
+      vi.advanceTimersByTime(1)
+      expect(queryClient.getQueryState(key)).toBeUndefined()
+    })
+
     it('should refetch active static queries after reset', async () => {
       const key = createKey()
       const queryFn = vi.fn<() => string>(() => 'data')
@@ -3268,6 +2846,26 @@ describe('queryClient', () => {
       expect(queryClient.getMutationDefaults(key2)).toMatchObject(
         mutationOptions2,
       )
+    })
+
+    it('should use the MutationCache equality function when matching defaults', () => {
+      const equalityFn = (a: unknown, b: unknown) =>
+        typeof a === 'string' && typeof b === 'string'
+          ? a.toLowerCase() === b.toLowerCase()
+          : a === b
+      const testClient = new QueryClient({
+        mutationCache: new MutationCache({ mutationKey: { equalityFn } }),
+      })
+
+      testClient.setMutationDefaults(['todos', { status: 'done' }], {
+        retry: false,
+      })
+
+      expect(
+        testClient.getMutationDefaults(['TODOS', { status: 'DONE' }]),
+      ).toMatchObject({ retry: false })
+
+      testClient.clear()
     })
   })
 })

@@ -39,7 +39,7 @@ deno add @tanstack/react-query
 
 [//]: # 'Compatibility'
 
-React Query is compatible with React v18+ and works with ReactDOM and React Native.
+React Query requires React 19 and works with ReactDOM and React Native.
 
 > Wanna give it a spin before you download? Try out the [simple](./examples/simple) or [basic](./examples/basic) examples!
 
@@ -65,15 +65,17 @@ If you're not using a module bundler or package manager, you can also use this l
 
 ### Requirements
 
-React Query is optimized for modern browsers. It is compatible with the following browsers config
+TanStack Query v6 ships ESM builds only. If your application uses webpack 4, upgrade to webpack 5 or another bundler that supports the modern build.
 
-```
-Chrome >= 91
-Firefox >= 90
-Edge >= 91
-Safari >= 15
-iOS >= 15
-Opera >= 77
+TanStack Query supports these browser versions and later.
+
+```txt
+Chrome 119
+Firefox 121
+Edge 119
+Safari 17.4
+Safari on iOS 17.4
+Opera 105
 ```
 
 > Depending on your environment, you might need to add polyfills. If you want to support older browsers, you need to transpile the library from `node_modules` yourselves.

@@ -1,7 +1,6 @@
 'use client'
-import { subscribeToSnapshot } from '@tanstack/query-core'
-import * as React from 'react'
 import { useQueryClient } from './QueryClientProvider'
+import { useSnapshot } from './utils'
 import type { QueryClient, QueryFilters } from '@tanstack/query-core'
 
 /**
@@ -42,18 +41,6 @@ export function useIsFetching(
   queryClient?: QueryClient,
 ): number {
   const client = useQueryClient(queryClient)
-  const queryCache = client.getQueryCache()
 
-  return React.useSyncExternalStore(
-    React.useCallback(
-      (onStoreChange) =>
-        subscribeToSnapshot(
-          (listener) => queryCache.subscribe(listener),
-          onStoreChange,
-        ),
-      [queryCache],
-    ),
-    () => client.isFetching(filters),
-    () => client.isFetching(filters),
-  )
+  return useSnapshot(client.getQueryCache(), () => client.isFetching(filters))
 }

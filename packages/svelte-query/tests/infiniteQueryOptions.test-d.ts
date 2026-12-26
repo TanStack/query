@@ -76,7 +76,7 @@ describe('infiniteQueryOptions', () => {
 
     const data = await new QueryClient().infiniteQuery(options)
 
-    expectTypeOf(data).toEqualTypeOf<InfiniteData<string, number>>()
+    expectTypeOf(data).toEqualTypeOf<InfiniteData<string, number> | undefined>()
   })
 
   it('should work when passed to infiniteQuery with select', async () => {
@@ -90,7 +90,7 @@ describe('infiniteQueryOptions', () => {
 
     const data = await new QueryClient().infiniteQuery(options)
 
-    expectTypeOf(data).toEqualTypeOf<Array<string>>()
+    expectTypeOf(data).toEqualTypeOf<Array<string> | undefined>()
   })
 
   it('should work when passed to infiniteQuery with enabled: false', async () => {
@@ -104,7 +104,7 @@ describe('infiniteQueryOptions', () => {
 
     const data = await new QueryClient().infiniteQuery(options)
 
-    expectTypeOf(data).toEqualTypeOf<InfiniteData<string, number>>()
+    expectTypeOf(data).toEqualTypeOf<InfiniteData<string, number> | undefined>()
   })
 
   it('should work when passed to infiniteQuery with skipToken', async () => {
@@ -117,21 +117,8 @@ describe('infiniteQueryOptions', () => {
 
     const data = await new QueryClient().infiniteQuery(options)
 
-    expectTypeOf(data).toEqualTypeOf<InfiniteData<unknown, number>>()
-  })
-
-  it('should work when passed to fetchInfiniteQuery', async () => {
-    const key = createKey()
-    const options = infiniteQueryOptions({
-      queryKey: key,
-      queryFn: () => Promise.resolve('string'),
-      getNextPageParam: () => 1,
-      initialPageParam: 1,
-    })
-
-    // oxlint-disable-next-line tanstack-query/no-restricted-syntax -- grandfathered direct test
-    const data = await new QueryClient().fetchInfiniteQuery(options)
-
-    expectTypeOf(data).toEqualTypeOf<InfiniteData<string, number>>()
+    expectTypeOf(data).toEqualTypeOf<
+      InfiniteData<unknown, number> | undefined
+    >()
   })
 })

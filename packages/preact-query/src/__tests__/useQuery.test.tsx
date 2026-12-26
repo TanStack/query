@@ -17,6 +17,7 @@ import {
   IsRestoringProvider,
   QueryCache,
   QueryClient,
+  defaultQueryFn,
   dehydrate,
   hydrate,
   keepPreviousData,
@@ -49,6 +50,61 @@ describe('useQuery', () => {
   afterEach(() => {
     queryClient.clear()
     vi.useRealTimers()
+  })
+
+  it('should read updated cache data on an unrelated render when unsubscribed', () => {
+    const key = createKey()
+    queryClient.setQueryData(key, { value: 1 })
+    const queryFn = vi.fn<() => Promise<{ value: number }>>(() =>
+      Promise.resolve({ value: 3 }),
+    )
+
+    function Page({ label }: { label: string }) {
+      const { data } = useQuery({ queryKey: key, queryFn, subscribed: false })
+      return (
+        <div>
+          {label}: {data?.value}
+        </div>
+      )
+    }
+
+    const rendered = renderWithClient(queryClient, <Page label="first" />)
+    rendered.getByText('first: 1')
+    act(() => {
+      queryClient.setQueryData(key, { value: 2 })
+    })
+    rendered.getByText('first: 1')
+
+    rendered.rerender(<Page label="second" />)
+    rendered.getByText('second: 2')
+    expect(queryFn).not.toHaveBeenCalled()
+  })
+
+  it('should preserve selected data from the first render of a cached key through commit', () => {
+    const key = createKey()
+    queryClient.setQueryData([key, 1], { value: 1 })
+    queryClient.setQueryData([key, 2], { value: 2 })
+    const select = (data: { value: number }) => ({ selected: data.value })
+    const results: Array<{ selected: number } | undefined> = []
+
+    function Page({ id }: { id: number }) {
+      const { data } = useQuery({
+        queryKey: [key, id],
+        queryFn: () => Promise.resolve({ value: id }),
+        staleTime: Infinity,
+        select,
+      })
+      results.push(data)
+      return <div>{data?.selected}</div>
+    }
+
+    const rendered = renderWithClient(queryClient, <Page id={1} />)
+    results.length = 0
+    rendered.rerender(<Page id={2} />)
+    expect(results[0]).toStrictEqual({ selected: 2 })
+    const firstResult = results[0]
+    rendered.rerender(<Page id={2} />)
+    expect(results.every((result) => result === firstResult)).toBe(true)
   })
 
   // See https://github.com/tannerlinsley/react-query/issues/105
@@ -119,7 +175,6 @@ describe('useQuery', () => {
       isFetching: true,
       isPaused: false,
       isPending: true,
-      isInitialLoading: true,
       isLoading: true,
       isLoadingError: false,
       isPlaceholderData: false,
@@ -147,7 +202,6 @@ describe('useQuery', () => {
       isFetching: false,
       isPaused: false,
       isPending: false,
-      isInitialLoading: false,
       isLoading: false,
       isLoadingError: false,
       isPlaceholderData: false,
@@ -207,7 +261,6 @@ describe('useQuery', () => {
       isFetching: true,
       isPaused: false,
       isPending: true,
-      isInitialLoading: true,
       isLoading: true,
       isLoadingError: false,
       isPlaceholderData: false,
@@ -235,7 +288,6 @@ describe('useQuery', () => {
       isFetching: true,
       isPaused: false,
       isPending: true,
-      isInitialLoading: true,
       isLoading: true,
       isLoadingError: false,
       isPlaceholderData: false,
@@ -263,7 +315,6 @@ describe('useQuery', () => {
       isFetching: false,
       isPaused: false,
       isPending: false,
-      isInitialLoading: false,
       isLoading: false,
       isLoadingError: true,
       isPlaceholderData: false,
@@ -417,14 +468,14 @@ describe('useQuery', () => {
     expect(fetchCount).toBe(1)
   })
 
-  it('should be able to watch a query without providing a query function', async () => {
+  it('should use the default query function for the query key', async () => {
     const key = createKey()
     const states: Array<UseQueryResult<string>> = []
 
     queryClient.setQueryDefaults(key, { queryFn: () => 'data' })
 
     function Page() {
-      const state = useQuery<string>({ queryKey: key })
+      const state = useQuery<string>({ queryKey: key, queryFn: defaultQueryFn })
       states.push(state)
       return null
     }
@@ -520,7 +571,7 @@ describe('useQuery', () => {
         queryFn: () => sleep(5).then(() => 'data'),
 
         gcTime: 0,
-        notifyOnChangeProps: ['isPending', 'isSuccess', 'data'],
+        notifyOnChangeProps: 'all',
       })
 
       states.push(state)
@@ -2020,7 +2071,6 @@ describe('useQuery', () => {
           queryKey: key,
           queryFn: () => ({ name: 'test' }),
           select: (data) => data.name,
-          notifyOnChangeProps: ['data'],
         })
 
         states.push(state)
@@ -2058,8 +2108,6 @@ describe('useQuery', () => {
         const state = useQuery({
           queryKey: key,
           queryFn: () => sleep(5).then(() => 'test'),
-
-          notifyOnChangeProps: ['data'],
         })
 
         states.push(state)
@@ -2101,154 +2149,28 @@ describe('useQuery', () => {
       })
     })
 
-    // See https://github.com/TanStack/query/discussions/5588
-    describe('function', () => {
-      it('should not re-render when it should only re-render on data changes and the data did not change', async () => {
-        const key = createKey()
-        const states: Array<UseQueryResult<string>> = []
+    it('fetches without re-rendering when notifyOnChangeProps is none', async () => {
+      const key = createKey()
+      let renders = 0
 
-        function Page() {
-          const state = useQuery({
-            queryKey: key,
-            queryFn: () => sleep(5).then(() => 'test'),
-            notifyOnChangeProps: () => ['data'],
-          })
-
-          states.push(state)
-
-          return (
-            <>
-              <button
-                onClick={async () => {
-                  await state.refetch()
-                }}
-              >
-                refetch
-              </button>
-
-              <div>{state.data}</div>
-            </>
-          )
-        }
-
-        const rendered = renderWithClient(queryClient, <Page />)
-
-        await vi.advanceTimersByTimeAsync(6)
-        rendered.getByText('test')
-
-        fireEvent.click(rendered.getByRole('button', { name: 'refetch' }))
-        await vi.advanceTimersByTimeAsync(20)
-        expect(states).toHaveLength(2)
-        expect(states[0]).toMatchObject({
-          data: undefined,
-          status: 'pending',
-          isFetching: true,
+      function Page() {
+        renders++
+        const { data } = useQuery({
+          queryKey: key,
+          queryFn: () => sleep(5).then(() => 'data'),
+          notifyOnChangeProps: 'none',
         })
-        expect(states[1]).toMatchObject({
-          data: 'test',
-          status: 'success',
-          isFetching: false,
-        })
-      })
+        return <div>{data ?? 'pending'}</div>
+      }
 
-      it('should not re-render when change props are not actively being tracked', async () => {
-        const key = createKey()
-        const states: Array<UseQueryResult<string>> = []
+      const rendered = renderWithClient(queryClient, <Page />)
+      const initialRenders = renders
 
-        function Page() {
-          const fetchCounterRef = useRef(0)
-          const trackChangesRef = useRef(true)
+      await vi.advanceTimersByTimeAsync(10)
 
-          const notifyOnChangeProps = useCallback(() => {
-            return trackChangesRef.current ? 'all' : []
-          }, [])
-
-          const state = useQuery({
-            queryKey: key,
-            queryFn: () =>
-              sleep(5).then(
-                () => `fetch counter: ${++fetchCounterRef.current}`,
-              ),
-            notifyOnChangeProps,
-          })
-
-          states.push(state)
-
-          return (
-            <>
-              <button
-                onClick={async () => {
-                  await state.refetch()
-                }}
-              >
-                refetch
-              </button>
-              <button
-                onClick={() => {
-                  trackChangesRef.current = true
-                }}
-              >
-                enableTracking
-              </button>
-              <button
-                onClick={() => {
-                  trackChangesRef.current = false
-                }}
-              >
-                disableTracking
-              </button>
-
-              <div>{state.data}</div>
-            </>
-          )
-        }
-
-        const rendered = renderWithClient(queryClient, <Page />)
-
-        await vi.advanceTimersByTimeAsync(6)
-        rendered.getByText('fetch counter: 1')
-
-        expect(states).toHaveLength(2)
-        expect(states[0]).toMatchObject({
-          data: undefined,
-          isFetching: true,
-          status: 'pending',
-        })
-        expect(states[1]).toMatchObject({
-          data: 'fetch counter: 1',
-          status: 'success',
-          isFetching: false,
-        })
-
-        // disable tracking and refetch to check for re-renders
-        fireEvent.click(
-          rendered.getByRole('button', { name: 'disableTracking' }),
-        )
-        fireEvent.click(rendered.getByRole('button', { name: 'refetch' }))
-        await vi.advanceTimersByTimeAsync(20)
-        // still expect to only have two re-renders from the initial fetch
-        expect(states).toHaveLength(2)
-
-        // enable tracking and refetch to check for re-renders
-        fireEvent.click(
-          rendered.getByRole('button', { name: 'enableTracking' }),
-        )
-        fireEvent.click(rendered.getByRole('button', { name: 'refetch' }))
-        await vi.advanceTimersByTimeAsync(6)
-        rendered.getByText('fetch counter: 3')
-        await vi.advanceTimersByTimeAsync(20)
-        expect(states).toHaveLength(4)
-        expect(states[2]).toMatchObject({
-          data: 'fetch counter: 2',
-          status: 'success',
-          isFetching: true,
-        })
-        expect(states[3]).toMatchObject({
-          data: 'fetch counter: 3',
-          status: 'success',
-          isFetching: false,
-        })
-      })
+      expect(queryClient.getQueryData(key)).toBe('data')
+      expect(rendered.getByText('pending')).toBeInTheDocument()
+      expect(renders).toBe(initialRenders)
     })
   })
 
@@ -2733,36 +2655,46 @@ describe('useQuery', () => {
     expect(rendered.getByText('Error test')).toBeInTheDocument()
   })
 
-  it('should throw error if queryFn throws and throwOnError is in use', async () => {
-    vi.spyOn(console, 'error').mockReturnValue(undefined)
-    const key = createKey()
+  it.each([
+    { notifyOnChangeProps: undefined, expected: 'error boundary' },
+    { notifyOnChangeProps: 'none', expected: 'Error test' },
+  ] as const)(
+    'shows $expected with notifyOnChangeProps set to $notifyOnChangeProps',
+    async ({ notifyOnChangeProps, expected }) => {
+      vi.spyOn(console, 'error').mockReturnValue(undefined)
+      const key = createKey()
+      const throwOnError = vi.fn<() => boolean>(() => true)
+      const queryFn = async () => {
+        throw new Error('Error test')
+      }
+      queryClient.setQueryDefaults(key, { throwOnError })
+      await expect(
+        queryClient.query({ queryKey: key, queryFn, retry: false }),
+      ).rejects.toThrow('Error test')
 
-    function Page() {
-      const { status, error } = useQuery<unknown, string>({
-        queryKey: key,
-        queryFn: () => Promise.reject(new Error('Error test')),
-        retry: false,
-        throwOnError: true,
-      })
+      function Page() {
+        const { error } = useQuery({
+          queryKey: key,
+          queryFn,
+          enabled: false,
+          notifyOnChangeProps,
+        })
+        return <div>{error?.message}</div>
+      }
 
-      return (
-        <div>
-          <h1>{status}</h1>
-          <h2>{error}</h2>
-        </div>
+      const rendered = renderWithClient(
+        queryClient,
+        <ErrorBoundary fallbackRender={() => <div>error boundary</div>}>
+          <Page />
+        </ErrorBoundary>,
       )
-    }
 
-    const rendered = renderWithClient(
-      queryClient,
-      <ErrorBoundary fallbackRender={() => <div>error boundary</div>}>
-        <Page />
-      </ErrorBoundary>,
-    )
-
-    await vi.advanceTimersByTimeAsync(0)
-    expect(rendered.getByText('error boundary')).toBeInTheDocument()
-  })
+      expect(rendered.getByText(expected)).toBeInTheDocument()
+      expect(throwOnError.mock.calls.length === 0).toBe(
+        notifyOnChangeProps === 'none',
+      )
+    },
+  )
 
   it('should throw error if queryFn rejects with a falsy error and throwOnError is in use', async () => {
     vi.spyOn(console, 'error').mockReturnValue(undefined)
@@ -4855,17 +4787,21 @@ describe('useQuery', () => {
     let hashes = 0
     let renders = 0
 
-    function queryKeyHashFn(x: any) {
+    function hashFn(queryKey: ReadonlyArray<unknown>) {
       hashes++
-      return JSON.stringify(x)
+      return JSON.stringify(queryKey)
     }
+
+    queryClient = new QueryClient({
+      queryCache: new QueryCache({ queryKey: { hashFn } }),
+    })
 
     function Page() {
       useEffect(() => {
         renders++
       })
 
-      useQuery({ queryKey: key, queryFn: () => 'test', queryKeyHashFn })
+      useQuery({ queryKey: key, queryFn: () => 'test' })
       return null
     }
 
@@ -4878,15 +4814,19 @@ describe('useQuery', () => {
   it('should hash query keys that contain bigints given a supported query hash function', async () => {
     const key = [createKey(), 1n]
 
-    function queryKeyHashFn(x: any) {
-      return JSON.stringify(x, (_, value) => {
+    function hashFn(queryKey: ReadonlyArray<unknown>) {
+      return JSON.stringify(queryKey, (_, value) => {
         if (typeof value === 'bigint') return value.toString()
         return value
       })
     }
 
+    queryClient = new QueryClient({
+      queryCache: new QueryCache({ queryKey: { hashFn } }),
+    })
+
     function Page() {
-      useQuery({ queryKey: key, queryFn: () => 'test', queryKeyHashFn })
+      useQuery({ queryKey: key, queryFn: () => 'test' })
       return null
     }
 
@@ -4894,7 +4834,7 @@ describe('useQuery', () => {
 
     await vi.advanceTimersByTimeAsync(0)
 
-    const query = queryClient.getQueryCache().get(queryKeyHashFn(key))
+    const query = queryClient.getQueryCache().get(hashFn(key))
     expect(query?.state.data).toBe('test')
   })
 
@@ -6738,18 +6678,18 @@ describe('useQuery', () => {
     )
   })
 
-  it('should console.error when there is no queryFn', () => {
+  it('should console.error when no default query function is configured', () => {
     const consoleErrorMock = vi.spyOn(console, 'error')
     const key = createKey()
     function Example() {
-      useQuery({ queryKey: key })
+      useQuery({ queryKey: key, queryFn: defaultQueryFn })
       return <></>
     }
     renderWithClient(queryClient, <Example />)
 
     expect(consoleErrorMock).toHaveBeenCalledTimes(1)
     expect(consoleErrorMock).toHaveBeenCalledWith(
-      `[${queryClient.getQueryCache().find({ queryKey: key })?.queryHash}]: No queryFn was passed as an option, and no default queryFn was found. The queryFn parameter is only optional when using a default queryFn. More info here: https://tanstack.com/query/latest/docs/framework/react/guides/default-query-function`,
+      `[${queryClient.getQueryCache().find({ queryKey: key })?.queryHash}]: No query function was provided or configured in the query defaults. More info here: https://tanstack.com/query/latest/docs/framework/react/guides/default-query-function`,
     )
   })
 

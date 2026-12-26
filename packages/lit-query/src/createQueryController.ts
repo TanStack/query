@@ -1,8 +1,9 @@
-import { QueryObserver } from '@tanstack/query-core'
+import { QueryObserver, fetchOptimistic } from '@tanstack/query-core'
 import { createValueAccessor, readAccessor } from './accessor.js'
 import { createMissingQueryClientError } from './context.js'
 import { BaseController } from './controllers/BaseController.js'
 import { QueryObserverResultTracker } from './queryObserverResultTracker.js'
+import { renderResult } from './render.js'
 import type {
   DefaultError,
   DefaultedQueryObserverOptions,
@@ -13,6 +14,7 @@ import type {
 } from '@tanstack/query-core'
 import type { ReactiveControllerHost } from 'lit'
 import type { Accessor, ValueAccessor } from './accessor.js'
+import type { RendererResult, ResultRenderers } from './render.js'
 
 /**
  * Options accepted by `createQueryController`.
@@ -44,6 +46,12 @@ export type QueryResultAccessor<TData, TError> = ValueAccessor<
   suspense: () => Promise<QueryObserverResult<TData, TError>>
   /** Removes the controller from its Lit host and unsubscribes observers. */
   destroy: () => void
+  /** Renders the query result using the appropriate renderer from the given set, based on the result's `status`. Returns `undefined` if no renderer matches. */
+  render: <
+    TRenderers extends ResultRenderers<QueryObserverResult<TData, TError>>,
+  >(
+    renderers: TRenderers,
+  ) => RendererResult<QueryObserverResult<TData, TError>, TRenderers>
 }
 
 /**
@@ -67,7 +75,6 @@ function createPendingQueryResult<TData, TError>(): QueryObserverResult<
     isFetched: false,
     isFetchedAfterMount: false,
     isFetching: false,
-    isInitialLoading: false,
     isLoading: false,
     isLoadingError: false,
     isPaused: false,
@@ -130,7 +137,7 @@ class QueryController<
     const observer = new QueryObserver(initialClient, defaulted)
     this.queryClient = initialClient
     this.observer = observer
-    this.assignObserverResult(observer.getOptimisticResult(defaulted))
+    this.setObserverResult(observer.createResultReader(defaulted).getSnapshot())
   }
 
   protected override onConnected(): void {
@@ -190,10 +197,11 @@ class QueryController<
     }
 
     const options = this.defaultOptions(this.queryClient)
-    this.observer.setOptions(options)
-    const optimistic = this.observer.getOptimisticResult(options)
+    const reader = this.observer.createResultReader(options)
+    const optimistic = reader.getSnapshot()
+    reader.commit()
     if (options.enabled !== false && optimistic.isStale) {
-      return this.observer.fetchOptimistic(options)
+      return fetchOptimistic(this.queryClient, this.observer, options)
     }
 
     return optimistic
@@ -245,7 +253,9 @@ class QueryController<
     this.queryClient = nextClient
     const options = this.defaultOptions()
     this.observer = new QueryObserver(this.queryClient, options)
-    this.setObserverResult(this.observer.getOptimisticResult(options))
+    this.setObserverResult(
+      this.observer.createResultReader(options).getSnapshot(),
+    )
     return true
   }
 
@@ -366,6 +376,11 @@ export function createQueryController<
       refetch: controller.refetch,
       suspense: controller.suspense,
       destroy: () => controller.destroy(),
+      render: <
+        TRenderers extends ResultRenderers<QueryObserverResult<TData, TError>>,
+      >(
+        renderers: TRenderers,
+      ) => renderResult(controller.readCurrent(), renderers),
     },
   )
 }

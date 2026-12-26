@@ -20,6 +20,7 @@ import {
   IsRestoringProvider,
   QueryCache,
   QueryClient,
+  defaultQueryFn,
   keepPreviousData,
   noop,
   skipToken,
@@ -121,7 +122,6 @@ describe('useQuery', () => {
       isFetching: true,
       isPaused: false,
       isPending: true,
-      isInitialLoading: true,
       isLoading: true,
       isLoadingError: false,
       isPlaceholderData: false,
@@ -149,7 +149,6 @@ describe('useQuery', () => {
       isFetching: false,
       isPaused: false,
       isPending: false,
-      isInitialLoading: false,
       isLoading: false,
       isLoadingError: false,
       isPlaceholderData: false,
@@ -210,7 +209,6 @@ describe('useQuery', () => {
       isFetching: true,
       isPaused: false,
       isPending: true,
-      isInitialLoading: true,
       isLoading: true,
       isLoadingError: false,
       isPlaceholderData: false,
@@ -238,7 +236,6 @@ describe('useQuery', () => {
       isFetching: true,
       isPaused: false,
       isPending: true,
-      isInitialLoading: true,
       isLoading: true,
       isLoadingError: false,
       isPlaceholderData: false,
@@ -266,7 +263,6 @@ describe('useQuery', () => {
       isFetching: false,
       isPaused: false,
       isPending: false,
-      isInitialLoading: false,
       isLoading: false,
       isLoadingError: true,
       isPlaceholderData: false,
@@ -425,7 +421,7 @@ describe('useQuery', () => {
     expect(fetchCount).toBe(1)
   })
 
-  it('should be able to watch a query without providing a query function', async () => {
+  it('should use the default query function for the query key', async () => {
     const key = createKey()
     const states: Array<UseQueryResult<string>> = []
 
@@ -434,7 +430,10 @@ describe('useQuery', () => {
     })
 
     function Page() {
-      const state = useQuery<string>(() => ({ queryKey: key }))
+      const state = useQuery<string>(() => ({
+        queryKey: key,
+        queryFn: defaultQueryFn,
+      }))
       createRenderEffect(() => {
         states.push({ ...state })
       })
@@ -639,40 +638,6 @@ describe('useQuery', () => {
     renderWithClient(queryClient, () => <Page />)
 
     await vi.advanceTimersByTimeAsync(10)
-    expect(states).toHaveLength(2)
-    expect(states[0]).toMatchObject({ data: undefined })
-    expect(states[1]).toMatchObject({ data: 'test' })
-  })
-
-  it('should not re-render when it should only re-render only data change and the selected data did not change', async () => {
-    const key = createKey()
-    const states: Array<UseQueryResult<string>> = []
-
-    function Page() {
-      const state = useQuery(() => ({
-        queryKey: key,
-        queryFn: () => sleep(10).then(() => ({ name: 'test' })),
-        select: (data) => data.name,
-        notifyOnChangeProps: ['data'],
-      }))
-
-      createRenderEffect(() => {
-        states.push({ ...state })
-      })
-
-      return (
-        <div>
-          data: {state.data}
-          <button onClick={() => state.refetch()}>refetch</button>
-        </div>
-      )
-    }
-
-    const rendered = renderWithClient(queryClient, () => <Page />)
-
-    await vi.advanceTimersByTimeAsync(10)
-    expect(rendered.getByText('data: test')).toBeInTheDocument()
-
     expect(states).toHaveLength(2)
     expect(states[0]).toMatchObject({ data: undefined })
     expect(states[1]).toMatchObject({ data: 'test' })
@@ -1551,46 +1516,6 @@ describe('useQuery', () => {
     expect(states[0]).toMatchObject({ isStale: true })
     expect(states[1]).toMatchObject({ isStale: false })
     expect(states[2]).toMatchObject({ isStale: true })
-  })
-
-  it('should not re-render when it should only re-render on data changes and the data did not change', async () => {
-    const key = createKey()
-    const states: Array<UseQueryResult<string>> = []
-
-    function Page() {
-      const state = useQuery(() => ({
-        queryKey: key,
-        queryFn: () => sleep(5).then(() => 'test'),
-        notifyOnChangeProps: ['data'],
-      }))
-
-      createRenderEffect(() => {
-        states.push({ ...state })
-      })
-
-      createEffect(() => {
-        const refetch = state.refetch
-        setActTimeout(() => {
-          refetch()
-        }, 10)
-      })
-      return null
-    }
-
-    renderWithClient(queryClient, () => <Page />)
-
-    await vi.advanceTimersByTimeAsync(15)
-    expect(states).toHaveLength(2)
-    expect(states[0]).toMatchObject({
-      data: undefined,
-      status: 'pending',
-      isFetching: true,
-    })
-    expect(states[1]).toMatchObject({
-      data: 'test',
-      status: 'success',
-      isFetching: false,
-    })
   })
 
   // See https://github.com/tannerlinsley/react-query/issues/137
@@ -4408,16 +4333,19 @@ describe('useQuery', () => {
 
     let hashes = 0
 
-    function queryKeyHashFn(x: any) {
+    function hashFn(queryKey: ReadonlyArray<unknown>) {
       hashes++
-      return JSON.stringify(x)
+      return JSON.stringify(queryKey)
     }
+
+    queryClient = new QueryClient({
+      queryCache: new QueryCache({ queryKey: { hashFn } }),
+    })
 
     function Page() {
       useQuery(() => ({
         queryKey: key,
         queryFn: () => sleep(10).then(() => 'test'),
-        queryKeyHashFn,
       }))
 
       return null

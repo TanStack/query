@@ -117,6 +117,31 @@ export type Action<TData, TError, TVariables, TOnMutateResult> =
   | PauseAction
   | SuccessAction<TData>
 
+type MutationPatch<TData, TError, TVariables, TOnMutateResult> = {
+  continue: { isPaused: false }
+  pause: { isPaused: true }
+  failed: { failureCount: number; failureReason: TError | null }
+  pending: MutationState<TData, TError, TVariables, TOnMutateResult> & {
+    status: 'pending'
+  }
+  success: {
+    data: TData
+    failureCount: 0
+    failureReason: null
+    error: null
+    status: 'success'
+    isPaused: false
+  }
+  error: {
+    data: undefined
+    error: TError
+    failureCount: number
+    failureReason: TError
+    isPaused: false
+    status: 'error'
+  }
+}
+
 // CLASS
 
 /**
@@ -152,6 +177,31 @@ export class Mutation<
   #mutationCache: MutationCache
   #retryer?: Retryer<TData>
 
+  /**
+   * Creates a mutation with the client's defaults and adds it to the cache.
+   * @param client - Supplies defaults and the mutation cache.
+   * @param options - The options for the new mutation.
+   * @param state - The initial state, for example when hydrating a paused mutation.
+   * @returns The registered mutation.
+   */
+  static build<TData, TError, TVariables, TOnMutateResult>(
+    client: QueryClient,
+    options: MutationOptions<TData, TError, TVariables, TOnMutateResult>,
+    state?: MutationState<TData, TError, TVariables, TOnMutateResult>,
+  ): Mutation<TData, TError, TVariables, TOnMutateResult> {
+    const cache = client.getMutationCache()
+    return cache.register(
+      (mutationId) =>
+        new Mutation({
+          client,
+          mutationCache: cache,
+          mutationId,
+          options: defaultMutationOptions(client, options),
+          state,
+        }),
+    )
+  }
+
   constructor(
     config: MutationConfig<TData, TError, TVariables, TOnMutateResult>,
   ) {
@@ -165,6 +215,41 @@ export class Mutation<
 
     this.setOptions(config.options)
     this.scheduleGc()
+  }
+
+  /**
+   * Adds this mutation to its scope's queue when it enters the cache.
+   * @internal
+   */
+  addToScope(): void {
+    const scope = this.options.scope?.id
+    if (typeof scope === 'string') {
+      const scopedMutations = this.#mutationCache.scopes.get(scope)
+      if (scopedMutations) {
+        scopedMutations.push(this)
+      } else {
+        this.#mutationCache.scopes.set(scope, [this])
+      }
+    }
+  }
+
+  /**
+   * Removes this mutation from its scope's queue when it leaves the cache.
+   * @internal
+   */
+  removeFromScope(): void {
+    const { scopes } = this.#mutationCache
+    const scope = this.options.scope?.id
+    const remaining = this.#scopedMutations()?.filter((x) => x !== this)
+    if (remaining?.length) {
+      scopes.set(scope, remaining)
+    } else {
+      scopes.delete(scope)
+    }
+  }
+
+  #scopedMutations() {
+    return this.#mutationCache.scopes.get(this.options.scope?.id)
   }
 
   /**
@@ -303,7 +388,7 @@ export class Mutation<
    */
   async execute(variables: TVariables): Promise<TData> {
     const onContinue = () => {
-      this.#dispatch({ type: 'continue' })
+      this.#dispatch({ type: 'continue' }, { isPaused: false })
     }
 
     const mutationFnContext = {
@@ -321,27 +406,48 @@ export class Mutation<
         return this.options.mutationFn(variables, mutationFnContext)
       },
       onFail: (failureCount, error) => {
-        this.#dispatch({ type: 'failed', failureCount, error })
+        this.#dispatch(
+          { type: 'failed', failureCount, error },
+          { failureCount, failureReason: error },
+        )
       },
       onPause: () => {
-        this.#dispatch({ type: 'pause' })
+        this.#dispatch({ type: 'pause' }, { isPaused: true })
       },
       onContinue,
       retry: this.options.retry ?? 0,
       retryDelay: this.options.retryDelay,
       networkMode: this.options.networkMode,
-      canRun: () => this.#mutationCache.canRun(this),
+      canRun: () => {
+        const firstPendingMutation = this.#scopedMutations()?.find(
+          (mutation) => mutation.state.status === 'pending',
+        )
+        return !firstPendingMutation || firstPendingMutation === this
+      },
     }))
 
     const restored = this.state.status === 'pending'
     const isPaused = !retryer.canStart()
+    const onPending = (context?: TOnMutateResult) => {
+      this.#dispatch(
+        { type: 'pending', context, variables, isPaused },
+        {
+          ...getDefaultState(),
+          context,
+          isPaused,
+          status: 'pending',
+          variables,
+          submittedAt: Date.now(),
+        },
+      )
+    }
 
     try {
       if (restored) {
         // Dispatch continue action to unpause restored mutation
         onContinue()
       } else {
-        this.#dispatch({ type: 'pending', variables, isPaused })
+        onPending()
         // Notify cache callback
         if (this.#mutationCache.config.onMutate) {
           await this.#mutationCache.config.onMutate(
@@ -355,12 +461,7 @@ export class Mutation<
           mutationFnContext,
         )
         if (context !== this.state.context) {
-          this.#dispatch({
-            type: 'pending',
-            context,
-            variables,
-            isPaused,
-          })
+          onPending(context)
         }
       }
       // Unpause a mutation that became able to start while onMutate was running
@@ -403,7 +504,17 @@ export class Mutation<
         mutationFnContext,
       )
 
-      this.#dispatch({ type: 'success', data })
+      this.#dispatch(
+        { type: 'success', data },
+        {
+          data,
+          failureCount: 0,
+          failureReason: null,
+          error: null,
+          status: 'success',
+          isPaused: false,
+        },
+      )
       return data
     } catch (error) {
       try {
@@ -456,7 +567,17 @@ export class Mutation<
         void Promise.reject(e)
       }
 
-      this.#dispatch({ type: 'error', error: error as TError })
+      this.#dispatch(
+        { type: 'error', error: error as TError },
+        {
+          data: undefined,
+          error: error as TError,
+          failureCount: this.state.failureCount + 1,
+          failureReason: error as TError,
+          isPaused: false,
+          status: 'error',
+        },
+      )
       throw error
     } finally {
       // The settled retryer's promise would otherwise pin this mutation's
@@ -464,67 +585,22 @@ export class Mutation<
       if (this.#retryer === retryer) {
         this.#retryer = undefined
       }
-      this.#mutationCache.runNext(this)
+      void this.#scopedMutations()
+        ?.find((entry) => entry !== this && entry.state.isPaused)
+        ?.continue()
     }
   }
 
-  #dispatch(action: Action<TData, TError, TVariables, TOnMutateResult>): void {
-    const reducer = (
-      state: MutationState<TData, TError, TVariables, TOnMutateResult>,
-    ): MutationState<TData, TError, TVariables, TOnMutateResult> => {
-      switch (action.type) {
-        case 'failed':
-          return {
-            ...state,
-            failureCount: action.failureCount,
-            failureReason: action.error,
-          }
-        case 'pause':
-          return {
-            ...state,
-            isPaused: true,
-          }
-        case 'continue':
-          return {
-            ...state,
-            isPaused: false,
-          }
-        case 'pending':
-          return {
-            ...state,
-            context: action.context,
-            data: undefined,
-            failureCount: 0,
-            failureReason: null,
-            error: null,
-            isPaused: action.isPaused,
-            status: 'pending',
-            variables: action.variables,
-            submittedAt: Date.now(),
-          }
-        case 'success':
-          return {
-            ...state,
-            data: action.data,
-            failureCount: 0,
-            failureReason: null,
-            error: null,
-            status: 'success',
-            isPaused: false,
-          }
-        case 'error':
-          return {
-            ...state,
-            data: undefined,
-            error: action.error,
-            failureCount: state.failureCount + 1,
-            failureReason: action.error,
-            isPaused: false,
-            status: 'error',
-          }
-      }
-    }
-    this.state = reducer(this.state)
+  #dispatch<TAction extends Action<TData, TError, TVariables, TOnMutateResult>>(
+    action: TAction,
+    patch: MutationPatch<
+      TData,
+      TError,
+      TVariables,
+      TOnMutateResult
+    >[TAction['type']],
+  ): void {
+    this.state = { ...this.state, ...patch }
 
     notifyManager.batch(() => {
       this.#observers.forEach((observer) => {
@@ -537,6 +613,28 @@ export class Mutation<
       })
     })
   }
+}
+
+/**
+ * Merges the client's default mutation options, the defaults set with `setMutationDefaults` for
+ * the mutation key, and the given options. Does nothing if the options are already defaulted.
+ * @param client - The `QueryClient` that holds the defaults.
+ * @param options - The mutation options passed by the caller.
+ * @returns The defaulted options.
+ */
+export function defaultMutationOptions<
+  T extends MutationOptions<any, any, any, any>,
+>(client: QueryClient, options?: T): T {
+  if (options?._defaulted) {
+    return options
+  }
+  return {
+    ...client.getDefaultOptions().mutations,
+    ...(options?.mutationKey &&
+      client.getMutationDefaults(options.mutationKey)),
+    ...options,
+    _defaulted: true,
+  } as T
 }
 
 /**
