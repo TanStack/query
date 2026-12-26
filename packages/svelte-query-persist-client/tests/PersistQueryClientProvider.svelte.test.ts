@@ -4,6 +4,7 @@ import { QueryClient, noop } from '@tanstack/svelte-query'
 import { render } from '@testing-library/svelte'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import AwaitOnSuccess from './AwaitOnSuccess/Provider.svelte'
+import ClientChange from './ClientChange/Provider.svelte'
 import FreshData from './FreshData/Provider.svelte'
 import InitialData from './InitialData/Provider.svelte'
 import OnSuccess from './OnSuccess/Provider.svelte'
@@ -383,5 +384,25 @@ describe('PersistQueryClientProvider', () => {
     expect(onError).toHaveBeenCalledTimes(1)
     expect(consoleErrorMock).toHaveBeenCalledTimes(1)
     expect(consoleErrorMock).toHaveBeenNthCalledWith(1, error)
+  })
+
+  it('should provide the new client to children when the client prop changes', async () => {
+    const queryClient = new QueryClient()
+    const newQueryClient = new QueryClient()
+    queryClient.setQueryData(['test'], 'old')
+    newQueryClient.setQueryData(['test'], 'new')
+
+    const persister = createMockPersister()
+
+    const rendered = render(ClientChange, {
+      props: { queryClient, persistOptions: { persister } },
+    })
+
+    await vi.advanceTimersByTimeAsync(10)
+    expect(rendered.getByText('data: old')).toBeInTheDocument()
+
+    await rendered.rerender({ queryClient: newQueryClient })
+    await vi.advanceTimersByTimeAsync(10)
+    expect(rendered.getByText('data: new')).toBeInTheDocument()
   })
 })

@@ -89,8 +89,8 @@ Svelte Query supports prefetching queries on the server. Using this setup below,
 import { browser } from '$app/environment'
 import { QueryClient } from '@tanstack/svelte-query'
 
-export async function load() {
-  const queryClient = new QueryClient({
+function makeQueryClient() {
+  return new QueryClient({
     defaultOptions: {
       queries: {
         enabled: browser,
@@ -100,6 +100,25 @@ export async function load() {
       },
     },
   })
+}
+
+let browserQueryClient: QueryClient | undefined = undefined
+
+function getQueryClient() {
+  if (!browser) {
+    // Server: always make a new query client
+    return makeQueryClient()
+  } else {
+    // Browser: make a new query client if we don't already have one
+    // This is very important, so we don't re-make a new client when this
+    // load function re-runs, e.g. after `invalidateAll()`
+    if (!browserQueryClient) browserQueryClient = makeQueryClient()
+    return browserQueryClient
+  }
+}
+
+export async function load() {
+  const queryClient = getQueryClient()
 
   return { queryClient }
 }

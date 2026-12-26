@@ -9,7 +9,7 @@ title: getIsRestoringContext
 function getIsRestoringContext(): Box<boolean>;
 ```
 
-Defined in: [packages/svelte-query/src/context.ts:53](https://github.com/TanStack/query/blob/main/packages/svelte-query/src/context.ts#L53)
+Defined in: [packages/svelte-query/src/context.ts:63](https://github.com/TanStack/query/blob/main/packages/svelte-query/src/context.ts#L63)
 
 Retrieves a `isRestoring` from Svelte's context.
 
