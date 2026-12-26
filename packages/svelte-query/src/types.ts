@@ -51,7 +51,10 @@ export type CreateQueryOptions<
   CreateBaseQueryOptions<TQueryFnData, TError, TData, TQueryFnData, TQueryKey>,
   'persister'
 > & {
-  persister?: QueryPersister<any, any>
+  // `any` lets generic persisters like `persisterFn` be inferred inside an accessor
+  persister?: (
+    ...args: Parameters<QueryPersister<any, any>>
+  ) => NoInfer<TQueryFnData> | Promise<NoInfer<TQueryFnData>>
 }
 
 /** Result from createQuery */

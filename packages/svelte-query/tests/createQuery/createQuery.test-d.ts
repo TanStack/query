@@ -5,6 +5,7 @@ import type {
   Query,
   QueryFunctionContext,
   QueryKey,
+  QueryPersister,
 } from '@tanstack/query-core'
 
 describe('createQuery', () => {
@@ -41,6 +42,13 @@ describe('createQuery', () => {
     }))
 
     expectTypeOf(query.data).toEqualTypeOf<Array<string> | undefined>()
+
+    createQuery(() => ({
+      queryKey: createKey(),
+      queryFn: () => Promise.resolve(['todo']),
+      // @ts-expect-error persister returns number, queryFn returns string[]
+      persister: undefined as unknown as QueryPersister<number>,
+    }))
   })
 
   describe('initialData', () => {
