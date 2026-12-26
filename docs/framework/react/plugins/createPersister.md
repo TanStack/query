@@ -130,8 +130,9 @@ For example `Object.entries(localStorage)` for `localStorage` or `entries` from 
 
 ### `removeQueries(filters): Promise<void>`
 
-When using `queryClient.removeQueries`, the data remains in the persister and needs to be removed separately.
-This function can be used to remove queries that are currently stored by persister.
+`queryClient.removeQueries()` removes queries from memory and leaves the stored data in place. If you remove a query or update its data just after a restore, the persister skips the scheduled timestamp update and refetch.
+
+`persister.removeQueries()` removes matching records from storage. It also cancels matching saves that this persister has scheduled but has not started. It cannot stop a write that is already in progress.
 
 The filter object supports the following properties:
 
@@ -189,7 +190,7 @@ export interface StoragePersisterOptions {
   /**
    * If set to `true`, the query will refetch on successful query restoration if the data is stale.
    * If set to `false`, the query will not refetch on successful query restoration.
-   * If set to `'always'`, the query will always refetch on successful query restoration.
+   * If set to `'always'`, the query will refetch even if the restored data is fresh.
    * Defaults to `true`.
    */
   refetchOnRestore?: boolean | 'always'
