@@ -56,7 +56,7 @@ if (query) {
 new Query<TQueryFnData = unknown, TError = Error, TData = TQueryFnData, TQueryKey extends readonly unknown[] = readonly unknown[]>(config: QueryConfig<TQueryFnData, TError, TData, TQueryKey>): Query<TQueryFnData, TError, TData, TQueryKey>;
 ```
 
-Defined in: [packages/query-core/src/query.ts:306](https://github.com/TanStack/query/blob/main/packages/query-core/src/query.ts#L306)
+Defined in: [packages/query-core/src/query.ts:311](https://github.com/TanStack/query/blob/main/packages/query-core/src/query.ts#L311)
 
 #### Parameters
 
@@ -98,7 +98,7 @@ Removable.gcTime
 observers: QueryObserver<any, any, any, any, any>[];
 ```
 
-Defined in: [packages/query-core/src/query.ts:302](https://github.com/TanStack/query/blob/main/packages/query-core/src/query.ts#L302)
+Defined in: [packages/query-core/src/query.ts:307](https://github.com/TanStack/query/blob/main/packages/query-core/src/query.ts#L307)
 
 ***
 
@@ -150,7 +150,7 @@ Defined in: [packages/query-core/src/query.ts:293](https://github.com/TanStack/q
 get meta(): Record<string, unknown> | undefined;
 ```
 
-Defined in: [packages/query-core/src/query.ts:325](https://github.com/TanStack/query/blob/main/packages/query-core/src/query.ts#L325)
+Defined in: [packages/query-core/src/query.ts:330](https://github.com/TanStack/query/blob/main/packages/query-core/src/query.ts#L330)
 
 The `meta` object passed in the query's options, if any.
 
@@ -170,7 +170,7 @@ The query's `meta`, or `undefined` if none was set.
 get promise(): Promise<TData> | undefined;
 ```
 
-Defined in: [packages/query-core/src/query.ts:343](https://github.com/TanStack/query/blob/main/packages/query-core/src/query.ts#L343)
+Defined in: [packages/query-core/src/query.ts:348](https://github.com/TanStack/query/blob/main/packages/query-core/src/query.ts#L348)
 
 The promise for the currently in-flight fetch, if the query is fetching.
 `undefined` when the query is not fetching.
@@ -189,7 +189,7 @@ The promise of the in-flight fetch, or `undefined`.
 cancel(options?: CancelOptions): Promise<void>;
 ```
 
-Defined in: [packages/query-core/src/query.ts:429](https://github.com/TanStack/query/blob/main/packages/query-core/src/query.ts#L429)
+Defined in: [packages/query-core/src/query.ts:434](https://github.com/TanStack/query/blob/main/packages/query-core/src/query.ts#L434)
 
 Cancels the query's currently in-flight fetch, if any.
 - Returns a promise that resolves once the cancellation has settled.
@@ -224,7 +224,7 @@ await query.cancel()
 destroy(): void;
 ```
 
-Defined in: [packages/query-core/src/query.ts:441](https://github.com/TanStack/query/blob/main/packages/query-core/src/query.ts#L441)
+Defined in: [packages/query-core/src/query.ts:446](https://github.com/TanStack/query/blob/main/packages/query-core/src/query.ts#L446)
 
 Silently cancels any in-flight fetch, then clears the query's garbage
 collection timeout. Called by `QueryCache` when the query is removed from
@@ -252,7 +252,7 @@ Removable.destroy
 fetch(options?: QueryOptions<TQueryFnData, TError, TData, TQueryKey, never>, fetchOptions?: FetchOptions<TQueryFnData>): Promise<TData>;
 ```
 
-Defined in: [packages/query-core/src/query.ts:709](https://github.com/TanStack/query/blob/main/packages/query-core/src/query.ts#L709)
+Defined in: [packages/query-core/src/query.ts:714](https://github.com/TanStack/query/blob/main/packages/query-core/src/query.ts#L714)
 
 Fetches the query, i.e. runs its `queryFn` (through any configured
 retryer/behavior) and updates the query's state with the result.
@@ -295,7 +295,7 @@ instead.
 getObserversCount(): number;
 ```
 
-Defined in: [packages/query-core/src/query.ts:673](https://github.com/TanStack/query/blob/main/packages/query-core/src/query.ts#L673)
+Defined in: [packages/query-core/src/query.ts:678](https://github.com/TanStack/query/blob/main/packages/query-core/src/query.ts#L678)
 
 Returns the number of observers currently subscribed to this query.
 
@@ -321,7 +321,7 @@ if (query.getObserversCount() === 0) {
 invalidate(): void;
 ```
 
-Defined in: [packages/query-core/src/query.ts:686](https://github.com/TanStack/query/blob/main/packages/query-core/src/query.ts#L686)
+Defined in: [packages/query-core/src/query.ts:691](https://github.com/TanStack/query/blob/main/packages/query-core/src/query.ts#L691)
 
 Marks the query as invalidated, unless it is already invalidated. This
 updates `state.isInvalidated` and notifies observers, but does not by
@@ -345,7 +345,7 @@ query.invalidate()
 isActive(): boolean;
 ```
 
-Defined in: [packages/query-core/src/query.ts:471](https://github.com/TanStack/query/blob/main/packages/query-core/src/query.ts#L471)
+Defined in: [packages/query-core/src/query.ts:476](https://github.com/TanStack/query/blob/main/packages/query-core/src/query.ts#L476)
 
 Returns `true` if the query has at least one observer for which `enabled`
 does not resolve to `false`.
@@ -364,7 +364,7 @@ does not resolve to `false`.
 isDisabled(): boolean;
 ```
 
-Defined in: [packages/query-core/src/query.ts:486](https://github.com/TanStack/query/blob/main/packages/query-core/src/query.ts#L486)
+Defined in: [packages/query-core/src/query.ts:491](https://github.com/TanStack/query/blob/main/packages/query-core/src/query.ts#L491)
 
 Returns `true` if the query is disabled, meaning it will not fetch
 automatically.
@@ -387,7 +387,7 @@ automatically.
 isFetched(): boolean;
 ```
 
-Defined in: [packages/query-core/src/query.ts:499](https://github.com/TanStack/query/blob/main/packages/query-core/src/query.ts#L499)
+Defined in: [packages/query-core/src/query.ts:504](https://github.com/TanStack/query/blob/main/packages/query-core/src/query.ts#L504)
 
 Returns `true` if the query has been fetched, i.e. it has resolved with
 either data or an error at least once.
@@ -406,7 +406,7 @@ either data or an error at least once.
 isStale(): boolean;
 ```
 
-Defined in: [packages/query-core/src/query.ts:539](https://github.com/TanStack/query/blob/main/packages/query-core/src/query.ts#L539)
+Defined in: [packages/query-core/src/query.ts:544](https://github.com/TanStack/query/blob/main/packages/query-core/src/query.ts#L544)
 
 Returns `true` if the query is stale.
 - If the query has observers, defers to whether any observer's current
@@ -441,7 +441,7 @@ if (query.isStale()) {
 isStaleByTime(staleTime?: number | "static"): boolean;
 ```
 
-Defined in: [packages/query-core/src/query.ts:567](https://github.com/TanStack/query/blob/main/packages/query-core/src/query.ts#L567)
+Defined in: [packages/query-core/src/query.ts:572](https://github.com/TanStack/query/blob/main/packages/query-core/src/query.ts#L572)
 
 Returns `true` if the query's data is stale relative to the given
 `staleTime` (defaults to `0`).
@@ -483,7 +483,7 @@ const isStale = query.isStaleByTime(60 * 1000)
 isStatic(): boolean;
 ```
 
-Defined in: [packages/query-core/src/query.ts:508](https://github.com/TanStack/query/blob/main/packages/query-core/src/query.ts#L508)
+Defined in: [packages/query-core/src/query.ts:513](https://github.com/TanStack/query/blob/main/packages/query-core/src/query.ts#L513)
 
 Returns `true` if the query has data and at least one observer configured with
 `staleTime: 'static'`, meaning it is treated as never stale.
@@ -502,7 +502,7 @@ Returns `true` if the query has data and at least one observer configured with
 reset(): void;
 ```
 
-Defined in: [packages/query-core/src/query.ts:461](https://github.com/TanStack/query/blob/main/packages/query-core/src/query.ts#L461)
+Defined in: [packages/query-core/src/query.ts:466](https://github.com/TanStack/query/blob/main/packages/query-core/src/query.ts#L466)
 
 Silently cancels any in-flight fetch and restores the query's initial
 state, including any `initialData`. An idle query keeps its existing
@@ -520,7 +520,7 @@ garbage collection timer.
 setState(state: Partial<QueryState<TData, TError>>): void;
 ```
 
-Defined in: [packages/query-core/src/query.ts:413](https://github.com/TanStack/query/blob/main/packages/query-core/src/query.ts#L413)
+Defined in: [packages/query-core/src/query.ts:418](https://github.com/TanStack/query/blob/main/packages/query-core/src/query.ts#L418)
 
 Merges the given partial state directly into this query's state, notifying observers. Used
 by persistence and broadcast plugins to restore a state snapshot, and by devtools to let a
