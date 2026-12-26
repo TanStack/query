@@ -1908,4 +1908,24 @@ describe('useMutation', () => {
     await vi.advanceTimersByTimeAsync(10)
     expect(queryClient.getQueryState(key)?.isInvalidated).toBe(true)
   })
+
+  it('should not log a STRICT_READ_UNTRACKED diagnostic from reading client()/options() in the component body', async () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+
+    function Page() {
+      const mutation = useMutation(() => ({
+        mutationFn: () => Promise.resolve('mutation'),
+      }))
+      return <button onClick={() => mutation.mutate()}>mutate</button>
+    }
+
+    renderWithClient(queryClient, () => <Page />)
+
+    const untrackedDiagnostics = consoleError.mock.calls.filter(([msg]) =>
+      typeof msg === 'string' && msg.includes('STRICT_READ_UNTRACKED'),
+    )
+    expect(untrackedDiagnostics).toEqual([])
+
+    consoleError.mockRestore()
+  })
 })

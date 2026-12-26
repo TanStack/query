@@ -5721,4 +5721,25 @@ describe('useQuery', () => {
     expect(queryFn).toHaveBeenCalledTimes(1)
     expect(rendered.getByText('data: post 1')).toBeInTheDocument()
   })
+
+  it('should not log a STRICT_READ_UNTRACKED diagnostic from reading client()/options() in the component body', async () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+
+    function Page() {
+      const state = useQuery(() => ({
+        queryKey: ['test'],
+        queryFn: () => Promise.resolve('data'),
+      }))
+      return <div>{state.data ?? 'none'}</div>
+    }
+
+    renderWithClient(queryClient, () => <Page />)
+
+    const untrackedDiagnostics = consoleError.mock.calls.filter(([msg]) =>
+      typeof msg === 'string' && msg.includes('STRICT_READ_UNTRACKED'),
+    )
+    expect(untrackedDiagnostics).toEqual([])
+
+    consoleError.mockRestore()
+  })
 })
