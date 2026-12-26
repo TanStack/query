@@ -1,7 +1,7 @@
-import { isServer as isServerEnvironment } from './environmentManager'
 import { focusManager } from './focusManager'
 import { onlineManager } from './onlineManager'
-import { noop, sleep } from './utils'
+import { timeoutManager } from './timeoutManager'
+import { noop } from './utils'
 import type { CancelOptions, DefaultError, NetworkMode } from './types'
 
 // TYPES
@@ -80,12 +80,15 @@ type RetryDelayFunction<TError = DefaultError> = (
 ) => number
 
 /**
- * The default `retryDelay`: doubles with every failure, starting at 1 second, up to 30 seconds.
- * @param failureCount - The number of failures so far.
- * @returns The delay before the next retry, in milliseconds.
+ * Applies exponential backoff with jitter. The base delay starts at 1 second
+ * and doubles for each retry, up to 30 seconds.
+ * @param failureCount - The number of previous failures. Starts at 0 for the first retry.
+ * @returns A random delay from 80% to 100% of the base delay, in milliseconds.
  */
 function defaultRetryDelay(failureCount: number) {
-  return Math.min(1000 * 2 ** failureCount, 30000)
+  const baseDelay = Math.min(1000 * 2 ** failureCount, 30000)
+  const maxJitter = baseDelay * 0.2
+  return baseDelay - Math.floor(Math.random() * (maxJitter + 1))
 }
 
 /**
@@ -128,16 +131,6 @@ export class CancelledError extends Error {
 }
 
 /**
- * Checks whether a value is a `CancelledError`.
- * @param value - The value to check.
- * @returns `true` if `value` is a `CancelledError`.
- * @deprecated Use instanceof `CancelledError` instead.
- */
-export function isCancelledError(value: any): value is CancelledError {
-  return value instanceof CancelledError
-}
-
-/**
  * Creates a retryer, which runs a function and retries it on failure according to the `retry` and
  * `retryDelay` options. It pauses while the network mode doesn't allow fetching or `canRun` returns
  * `false`, and can be cancelled. Queries and mutations use it to run their `queryFn` and
@@ -153,13 +146,11 @@ export function createRetryer<TData = unknown, TError = DefaultError>(
   let failureCount = 0
   let continueFn: ((value?: unknown) => void) | undefined
   let status: RetryerStatus = 'pending'
-  let promiseResolve: (data: TData) => void
-  let promiseReject: (error: TError) => void
-
-  const promise = new Promise<TData>((resolve, reject) => {
-    promiseResolve = resolve
-    promiseReject = reject
-  })
+  const {
+    promise,
+    resolve: promiseResolve,
+    reject: promiseReject,
+  } = Promise.withResolvers<TData>()
   promise.catch(noop)
 
   const isResolved = () => status !== 'pending'
@@ -228,13 +219,11 @@ export function createRetryer<TData = unknown, TError = DefaultError>(
 
     let promiseOrValue: any
 
-    // we can re-use config.initialPromise on the first call of run()
-    const initialPromise =
-      failureCount === 0 ? config.initialPromise : undefined
-
     // Execute query
     try {
-      promiseOrValue = initialPromise ?? config.fn()
+      // we can re-use config.initialPromise on the first call of run()
+      promiseOrValue =
+        (failureCount === 0 && config.initialPromise) || config.fn()
     } catch (error) {
       promiseOrValue = Promise.reject(error)
     }
@@ -248,7 +237,7 @@ export function createRetryer<TData = unknown, TError = DefaultError>(
         }
 
         // Do we need to retry the request?
-        const retry = config.retry ?? (isServerEnvironment() ? 0 : 3)
+        const retry = config.retry ?? 3
         const retryDelay = config.retryDelay ?? defaultRetryDelay
         const delay =
           typeof retryDelay === 'function'
@@ -259,8 +248,12 @@ export function createRetryer<TData = unknown, TError = DefaultError>(
           (typeof retry === 'number' && failureCount < retry) ||
           (typeof retry === 'function' && retry(failureCount, error))
 
-        if (isRetryCancelled || !shouldRetry) {
-          // We are done if the query does not need to be retried
+        const retryWait =
+          !isRetryCancelled && shouldRetry && Promise.withResolvers<void>()
+        if (
+          !retryWait ||
+          timeoutManager.setTimeout(retryWait.resolve, delay) === undefined
+        ) {
           reject(error)
           return
         }
@@ -270,8 +263,7 @@ export function createRetryer<TData = unknown, TError = DefaultError>(
         // Notify on fail
         config.onFail?.(failureCount, error)
 
-        // Delay
-        sleep(delay)
+        retryWait.promise
           // Pause if the document is not visible or when the device is offline
           .then(() => {
             return isResolved() || canContinue()

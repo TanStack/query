@@ -1,4 +1,4 @@
-import { shouldThrowError } from '@tanstack/query-core'
+import { fetchOptimistic } from '@tanstack/query-core'
 import {
   computed,
   getCurrentScope,
@@ -9,19 +9,19 @@ import {
   shallowReadonly,
   toRefs,
   watch,
-} from 'vue-demi'
+} from 'vue'
 import { useQueryClient } from './useQueryClient'
-import { cloneDeepUnref, updateState } from './utils'
+import { cloneDeepUnref, shouldThrowError, updateState } from './utils'
 import type {
   DefaultedQueryObserverOptions,
   QueryKey,
   QueryObserver,
   QueryObserverResult,
 } from '@tanstack/query-core'
-import type { Ref } from 'vue-demi'
+import type { Ref } from 'vue'
 import type { QueryClient } from './queryClient'
 import type { UseQueryOptions } from './queryOptions'
-import type { MaybeRefOrGetter } from './types'
+import type { MaybeRefOrGetter, ShallowOption, ThrowOnError } from './types'
 import type { UseInfiniteQueryOptions } from './useInfiniteQuery'
 
 /**
@@ -162,7 +162,10 @@ export function useBaseQuery<
       TData,
       TQueryData,
       TQueryKey
-    > = client.defaultQueryOptions(clonedOptions)
+    > &
+      ShallowOption & {
+        throwOnError?: ThrowOnError<TQueryFnData, TError, TQueryData, TQueryKey>
+      } = client.defaultQueryOptions(clonedOptions)
 
     defaulted._optimisticResults = client.isRestoring?.value
       ? 'isRestoring'
@@ -172,7 +175,6 @@ export function useBaseQuery<
   })
 
   const observer = new Observer(client, defaultedOptions.value)
-  // @ts-expect-error
   const state = defaultedOptions.value.shallow
     ? shallowReactive(observer.getCurrentResult())
     : reactive(observer.getCurrentResult())
@@ -229,23 +231,22 @@ export function useBaseQuery<
           // noop
         }
         const run = () => {
-          // Apply the latest options before resolving `enabled`, so a query callback sees the current query.
-          // fix #6133
-          observer.setOptions(defaultedOptions.value)
-          const { enabled } = defaultedOptions.value
+          const options = defaultedOptions.value
+          const reader = observer.createResultReader(options)
+          // Commit before resolving `enabled` so its callback sees the current query.
+          reader.commit()
+          const { enabled } = options
           if (
             (typeof enabled === 'function'
               ? enabled(observer.getCurrentQuery())
               : enabled) !== false
           ) {
-            const optimisticResult = observer.getOptimisticResult(
-              defaultedOptions.value,
-            )
+            const optimisticResult = reader.getSnapshot()
             if (optimisticResult.isStale) {
               stopWatch()
-              observer
-                .fetchOptimistic(defaultedOptions.value)
-                .then(resolve, (error: TError) => {
+              fetchOptimistic(client, observer, defaultedOptions.value).then(
+                resolve,
+                (error: TError) => {
                   if (
                     shouldThrowError(defaultedOptions.value.throwOnError, [
                       error,
@@ -256,7 +257,8 @@ export function useBaseQuery<
                   } else {
                     resolve(observer.getCurrentResult())
                   }
-                })
+                },
+              )
             } else {
               stopWatch()
               resolve(optimisticResult)
@@ -278,6 +280,7 @@ export function useBaseQuery<
       if (
         state.isError &&
         !state.isFetching &&
+        defaultedOptions.value.notifyOnChangeProps !== 'none' &&
         shouldThrowError(defaultedOptions.value.throwOnError, [
           error as TError,
           observer.getCurrentQuery(),
@@ -288,7 +291,6 @@ export function useBaseQuery<
     },
   )
 
-  // @ts-expect-error
   const readonlyState = defaultedOptions.value.shallow
     ? shallowReadonly(state)
     : readonly(state)

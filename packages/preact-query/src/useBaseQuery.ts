@@ -1,18 +1,13 @@
 import { noop, notifyManager } from '@tanstack/query-core'
-import { useCallback, useEffect, useState } from 'preact/hooks'
+import { useCallback, useContext, useEffect, useState } from 'preact/hooks'
 import { useIsRestoring } from './IsRestoringProvider'
 import { useQueryClient } from './QueryClientProvider'
-import { useQueryErrorResetBoundary } from './QueryErrorResetBoundary'
+import { QueryErrorResetBoundaryContext } from './QueryErrorResetBoundary'
 import {
-  ensurePreventErrorBoundaryRetry,
   getHasError,
+  prepareErrorBoundaryOptions,
   useClearResetErrorBoundary,
 } from './errorBoundaryUtils'
-import {
-  ensureSuspenseTimers,
-  fetchOptimistic,
-  shouldSuspend,
-} from './suspense'
 import { useSyncExternalStore } from './utils'
 import type {
   QueryClient,
@@ -20,7 +15,8 @@ import type {
   QueryObserver,
   QueryObserverResult,
 } from '@tanstack/query-core'
-import type { UseBaseQueryOptions } from './types'
+import type { suspenseQueryPolicy } from './suspense'
+import type { DefaultedQueryOptions, UseBaseQueryOptions } from './types'
 
 /**
  * Base implementation shared by `useQuery`, `useInfiniteQuery`, `useSuspenseQuery`, and
@@ -30,6 +26,7 @@ import type { UseBaseQueryOptions } from './types'
  * `InfiniteQueryObserver`).
  * @param queryClient - Use this to use a custom `QueryClient`. Otherwise, the one from the nearest
  * context will be used.
+ * @param suspense - Render policy used by the dedicated Suspense hooks.
  * @returns The query result, tracking which properties are read unless `notifyOnChangeProps` is
  * set.
  * @throws {Error} If `options` is not an object (outside production), or the query error when it should be
@@ -51,6 +48,7 @@ export function useBaseQuery<
   >,
   Observer: typeof QueryObserver,
   queryClient?: QueryClient,
+  suspense?: typeof suspenseQueryPolicy,
 ): QueryObserverResult<TData, TError> {
   if (process.env.NODE_ENV !== 'production') {
     if (typeof options !== 'object' || Array.isArray(options)) {
@@ -61,9 +59,15 @@ export function useBaseQuery<
   }
 
   const isRestoring = useIsRestoring()
-  const errorResetBoundary = useQueryErrorResetBoundary()
+  const errorResetBoundary = useContext(QueryErrorResetBoundaryContext)
   const client = useQueryClient(queryClient)
-  const defaultedOptions = client.defaultQueryOptions(options)
+  const defaultedOptions: DefaultedQueryOptions<
+    TQueryFnData,
+    TError,
+    TData,
+    TQueryData,
+    TQueryKey
+  > = client.defaultQueryOptions({ ...options })
 
   const query = client
     .getQueryCache()
@@ -74,23 +78,27 @@ export function useBaseQuery<
   if (process.env.NODE_ENV !== 'production') {
     if (!defaultedOptions.queryFn) {
       console.error(
-        `[${defaultedOptions.queryHash}]: No queryFn was passed as an option, and no default queryFn was found. The queryFn parameter is only optional when using a default queryFn. More info here: https://tanstack.com/query/latest/docs/framework/react/guides/default-query-function`,
+        `[${defaultedOptions.queryHash}]: No query function was provided or configured in the query defaults. More info here: https://tanstack.com/query/latest/docs/framework/react/guides/default-query-function`,
       )
     }
   }
 
-  const subscribed = options.subscribed !== false
+  const shouldSubscribe = !isRestoring && options.subscribed !== false
 
   // Make sure results are optimistically set in fetching state before subscribing or updating options
   defaultedOptions._optimisticResults = isRestoring
     ? 'isRestoring'
-    : subscribed
+    : shouldSubscribe
       ? 'optimistic'
       : undefined
 
-  ensureSuspenseTimers(defaultedOptions)
-  ensurePreventErrorBoundaryRetry(defaultedOptions, errorResetBoundary, query)
-
+  suspense?.prepare(defaultedOptions)
+  prepareErrorBoundaryOptions(
+    defaultedOptions,
+    errorResetBoundary,
+    query,
+    suspense,
+  )
   useClearResetErrorBoundary(errorResetBoundary)
 
   const [observer] = useState(
@@ -101,46 +109,37 @@ export function useBaseQuery<
       ),
   )
 
-  // note: this must be called before useSyncExternalStore
-  const result = observer.getOptimisticResult(defaultedOptions)
-
-  useEffect(() => {
-    observer.setOptions(defaultedOptions)
-  }, [defaultedOptions, observer])
-
-  const shouldSubscribe = !isRestoring && subscribed
-  useSyncExternalStore(
-    useCallback(
-      (onStoreChange) => {
-        const unsubscribe = shouldSubscribe
-          ? observer.subscribe(notifyManager.batchCalls(onStoreChange))
-          : noop
-
-        // Update result to make sure we did not miss any query updates
-        // between creating the observer and subscribing to it.
-        observer.updateResult()
-
-        return unsubscribe
-      },
-      [observer, shouldSubscribe],
-    ),
-    () => observer.getCurrentResult(),
+  const reader = observer.createResultReader(
+    defaultedOptions,
+    suspense?.canFetchOnQueryChange,
   )
 
-  // Handle suspense
-  if (shouldSuspend(defaultedOptions, result)) {
-    throw fetchOptimistic(defaultedOptions, observer, errorResetBoundary)
-  }
+  suspense?.read(reader, defaultedOptions, client, errorResetBoundary, observer)
+
+  useEffect(() => {
+    reader.commit()
+  }, [reader])
+
+  const result = useSyncExternalStore(
+    useCallback(
+      (onStoreChange) =>
+        shouldSubscribe
+          ? observer.subscribe(notifyManager.batchCalls(onStoreChange))
+          : noop,
+      [observer, shouldSubscribe],
+    ),
+    reader.getSnapshot,
+  )
 
   // Handle error boundary
   if (
-    getHasError({
+    getHasError(
       result,
       errorResetBoundary,
-      throwOnError: defaultedOptions.throwOnError,
+      defaultedOptions.throwOnError,
       query,
-      suspense: defaultedOptions.suspense,
-    })
+      suspense,
+    )
   ) {
     throw result.error
   }

@@ -1,7 +1,8 @@
 import { dataTagSymbol } from '@tanstack/query-core'
 import { createKey } from '@tanstack/query-test-utils'
 import { assertType, describe, expectTypeOf, it } from 'vitest'
-import { reactive } from 'vue-demi'
+import { reactive } from 'vue'
+import { defaultQueryFn } from '..'
 import { infiniteQueryOptions } from '../infiniteQueryOptions'
 import { QueryClient } from '../queryClient'
 import { useInfiniteQuery } from '../useInfiniteQuery'
@@ -12,6 +13,7 @@ import type { InfiniteData } from '@tanstack/query-core'
 // internal data tag symbols into the consumer's .d.ts output.
 export const exportedInfiniteQueryOptions = infiniteQueryOptions({
   queryKey: ['invalid'],
+  queryFn: defaultQueryFn,
   getNextPageParam: () => 1,
   initialPageParam: 1,
 })
@@ -122,7 +124,7 @@ describe('infiniteQueryOptions', () => {
       pages: 1,
     })
 
-    expectTypeOf(data).toEqualTypeOf<InfiniteData<string, number>>()
+    expectTypeOf(data).toEqualTypeOf<InfiniteData<string, number> | undefined>()
   })
 
   it('should work when passed to infiniteQuery with select', async () => {
@@ -140,7 +142,7 @@ describe('infiniteQueryOptions', () => {
       pages: 1,
     })
 
-    expectTypeOf(data).toEqualTypeOf<Array<string>>()
+    expectTypeOf(data).toEqualTypeOf<Array<string> | undefined>()
   })
 
   it('should tag the queryKey with the result type of the QueryFn', () => {

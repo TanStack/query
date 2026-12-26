@@ -4,9 +4,9 @@ import { notifyManager } from './notifyManager'
 import { onlineManager } from './onlineManager'
 import { QueryCache } from './queryCache'
 import {
+  defaultQueryFn,
   functionalUpdate,
-  hashKey,
-  hashQueryKeyByOptions,
+  hashKeyByOptions,
   noop,
   partialMatchKey,
   resolveQueryValue,
@@ -18,10 +18,6 @@ import type {
   DefaultError,
   DefaultOptions,
   DefaultedQueryObserverOptions,
-  EnsureInfiniteQueryDataOptions,
-  EnsureQueryDataOptions,
-  FetchInfiniteQueryOptions,
-  FetchQueryOptions,
   InferDataFromTag,
   InferErrorFromTag,
   InfiniteData,
@@ -35,7 +31,7 @@ import type {
   QueryClientConfig,
   QueryExecuteOptions,
   QueryKey,
-  QueryObserverOptions,
+  QueryObserverOptionsBase,
   QueryOptions,
   RefetchOptions,
   RefetchQueryFilters,
@@ -43,6 +39,10 @@ import type {
   SetDataOptions,
 } from './types'
 import type { MutationFilters, QueryFilters, Updater } from './utils'
+
+type WithoutSkipToken<T extends { queryFn?: unknown }> = Omit<T, 'queryFn'> & {
+  queryFn?: Exclude<T['queryFn'], typeof skipToken>
+}
 
 // TYPES
 
@@ -82,9 +82,9 @@ export class QueryClient {
   #queryCache: QueryCache
   #mutationCache: MutationCache
   #defaultOptions: DefaultOptions
-  #queryDefaults: Map<string, QueryDefaults>
-  #mutationDefaults: Map<string, MutationDefaults>
-  #mountCount: number
+  #queryDefaults = new Map<string, QueryDefaults>()
+  #mutationDefaults = new Map<string, MutationDefaults>()
+  #mountCount = 0
   #unsubscribeFocus?: () => void
   #unsubscribeOnline?: () => void
 
@@ -92,9 +92,6 @@ export class QueryClient {
     this.#queryCache = config.queryCache || new QueryCache()
     this.#mutationCache = config.mutationCache || new MutationCache()
     this.#defaultOptions = config.defaultOptions || {}
-    this.#queryDefaults = new Map()
-    this.#mutationDefaults = new Map()
-    this.#mountCount = 0
   }
 
   /**
@@ -131,10 +128,7 @@ export class QueryClient {
     if (this.#mountCount !== 0) return
 
     this.#unsubscribeFocus?.()
-    this.#unsubscribeFocus = undefined
-
     this.#unsubscribeOnline?.()
-    this.#unsubscribeOnline = undefined
   }
 
   /**
@@ -197,43 +191,6 @@ export class QueryClient {
 
     return this.#queryCache.get<TInferredQueryFnData>(options.queryHash)?.state
       .data
-  }
-
-  /**
-   * Returns the cached data of a query, or fetches it if there is none. With `revalidateIfStale`,
-   * stale cached data is also refetched in the background.
-   * @param options - The query options. If the query has no cached data yet, it is fetched with
-   * these options.
-   * @returns A promise that resolves to the cached data, or to the fetched data if nothing was
-   * cached yet.
-   * @deprecated Use queryClient.query({ ...options, staleTime: 'static' }) instead. This method will be removed in the next major version.
-   */
-  ensureQueryData<
-    TQueryFnData,
-    TError = DefaultError,
-    TData = TQueryFnData,
-    TQueryKey extends QueryKey = QueryKey,
-  >(
-    options: EnsureQueryDataOptions<TQueryFnData, TError, TData, TQueryKey>,
-  ): Promise<TData> {
-    const defaultedOptions = this.defaultQueryOptions(options)
-    const query = this.#queryCache.build(this, defaultedOptions)
-    const cachedData = query.state.data
-
-    if (cachedData === undefined) {
-      // oxlint-disable-next-line tanstack-query/no-restricted-syntax
-      return this.fetchQuery(options)
-    }
-
-    if (
-      options.revalidateIfStale &&
-      query.isStaleByTime(resolveQueryValue(defaultedOptions.staleTime, query))
-    ) {
-      // oxlint-disable-next-line tanstack-query/no-restricted-syntax
-      void this.prefetchQuery(defaultedOptions)
-    }
-
-    return Promise.resolve(cachedData)
   }
 
   /**
@@ -465,7 +422,7 @@ export class QueryClient {
    */
   cancelQueries<TTaggedQueryKey extends QueryKey = QueryKey>(
     filters?: QueryFilters<TTaggedQueryKey>,
-    cancelOptions: CancelOptions = {},
+    cancelOptions?: CancelOptions,
   ): Promise<void> {
     const defaultedCancelOptions = { revert: true, ...cancelOptions }
 
@@ -475,7 +432,7 @@ export class QueryClient {
         .map((query) => query.cancel(defaultedCancelOptions)),
     )
 
-    return Promise.all(promises).then(noop).catch(noop)
+    return Promise.all(promises).then(noop, noop)
   }
 
   /**
@@ -498,7 +455,7 @@ export class QueryClient {
    */
   invalidateQueries<TTaggedQueryKey extends QueryKey = QueryKey>(
     filters?: InvalidateQueryFilters<TTaggedQueryKey>,
-    options: InvalidateOptions = {},
+    options?: InvalidateOptions,
   ): Promise<void> {
     return notifyManager.batch(() => {
       this.#queryCache.findAll(filters).forEach((query) => {
@@ -543,11 +500,11 @@ export class QueryClient {
    */
   refetchQueries<TTaggedQueryKey extends QueryKey = QueryKey>(
     filters?: RefetchQueryFilters<TTaggedQueryKey>,
-    options: RefetchOptions = {},
+    options?: RefetchOptions,
   ): Promise<void> {
     const fetchOptions = {
       ...options,
-      cancelRefetch: options.cancelRefetch ?? true,
+      cancelRefetch: options?.cancelRefetch ?? true,
     }
     const promises = notifyManager.batch(() =>
       this.#queryCache
@@ -582,11 +539,12 @@ export class QueryClient {
    * The accepted options are `QueryObserverOptions` minus the fields that only make sense for a
    * reactive observer — `enabled`, `refetchInterval`, `refetchIntervalInBackground`,
    * `refetchOnWindowFocus`, `refetchOnReconnect`, `refetchOnMount`, `retryOnMount`,
-   * `notifyOnChangeProps`, `throwOnError`, `suspense`, and `placeholderData` are not part of this
+   * `notifyOnChangeProps` and `placeholderData` are not part of this
    * method's options.
-   *
-   * This method replaces the deprecated `fetchQuery`, and — combined with
-   * `{ staleTime: 'static' }` — the deprecated `ensureQueryData`.
+   * Shared query options can contain `skipToken` as their `queryFn`. If the supplied options contain
+   * the token, the call skips fetching and resolves with existing data regardless of freshness.
+   * It applies `select` when data exists and resolves to `undefined` on a cache miss.
+   * Use {@link QueryClient#getQueryData} to read the cache directly.
    * @param options - The query options, including the `queryKey` and the `queryFn` used if the
    * query needs to fetch.
    * @returns A promise that resolves to the data, or to the result of `select` if provided. It
@@ -600,6 +558,42 @@ export class QueryClient {
    * }
    * ```
    */
+  query<
+    TQueryFnData,
+    TError = DefaultError,
+    TData = TQueryFnData,
+    TQueryData = TQueryFnData,
+    TQueryKey extends QueryKey = QueryKey,
+    TPageParam = never,
+  >(
+    options: WithoutSkipToken<
+      QueryExecuteOptions<
+        TQueryFnData,
+        TError,
+        TData,
+        TQueryData,
+        TQueryKey,
+        TPageParam
+      >
+    >,
+  ): Promise<TData>
+  query<
+    TQueryFnData,
+    TError = DefaultError,
+    TData = TQueryFnData,
+    TQueryData = TQueryFnData,
+    TQueryKey extends QueryKey = QueryKey,
+    TPageParam = never,
+  >(
+    options: QueryExecuteOptions<
+      TQueryFnData,
+      TError,
+      TData,
+      TQueryData,
+      TQueryKey,
+      TPageParam
+    >,
+  ): Promise<TData | undefined>
   async query<
     TQueryFnData,
     TError = DefaultError,
@@ -616,23 +610,33 @@ export class QueryClient {
       TQueryKey,
       TPageParam
     >,
-  ): Promise<TData> {
+  ): Promise<TData | undefined> {
     const defaultedOptions = this.defaultQueryOptions(options)
+    let queryData: TQueryData
 
-    // https://github.com/tannerlinsley/react-query/issues/652
-    if (defaultedOptions.retry === undefined) {
-      defaultedOptions.retry = false
+    if (options.queryFn === skipToken) {
+      const cachedData = this.#queryCache.get<
+        TQueryFnData,
+        TError,
+        TQueryData,
+        TQueryKey
+      >(defaultedOptions.queryHash)?.state.data
+      if (cachedData === undefined) return undefined
+      queryData = cachedData
+    } else {
+      // https://github.com/tannerlinsley/react-query/issues/652
+      defaultedOptions.retry ??= false
+
+      const query = this.#queryCache.build(this, defaultedOptions)
+
+      const isStale = query.isStaleByTime(
+        resolveQueryValue(defaultedOptions.staleTime, query),
+      )
+
+      queryData = isStale
+        ? await query.fetch(defaultedOptions)
+        : (query.state.data as TQueryData)
     }
-
-    const query = this.#queryCache.build(this, defaultedOptions)
-
-    const isStale = query.isStaleByTime(
-      resolveQueryValue(defaultedOptions.staleTime, query),
-    )
-
-    const queryData = isStale
-      ? await query.fetch(defaultedOptions)
-      : (query.state.data as TQueryData)
 
     const select = defaultedOptions.select
 
@@ -644,75 +648,15 @@ export class QueryClient {
   }
 
   /**
-   * Fetches and caches a query, or returns its cached data if it isn't stale. Unlike in observers,
-   * the fetch isn't retried unless `retry` is set.
-   * @param options - The query options, including the `queryKey` and the `queryFn` used if the
-   * query needs to fetch.
-   * @returns A promise that resolves to the cached or fetched data, or rejects with the fetch
-   * error.
-   * @deprecated Use queryClient.query(options) instead. This method will be removed in the next major version.
-   */
-  fetchQuery<
-    TQueryFnData,
-    TError = DefaultError,
-    TData = TQueryFnData,
-    TQueryKey extends QueryKey = QueryKey,
-    TPageParam = never,
-  >(
-    options: FetchQueryOptions<
-      TQueryFnData,
-      TError,
-      TData,
-      TQueryKey,
-      TPageParam
-    >,
-  ): Promise<TData> {
-    const defaultedOptions = this.defaultQueryOptions(options)
-
-    // https://github.com/tannerlinsley/react-query/issues/652
-    if (defaultedOptions.retry === undefined) {
-      defaultedOptions.retry = false
-    }
-
-    const query = this.#queryCache.build(this, defaultedOptions)
-
-    return query.isStaleByTime(
-      resolveQueryValue(defaultedOptions.staleTime, query),
-    )
-      ? query.fetch(defaultedOptions)
-      : Promise.resolve(query.state.data as TData)
-  }
-
-  /**
-   * Fetches and caches a query like {@link QueryClient#fetchQuery}, but ignores the result and any
-   * error.
-   * @param options - The query options, including the `queryKey` and the `queryFn` used if the
-   * query needs to fetch.
-   * @returns A promise that resolves once the fetch settles. It never rejects.
-   * @deprecated Use queryClient.query(options) instead. You can swallow errors with `.catch(noop)`. This method will be removed in the next major version.
-   */
-  prefetchQuery<
-    TQueryFnData = unknown,
-    TError = DefaultError,
-    TData = TQueryFnData,
-    TQueryKey extends QueryKey = QueryKey,
-  >(
-    options: FetchQueryOptions<TQueryFnData, TError, TData, TQueryKey>,
-  ): Promise<void> {
-    // oxlint-disable-next-line tanstack-query/no-restricted-syntax
-    return this.fetchQuery(options).then(noop).catch(noop)
-  }
-
-  /**
    * Asynchronous method to fetch and cache an infinite query, resolving with an
    * {@link InfiniteData} object or throwing with the error.
    *
    * Requires `initialPageParam` and `getNextPageParam`. Use `pages` to specify how many
    * pages to fetch. If you omit `pages`, the client fetches up to the number of cached
    * pages, or one page if the cache has no pages.
-   *
-   * This method replaces the deprecated `fetchInfiniteQuery`, and — combined with
-   * `{ staleTime: 'static' }` — the deprecated `ensureInfiniteQueryData`.
+   * If shared infinite query options contain `skipToken` as their `queryFn`, the call skips fetching
+   * and resolves with existing data or `undefined` on a cache miss. Use {@link QueryClient#getQueryData}
+   * to read the cache directly.
    * @param options - The query to fetch and the options that control which pages to fetch.
    * @returns A promise that resolves to the {@link InfiniteData}, or to the result of `select` if
    * provided. It rejects with the error from the fetch or from `select`.
@@ -738,6 +682,27 @@ export class QueryClient {
     TQueryKey extends QueryKey = QueryKey,
     TPageParam = unknown,
   >(
+    options: WithoutSkipToken<
+      InfiniteQueryExecuteOptions<
+        TQueryFnData,
+        TError,
+        TData,
+        TQueryKey,
+        TPageParam
+      >
+    >,
+  ): Promise<
+    Array<TData> extends Array<InfiniteData<TQueryFnData>>
+      ? InfiniteData<TQueryFnData, TPageParam>
+      : TData
+  >
+  infiniteQuery<
+    TQueryFnData,
+    TError = DefaultError,
+    TData = InfiniteData<TQueryFnData>,
+    TQueryKey extends QueryKey = QueryKey,
+    TPageParam = unknown,
+  >(
     options: InfiniteQueryExecuteOptions<
       TQueryFnData,
       TError,
@@ -746,94 +711,32 @@ export class QueryClient {
       TPageParam
     >,
   ): Promise<
-    Array<TData> extends Array<InfiniteData<TQueryFnData>>
-      ? InfiniteData<TQueryFnData, TPageParam>
-      : TData
+    | undefined
+    | (Array<TData> extends Array<InfiniteData<TQueryFnData>>
+        ? InfiniteData<TQueryFnData, TPageParam>
+        : TData)
+  >
+  infiniteQuery<
+    TQueryFnData,
+    TError = DefaultError,
+    TData = InfiniteData<TQueryFnData>,
+    TQueryKey extends QueryKey = QueryKey,
+    TPageParam = unknown,
+  >(
+    options: InfiniteQueryExecuteOptions<
+      TQueryFnData,
+      TError,
+      TData,
+      TQueryKey,
+      TPageParam
+    >,
+  ): Promise<
+    | undefined
+    | (Array<TData> extends Array<InfiniteData<TQueryFnData>>
+        ? InfiniteData<TQueryFnData, TPageParam>
+        : TData)
   > {
-    options._type = 'infinite'
-    return this.query(options as any)
-  }
-
-  /**
-   * Fetches and caches an infinite query, or returns its cached data if it isn't stale.
-   * @param options - The infinite query options, including `initialPageParam` and `getNextPageParam`.
-   * @returns A promise that resolves to the cached or fetched {@link InfiniteData}, or rejects with
-   * the fetch error.
-   * @deprecated Use queryClient.infiniteQuery(options) instead. This method will be removed in the next major version.
-   */
-  fetchInfiniteQuery<
-    TQueryFnData,
-    TError = DefaultError,
-    TData = TQueryFnData,
-    TQueryKey extends QueryKey = QueryKey,
-    TPageParam = unknown,
-  >(
-    options: FetchInfiniteQueryOptions<
-      TQueryFnData,
-      TError,
-      TData,
-      TQueryKey,
-      TPageParam
-    >,
-  ): Promise<InfiniteData<TData, TPageParam>> {
-    options._type = 'infinite'
-    // oxlint-disable-next-line tanstack-query/no-restricted-syntax
-    return this.fetchQuery(options as any)
-  }
-
-  /**
-   * Fetches and caches an infinite query like {@link QueryClient#fetchInfiniteQuery}, but ignores
-   * the result and any error.
-   * @param options - The infinite query options, including `initialPageParam` and `getNextPageParam`.
-   * @returns A promise that resolves once the fetch settles. It never rejects.
-   * @deprecated Use queryClient.infiniteQuery(options) instead. You can swallow errors with `.catch(noop)`. This method will be removed in the next major version.
-   */
-  prefetchInfiniteQuery<
-    TQueryFnData,
-    TError = DefaultError,
-    TData = TQueryFnData,
-    TQueryKey extends QueryKey = QueryKey,
-    TPageParam = unknown,
-  >(
-    options: FetchInfiniteQueryOptions<
-      TQueryFnData,
-      TError,
-      TData,
-      TQueryKey,
-      TPageParam
-    >,
-  ): Promise<void> {
-    // oxlint-disable-next-line tanstack-query/no-restricted-syntax
-    return this.fetchInfiniteQuery(options).then(noop).catch(noop)
-  }
-
-  /**
-   * Returns the cached data of an infinite query, or fetches it if there is none. With
-   * `revalidateIfStale`, stale cached data is also refetched in the background.
-   * @param options - The infinite query options, including `initialPageParam` and `getNextPageParam`.
-   * @returns A promise that resolves to the cached {@link InfiniteData}, or to the fetched data if
-   * nothing was cached yet.
-   * @deprecated Use queryClient.infiniteQuery({ ...options, staleTime: 'static' }) instead. This method will be removed in the next major version.
-   */
-  ensureInfiniteQueryData<
-    TQueryFnData,
-    TError = DefaultError,
-    TData = TQueryFnData,
-    TQueryKey extends QueryKey = QueryKey,
-    TPageParam = unknown,
-  >(
-    options: EnsureInfiniteQueryDataOptions<
-      TQueryFnData,
-      TError,
-      TData,
-      TQueryKey,
-      TPageParam
-    >,
-  ): Promise<InfiniteData<TData, TPageParam>> {
-    options._type = 'infinite'
-
-    // oxlint-disable-next-line tanstack-query/no-restricted-syntax
-    return this.ensureQueryData(options as any)
+    return this.query({ ...options, _type: 'infinite' } as any)
   }
 
   /**
@@ -949,15 +852,18 @@ export class QueryClient {
     queryKey: QueryKey,
     options: Partial<
       OmitKeyof<
-        QueryObserverOptions<TQueryFnData, TError, TData, TQueryData>,
+        QueryObserverOptionsBase<TQueryFnData, TError, TData, TQueryData>,
         'queryKey'
       >
     >,
   ): void {
-    this.#queryDefaults.set(hashKey(queryKey), {
-      queryKey,
-      defaultOptions: options,
-    })
+    this.#queryDefaults.set(
+      hashKeyByOptions(queryKey, this.#queryCache.config.queryKey),
+      {
+        queryKey,
+        defaultOptions: options,
+      },
+    )
   }
 
   /**
@@ -974,19 +880,23 @@ export class QueryClient {
    */
   getQueryDefaults(
     queryKey: QueryKey,
-  ): OmitKeyof<QueryObserverOptions<any, any, any, any, any>, 'queryKey'> {
-    const defaults = [...this.#queryDefaults.values()]
-
+  ): OmitKeyof<QueryObserverOptionsBase<any, any, any, any, any>, 'queryKey'> {
     const result: OmitKeyof<
-      QueryObserverOptions<any, any, any, any, any>,
+      QueryObserverOptionsBase<any, any, any, any, any>,
       'queryKey'
     > = {}
 
-    defaults.forEach((queryDefault) => {
-      if (partialMatchKey(queryKey, queryDefault.queryKey)) {
+    for (const queryDefault of this.#queryDefaults.values()) {
+      if (
+        partialMatchKey(
+          queryKey,
+          queryDefault.queryKey,
+          this.#queryCache.config.queryKey?.equalityFn,
+        )
+      ) {
         Object.assign(result, queryDefault.defaultOptions)
       }
-    })
+    }
     return result
   }
 
@@ -1014,10 +924,13 @@ export class QueryClient {
       'mutationKey'
     >,
   ): void {
-    this.#mutationDefaults.set(hashKey(mutationKey), {
-      mutationKey,
-      defaultOptions: options,
-    })
+    this.#mutationDefaults.set(
+      hashKeyByOptions(mutationKey, this.#mutationCache.config.mutationKey),
+      {
+        mutationKey,
+        defaultOptions: options,
+      },
+    )
   }
 
   /**
@@ -1035,18 +948,22 @@ export class QueryClient {
   getMutationDefaults(
     mutationKey: MutationKey,
   ): OmitKeyof<MutationObserverOptions<any, any, any, any>, 'mutationKey'> {
-    const defaults = [...this.#mutationDefaults.values()]
-
     const result: OmitKeyof<
       MutationObserverOptions<any, any, any, any>,
       'mutationKey'
     > = {}
 
-    defaults.forEach((queryDefault) => {
-      if (partialMatchKey(mutationKey, queryDefault.mutationKey)) {
+    for (const queryDefault of this.#mutationDefaults.values()) {
+      if (
+        partialMatchKey(
+          mutationKey,
+          queryDefault.mutationKey,
+          this.#mutationCache.config.mutationKey?.equalityFn,
+        )
+      ) {
         Object.assign(result, queryDefault.defaultOptions)
       }
-    })
+    }
 
     return result
   }
@@ -1068,28 +985,21 @@ export class QueryClient {
     TQueryKey extends QueryKey = QueryKey,
     TPageParam = never,
   >(
-    options:
-      | QueryObserverOptions<
-          TQueryFnData,
-          TError,
-          TData,
-          TQueryData,
-          TQueryKey,
-          TPageParam
-        >
-      | DefaultedQueryObserverOptions<
-          TQueryFnData,
-          TError,
-          TData,
-          TQueryData,
-          TQueryKey
-        >,
+    options: QueryObserverOptionsBase<
+      TQueryFnData,
+      TError,
+      TData,
+      TQueryData,
+      TQueryKey,
+      TPageParam
+    >,
   ): DefaultedQueryObserverOptions<
     TQueryFnData,
     TError,
     TData,
     TQueryData,
-    TQueryKey
+    TQueryKey,
+    TPageParam
   > {
     if (options._defaulted) {
       return options as DefaultedQueryObserverOptions<
@@ -1097,35 +1007,39 @@ export class QueryClient {
         TError,
         TData,
         TQueryData,
-        TQueryKey
+        TQueryKey,
+        TPageParam
       >
     }
 
+    const queryDefaults = this.getQueryDefaults(options.queryKey)
     const defaultedOptions = {
       ...this.#defaultOptions.queries,
-      ...this.getQueryDefaults(options.queryKey),
+      ...queryDefaults,
       ...options,
       _defaulted: true,
     }
 
-    if (!defaultedOptions.queryHash) {
-      defaultedOptions.queryHash = hashQueryKeyByOptions(
-        defaultedOptions.queryKey,
-        defaultedOptions,
-      )
+    if (defaultedOptions.queryFn === defaultQueryFn) {
+      defaultedOptions.queryFn =
+        'queryFn' in queryDefaults
+          ? queryDefaults.queryFn
+          : this.#defaultOptions.queries?.queryFn
     }
+
+    defaultedOptions.queryHash ||= hashKeyByOptions(
+      defaultedOptions.queryKey,
+      this.#queryCache.config.queryKey,
+    )
 
     // dependent default values
     if (defaultedOptions.refetchOnReconnect === undefined) {
       defaultedOptions.refetchOnReconnect =
         defaultedOptions.networkMode !== 'always'
     }
-    if (defaultedOptions.throwOnError === undefined) {
-      defaultedOptions.throwOnError = !!defaultedOptions.suspense
-    }
 
-    if (!defaultedOptions.networkMode && defaultedOptions.persister) {
-      defaultedOptions.networkMode = 'offlineFirst'
+    if (defaultedOptions.persister) {
+      defaultedOptions.networkMode ||= 'offlineFirst'
     }
 
     if (defaultedOptions.queryFn === skipToken) {
@@ -1137,31 +1051,9 @@ export class QueryClient {
       TError,
       TData,
       TQueryData,
-      TQueryKey
+      TQueryKey,
+      TPageParam
     >
-  }
-
-  /**
-   * The mutation counterpart of {@link QueryClient#defaultQueryOptions}. Called by framework
-   * adapters (e.g. inside `useMutation`) to merge the client's `defaultOptions.mutations`, then
-   * `queryClient.setMutationDefaults` for the given `mutationKey`, then the caller's options on
-   * top. A no-op if the options are already defaulted (`_defaulted: true`).
-   * @param options - The mutation options passed by the caller.
-   * @returns The defaulted options.
-   */
-  defaultMutationOptions<T extends MutationOptions<any, any, any, any>>(
-    options?: T,
-  ): T {
-    if (options?._defaulted) {
-      return options
-    }
-    return {
-      ...this.#defaultOptions.mutations,
-      ...(options?.mutationKey &&
-        this.getMutationDefaults(options.mutationKey)),
-      ...options,
-      _defaulted: true,
-    } as T
   }
 
   /**

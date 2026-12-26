@@ -1,7 +1,8 @@
 import { dataTagSymbol, skipToken } from '@tanstack/query-core'
 import { createKey } from '@tanstack/query-test-utils'
 import { assertType, describe, expectTypeOf, it } from 'vitest'
-import { computed, reactive, ref } from 'vue-demi'
+import { computed, reactive, ref } from 'vue'
+import { defaultQueryFn } from '..'
 import { QueryClient } from '../queryClient'
 import { queryOptions } from '../queryOptions'
 import { useQueries } from '../useQueries'
@@ -13,10 +14,12 @@ import type { InitialDataFunction } from '@tanstack/query-core'
 // internal data tag symbols into the consumer's .d.ts output.
 export const exportedQueryOptions = queryOptions({
   queryKey: ['invalid'],
+  queryFn: defaultQueryFn,
 })
 
 export const exportedQueryOptionsGetter = queryOptions(() => ({
   queryKey: ['invalid'],
+  queryFn: defaultQueryFn,
 }))
 
 describe('queryOptions', () => {
@@ -73,7 +76,7 @@ describe('queryOptions', () => {
     })
 
     const data = await new QueryClient().query(options)
-    expectTypeOf(data).toEqualTypeOf<number>()
+    expectTypeOf(data).toEqualTypeOf<number | undefined>()
   })
 
   it('should work when passed to query with select', async () => {
@@ -84,7 +87,7 @@ describe('queryOptions', () => {
     })
 
     const data = await new QueryClient().query(options)
-    expectTypeOf(data).toEqualTypeOf<string>()
+    expectTypeOf(data).toEqualTypeOf<string | undefined>()
   })
 
   it('should work when passed to query with enabled: false', async () => {
@@ -95,7 +98,7 @@ describe('queryOptions', () => {
     })
 
     const data = await new QueryClient().query(options)
-    expectTypeOf(data).toEqualTypeOf<number>()
+    expectTypeOf(data).toEqualTypeOf<number | undefined>()
   })
 
   it('should work when passed to query with skipToken', async () => {
@@ -128,10 +131,11 @@ describe('queryOptions', () => {
     expectTypeOf(tagged[dataTagSymbol]).toEqualTypeOf<number>()
   })
 
-  it('should tag the queryKey with unknown if there is no queryFn', () => {
+  it('should tag the queryKey with unknown when using defaultQueryFn', () => {
     const key = createKey()
     const { queryKey: tagged } = queryOptions({
       queryKey: key,
+      queryFn: defaultQueryFn,
     })
 
     expectTypeOf(tagged[dataTagSymbol]).toEqualTypeOf<unknown>()
@@ -282,7 +286,7 @@ describe('queryOptions', () => {
     expectTypeOf(tagged[dataTagSymbol]).toEqualTypeOf<unknown>()
   })
 
-  it('should allow to be passed to QueryClient methods while containing getter', () => {
+  it('should support using getter options with imperative methods', () => {
     const ref1 = ref(1)
     const ref2 = ref(2)
     const options = queryOptions(() => ({
@@ -292,14 +296,11 @@ describe('queryOptions', () => {
 
     const queryClient = new QueryClient()
 
-    // Should not error
     const data = queryClient.invalidateQueries(options)
-    // Should not error
-    // oxlint-disable-next-line tanstack-query/no-restricted-syntax -- grandfathered direct test
-    const data2 = queryClient.fetchQuery(options)
+    const data2 = queryClient.query(options())
 
     expectTypeOf(data).toEqualTypeOf<Promise<void>>()
-    expectTypeOf(data2).toEqualTypeOf<Promise<number>>()
+    expectTypeOf(data2).toEqualTypeOf<Promise<number | undefined>>()
   })
 
   it('should always define TData when initialData is provided as a function which ALWAYS returns the data', () => {
@@ -387,6 +388,7 @@ describe('queryOptions', () => {
       useQuery(
         queryOptions({
           queryKey: key,
+          queryFn: defaultQueryFn,
           initialData: 42,
         }),
       ),

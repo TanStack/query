@@ -1,11 +1,12 @@
 import { notifyManager } from './notifyManager'
 import { Query } from './query'
 import { Subscribable } from './subscribable'
-import { hashKey, hashQueryKeyByOptions, matchQuery } from './utils'
+import { hashKeyByOptions, matchQuery } from './utils'
 import type { Action, QueryState } from './query'
 import type { QueryClient } from './queryClient'
 import type { QueryObserver } from './queryObserver'
 import type {
+  CacheKeyConfig,
   DefaultError,
   NotifyEvent,
   QueryKey,
@@ -23,6 +24,12 @@ import type { QueryFilters } from './utils'
  * are fire-and-forget: their return value is not awaited before the query settles.
  */
 export interface QueryCacheConfig {
+  /**
+   * Configures query key comparison and hashing globally.
+   * `equalityFn` compares individual values during partial matching and defaults to strict equality.
+   * `hashFn` hashes query keys and defaults to `hashKey`.
+   */
+  queryKey?: CacheKeyConfig<QueryKey>
   /** Called when any query in the cache encounters an error. */
   onError?: (
     error: DefaultError,
@@ -138,11 +145,10 @@ export interface QueryStore {
  * ```
  */
 export class QueryCache extends Subscribable<QueryCacheListener> {
-  #queries: QueryStore
+  #queries: QueryStore = new Map<string, Query>()
 
   constructor(public config: QueryCacheConfig = {}) {
     super()
-    this.#queries = new Map<string, Query>()
   }
 
   /**
@@ -181,7 +187,7 @@ export class QueryCache extends Subscribable<QueryCacheListener> {
   ): Query<TQueryFnData, TError, TData, TQueryKey> {
     const queryKey = options.queryKey
     const queryHash =
-      options.queryHash ?? hashQueryKeyByOptions(queryKey, options)
+      options.queryHash ?? hashKeyByOptions(queryKey, this.config.queryKey)
     let query = this.get<TQueryFnData, TError, TData, TQueryKey>(queryHash)
 
     if (!query) {
@@ -311,7 +317,8 @@ export class QueryCache extends Subscribable<QueryCacheListener> {
    * information about a query in rare scenarios (e.g. looking at `query.state.dataUpdatedAt` to
    * decide whether a query is fresh enough to be used as an initial value).
    * @param filters - The filters to match, including the required `queryKey`. `exact` defaults to
-   * `true`.
+   * `true`. An exact lookup uses the cache's hash function once and checks the remaining
+   * filters only on the query with that hash.
    * @returns The first matching query, or `undefined`.
    * @see {@link QueryCache#findAll}
    * @example
@@ -326,9 +333,17 @@ export class QueryCache extends Subscribable<QueryCacheListener> {
   ): Query<TQueryFnData, TError, TData> | undefined {
     const defaultedFilters = { exact: true, ...filters }
 
-    return this.getAll().find(createMatcher(defaultedFilters)) as
-      | Query<TQueryFnData, TError, TData>
-      | undefined
+    if (defaultedFilters.exact) {
+      const { queryKey, ...rest } = defaultedFilters
+      const query = this.get<TQueryFnData, TError, TData>(
+        hashKeyByOptions(queryKey, this.config.queryKey),
+      )
+      return query && matchQuery(rest, query) ? query : undefined
+    }
+
+    return this.getAll().find((query) =>
+      matchQuery(defaultedFilters, query, this.config.queryKey),
+    ) as Query<TQueryFnData, TError, TData> | undefined
   }
 
   /**
@@ -336,7 +351,8 @@ export class QueryCache extends Subscribable<QueryCacheListener> {
    * that partially match a query key. If no queries match, an empty array is returned.
    *
    * This is not typically needed for most applications, but can come in handy when needing more
-   * information about queries in rare scenarios.
+   * information about queries in rare scenarios. With `exact: true` and a `queryKey`, this
+   * looks up a single query by hash and returns at most one match.
    * @param filters - The filters to match. Without filters, every query is returned.
    * @returns The matching queries.
    * @see {@link QueryCache#find}
@@ -348,9 +364,16 @@ export class QueryCache extends Subscribable<QueryCacheListener> {
    * ```
    */
   findAll(filters: QueryFilters<any> = {}): Array<Query> {
+    if (filters.exact && filters.queryKey) {
+      const query = this.find({ ...filters, queryKey: filters.queryKey })
+      return query ? [query] : []
+    }
+
     const queries = this.getAll()
     return Object.keys(filters).length > 0
-      ? queries.filter(createMatcher(filters))
+      ? queries.filter((query) =>
+          matchQuery(filters, query, this.config.queryKey),
+        )
       : queries
   }
 
@@ -390,32 +413,4 @@ export class QueryCache extends Subscribable<QueryCacheListener> {
       })
     })
   }
-}
-
-/**
- * Creates the function that `find` and `findAll` use to check each query against the filters.
- * @param filters - The filters to match.
- * @returns A function that returns whether a query matches the filters, like {@link matchQuery}.
- */
-function createMatcher(
-  filters: QueryFilters<any>,
-): (query: Query<any, any, any, any>) => boolean {
-  const { exact, queryKey } = filters
-  if (exact && queryKey) {
-    // `matchQuery` hashes the filter key for every query. Hash it once for
-    // the queries that use the default `hashKey`, and skip those that don't
-    // have that hash. It's lazy, as only a custom `queryKeyHashFn` might
-    // support the key.
-    let queryHash: string | undefined
-    return (query) => {
-      if (!query.options.queryKeyHashFn) {
-        queryHash ??= hashKey(queryKey)
-        if (query.queryHash !== queryHash) {
-          return false
-        }
-      }
-      return matchQuery(filters, query)
-    }
-  }
-  return (query) => matchQuery(filters, query)
 }

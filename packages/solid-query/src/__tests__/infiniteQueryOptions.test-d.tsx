@@ -1,6 +1,7 @@
 import { QueryClient, dataTagSymbol, skipToken } from '@tanstack/query-core'
 import { createKey } from '@tanstack/query-test-utils'
 import { describe, expectTypeOf, it } from 'vitest'
+import { defaultQueryFn } from '..'
 import { infiniteQueryOptions } from '../infiniteQueryOptions'
 import { useInfiniteQuery } from '../useInfiniteQuery'
 import type { InfiniteData } from '@tanstack/query-core'
@@ -14,6 +15,7 @@ import type {
 // internal data tag symbols into the consumer's .d.ts output.
 export const exportedInfiniteQueryOptions = infiniteQueryOptions({
   queryKey: ['invalid'],
+  queryFn: defaultQueryFn,
   getNextPageParam: () => 1,
   initialPageParam: 1,
 })
@@ -29,7 +31,9 @@ describe('infiniteQueryOptions', () => {
 
     const data = await new QueryClient().infiniteQuery(options)
 
-    expectTypeOf(data).toEqualTypeOf<InfiniteData<{ wow: boolean }, number>>()
+    expectTypeOf(data).toEqualTypeOf<
+      InfiniteData<{ wow: boolean }, number> | undefined
+    >()
   })
 
   it('should work when passed to infiniteQuery with select', async () => {
@@ -43,7 +47,7 @@ describe('infiniteQueryOptions', () => {
 
     const data = await new QueryClient().infiniteQuery(options)
 
-    expectTypeOf(data).toEqualTypeOf<Array<{ wow: boolean }>>()
+    expectTypeOf(data).toEqualTypeOf<Array<{ wow: boolean }> | undefined>()
   })
 
   it('should work when passed to infiniteQuery with enabled: false', async () => {
@@ -57,7 +61,9 @@ describe('infiniteQueryOptions', () => {
 
     const data = await new QueryClient().infiniteQuery(options)
 
-    expectTypeOf(data).toEqualTypeOf<InfiniteData<{ wow: boolean }, number>>()
+    expectTypeOf(data).toEqualTypeOf<
+      InfiniteData<{ wow: boolean }, number> | undefined
+    >()
   })
 
   it('should work when passed to infiniteQuery with skipToken', async () => {
@@ -70,7 +76,9 @@ describe('infiniteQueryOptions', () => {
 
     const data = await new QueryClient().infiniteQuery(options)
 
-    expectTypeOf(data).toEqualTypeOf<InfiniteData<unknown, number>>()
+    expectTypeOf(data).toEqualTypeOf<
+      InfiniteData<unknown, number> | undefined
+    >()
   })
 
   it('should infer defined types', () => {

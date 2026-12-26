@@ -2,6 +2,11 @@ import { hasNextPage, hasPreviousPage } from './infiniteQueryBehavior'
 import { QueryObserver } from './queryObserver'
 import type { Query } from './query'
 import type { QueryClient } from './queryClient'
+import type {
+  CanFetchOnQueryChange,
+  QueryObserverResultContext,
+  QueryObserverResultReader,
+} from './queryObserver'
 import type { Subscribable } from './subscribable'
 import type {
   DefaultError,
@@ -13,11 +18,34 @@ import type {
   InfiniteQueryObserverOptions,
   InfiniteQueryObserverResult,
   QueryKey,
+  QueryObserverResult,
 } from './types'
 
 type InfiniteQueryObserverListener<TData, TError> = (
   result: InfiniteQueryObserverResult<TData, TError>,
 ) => void
+
+type InfiniteObserverOptionsInput<
+  TQueryFnData,
+  TError,
+  TData,
+  TQueryKey extends QueryKey,
+  TPageParam,
+> =
+  | InfiniteQueryObserverOptions<
+      TQueryFnData,
+      TError,
+      TData,
+      TQueryKey,
+      TPageParam
+    >
+  | DefaultedInfiniteQueryObserverOptions<
+      TQueryFnData,
+      TError,
+      TData,
+      TQueryKey,
+      TPageParam
+    >
 
 /**
  * An `InfiniteQueryObserver` extends `QueryObserver` to observe and switch
@@ -81,7 +109,7 @@ export class InfiniteQueryObserver<
 
   constructor(
     client: QueryClient,
-    options: InfiniteQueryObserverOptions<
+    options: InfiniteObserverOptionsInput<
       TQueryFnData,
       TError,
       TData,
@@ -104,29 +132,29 @@ export class InfiniteQueryObserver<
    * belonging to an infinite query before delegating to the base
    * implementation.
    * @param options - The new infinite query observer options.
+   * @param canFetch - The fetch predicate for the options update.
    */
   override setOptions(
-    options: InfiniteQueryObserverOptions<
+    options: InfiniteObserverOptionsInput<
       TQueryFnData,
       TError,
       TData,
       TQueryKey,
       TPageParam
     >,
+    canFetch?: CanFetchOnQueryChange,
   ): void {
     options._type = 'infinite'
-    super.setOptions(options)
+    super.setOptions(options, canFetch)
   }
 
   /**
-   * The infinite-query counterpart of {@link QueryObserver#getOptimisticResult}, marking the
-   * options as an infinite query before delegating to it. Called by framework adapters (e.g.
-   * `useInfiniteQuery`) ahead of subscribing, to compute the current `InfiniteQueryObserverResult`
-   * synchronously.
-   * @param options - The defaulted infinite query observer options to compute the result for.
-   * @returns The result for the given options.
+   * Creates a cached snapshot reader for an infinite query.
+   * @param options - The defaulted options used to read and commit the query result.
+   * @param canFetch - The fetch predicate for this read and commit.
+   * @returns A reader that keeps its result and computation state until commit.
    */
-  override getOptimisticResult(
+  override createResultReader(
     options: DefaultedInfiniteQueryObserverOptions<
       TQueryFnData,
       TError,
@@ -134,12 +162,15 @@ export class InfiniteQueryObserver<
       TQueryKey,
       TPageParam
     >,
-  ): InfiniteQueryObserverResult<TData, TError> {
-    options._type = 'infinite'
-    return super.getOptimisticResult(options) as InfiniteQueryObserverResult<
-      TData,
-      TError
-    >
+    canFetch?: CanFetchOnQueryChange,
+  ): QueryObserverResultReader<InfiniteQueryObserverResult<TData, TError>> {
+    return super.createResultReader(
+      {
+        ...options,
+        _type: 'infinite',
+      },
+      canFetch,
+    ) as QueryObserverResultReader<InfiniteQueryObserverResult<TData, TError>>
   }
 
   /**
@@ -211,25 +242,36 @@ export class InfiniteQueryObserver<
       InfiniteData<TQueryFnData, TPageParam>,
       TQueryKey
     >,
-    options: InfiniteQueryObserverOptions<
+    options: InfiniteObserverOptionsInput<
       TQueryFnData,
       TError,
       TData,
       TQueryKey,
       TPageParam
     >,
+    context?: QueryObserverResultContext<
+      TQueryFnData,
+      TError,
+      TData,
+      InfiniteData<TQueryFnData, TPageParam>,
+      TQueryKey
+    >,
+    prevResult?: QueryObserverResult<TData, TError>,
+    canFetch?: CanFetchOnQueryChange,
   ): InfiniteQueryObserverResult<TData, TError> {
     const { state } = query
-    const parentResult = super.createResult(query, options)
+    const parentResult = super.createResult(
+      query,
+      options,
+      context,
+      prevResult,
+      canFetch,
+    )
 
     const { isFetching, isRefetching, isError, isRefetchError } = parentResult
     const fetchDirection = state.fetchMeta?.fetchMore?.direction
-
-    const isFetchNextPageError = isError && fetchDirection === 'forward'
-    const isFetchingNextPage = isFetching && fetchDirection === 'forward'
-
-    const isFetchPreviousPageError = isError && fetchDirection === 'backward'
-    const isFetchingPreviousPage = isFetching && fetchDirection === 'backward'
+    const isForward = fetchDirection === 'forward'
+    const isBackward = fetchDirection === 'backward'
 
     const result: InfiniteQueryObserverBaseResult<TData, TError> = {
       ...parentResult,
@@ -237,14 +279,12 @@ export class InfiniteQueryObserver<
       fetchPreviousPage: this.fetchPreviousPage,
       hasNextPage: hasNextPage(options, state.data),
       hasPreviousPage: hasPreviousPage(options, state.data),
-      isFetchNextPageError,
-      isFetchingNextPage,
-      isFetchPreviousPageError,
-      isFetchingPreviousPage,
-      isRefetchError:
-        isRefetchError && !isFetchNextPageError && !isFetchPreviousPageError,
-      isRefetching:
-        isRefetching && !isFetchingNextPage && !isFetchingPreviousPage,
+      isFetchNextPageError: isError && isForward,
+      isFetchingNextPage: isFetching && isForward,
+      isFetchPreviousPageError: isError && isBackward,
+      isFetchingPreviousPage: isFetching && isBackward,
+      isRefetchError: isRefetchError && !fetchDirection,
+      isRefetching: isRefetching && !fetchDirection,
     }
 
     return result as InfiniteQueryObserverResult<TData, TError>

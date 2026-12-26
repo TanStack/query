@@ -1,4 +1,4 @@
-import { hydrate } from '@tanstack/query-core'
+import { hydrateQueries } from '@tanstack/query-core'
 import { Fragment } from 'preact'
 import { useEffect, useMemo, useRef } from 'preact/hooks'
 import { useQueryClient } from './QueryClientProvider'
@@ -15,9 +15,9 @@ import type { ComponentChildren } from 'preact'
  */
 export interface HydrationBoundaryProps {
   /**
-   * The state to hydrate.
+   * The state to hydrate. Pass the result of `dehydrate(queryClient)`.
    */
-  state: DehydratedState | null | undefined
+  state: DehydratedState
   /**
    * Optional. Note: unlike `hydrate`, `mutations` cannot be set here.
    */
@@ -95,72 +95,35 @@ export const HydrationBoundary = ({
     optionsRef.current = options
   })
 
-  // This useMemo is for performance reasons only, everything inside it must
-  // be safe to run in every render and code here should be read as "in render".
-  //
-  // This code needs to happen during the render phase, because after initial
-  // SSR, hydration needs to happen _before_ children render. Also, if hydrating
-  // during a transition, we want to hydrate as much as is safe in render so
-  // we can prerender as much as possible.
-  //
-  // For any queries that already exist in the cache, we want to hold back on
-  // hydrating until _after_ the render phase. The reason for this is that during
-  // transitions, we don't want the existing queries and observers to update to
-  // the new data on the current page, only _after_ the transition is committed.
-  // If the transition is aborted, we will have hydrated any _new_ queries, but
-  // we throw away the fresh data for any existing ones to avoid unexpectedly
-  // updating the UI.
-  const hydrationQueue: DehydratedState['queries'] | undefined = useMemo(() => {
-    if (state) {
-      if (typeof state !== 'object') {
-        return
-      }
+  // Hydrate new queries during render so children can read their data.
+  // Hydrate existing queries after commit so an aborted transition cannot update them.
+  const hydrationQueue = useMemo(() => {
+    const queryCache = client.getQueryCache()
 
-      const queryCache = client.getQueryCache()
-      // State is supplied from the outside and we might as well fail
-      // gracefully if it has the wrong shape, so while we type `queries`
-      // as required, we still provide a fallback.
-      // oxlint-disable-next-line typescript/no-unnecessary-condition
-      const queries = state.queries || []
+    const newQueries: DehydratedState['queries'] = []
+    const existingQueries: DehydratedState['queries'] = []
+    for (const dehydratedQuery of state.queries) {
+      const existingState = queryCache.get(dehydratedQuery.queryHash)?.state
 
-      const newQueries: DehydratedState['queries'] = []
-      const existingQueries: DehydratedState['queries'] = []
-      for (const dehydratedQuery of queries) {
-        const existingQuery = queryCache.get(dehydratedQuery.queryHash)
-
-        if (!existingQuery) {
-          newQueries.push(dehydratedQuery)
-        } else {
-          const hydrationIsNewer =
-            dehydratedQuery.state.dataUpdatedAt >
-              existingQuery.state.dataUpdatedAt ||
-            (dehydratedQuery.promise &&
-              existingQuery.state.status !== 'pending' &&
-              existingQuery.state.fetchStatus !== 'fetching' &&
-              dehydratedQuery.dehydratedAt > existingQuery.state.dataUpdatedAt)
-
-          if (hydrationIsNewer) {
-            existingQueries.push(dehydratedQuery)
-          }
-        }
-      }
-
-      if (newQueries.length > 0) {
-        // It's actually fine to call this with queries/state that already exists
-        // in the cache, or is older. hydrate() is idempotent for queries.
-        hydrate(client, { queries: newQueries }, optionsRef.current)
-      }
-      if (existingQueries.length > 0) {
-        return existingQueries
+      if (!existingState) {
+        newQueries.push(dehydratedQuery)
+      } else if (
+        dehydratedQuery.state.dataUpdatedAt > existingState.dataUpdatedAt ||
+        (dehydratedQuery.promise &&
+          existingState.status !== 'pending' &&
+          existingState.fetchStatus !== 'fetching' &&
+          dehydratedQuery.dehydratedAt > existingState.dataUpdatedAt)
+      ) {
+        existingQueries.push(dehydratedQuery)
       }
     }
-    return undefined
+
+    hydrateQueries(client, newQueries, optionsRef.current)
+    return existingQueries
   }, [client, state])
 
   useEffect(() => {
-    if (hydrationQueue) {
-      hydrate(client, { queries: hydrationQueue }, optionsRef.current)
-    }
+    hydrateQueries(client, hydrationQueue, optionsRef.current)
   }, [client, hydrationQueue])
 
   return <Fragment>{children}</Fragment>

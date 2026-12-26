@@ -10,6 +10,7 @@ import type {
   MutationObserverResult,
   OmitKeyof,
   Override,
+  Query,
   QueryKey,
   QueryObserverResult,
 } from '@tanstack/query-core'
@@ -21,7 +22,7 @@ import type {
 
 /**
  * The options accepted by `useQuery`. Extends {@link QueryObserverOptions} from `@tanstack/query-core` with
- * the `solid-query`-specific `deferStream` and `suspense` options.
+ * the `solid-query`-specific `deferStream` option.
  * @template TQueryFnData - The type your `queryFn` resolves to.
  * @template TError - The type of errors your `queryFn` may throw.
  * @template TData - The type `data` ends up as after `select` runs. Defaults to `TQueryFnData` when no
@@ -36,9 +37,12 @@ export interface UseBaseQueryOptions<
   TData = TQueryFnData,
   TQueryData = TQueryFnData,
   TQueryKey extends QueryKey = QueryKey,
-> extends OmitKeyof<
-  QueryObserverOptions<TQueryFnData, TError, TData, TQueryData, TQueryKey>,
-  'suspense'
+> extends QueryObserverOptions<
+  TQueryFnData,
+  TError,
+  TData,
+  TQueryData,
+  TQueryKey
 > {
   /**
    * Only applicable while rendering queries on the server with streaming.
@@ -47,12 +51,6 @@ export interface UseBaseQueryOptions<
    * @defaultValue false
    */
   deferStream?: boolean
-  /**
-   * @deprecated The `suspense` option has been deprecated in v5 and will be removed in the next major version.
-   * The `data` property on useQuery is a SolidJS resource and will automatically suspend when the data is loading.
-   * Setting `suspense` to `false` will be a no-op.
-   */
-  suspense?: boolean
 }
 
 /**
@@ -162,7 +160,7 @@ export interface InfiniteQueryOptions<
     TQueryKey,
     TPageParam
   >,
-  'queryKey' | 'suspense'
+  'queryKey'
 > {
   /**
    * The query key to use for this query. Required here, unlike on the options this type extends.
@@ -180,12 +178,6 @@ export interface InfiniteQueryOptions<
    * @defaultValue false
    */
   deferStream?: boolean
-  /**
-   * @deprecated The `suspense` option has been deprecated in v5 and will be removed in the next major version.
-   * The `data` property on useInfiniteQuery is a SolidJS resource and will automatically suspend when the data is loading.
-   * Setting `suspense` to `false` will be a no-op.
-   */
-  suspense?: boolean
 }
 
 /**
@@ -245,7 +237,14 @@ export interface MutationOptions<
 > extends OmitKeyof<
   MutationObserverOptions<TData, TError, TVariables, TOnMutateResult>,
   '_defaulted'
-> {}
+> {
+  /**
+   * Set to `true` to throw mutation errors to the nearest error boundary.
+   * A predicate receives the error and decides whether to throw.
+   * @defaultValue false
+   */
+  throwOnError?: boolean | ((error: TError) => boolean)
+}
 
 /**
  * The accessor `useMutation` expects as its first argument — Solid re-evaluates it reactively, so callbacks
@@ -343,3 +342,16 @@ export type UseMutationResult<
   TVariables = unknown,
   TOnMutateResult = unknown,
 > = UseBaseMutationResult<TData, TError, TVariables, TOnMutateResult>
+
+/** A boolean or predicate that sends query errors to the nearest error boundary. */
+export type ThrowOnError<
+  TQueryFnData,
+  TError,
+  TQueryData,
+  TQueryKey extends QueryKey,
+> =
+  | boolean
+  | ((
+      error: TError,
+      query: Query<TQueryFnData, TError, TQueryData, TQueryKey>,
+    ) => boolean)

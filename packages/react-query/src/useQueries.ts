@@ -1,24 +1,16 @@
 'use client'
-import {
-  QueriesObserver,
-  QueryObserver,
-  noop,
-  notifyManager,
-} from '@tanstack/query-core'
+import { QueriesObserver } from '@tanstack/query-core'
 import * as React from 'react'
 import { useIsRestoring } from './IsRestoringProvider'
 import { useQueryClient } from './QueryClientProvider'
-import { useQueryErrorResetBoundary } from './QueryErrorResetBoundary'
+import { QueryErrorResetBoundaryContext } from './QueryErrorResetBoundary'
 import {
-  ensurePreventErrorBoundaryRetry,
   getHasError,
+  prepareErrorBoundaryOptions,
   useClearResetErrorBoundary,
 } from './errorBoundaryUtils'
-import {
-  ensureSuspenseTimers,
-  fetchOptimistic,
-  shouldSuspend,
-} from './suspense'
+import { useObserver } from './useObserver'
+import { useSnapshot } from './utils'
 import type {
   DefaultError,
   OmitKeyof,
@@ -27,11 +19,13 @@ import type {
   QueryClient,
   QueryFunction,
   QueryKey,
-  QueryObserverOptions,
-  ThrowOnError,
+  QueryObserverResult,
 } from '@tanstack/query-core'
+import type { suspenseQueriesPolicy } from './suspense'
 import type {
+  DefaultedQueryOptions,
   DefinedUseQueryResult,
+  ThrowOnError,
   UseQueryOptions,
   UseQueryResult,
 } from './types'
@@ -223,6 +217,28 @@ export type QueriesResults<
           >
         : { [K in keyof T]: GetUseQueryResult<T[K]> }
 
+type UseQueriesInput<T extends Array<any>, TCombinedResult> = {
+  /**
+   * An array with query option objects, mostly identical to `useQuery` — except that `queryClient` and
+   * `subscribed` aren't accepted per-query (`subscribed` is a top-level option here instead), and
+   * `placeholderData` accepts a {@link QueriesPlaceholderDataFunction}, which is called with `previousData`
+   * and `previousQuery` always `undefined`, rather than `useQuery`'s placeholder function.
+   */
+  queries:
+    | readonly [...QueriesOptions<T>]
+    | readonly [...{ [K in keyof T]: GetUseQueryOptionsForUseQueries<T[K]> }]
+  /**
+   * Use this to combine the results of the queries into a single value. The result will be structurally
+   * shared to be as referentially stable as possible.
+   */
+  combine?: (result: QueriesResults<T>) => TCombinedResult
+  /**
+   * Set this to `false` to unsubscribe this observer from updates to the query cache.
+   * @defaultValue true
+   */
+  subscribed?: boolean
+}
+
 /**
  * The `useQueries` hook can be used to fetch a variable number of queries.
  *
@@ -356,65 +372,67 @@ export function useQueries<
   T extends Array<any>,
   TCombinedResult = QueriesResults<T>,
 >(
-  {
-    queries,
-    ...options
-  }: {
-    /**
-     * An array with query option objects, mostly identical to `useQuery` — except that `queryClient` and
-     * `subscribed` aren't accepted per-query (`subscribed` is a top-level option here instead), and
-     * `placeholderData` accepts a {@link QueriesPlaceholderDataFunction}, which is called with `previousData`
-     * and `previousQuery` always `undefined`, rather than `useQuery`'s placeholder function.
-     */
-    queries:
-      | readonly [...QueriesOptions<T>]
-      | readonly [...{ [K in keyof T]: GetUseQueryOptionsForUseQueries<T[K]> }]
-    /**
-     * Use this to combine the results of the queries into a single value. The result will be structurally
-     * shared to be as referentially stable as possible.
-     */
-    combine?: (result: QueriesResults<T>) => TCombinedResult
-    /**
-     * Set this to `false` to unsubscribe this observer from updates to the query cache.
-     * @defaultValue true
-     */
-    subscribed?: boolean
-  },
+  options: UseQueriesInput<T, TCombinedResult>,
   queryClient?: QueryClient,
+): TCombinedResult {
+  return useBaseQueries(options, queryClient)
+}
+
+/**
+ * Reads and subscribes to multiple queries. The dedicated Suspense hook can
+ * supply a render-time policy.
+ * @param options - The queries, combiner, and subscription setting.
+ * @param queryClient - The client to use in place of the nearest provider.
+ * @param suspense - The policy that prepares and reads queries during render.
+ * @returns The individual query results or the combined result.
+ * @throws {Error} The first query error configured to reach the error boundary.
+ */
+export function useBaseQueries<
+  T extends Array<any>,
+  TCombinedResult = QueriesResults<T>,
+>(
+  { queries, ...options }: UseQueriesInput<T, TCombinedResult>,
+  queryClient?: QueryClient,
+  suspense?: typeof suspenseQueriesPolicy,
 ): TCombinedResult {
   const client = useQueryClient(queryClient)
   const isRestoring = useIsRestoring()
-  const errorResetBoundary = useQueryErrorResetBoundary()
-  const subscribed = options.subscribed !== false
+  const errorResetBoundary = React.useContext(QueryErrorResetBoundaryContext)
+  const shouldSubscribe = !isRestoring && options.subscribed !== false
 
   const defaultedQueries = React.useMemo(
     () =>
       queries.map((opts) => {
-        const defaultedOptions = client.defaultQueryOptions(
-          opts as QueryObserverOptions,
-        )
+        const defaultedOptions: DefaultedQueryOptions =
+          client.defaultQueryOptions({ ...opts })
 
         // Make sure the results are already in fetching state before subscribing or updating options
         defaultedOptions._optimisticResults = isRestoring
           ? 'isRestoring'
-          : subscribed
+          : shouldSubscribe
             ? 'optimistic'
             : undefined
 
+        suspense?.prepare(defaultedOptions)
         return defaultedOptions
       }),
-    [queries, client, isRestoring, subscribed],
+    [queries, client, isRestoring, shouldSubscribe, suspense],
   )
 
   defaultedQueries.forEach((queryOptions) => {
-    ensureSuspenseTimers(queryOptions)
     const query = client.getQueryCache().get(queryOptions.queryHash)
-    ensurePreventErrorBoundaryRetry(queryOptions, errorResetBoundary, query)
+    prepareErrorBoundaryOptions(
+      queryOptions,
+      errorResetBoundary,
+      query,
+      suspense,
+    )
   })
 
   useClearResetErrorBoundary(errorResetBoundary)
 
-  const [observer] = React.useState(
+  const observer = useObserver(
+    client,
     () =>
       new QueriesObserver<TCombinedResult>(
         client,
@@ -423,71 +441,43 @@ export function useQueries<
       ),
   )
 
-  // note: this must be called before useSyncExternalStore
-  const [optimisticResult, getCombinedResult, trackResult] =
-    observer.getOptimisticResult(
-      defaultedQueries,
-      (options as QueriesObserverOptions<TCombinedResult>).combine,
-    )
-
-  React.useEffect(() => {
-    observer.setQueries(
-      defaultedQueries,
-      options as QueriesObserverOptions<TCombinedResult>,
-    )
-  }, [defaultedQueries, options, observer])
-
-  const shouldSubscribe = !isRestoring && subscribed
-  React.useSyncExternalStore(
-    React.useCallback(
-      (onStoreChange) =>
-        shouldSubscribe
-          ? observer.subscribe(notifyManager.batchCalls(onStoreChange))
-          : noop,
-      [observer, shouldSubscribe],
-    ),
-    () => observer.getCurrentResult(),
-    () => observer.getCurrentResult(),
-  )
-
-  const shouldAtLeastOneSuspend = optimisticResult.some((result, index) =>
-    shouldSuspend(defaultedQueries[index], result),
-  )
-
-  const suspensePromises = shouldAtLeastOneSuspend
-    ? optimisticResult.flatMap((result, index) => {
-        const opts = defaultedQueries[index]
-
-        if (opts && shouldSuspend(opts, result)) {
-          const queryObserver = new QueryObserver(client, opts)
-          return fetchOptimistic(opts, queryObserver, errorResetBoundary)
-        }
-        return []
-      })
-    : []
-
-  if (suspensePromises.length > 0) {
-    throw Promise.all(suspensePromises)
-  }
-  const firstSingleResultWhichShouldThrow = optimisticResult.find(
-    (result, index) => {
+  const findErrorResult = (results: Array<QueryObserverResult>) =>
+    results.find((result, index) => {
       const query = defaultedQueries[index]
       return (
         query &&
-        getHasError({
+        getHasError(
           result,
           errorResetBoundary,
-          throwOnError: query.throwOnError,
-          query: client.getQueryCache().get(query.queryHash),
-          suspense: query.suspense,
-        })
+          query.throwOnError,
+          client.getQueryCache().get(query.queryHash),
+          suspense,
+        )
       )
+    })
+
+  const reader = observer.createResultReader(
+    defaultedQueries,
+    options as QueriesObserverOptions<TCombinedResult>,
+    {
+      canFetchOnQueryChange: suspense?.canFetchOnQueryChange,
+      canCombine: (results) =>
+        suspense?.canCombine(results) !== false && !findErrorResult(results),
     },
   )
+  suspense?.read(reader, defaultedQueries, client, errorResetBoundary)
 
-  if (firstSingleResultWhichShouldThrow) {
-    throw firstSingleResultWhichShouldThrow.error
+  // Commit the combine cache before subscription can start a fetch.
+  React.useEffect(() => {
+    reader.commit()
+  }, [reader])
+
+  const results = useSnapshot(observer, reader.getSnapshot, shouldSubscribe)
+
+  const firstErrorResult = findErrorResult(results)
+  if (firstErrorResult) {
+    throw firstErrorResult.error
   }
 
-  return getCombinedResult(trackResult())
+  return reader.combineResult(results)
 }

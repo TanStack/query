@@ -1,10 +1,16 @@
 import { createKey } from '@tanstack/query-test-utils'
-import { afterEach, beforeEach, describe, expectTypeOf, it } from 'vitest'
-import { QueryClient, QueryObserver } from '..'
+import {
+  afterEach,
+  assertType,
+  beforeEach,
+  describe,
+  expectTypeOf,
+  it,
+} from 'vitest'
+import { QueryClient, QueryObserver, defaultQueryFn, fetchOptimistic } from '..'
 import type {
   DefaultError,
   DefinedQueryObserverResult,
-  InfiniteQueryObserverResult,
   InitialDataFunction,
   PlaceholderDataFunction,
   Query,
@@ -40,6 +46,13 @@ describe('queryObserver', () => {
   })
 
   describe('QueryObserverOptions', () => {
+    it('should require a query function on observer input', () => {
+      // @ts-expect-error queryFn is required
+      assertType<QueryObserverOptions>({ queryKey: ['todos'] })
+      // @ts-expect-error queryFn is required on a new observer
+      assertType(new QueryObserver(queryClient, { queryKey: ['todos'] }))
+    })
+
     it('should keep every option writable', () => {
       type Options = QueryObserverOptions<
         { value: string },
@@ -82,7 +95,10 @@ describe('queryObserver', () => {
         })
 
         expectTypeOf(
-          new QueryObserver(queryClient, { queryKey: createKey() }),
+          new QueryObserver(queryClient, {
+            queryKey: createKey(),
+            queryFn: defaultQueryFn,
+          }),
         ).toBeObject()
       })
     })
@@ -329,48 +345,11 @@ describe('queryObserver', () => {
       })
     })
 
-    describe('throwOnError', () => {
-      it('should type the error given to a throwOnError callback', () => {
-        new QueryObserver<{ value: string }, CustomError>(queryClient, {
-          queryKey: createKey(),
-          queryFn: () => Promise.resolve({ value: 'data' }),
-          throwOnError: (error, query) => {
-            expectTypeOf(error).toEqualTypeOf<CustomError>()
-            expectTypeOf(query.state.data).toEqualTypeOf<
-              { value: string } | undefined
-            >()
-            return false
-          },
-        })
-      })
-
-      it('should only accept a boolean from a throwOnError callback', () => {
-        new QueryObserver(queryClient, {
-          queryKey: createKey(),
-          queryFn: () => Promise.resolve('data'),
-          // @ts-expect-error the callback must return a boolean
-          throwOnError: () => 'yes',
-        })
-
-        expectTypeOf<
-          Extract<
-            QueryObserverOptions['throwOnError'],
-            (...args: Array<any>) => any
-          >
-        >().returns.toEqualTypeOf<boolean>()
-        expectTypeOf<
-          Exclude<
-            QueryObserverOptions['throwOnError'],
-            (...args: Array<any>) => any
-          >
-        >().toEqualTypeOf<boolean | undefined>()
-      })
-    })
-
     describe('retry', () => {
       it('should type the error given to a retry callback', () => {
         new QueryObserver<boolean, CustomError>(queryClient, {
           queryKey: createKey(),
+          queryFn: defaultQueryFn,
           retry: (failureCount, error) => {
             expectTypeOf(failureCount).toEqualTypeOf<number>()
             expectTypeOf(error).toEqualTypeOf<CustomError>()
@@ -397,6 +376,7 @@ describe('queryObserver', () => {
       it('should type the error given to a retryDelay callback', () => {
         new QueryObserver<boolean, CustomError>(queryClient, {
           queryKey: createKey(),
+          queryFn: defaultQueryFn,
           retryDelay: (failureCount, error) => {
             expectTypeOf(failureCount).toEqualTypeOf<number>()
             expectTypeOf(error).toEqualTypeOf<CustomError>()
@@ -419,37 +399,6 @@ describe('queryObserver', () => {
             (...args: Array<any>) => any
           >
         >().returns.toEqualTypeOf<number>()
-      })
-    })
-
-    describe('queryKeyHashFn', () => {
-      it('should type the queryKey given to a queryKeyHashFn', () => {
-        const key = ['a', 1] as const
-
-        new QueryObserver(queryClient, {
-          queryKey: key,
-          queryFn: () => Promise.resolve('data'),
-          queryKeyHashFn: (queryKeyToHash) => {
-            expectTypeOf(queryKeyToHash).toEqualTypeOf<readonly ['a', 1]>()
-            return 'hash'
-          },
-        })
-      })
-
-      it('should only accept a string from a queryKeyHashFn', () => {
-        new QueryObserver(queryClient, {
-          queryKey: createKey(),
-          queryFn: () => Promise.resolve('data'),
-          // @ts-expect-error the callback must return a string
-          queryKeyHashFn: () => 42,
-        })
-
-        expectTypeOf<
-          Extract<
-            QueryObserverOptions['queryKeyHashFn'],
-            (...args: Array<any>) => any
-          >
-        >().returns.toEqualTypeOf<string>()
       })
     })
 
@@ -609,6 +558,7 @@ describe('queryObserver', () => {
 
         new QueryObserver(queryClient, {
           queryKey: testQueryKey,
+          queryFn: defaultQueryFn,
           placeholderData: (_, previousQuery) => {
             if (previousQuery) {
               expectTypeOf(previousQuery.queryKey).toEqualTypeOf<
@@ -622,6 +572,7 @@ describe('queryObserver', () => {
       it('should type the error of the previousQuery it is given', () => {
         new QueryObserver<boolean, CustomError>(queryClient, {
           queryKey: createKey(),
+          queryFn: defaultQueryFn,
           placeholderData: (_, previousQuery) => {
             if (previousQuery) {
               expectTypeOf(
@@ -695,14 +646,6 @@ describe('queryObserver', () => {
       })
     })
 
-    describe('suspense', () => {
-      it('should type suspense as a boolean', () => {
-        expectTypeOf<QueryObserverOptions['suspense']>().toEqualTypeOf<
-          boolean | undefined
-        >()
-      })
-    })
-
     describe('refetchIntervalInBackground', () => {
       it('should type refetchIntervalInBackground as a boolean', () => {
         expectTypeOf<
@@ -723,12 +666,7 @@ describe('queryObserver', () => {
       it('should type notifyOnChangeProps as its named type', () => {
         expectTypeOf<
           QueryObserverOptions['notifyOnChangeProps']
-        >().toEqualTypeOf<
-          | Array<keyof InfiniteQueryObserverResult>
-          | 'all'
-          | undefined
-          | (() => Array<keyof InfiniteQueryObserverResult> | 'all' | undefined)
-        >()
+        >().toEqualTypeOf<'all' | 'none' | undefined>()
       })
     })
 
@@ -737,11 +675,14 @@ describe('queryObserver', () => {
         new QueryObserver(queryClient, {
           queryKey: createKey(),
           queryFn: () => Promise.resolve({ value: 'data' }),
-          persister: (persistedQueryFn, _context, query) => {
+          persister: (persistedQueryFn, _context, query, setDataUpdatedAt) => {
             expectTypeOf(persistedQueryFn).returns.toEqualTypeOf<
               { value: string } | Promise<{ value: string }>
             >()
             expectTypeOf(query).toEqualTypeOf<Query>()
+            expectTypeOf(setDataUpdatedAt).toEqualTypeOf<
+              (dataUpdatedAt: number) => void
+            >()
 
             return { value: 'data' }
           },
@@ -960,19 +901,6 @@ describe('queryObserver', () => {
         })
       })
 
-      describe('isInitialLoading', () => {
-        it('should be typed as a boolean', () => {
-          const observer = new QueryObserver(queryClient, {
-            queryKey: createKey(),
-            queryFn: () => Promise.resolve({ value: 'data' }),
-          })
-
-          const result = observer.getCurrentResult()
-
-          expectTypeOf(result.isInitialLoading).toEqualTypeOf<boolean>()
-        })
-      })
-
       describe('data', () => {
         it('should be typed from the observed data type', () => {
           expectTypeOf<
@@ -1123,9 +1051,7 @@ describe('queryObserver', () => {
         it('should be typed from the observed error type', () => {
           const observer = new QueryObserver<boolean, CustomError>(
             queryClient,
-            {
-              queryKey: createKey(),
-            },
+            { queryFn: defaultQueryFn, queryKey: createKey() },
           )
 
           expectTypeOf(
@@ -1496,88 +1422,9 @@ describe('queryObserver', () => {
         },
       )
 
-      expectTypeOf<
-        Extract<
-          typeof observer.options.throwOnError,
-          (...args: Array<any>) => any
-        >
-      >()
-        .parameter(0)
-        .toEqualTypeOf<CustomError>()
       expectTypeOf(observer.options.select).toEqualTypeOf<
         ((data: { value: string }) => { value: string }) | undefined
       >()
-    })
-  })
-
-  describe('getOptimisticResult', () => {
-    it('should be typed from the options it is given', () => {
-      const observer = new QueryObserver(queryClient, {
-        queryKey: createKey(),
-        queryFn: () => Promise.resolve({ value: 'data' }),
-      })
-
-      const options = queryClient.defaultQueryOptions({
-        queryKey: createKey(),
-        queryFn: () => Promise.resolve({ value: 'data' }),
-      })
-
-      expectTypeOf(observer.getOptimisticResult(options)).toEqualTypeOf<
-        QueryObserverResult<{ value: string }, DefaultError>
-      >()
-
-      const withCustomError = new QueryObserver<{ value: string }, CustomError>(
-        queryClient,
-        {
-          queryKey: createKey(),
-          queryFn: () => Promise.resolve({ value: 'data' }),
-        },
-      )
-
-      const customErrorOptions = queryClient.defaultQueryOptions<
-        { value: string },
-        CustomError
-      >({
-        queryKey: createKey(),
-        queryFn: () => Promise.resolve({ value: 'data' }),
-      })
-
-      expectTypeOf(
-        withCustomError.getOptimisticResult(customErrorOptions),
-      ).toEqualTypeOf<QueryObserverResult<{ value: string }, CustomError>>()
-
-      expectTypeOf(observer.getOptimisticResult)
-        .parameter(0)
-        .toEqualTypeOf<typeof options>()
-    })
-
-    it('should require the options that are always defaulted', () => {
-      const observer = new QueryObserver(queryClient, {
-        queryKey: createKey(),
-        queryFn: () => Promise.resolve({ value: 'data' }),
-      })
-
-      type Options = Parameters<typeof observer.getOptimisticResult>[0]
-      type OptionalKeys = {
-        [K in keyof Options]-?: {} extends Pick<Options, K> ? K : never
-      }[keyof Options]
-
-      expectTypeOf<
-        'throwOnError' extends OptionalKeys ? true : false
-      >().toEqualTypeOf<false>()
-      expectTypeOf<
-        'refetchOnReconnect' extends OptionalKeys ? true : false
-      >().toEqualTypeOf<false>()
-      expectTypeOf<
-        'queryHash' extends OptionalKeys ? true : false
-      >().toEqualTypeOf<false>()
-      expectTypeOf<Options['select']>().toEqualTypeOf<
-        ((data: { value: string }) => { value: string }) | undefined
-      >()
-      expectTypeOf<Options['_optimisticResults']>().toEqualTypeOf<
-        'optimistic' | 'isRestoring' | undefined
-      >()
-      expectTypeOf<Options['_defaulted']>().toEqualTypeOf<boolean | undefined>()
     })
   })
 
@@ -1846,11 +1693,13 @@ describe('queryObserver', () => {
         queryFn: () => Promise.resolve({ value: 'data' }),
       })
 
-      expectTypeOf(observer.fetchOptimistic).returns.toEqualTypeOf<
+      expectTypeOf(
+        fetchOptimistic(queryClient, observer, observer.options),
+      ).toEqualTypeOf<
         Promise<QueryObserverResult<{ value: string }, DefaultError>>
       >()
 
-      observer.fetchOptimistic({
+      fetchOptimistic(queryClient, observer, {
         queryKey: createKey(),
         // @ts-expect-error the queryFn must return the observed data type
         queryFn: () => 42,
@@ -1864,16 +1713,20 @@ describe('queryObserver', () => {
         },
       )
 
-      expectTypeOf(withCustomError.fetchOptimistic).returns.toEqualTypeOf<
+      expectTypeOf(
+        fetchOptimistic(queryClient, withCustomError, withCustomError.options),
+      ).toEqualTypeOf<
         Promise<QueryObserverResult<{ value: string }, CustomError>>
       >()
 
-      expectTypeOf(observer.fetchOptimistic)
-        .parameter(0)
-        .toHaveProperty('select')
-        .toEqualTypeOf<
-          ((data: { value: string }) => { value: string }) | undefined
-        >()
+      fetchOptimistic(queryClient, observer, {
+        queryKey: createKey(),
+        queryFn: () => ({ value: 'data' }),
+        select: (data) => {
+          expectTypeOf(data).toEqualTypeOf<{ value: string }>()
+          return data
+        },
+      })
     })
   })
 

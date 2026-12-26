@@ -1,7 +1,13 @@
 import { signal } from '@angular/core'
 import { createKey, sleep } from '@tanstack/query-test-utils'
 import { describe, expectTypeOf, it } from 'vitest'
-import { injectQuery, queryOptions, skipToken, toResource } from '..'
+import {
+  defaultQueryFn,
+  injectQuery,
+  queryOptions,
+  skipToken,
+  toResource,
+} from '..'
 import type { Resource, Signal } from '@angular/core'
 import type {
   CreateQueryOptions,
@@ -14,9 +20,10 @@ describe('injectQuery', () => {
   it('should return the correct types', () => {
     const key = createKey()
 
-    // unspecified query function should default to unknown
+    // The default query function should infer unknown data
     const noQueryFn = injectQuery(() => ({
       queryKey: key,
+      queryFn: defaultQueryFn,
     }))
     expectTypeOf(noQueryFn.data()).toEqualTypeOf<unknown>()
     expectTypeOf(noQueryFn.error()).toEqualTypeOf<Error | null>()

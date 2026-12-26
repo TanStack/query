@@ -1,5 +1,5 @@
 import { describe, expectTypeOf, it } from 'vitest'
-import { streamedQuery } from '../streamedQuery'
+import { streamedQuery } from '..'
 import type { QueryClient, QueryFunction, QueryKey, QueryMeta } from '..'
 
 function numberStream(): AsyncIterable<number> {
@@ -174,7 +174,6 @@ describe('streamedQuery', () => {
           expectTypeOf(context.signal).toEqualTypeOf<AbortSignal>()
           expectTypeOf(context.meta).toEqualTypeOf<QueryMeta | undefined>()
           expectTypeOf(context.pageParam).toEqualTypeOf<unknown>()
-          expectTypeOf(context.direction).toEqualTypeOf<unknown>()
           return numberStream()
         },
       })

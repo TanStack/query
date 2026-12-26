@@ -75,7 +75,7 @@ describe('injectQueries', () => {
   it('should keep failed refetch state and cached data readable without global reporting', async () => {
     vi.useRealTimers()
     queryClient.setDefaultOptions({
-      queries: { retry: false, throwOnError: true },
+      queries: { retry: false },
     })
     const report = vi.spyOn(TestBed.inject(ErrorHandler), 'handleError')
     const error = new Error('query failed')
@@ -453,7 +453,7 @@ describe('injectQueries', () => {
     queryClient.setQueryData(key, 1)
     const queries = TestBed.runInInjectionContext(() =>
       injectQueries(() => ({
-        queries: [{ queryKey: key, enabled: false }],
+        queries: [{ queryKey: key, queryFn: skipToken }],
         combine: (results) => ({ value: showData() ? results[0].data : 0 }),
       })),
     )

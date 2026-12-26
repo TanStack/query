@@ -3,6 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   QueryClient,
   QueryObserver,
+  defaultQueryFn,
+  fetchOptimistic,
   focusManager,
   keepPreviousData,
   noop,
@@ -34,15 +36,19 @@ describe('queryObserver', () => {
     queryClient.setQueryData(queryKey, 'cached')
     const options = {
       queryKey,
+      queryFn: defaultQueryFn,
       enabled: false,
       select: () => {
         throw new Error('selection failed')
       },
-    }
+    } as const
     const observer = new QueryObserver(queryClient, options)
     expect(observer.getCurrentResult().error?.message).toBe('selection failed')
 
-    observer.setOptions({ ...options, queryKey: createKey() })
+    observer.setOptions({
+      ...options,
+      queryKey: createKey(),
+    })
     expect(observer.getCurrentResult()).toMatchObject({
       status: 'pending',
       error: null,
@@ -50,6 +56,43 @@ describe('queryObserver', () => {
 
     observer.setOptions(options)
     expect(observer.getCurrentResult().error?.message).toBe('selection failed')
+  })
+
+  it('should clear a stored select error when select is removed', () => {
+    const queryKey = createKey()
+    queryClient.setQueryData(queryKey, 'cached')
+    const options = {
+      queryKey,
+      queryFn: defaultQueryFn,
+      enabled: false,
+    } as const
+    const observer = new QueryObserver(queryClient, {
+      ...options,
+      select: () => {
+        throw new Error('selection failed')
+      },
+    })
+    const unsubscribe = observer.subscribe(noop)
+    expect(observer.getCurrentResult()).toMatchObject({
+      status: 'error',
+      error: expect.objectContaining({ message: 'selection failed' }),
+      data: undefined,
+    })
+
+    observer.setOptions(options)
+    expect(observer.getCurrentResult()).toMatchObject({
+      status: 'success',
+      error: null,
+      data: 'cached',
+    })
+
+    queryClient.setQueryData(queryKey, 'fresh')
+    expect(observer.getCurrentResult()).toMatchObject({
+      status: 'success',
+      error: null,
+      data: 'fresh',
+    })
+    unsubscribe()
   })
 
   it('should trigger a fetch when subscribed', () => {
@@ -94,6 +137,7 @@ describe('queryObserver', () => {
     queryClient.setQueryData(key, 'data')
     const observer = new QueryObserver(queryClient, {
       queryKey: key,
+      queryFn: defaultQueryFn,
       enabled: false,
     })
 
@@ -522,6 +566,7 @@ describe('queryObserver', () => {
     const error = new Error('selector error')
     const observer = new QueryObserver(queryClient, {
       queryKey: createKey(),
+      queryFn: defaultQueryFn,
       initialData: 'data',
       enabled: false,
       select: () => {
@@ -836,6 +881,7 @@ describe('queryObserver', () => {
       vi.fn<(result: QueryObserverResult<unknown, Error>) => void>()
     const observer = new QueryObserver(queryClient, {
       queryKey: key,
+      queryFn: defaultQueryFn,
       enabled: false,
     })
     const unsubscribe = observer.subscribe(callback)
@@ -853,13 +899,19 @@ describe('queryObserver', () => {
       .mockReturnValue('data')
     const observer = new QueryObserver(queryClient, {
       queryKey: key,
+      queryFn: defaultQueryFn,
       enabled: false,
     })
     const results: Array<QueryObserverResult<unknown>> = []
     const unsubscribe = observer.subscribe((x) => {
       results.push(x)
     })
-    observer.setOptions({ queryKey: key, enabled: false, staleTime: 10 })
+    observer.setOptions({
+      queryKey: key,
+      queryFn: defaultQueryFn,
+      enabled: false,
+      staleTime: 10,
+    })
     await queryClient.query({ queryKey: key, queryFn })
     await vi.advanceTimersByTimeAsync(0)
     unsubscribe()
@@ -876,6 +928,7 @@ describe('queryObserver', () => {
       .mockReturnValue('data')
     const observer = new QueryObserver<string>(queryClient, {
       queryKey: key,
+      queryFn: defaultQueryFn,
       enabled: false,
     })
     const results1: Array<QueryObserverResult<string>> = []
@@ -979,49 +1032,47 @@ describe('queryObserver', () => {
     unsubscribe()
   })
 
-  it('should notify listeners when notifyOnChangeProps is a function returning props that changed', async () => {
+  it('fetches and updates the result without notifying listeners with notifyOnChangeProps set to none', async () => {
     const key = createKey()
-
-    queryClient.setQueryData(key, 'data')
-
     const observer = new QueryObserver(queryClient, {
       queryKey: key,
-      queryFn: () => sleep(10).then(() => 'new data'),
-      staleTime: Infinity,
-      notifyOnChangeProps: () => ['data'],
+      queryFn: () => sleep(10).then(() => 'data'),
+      notifyOnChangeProps: 'none',
     })
-    const listener =
-      vi.fn<(result: QueryObserverResult<string, Error>) => void>()
-
+    const listener = vi.fn<(result: QueryObserverResult) => void>()
     const unsubscribe = observer.subscribe(listener)
-    listener.mockClear()
 
-    observer.refetch()
     await vi.advanceTimersByTimeAsync(10)
-    expect(listener).toHaveBeenCalledTimes(1)
+
+    expect(queryClient.getQueryData(key)).toBe('data')
+    expect(observer.getCurrentResult().data).toBe('data')
+    expect(listener).not.toHaveBeenCalled()
 
     unsubscribe()
   })
 
-  it('should not notify listeners when notifyOnChangeProps is a function returning props that did not change', async () => {
-    const key = createKey()
-
-    queryClient.setQueryData(key, 'data')
-
+  it('suppresses notifications when an error appears or clears with notifyOnChangeProps set to none', async () => {
+    const error = new Error('fetch failed')
     const observer = new QueryObserver(queryClient, {
-      queryKey: key,
-      queryFn: () => sleep(10).then(() => 'data'),
-      staleTime: Infinity,
-      notifyOnChangeProps: () => ['data'],
+      queryKey: createKey(),
+      queryFn: vi
+        .fn<() => Promise<string>>()
+        .mockRejectedValueOnce(error)
+        .mockResolvedValueOnce('data'),
+      notifyOnChangeProps: 'none',
+      retry: false,
     })
-    const listener =
-      vi.fn<(result: QueryObserverResult<string, Error>) => void>()
-
+    const listener = vi.fn<(result: QueryObserverResult) => void>()
     const unsubscribe = observer.subscribe(listener)
-    listener.mockClear()
 
-    observer.refetch()
-    await vi.advanceTimersByTimeAsync(10)
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(observer.getCurrentResult().error).toBe(error)
+    expect(listener).not.toHaveBeenCalled()
+
+    await observer.refetch()
+
+    expect(observer.getCurrentResult().error).toBeNull()
     expect(listener).not.toHaveBeenCalled()
 
     unsubscribe()
@@ -1064,7 +1115,11 @@ describe('queryObserver', () => {
 
     const firstData = observer.getCurrentResult().data
 
-    observer.setOptions({ queryKey: key, placeholderData: {} })
+    observer.setOptions({
+      queryKey: key,
+      queryFn: defaultQueryFn,
+      placeholderData: {},
+    })
 
     const secondData = observer.getCurrentResult().data
 
@@ -1397,12 +1452,18 @@ describe('queryObserver', () => {
 
     const observer = new QueryObserver(queryClient, {
       queryKey: key,
+      queryFn: defaultQueryFn,
       enabled: false,
     })
 
     const spy = vi.fn<(event: QueryCacheNotifyEvent) => void>()
     const unsubscribe = queryClient.getQueryCache().subscribe(spy)
-    observer.setOptions({ queryKey: key, enabled: false, refetchInterval: 10 })
+    observer.setOptions({
+      queryKey: key,
+      queryFn: defaultQueryFn,
+      enabled: false,
+      refetchInterval: 10,
+    })
 
     const query = queryClient.getQueryCache().find({ queryKey: key })
     expect(spy).toHaveBeenCalledTimes(1)
@@ -1420,6 +1481,7 @@ describe('queryObserver', () => {
 
     const observer = new QueryObserver(queryClient, {
       queryKey: key,
+      queryFn: defaultQueryFn,
       enabled: false,
     })
 
@@ -1435,6 +1497,7 @@ describe('queryObserver', () => {
 
     const observer = new QueryObserver(queryClient, {
       queryKey: key,
+      queryFn: defaultQueryFn,
       enabled: false,
       staleTime: 10,
       refetchInterval: 10,
@@ -1458,11 +1521,12 @@ describe('queryObserver', () => {
 
       const observer = new QueryObserver(queryClient, {
         queryKey: key,
+        queryFn: defaultQueryFn,
         staleTime: 10,
         refetchInterval: 10,
       })
-      const setTimeoutSpy = vi.spyOn(timeoutManager, 'setTimeout')
-      const setIntervalSpy = vi.spyOn(timeoutManager, 'setInterval')
+      const setTimeoutSpy = vi.spyOn(globalThis, 'setTimeout')
+      const setIntervalSpy = vi.spyOn(globalThis, 'setInterval')
 
       const unsubscribe = observer.subscribe(vi.fn())
       expect(setTimeoutSpy).not.toHaveBeenCalled()
@@ -1633,7 +1697,7 @@ describe('queryObserver', () => {
       queryFn: () => 'data',
     })
 
-    const result = await observer.fetchOptimistic({
+    const result = await fetchOptimistic(queryClient, observer, {
       queryKey: key,
       queryFn: () => 'data',
     })
@@ -1665,7 +1729,9 @@ describe('queryObserver', () => {
       retry: false,
     })
 
-    await expect(observer.fetchOptimistic(options)).rejects.toBe(error)
+    await expect(fetchOptimistic(queryClient, observer, options)).rejects.toBe(
+      error,
+    )
     expect(queryFn).toHaveBeenCalledTimes(1)
 
     unsubscribe()
@@ -1681,7 +1747,7 @@ describe('queryObserver', () => {
       queryFn,
     })
 
-    const promise = observer.fetchOptimistic({
+    const promise = fetchOptimistic(queryClient, observer, {
       queryKey: key,
       queryFn,
     })
@@ -1704,45 +1770,7 @@ describe('queryObserver', () => {
     expect(queryClient.getQueryState(key)?.fetchStatus).toBe('idle')
   })
 
-  it('should track error prop when throwOnError is true', async () => {
-    const key = createKey()
-    const results: Array<QueryObserverResult> = []
-    const observer = new QueryObserver(queryClient, {
-      queryKey: key,
-      queryFn: () => Promise.reject('error'),
-      retry: false,
-      throwOnError: true,
-    })
-
-    const trackedResult = observer.trackResult(
-      observer.getCurrentResult(),
-      (prop) => {
-        if (prop === 'data' || prop === 'status') {
-          observer.trackProp(prop)
-        }
-      },
-    )
-
-    trackedResult.data
-    trackedResult.status
-
-    const unsubscribe = observer.subscribe((result) => {
-      results.push(result)
-    })
-    await vi.advanceTimersByTimeAsync(0)
-    const lastResult = results[results.length - 1]
-    expect(lastResult?.status).toBe('error')
-
-    expect(results).toHaveLength(1)
-    expect(results[0]).toMatchObject({
-      status: 'error',
-      error: 'error',
-    })
-
-    unsubscribe()
-  })
-
-  it('should not track error prop when throwOnError is not set', async () => {
+  it('notifies listeners of errors when only data is tracked', async () => {
     const key = createKey()
     const results: Array<QueryObserverResult> = []
     const observer = new QueryObserver(queryClient, {
@@ -1766,11 +1794,14 @@ describe('queryObserver', () => {
       results.push(result)
     })
     await vi.advanceTimersByTimeAsync(0)
+    const lastResult = results[results.length - 1]
+    expect(lastResult?.status).toBe('error')
 
-    // Without throwOnError, `error` is not auto-added to trackedProps.
-    // Since only `data` is tracked and it did not change (stayed undefined),
-    // the listener is not invoked even though `error` prop changed.
-    expect(results).toHaveLength(0)
+    expect(results).toHaveLength(1)
+    expect(results[0]).toMatchObject({
+      status: 'error',
+      error: 'error',
+    })
 
     unsubscribe()
   })
@@ -1941,7 +1972,7 @@ describe('queryObserver', () => {
     expect(result.isEnabled).toBe(true)
   })
 
-  it('should update currentResult when getOptimisticResult is called with changed data', () => {
+  it('should read changed cache data without updating currentResult in a result reader', () => {
     const key = createKey()
 
     const observer = new QueryObserver(queryClient, {
@@ -1955,15 +1986,24 @@ describe('queryObserver', () => {
     })
 
     // First render: no data yet
-    const initialResult = observer.getOptimisticResult(defaultedOptions)
+    const initialResult = observer
+      .createResultReader(defaultedOptions)
+      .getSnapshot()
     expect(initialResult.data).toBeUndefined()
+    const currentResult = observer.getCurrentResult()
 
     // Another component sets data (e.g., dependent query resolved)
     queryClient.setQueryData(key, 'updated')
 
-    // Re-render: getOptimisticResult should pick up the new data and update currentResult
-    const updatedResult = observer.getOptimisticResult(defaultedOptions)
+    // Reading picks up the cache update without changing the committed result.
+    const updatedResult = observer
+      .createResultReader(defaultedOptions)
+      .getSnapshot()
     expect(updatedResult.data).toBe('updated')
+    expect(observer.getCurrentResult()).toBe(currentResult)
+    expect(observer.getCurrentResult().data).toBeUndefined()
+
+    observer.updateResult()
     expect(observer.getCurrentResult().data).toBe('updated')
   })
 
@@ -2043,7 +2083,9 @@ describe('queryObserver', () => {
     // render: an optimistic result, then the options
     for (const id of ['b', '']) {
       for (let i = 0; i < 2; i++) {
-        expect(observer.getOptimisticResult(options(id)).status).toBe('success')
+        expect(
+          observer.createResultReader(options(id)).getSnapshot().status,
+        ).toBe('success')
         observer.setOptions(options(id))
         expect(observer.getCurrentResult()).toMatchObject({
           status: 'success',

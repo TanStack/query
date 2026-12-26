@@ -18,15 +18,17 @@ One specific use of prefetching is to avoid Request Waterfalls, for an in-depth 
 
 ## Using `query` to prefetch
 
-> [!NOTE]
-> These tips replace the use of the now deprecated `prefetchQuery` and `ensureQueryData` methods. If you used an earlier version of this guide, note that those methods will be removed in the next major version of TanStack Query
-
 Prefetching a query uses the `query` method. This method by default will
 
 - Run the query function
 - Cache the result
 - Return the result of that query
 - Throw if it hits any errors
+
+You can pass shared options from `queryOptions` or `infiniteQueryOptions` to
+these methods even when `queryFn` can be `skipToken`. When the options contain
+the token, the call skips the fetch and returns existing data or `undefined`.
+Use `getQueryData` when you need to read the cache directly.
 
 For prefetching you often want to modify these defaults:
 
@@ -65,7 +67,7 @@ Pass `getNextPageParam` when you prefetch an infinite query. On an empty cache, 
 ```tsx
 import { noop } from '@tanstack/react-query'
 
-const prefetchProjects = () => {
+const prefetchProjects = async () => {
   await queryClient
     .infiniteQuery({
       queryKey: ['projects'],
@@ -174,8 +176,7 @@ function Article({ id }) {
   useQuery({
     queryKey: ['article-comments', id],
     queryFn: getArticleCommentsById,
-    // Optional optimization to avoid rerenders when this query changes:
-    notifyOnChangeProps: [],
+    notifyOnChangeProps: 'none',
   })
 
   if (isPending) {

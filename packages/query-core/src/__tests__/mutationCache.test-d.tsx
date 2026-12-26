@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expectTypeOf, it } from 'vitest'
 import { MutationCache, QueryClient } from '..'
+import { Mutation } from '../mutation'
 import type {
   DefaultError,
-  Mutation,
   MutationCacheConfig,
   MutationCacheNotifyEvent,
   MutationFilters,
@@ -35,12 +35,11 @@ describe('mutationCache', () => {
         | 'subscribe'
         | 'hasListeners'
         | 'config'
-        | 'build'
+        | 'register'
         | 'add'
         | 'remove'
         | 'has'
-        | 'canRun'
-        | 'runNext'
+        | 'scopes'
         | 'clear'
         | 'getAll'
         | 'find'
@@ -75,9 +74,9 @@ describe('mutationCache', () => {
   })
 
   describe('MutationCacheConfig', () => {
-    it('should declare exactly its four callbacks', () => {
+    it('should declare its key configuration and four callbacks', () => {
       expectTypeOf<keyof MutationCacheConfig>().toEqualTypeOf<
-        'onError' | 'onSuccess' | 'onMutate' | 'onSettled'
+        'mutationKey' | 'onError' | 'onSuccess' | 'onMutate' | 'onSettled'
       >()
     })
 
@@ -267,9 +266,9 @@ describe('mutationCache', () => {
     })
   })
 
-  describe('build', () => {
+  describe('Mutation.build', () => {
     it('should carry its type parameters into the mutation it returns', () => {
-      const mutation = mutationCache.build<
+      const mutation = Mutation.build<
         { value: string },
         CustomError,
         number,
@@ -291,7 +290,7 @@ describe('mutationCache', () => {
 
     it('should accept an optional initial state', () => {
       expectTypeOf(
-        mutationCache.build<{ value: string }, CustomError, number, string>,
+        Mutation.build<{ value: string }, CustomError, number, string>,
       )
         .parameter(2)
         .toEqualTypeOf<
@@ -377,26 +376,6 @@ describe('mutationCache', () => {
     it('should take a single mutation and return void', () => {
       expectTypeOf(mutationCache.remove).returns.toEqualTypeOf<void>()
       expectTypeOf(mutationCache.remove).parameters.toEqualTypeOf<
-        [mutation: Mutation<any, any, any, any>]
-      >()
-    })
-  })
-
-  describe('canRun', () => {
-    it('should return a boolean for a single mutation', () => {
-      expectTypeOf(mutationCache.canRun).returns.toEqualTypeOf<boolean>()
-      expectTypeOf(mutationCache.canRun).parameters.toEqualTypeOf<
-        [mutation: Mutation<any, any, any, any>]
-      >()
-    })
-  })
-
-  describe('runNext', () => {
-    it('should resolve with an unknown value', () => {
-      expectTypeOf(mutationCache.runNext).returns.toEqualTypeOf<
-        Promise<unknown>
-      >()
-      expectTypeOf(mutationCache.runNext).parameters.toEqualTypeOf<
         [mutation: Mutation<any, any, any, any>]
       >()
     })

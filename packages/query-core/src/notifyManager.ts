@@ -1,7 +1,3 @@
-// TYPES
-
-import { systemSetTimeoutZero } from './timeoutManager'
-
 type NotifyCallback = () => void
 
 type NotifyFunction = (callback: () => void) => void
@@ -14,9 +10,12 @@ type ScheduleFunction = (callback: () => void) => void
 
 /**
  * Default scheduling function used by the notify manager.
- * Schedules the callback with the system's `setTimeout(callback, 0)`.
+ * Schedules the callback in a microtask with `queueMicrotask`.
+ * @param callback - The function to schedule in a microtask.
  */
-export const defaultScheduler: ScheduleFunction = systemSetTimeoutZero
+export const defaultScheduler: ScheduleFunction = (callback) => {
+  queueMicrotask(callback)
+}
 
 /**
  * Creates a notify manager, which schedules and batches notifications to subscribers. Query uses a
@@ -67,17 +66,15 @@ export function createNotifyManager() {
      * @returns The return value of `callback`.
      */
     batch: <T>(callback: () => T): T => {
-      let result
       transactions++
       try {
-        result = callback()
+        return callback()
       } finally {
         transactions--
         if (!transactions) {
           flush()
         }
       }
-      return result
     },
     /**
      * All calls to the wrapped function will be batched.
@@ -93,11 +90,6 @@ export function createNotifyManager() {
         })
       }
     },
-    /**
-     * Schedules a function to be run on the next batch.
-     * By default, the batch is run with a `setTimeout`, but this can be configured via `setScheduler`.
-     */
-    schedule,
     /**
      * Use this method to set a custom notify function.
      * This can be used to for example wrap notifications with `React.act` while running tests.
@@ -124,14 +116,14 @@ export function createNotifyManager() {
     },
     /**
      * Configures a custom callback that schedules when the next batch runs.
-     * The default behavior is `setTimeout(callback, 0)`.
+     * The default behavior is `queueMicrotask(callback)`.
      * @param fn - Receives a callback that runs the next batch, and schedules it.
      * @example
      * ```ts
      * import { notifyManager } from '@tanstack/query-core'
      *
-     * // Schedule batches in the next microtask
-     * notifyManager.setScheduler(queueMicrotask)
+     * // Use the v5 timer-based scheduler
+     * notifyManager.setScheduler((cb) => setTimeout(cb, 0))
      *
      * // Schedule batches before the next frame is rendered
      * notifyManager.setScheduler(requestAnimationFrame)
@@ -157,7 +149,7 @@ export const notifyManager = createNotifyManager()
  * Queues one snapshot notification per subscription until the notify manager flushes, so that
  * all changes before the flush lead to one snapshot read. It follows `notifyManager.setScheduler`.
  * @internal
- * @param subscribe - Registers a listener with the cache.
+ * @param subscribe - Registers a listener with the cache or observer.
  * @param onStoreChange - Signals that the subscriber should read the latest snapshot.
  * @returns A cleanup function that unsubscribes and skips any queued notification.
  */

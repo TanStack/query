@@ -1,6 +1,6 @@
 import { createKey, sleep } from '@tanstack/query-test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { InfiniteQueryObserver, QueryClient } from '..'
+import { InfiniteQueryObserver, QueryClient, fetchOptimistic } from '..'
 import type {
   DefaultedInfiniteQueryObserverOptions,
   GetNextPageParamFunction,
@@ -204,7 +204,7 @@ describe('InfiniteQueryObserver', () => {
     expect(observer.getCurrentResult().hasNextPage).toBe(false)
   })
 
-  it('should set infinite query behavior via getOptimisticResult and return the initial state', () => {
+  it('should compute an infinite result without changing the supplied options', () => {
     const key = createKey()
     const observer = new InfiniteQueryObserver(queryClient, {
       queryKey: key,
@@ -224,15 +224,16 @@ describe('InfiniteQueryObserver', () => {
       queryFn: () => sleep(10).then(() => 1),
       initialPageParam: 1,
       getNextPageParam: () => 2,
-      throwOnError: true,
       refetchOnReconnect: false,
       queryHash: key.join(''),
-      behavior: undefined,
     }
 
-    const result = observer.getOptimisticResult(options)
+    const result = observer.createResultReader(options).getSnapshot()
 
-    expect(options._type).toBe('infinite')
+    expect(options._type).toBeUndefined()
+    expect(
+      queryClient.getQueryCache().get(options.queryHash)?.options._type,
+    ).toBe('infinite')
 
     expect(result).toMatchObject({
       data: undefined,
@@ -265,7 +266,7 @@ describe('InfiniteQueryObserver', () => {
       queryFn: () => sleep(10).then(() => 'recreated-page'),
     })
 
-    const promise = observer.fetchOptimistic(observer.options)
+    const promise = fetchOptimistic(queryClient, observer, observer.options)
     await vi.advanceTimersByTimeAsync(10)
     const result = await promise
 

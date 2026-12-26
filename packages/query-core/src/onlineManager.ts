@@ -16,29 +16,24 @@ export class OnlineManager extends Subscribable<Listener> {
   #online = true
   #cleanup?: () => void
 
-  #setup: SetupFn
+  #setup: SetupFn = (onOnline) => {
+    // addEventListener does not exist in React Native, but window does
+    // oxlint-disable-next-line typescript/no-unnecessary-condition
+    if (typeof window !== 'undefined' && window.addEventListener) {
+      const onlineListener = () => onOnline(true)
+      const offlineListener = () => onOnline(false)
+      // Listen to online
+      window.addEventListener('online', onlineListener)
+      window.addEventListener('offline', offlineListener)
 
-  constructor() {
-    super()
-    this.#setup = (onOnline) => {
-      // addEventListener does not exist in React Native, but window does
-      // oxlint-disable-next-line typescript/no-unnecessary-condition
-      if (typeof window !== 'undefined' && window.addEventListener) {
-        const onlineListener = () => onOnline(true)
-        const offlineListener = () => onOnline(false)
-        // Listen to online
-        window.addEventListener('online', onlineListener, false)
-        window.addEventListener('offline', offlineListener, false)
-
-        return () => {
-          // Be sure to unsubscribe if a new handler is set
-          window.removeEventListener('online', onlineListener)
-          window.removeEventListener('offline', offlineListener)
-        }
+      return () => {
+        // Be sure to unsubscribe if a new handler is set
+        window.removeEventListener('online', onlineListener)
+        window.removeEventListener('offline', offlineListener)
       }
-
-      return
     }
+
+    return
   }
 
   protected override onSubscribe(): void {

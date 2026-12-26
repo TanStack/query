@@ -1,7 +1,8 @@
 'use client'
-import { replaceEqualDeep, subscribeToSnapshot } from '@tanstack/query-core'
+import { replaceEqualDeep } from '@tanstack/query-core'
 import * as React from 'react'
 import { useQueryClient } from './QueryClientProvider'
+import { useSnapshot } from './utils'
 import type {
   Mutation,
   MutationCache,
@@ -33,10 +34,9 @@ export function useIsMutating(
   filters?: Omit<MutationFilters, 'status'>,
   queryClient?: QueryClient,
 ): number {
-  const client = useQueryClient(queryClient)
   return useMutationState(
     { filters: { ...filters, status: 'pending' } },
-    client,
+    queryClient,
   ).length
 }
 
@@ -90,7 +90,7 @@ function createSnapshotFactory<
       if (
         !snapshot ||
         nextInputs.length !== inputs.length ||
-        nextInputs.some((input, index) => !Object.is(input, inputs[index]))
+        nextInputs.some((input, index) => input !== inputs[index])
       ) {
         inputs = nextInputs
         snapshot = replaceEqualDeep(
@@ -191,18 +191,6 @@ export function useMutationState<
   const [createSnapshot] = React.useState(() =>
     createSnapshotFactory<TResult, TMutation>(),
   )
-  const getSnapshot = createSnapshot(mutationCache, options)
 
-  return React.useSyncExternalStore(
-    React.useCallback(
-      (onStoreChange) =>
-        subscribeToSnapshot(
-          (listener) => mutationCache.subscribe(listener),
-          onStoreChange,
-        ),
-      [mutationCache],
-    ),
-    getSnapshot,
-    getSnapshot,
-  )
+  return useSnapshot(mutationCache, createSnapshot(mutationCache, options))
 }

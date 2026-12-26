@@ -39,26 +39,53 @@ export interface QueryErrorResetBoundaryValue {
 }
 
 /**
- * Creates the value shared through the boundary's context, which tracks whether a reset was
- * requested.
- * @returns The `clearReset`, `isReset`, and `reset` functions of the boundary.
+ * What a `QueryErrorResetBoundary` shares through context. The query hooks only need the flag, so apps
+ * that don't use the boundary don't ship its functions.
  */
-function createValue(): QueryErrorResetBoundaryValue {
-  let isReset = false
-  return {
-    clearReset: () => {
-      isReset = false
-    },
-    reset: () => {
-      isReset = true
-    },
-    isReset: () => {
-      return isReset
-    },
-  }
+export interface QueryErrorResetBoundaryState {
+  /**
+   * Whether the boundary has been reset and not yet cleared.
+   */
+  isReset?: boolean
+  /**
+   * The functions of the boundary, created on first use.
+   */
+  value?: QueryErrorResetBoundaryValue
 }
 
-const QueryErrorResetBoundaryContext = createContext(createValue())
+/**
+ * Returns the functions of a boundary. They are created on first use and stay the same after that.
+ * @param state - The state of the boundary.
+ * @returns The `clearReset`, `isReset`, and `reset` functions of the boundary.
+ */
+const getValue = (
+  state: QueryErrorResetBoundaryState,
+): QueryErrorResetBoundaryValue =>
+  (state.value ??= {
+    /**
+     * Clears the reset state, so queries know not to try again until the boundary is reset again.
+     */
+    clearReset: () => {
+      state.isReset = false
+    },
+    /**
+     * Resets any query errors within the boundary, so queries know they can try again.
+     */
+    reset: () => {
+      state.isReset = true
+    },
+    /**
+     * Returns whether the boundary has been reset and not yet cleared.
+     * @returns `true` if the boundary has been reset and not yet cleared.
+     */
+    isReset: () => !!state.isReset,
+  })
+
+/**
+ * The state of the nearest `QueryErrorResetBoundary`, or the global one.
+ */
+export const QueryErrorResetBoundaryContext =
+  createContext<QueryErrorResetBoundaryState>({})
 
 // HOOK
 
@@ -90,7 +117,7 @@ const QueryErrorResetBoundaryContext = createContext(createValue())
  * ```
  */
 export const useQueryErrorResetBoundary = () =>
-  useContext(QueryErrorResetBoundaryContext)
+  getValue(useContext(QueryErrorResetBoundaryContext))
 
 // COMPONENT
 
@@ -164,10 +191,10 @@ export interface QueryErrorResetBoundaryProps {
 export const QueryErrorResetBoundary = ({
   children,
 }: QueryErrorResetBoundaryProps) => {
-  const [value] = useState(() => createValue())
+  const [state] = useState<QueryErrorResetBoundaryState>({})
   return (
-    <QueryErrorResetBoundaryContext.Provider value={value}>
-      {typeof children === 'function' ? children(value) : children}
+    <QueryErrorResetBoundaryContext.Provider value={state}>
+      {typeof children === 'function' ? children(getValue(state)) : children}
     </QueryErrorResetBoundaryContext.Provider>
   )
 }

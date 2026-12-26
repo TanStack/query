@@ -1,7 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { Removable } from '../removable'
 import { defaultTimeoutProvider, timeoutManager } from '../timeoutManager'
-import { setIsServer } from './utils'
 import type { TimeoutCallback, TimeoutProvider } from '../timeoutManager'
 
 class RemovableTest extends Removable {
@@ -76,26 +75,22 @@ describe('Removable', () => {
       expect(removable.gcTime).toBe(1000)
     })
 
-    it('should never decrease an already larger gcTime', () => {
+    it('should replace a larger gcTime with a smaller one', () => {
       const removable = new RemovableTest()
 
       removable.callUpdateGcTime(10 * 60 * 1000)
       removable.callUpdateGcTime(1000)
 
-      expect(removable.gcTime).toBe(10 * 60 * 1000)
+      expect(removable.gcTime).toBe(1000)
     })
 
-    it('should default to Infinity on the server', () => {
-      const resetIsServer = setIsServer(true)
-      try {
-        const removable = new RemovableTest()
+    it('should go back to the default when a later call provides no gcTime', () => {
+      const removable = new RemovableTest()
 
-        removable.callUpdateGcTime(undefined)
+      removable.callUpdateGcTime(10 * 60 * 1000)
+      removable.callUpdateGcTime(undefined)
 
-        expect(removable.gcTime).toBe(Infinity)
-      } finally {
-        resetIsServer()
-      }
+      expect(removable.gcTime).toBe(5 * 60 * 1000)
     })
   })
 

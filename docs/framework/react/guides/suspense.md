@@ -24,14 +24,24 @@ import { useSuspenseQuery } from '@tanstack/react-query'
 const { data } = useSuspenseQuery({ queryKey, queryFn })
 ```
 
-This works nicely in TypeScript, because `data` is guaranteed to be defined (as errors and loading states are handled by Suspense- and ErrorBoundaries).
+When `queryFn` cannot be `skipToken`, TypeScript gives `data` the type `TData`. Suspense and error boundaries handle loading and initial fetch errors.
 
-On the flip side, you therefore can't conditionally enable / disable the Query. This generally shouldn't be necessary for dependent Queries because with suspense, all your Queries inside one component are fetched in serial.
+To skip a query in `useSuspenseQuery` or `useSuspenseInfiniteQuery`, pass `skipToken` as its `queryFn`. A skipped Query can still read cached data. It does not fetch automatically or suspend. If `queryFn` can be `skipToken`, check `data` before using it because the cache can be empty.
 
-[//]: # 'PlaceholderData'
+```tsx
+import { skipToken, useSuspenseQuery } from '@tanstack/react-query'
 
-`placeholderData` also doesn't exist for this Query. To prevent the UI from being replaced by a fallback during an update, wrap your updates that change the QueryKey into [startTransition](https://react.dev/reference/react/Suspense#preventing-unwanted-fallbacks).
-[//]: # 'PlaceholderData'
+const { data } = useSuspenseQuery({
+  queryKey: ['post', postId],
+  queryFn: postId === undefined ? skipToken : () => fetchPost(postId),
+})
+```
+
+For dependent Queries in the same component, each Query that suspends completes before the next hook runs.
+
+`placeholderData` is supported. When it returns defined data, the Query renders that data in `success` state and fetches the full data in the background without showing the Suspense fallback. This is useful when a detail Query can show preview data from a cached list Query.
+
+You can also use `placeholderData: keepPreviousData` to keep data from the previous QueryKey. If keeping the currently rendered screen is your only goal, prefer wrapping updates that change the QueryKey in [startTransition](https://react.dev/reference/react/Suspense#preventing-unwanted-fallbacks) or using `useDeferredValue`. These React APIs keep the complete current screen in place and do not require placeholder data.
 
 ### throwOnError default
 

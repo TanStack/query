@@ -193,38 +193,77 @@ describe('queryCache', () => {
       expect(query.state.data).toBe('data1')
     })
 
-    it('should hash an exact filter key once instead of once per query', () => {
-      queryClient.setQueryData(createKey(), 'data1')
-      queryClient.setQueryData(createKey(), 'data2')
-      queryClient.setQueryData(createKey(), 'data3')
+    it('should hash an exact key once on both hits and misses', () => {
+      const hashFn = vi.fn<typeof hashKey>((key) =>
+        String(key[0]).toLowerCase(),
+      )
+      const cache = new QueryCache({ queryKey: { hashFn } })
+      const client = new QueryClient({ queryCache: cache })
+      client.setQueryData(['posts'], 1)
+      const todos = cache.build(client, { queryKey: ['todos'] })
 
-      const toJSON = vi.fn<() => string>(() => 'filter')
-      const query = queryCache.find({ queryKey: [{ toJSON }] })
+      hashFn.mockClear()
+      expect(cache.find({ queryKey: ['TODOS'] })).toBe(todos)
+      expect(hashFn).toHaveBeenCalledTimes(1)
 
-      expect(query).toBeUndefined()
-      expect(toJSON).toHaveBeenCalledTimes(1)
+      hashFn.mockClear()
+      expect(cache.find({ queryKey: ['missing'] })).toBeUndefined()
+      expect(hashFn).toHaveBeenCalledTimes(1)
+
+      hashFn.mockClear()
+      expect(cache.findAll({ queryKey: ['TODOS'], exact: true })).toStrictEqual(
+        [todos],
+      )
+      expect(hashFn).toHaveBeenCalledTimes(1)
+
+      client.clear()
     })
 
-    it('should find a query with a custom queryKeyHashFn by its exact key', () => {
-      const key = createKey()
-      const customKey = ['custom', 1]
-      queryClient.setQueryData(key, 'data1')
-      queryCache.build(queryClient, {
-        queryKey: customKey,
-        queryKeyHashFn: (queryKey) => `custom-${String(queryKey[1])}`,
+    it('should use the QueryCache equality function for partial query key matching', () => {
+      const equalityFn = (a: unknown, b: unknown) =>
+        typeof a === 'string' && typeof b === 'string'
+          ? a.toLowerCase() === b.toLowerCase()
+          : a === b
+      const testCache = new QueryCache({ queryKey: { equalityFn } })
+      const testClient = new QueryClient({ queryCache: testCache })
+      const query = testClient.getQueryCache().build(testClient, {
+        queryKey: ['todos', { status: 'done' }],
       })
 
-      expect(queryCache.find({ queryKey: customKey })?.queryHash).toBe(
-        'custom-1',
-      )
-      expect(queryCache.find({ queryKey: key })?.state.data).toBe('data1')
       expect(
-        queryCache.findAll({ queryKey: customKey, exact: true }),
-      ).toStrictEqual([queryCache.get('custom-1')])
+        testCache.find({
+          queryKey: ['TODOS', { status: 'DONE' }],
+          exact: false,
+        }),
+      ).toBe(query)
+      expect(
+        testCache.findAll({ queryKey: ['TODOS', { status: 'DONE' }] }),
+      ).toStrictEqual([query])
+
+      testClient.clear()
     })
   })
 
   describe('findAll', () => {
+    it('should apply the remaining filters to the exact match', () => {
+      queryClient.setQueryData(['posts'], 1)
+      queryClient.setQueryData(['todos'], 2)
+      const filters = { queryKey: ['todos'], exact: true }
+      const predicate = vi.fn<(query: Query) => boolean>(() => false)
+
+      expect(queryCache.findAll({ ...filters, predicate })).toStrictEqual([])
+      expect(predicate).toHaveBeenCalledTimes(1)
+      expect(predicate).toHaveBeenCalledWith(queryCache.find(filters))
+      expect(queryCache.findAll({ ...filters, type: 'active' })).toStrictEqual(
+        [],
+      )
+      expect(queryCache.findAll({ ...filters, stale: true })).toStrictEqual([])
+      expect(
+        queryCache.findAll({ ...filters, fetchStatus: 'fetching' }),
+      ).toStrictEqual([])
+      expect(queryCache.findAll({ exact: true })).toHaveLength(2)
+    })
+
     it('should filter correctly', async () => {
       const key1 = createKey()
       const key2 = createKey()
@@ -393,6 +432,59 @@ describe('queryCache', () => {
         .catch(noop)
       expect(queryCache.findAll()).toHaveLength(2)
     })
+
+    it('should return all the queries when key contains object with an undefined property (#3741)', async () => {
+      const baseKey = createKey()
+
+      const client = new QueryClient({
+        queryCache: new QueryCache({
+          queryKey: {
+            equalityFn: (a, b) => b === undefined || Object.is(a, b),
+          },
+        }),
+      })
+
+      const keyForId = (id?: number) => [{ ...baseKey, a: id }]
+
+      await client.query({ queryKey: keyForId(1), queryFn: () => 'data1' })
+      await client.query({
+        queryKey: keyForId(),
+        queryFn: () => 'data-nothing',
+      })
+      expect(
+        client.getQueryCache().findAll({ queryKey: keyForId() }),
+      ).toHaveLength(2)
+    })
+
+    it('should invalidate matching dates (#10982)', async () => {
+      const client = new QueryClient({
+        queryCache: new QueryCache({
+          queryKey: {
+            equalityFn: (a, b) => {
+              if (a instanceof Date && b instanceof Date) {
+                return a.toISOString() === b.toISOString()
+              }
+              return a === b
+            },
+          },
+        }),
+      })
+
+      await client.query({
+        queryKey: ['report', { from: new Date('2020-01-01') }],
+        queryFn: () => 'data1',
+      })
+      await client.query({
+        queryKey: ['report', { from: new Date('2021-06-25') }],
+        queryFn: () => 'data2',
+      })
+
+      expect(
+        client.getQueryCache().findAll({
+          queryKey: ['report', { from: new Date('2020-01-01') }],
+        }),
+      ).toHaveLength(1)
+    })
   })
 
   describe('QueryCacheConfig error callbacks', () => {
@@ -479,6 +571,19 @@ describe('queryCache', () => {
       })
 
       expect(query.queryHash).toBe(hashKey(key))
+    })
+
+    it('should use the QueryCache query key hash function', () => {
+      const key = createKey()
+      const hashFn = vi.fn<() => string>(() => 'custom-hash')
+      const testCache = new QueryCache({ queryKey: { hashFn } })
+      const testClient = new QueryClient({ queryCache: testCache })
+
+      const query = testCache.build(testClient, { queryKey: key })
+
+      expect(query.queryHash).toBe('custom-hash')
+      expect(testCache.find({ queryKey: key })).toBe(query)
+      expect(hashFn).toHaveBeenCalledWith(key)
     })
 
     it('should use provided queryHash instead of computing it', () => {

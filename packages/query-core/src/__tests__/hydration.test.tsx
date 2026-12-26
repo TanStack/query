@@ -1575,7 +1575,7 @@ describe('dehydration and rehydration', () => {
     })
   })
 
-  it('should attach infiniteQueryBehavior during hydration', async () => {
+  it('should fetch pages after hydrating an infinite query', async () => {
     const key = createKey()
     const queryCache = new QueryCache()
     const queryClient = new QueryClient({ queryCache })

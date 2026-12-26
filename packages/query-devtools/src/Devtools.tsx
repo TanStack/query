@@ -1860,7 +1860,6 @@ const QueryDetails = (props: { initialSearch?: string }) => {
                       // Never resolve
                     })
                   },
-                  gcTime: -1,
                 })
                 activeQueryVal.setState({
                   data: undefined,

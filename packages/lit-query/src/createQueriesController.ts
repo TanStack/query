@@ -4,6 +4,7 @@ import { createMissingQueryClientError } from './context.js'
 import { BaseController } from './controllers/BaseController.js'
 import type {
   DefaultError,
+  DefaultedQueryObserverOptions,
   DefinedQueryObserverResult,
   OmitKeyof,
   QueriesObserverOptions,
@@ -12,7 +13,6 @@ import type {
   QueryKey,
   QueryObserverOptions,
   QueryObserverResult,
-  ThrowOnError,
 } from '@tanstack/query-core'
 import type { ReactiveControllerHost } from 'lit'
 import type { Accessor, ValueAccessor } from './accessor.js'
@@ -62,7 +62,10 @@ type GetCreateQueriesInput<T> = T extends {
                     | QueryFunction<infer TQueryFnData, infer TQueryKey>
                     | SkipTokenForCreateQueries
                   select?: (data: any) => infer TData
-                  throwOnError?: ThrowOnError<any, infer TError, any, any>
+                  retry?:
+                    | boolean
+                    | number
+                    | ((failureCount: number, error: infer TError) => boolean)
                 }
               ? CreateQueriesInputForController<
                   TQueryFnData,
@@ -113,7 +116,10 @@ type GetCreateQueriesResult<T> = T extends {
                     | QueryFunction<infer TQueryFnData, any>
                     | SkipTokenForCreateQueries
                   select?: (data: any) => infer TData
-                  throwOnError?: ThrowOnError<any, infer TError, any, any>
+                  retry?:
+                    | boolean
+                    | number
+                    | ((failureCount: number, error: infer TError) => boolean)
                 }
               ? GetDefinedOrUndefinedCreateQueriesResult<
                   T,
@@ -234,7 +240,6 @@ function createPendingQueryObserverResult(): QueryObserverResult {
     isFetched: false,
     isFetchedAfterMount: false,
     isFetching: false,
-    isInitialLoading: false,
     isLoading: false,
     isLoadingError: false,
     isPaused: false,
@@ -283,7 +288,6 @@ function createPlaceholderQueryObserverResult(
     data,
     dataUpdatedAt: initialDataUpdatedAt ?? Date.now(),
     isPending: false,
-    isInitialLoading: false,
     isLoading: false,
     isSuccess: true,
     status: 'success',
@@ -302,7 +306,7 @@ function resolveQueriesOptions<TCombinedResult>(
   >,
   client: QueryClient,
 ): {
-  queries: Array<QueryObserverOptions>
+  queries: Array<DefaultedQueryObserverOptions>
   combine: QueriesObserverOptions<TCombinedResult>['combine']
 } {
   const resolvedOptions = readAccessor(optionsAccessor)
@@ -333,7 +337,7 @@ class QueriesController<
   private observer: QueriesObserver<TCombinedResult> | undefined
   private unsubscribe: (() => void) | undefined
   private queryClient: QueryClient | undefined
-  private queries: Array<QueryObserverOptions> = []
+  private queries: Array<DefaultedQueryObserverOptions> = []
   private combine: QueriesObserverOptions<TCombinedResult>['combine']
   private combinedResult: TCombinedResult | undefined
   private rawResult: Array<QueryObserverResult> = []
@@ -507,7 +511,7 @@ class QueriesController<
   }
 
   private readResolvedOptions(client = this.queryClient): {
-    queries: Array<QueryObserverOptions>
+    queries: Array<DefaultedQueryObserverOptions>
     combine: QueriesObserverOptions<TCombinedResult>['combine']
   } {
     if (!client) {

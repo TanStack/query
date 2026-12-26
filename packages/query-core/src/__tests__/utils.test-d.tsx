@@ -6,10 +6,9 @@ import {
   ensureQueryFn,
   functionalUpdate,
   hashKey,
-  hashQueryKeyByOptions,
+  hashKeyByOptions,
   isPlainArray,
   isPlainObject,
-  isServer,
   isValidTimeout,
   keepPreviousData,
   matchMutation,
@@ -20,21 +19,21 @@ import {
   replaceEqualDeep,
   resolveQueryValue,
   shallowEqualObjects,
-  shouldThrowError,
   skipToken,
-  sleep,
   timeUntilStale,
 } from '../utils'
 import type { Mutation } from '../mutation'
 import type { Query } from '../query'
 import type {
   DataTag,
+  EqualityFn,
   MutationStatus,
   QueryFunction,
   QueryKey,
   QueryOptions,
 } from '../types'
 import type {
+  DefaultQueryFn,
   MutationFilters,
   QueryFilters,
   QueryTypeFilter,
@@ -53,7 +52,9 @@ describe('QueryFilters', () => {
 
     const filters: QueryFilters<DataTag<QueryKey, TData, TError>> = {
       predicate(query) {
-        expectTypeOf(query.setData({ a: 1, b: '1' })).toEqualTypeOf<unknown>()
+        expectTypeOf(
+          query.setData({ a: 1, b: '1' }, {}),
+        ).toEqualTypeOf<unknown>()
         return true
       },
       queryKey: ['key'] as DataTag<undefined, TData, TError>,
@@ -71,7 +72,9 @@ describe('QueryFilters', () => {
   it('should be loose typed if generics are defaults', () => {
     const a: QueryFilters = {
       predicate(query) {
-        expectTypeOf(query.setData({ a: 1, b: '1' })).toEqualTypeOf<unknown>()
+        expectTypeOf(
+          query.setData({ a: 1, b: '1' }, {}),
+        ).toEqualTypeOf<unknown>()
         return true
       },
       queryKey: ['key'],
@@ -507,18 +510,16 @@ describe('isPlainObject', () => {
 })
 
 describe('partialMatchKey', () => {
-  it('should only expose the QueryKey overload, not the any implementation', () => {
+  it('should accept unknown values and an optional equality function', () => {
+    expectTypeOf(partialMatchKey).parameter(0).toEqualTypeOf<unknown>()
+    expectTypeOf(partialMatchKey).parameter(1).toEqualTypeOf<unknown>()
     expectTypeOf(partialMatchKey)
-      .parameter(0)
-      .toEqualTypeOf<ReadonlyArray<unknown>>()
-    expectTypeOf(partialMatchKey)
-      .parameter(1)
-      .toEqualTypeOf<ReadonlyArray<unknown>>()
+      .parameter(2)
+      .toEqualTypeOf<EqualityFn | undefined>()
     expectTypeOf(partialMatchKey).returns.toEqualTypeOf<boolean>()
 
     expectTypeOf(partialMatchKey(['a'], ['a'])).toEqualTypeOf<boolean>()
-    // @ts-expect-error a non-QueryKey argument is rejected
-    partialMatchKey(1, 2)
+    expectTypeOf(partialMatchKey(1, 2, Object.is)).toEqualTypeOf<boolean>()
   })
 })
 
@@ -538,11 +539,11 @@ describe('hashKey', () => {
   })
 })
 
-describe('hashQueryKeyByOptions', () => {
-  it('should accept the options argument optionally', () => {
-    expectTypeOf(hashQueryKeyByOptions(['a'])).toEqualTypeOf<string>()
+describe('hashKeyByOptions', () => {
+  it('should accept a cache hash function', () => {
+    expectTypeOf(hashKeyByOptions(['a'], undefined)).toEqualTypeOf<string>()
     expectTypeOf(
-      hashQueryKeyByOptions(['a'], { queryKeyHashFn: hashKey }),
+      hashKeyByOptions(['a'], { hashFn: hashKey }),
     ).toEqualTypeOf<string>()
   })
 })
@@ -643,9 +644,9 @@ describe('replaceEqualDeep', () => {
       .toEqualTypeOf<number>()
   })
 
-  it('should accept the depth argument optionally', () => {
+  it('should accept the equality function optionally', () => {
     expectTypeOf(replaceEqualDeep(1, 2)).toEqualTypeOf<number>()
-    expectTypeOf(replaceEqualDeep(1, 2, 0)).toEqualTypeOf<number>()
+    expectTypeOf(replaceEqualDeep(1, 2, Object.is)).toEqualTypeOf<number>()
   })
 })
 
@@ -748,7 +749,10 @@ describe('ensureQueryFn', () => {
     expectTypeOf<
       Parameters<typeof ensureQueryFn<number, readonly ['key']>>[0]['queryFn']
     >().toEqualTypeOf<
-      QueryFunction<number, readonly ['key']> | SkipToken | undefined
+      | QueryFunction<number, readonly ['key']>
+      | SkipToken
+      | DefaultQueryFn
+      | undefined
     >()
 
     const resolved = ensureQueryFn<number, readonly ['key']>({ queryFn })
@@ -767,56 +771,12 @@ describe('ensureQueryFn', () => {
     expectTypeOf<
       Parameters<typeof ensureQueryFn<number, readonly ['key']>>[0]
     >().toEqualTypeOf<{
-      queryFn?: QueryFunction<number, readonly ['key']> | SkipToken
+      queryFn?:
+        | QueryFunction<number, readonly ['key']>
+        | SkipToken
+        | DefaultQueryFn
       queryHash?: string
     }>()
-  })
-})
-
-describe('shouldThrowError', () => {
-  it('should tie params to the parameters of the throwOnError function', () => {
-    type ThrowOnError = (error: CustomError, query: Query) => boolean
-
-    expectTypeOf(shouldThrowError<ThrowOnError>)
-      .parameter(1)
-      .toEqualTypeOf<[error: CustomError, query: Query]>()
-
-    expectTypeOf(
-      shouldThrowError<ThrowOnError>,
-    ).returns.toEqualTypeOf<boolean>()
-  })
-
-  it('should constrain the throwOnError function to one returning a boolean', () => {
-    expectTypeOf(
-      shouldThrowError<(error: CustomError) => boolean>(
-        (_error) => true,
-        [new CustomError()],
-      ),
-    ).toEqualTypeOf<boolean>()
-
-    shouldThrowError<
-      // @ts-expect-error a throwOnError function has to return a boolean
-      (error: CustomError) => unknown
-    >((_error) => undefined, [new CustomError()])
-  })
-
-  it('should accept a boolean or undefined as throwOnError', () => {
-    type ThrowOnError = (error: CustomError) => boolean
-
-    expectTypeOf(shouldThrowError<ThrowOnError>)
-      .parameter(0)
-      .toEqualTypeOf<boolean | ThrowOnError | undefined>()
-
-    expectTypeOf(
-      shouldThrowError<ThrowOnError>(true, [new CustomError()]),
-    ).toEqualTypeOf<boolean>()
-  })
-})
-
-describe('sleep', () => {
-  it('should return a Promise<void>', () => {
-    expectTypeOf(sleep(1)).toEqualTypeOf<Promise<void>>()
-    expectTypeOf(sleep).parameter(0).toEqualTypeOf<number>()
   })
 })
 
@@ -839,12 +799,6 @@ describe('addConsumeAwareSignal', () => {
     expectTypeOf(addConsumeAwareSignal<{ a: number }>)
       .parameter(2)
       .toEqualTypeOf<() => void>()
-  })
-})
-
-describe('isServer', () => {
-  it('should be typed as a boolean', () => {
-    expectTypeOf(isServer).toEqualTypeOf<boolean>()
   })
 })
 

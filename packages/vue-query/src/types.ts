@@ -1,14 +1,16 @@
 import type {
+  DefaultOptions as CoreDefaultOptions,
   DefaultError,
   DehydrateOptions,
   HydrateOptions,
   MutationCache,
   MutationObserverOptions,
   OmitKeyof,
+  Query,
   QueryCache,
-  QueryObserverOptions,
+  QueryKey,
 } from '@tanstack/query-core'
-import type { ComputedRef, Ref, UnwrapRef } from 'vue-demi'
+import type { ComputedRef, Ref, UnwrapRef } from 'vue'
 
 type Primitive = string | number | boolean | bigint | symbol | undefined | null
 type UnwrapLeaf =
@@ -106,7 +108,14 @@ export type MutationOptions<
   MutationObserverOptions<TData, TError, TVariables, TOnMutateResult>,
   '_defaulted'
 > &
-  ShallowOption
+  ShallowOption & {
+    /**
+     * Set to `true` to throw mutation errors to the nearest error boundary.
+     * A predicate receives the error and decides whether to throw.
+     * @defaultValue false
+     */
+    throwOnError?: boolean | ((error: TError) => boolean)
+  }
 
 /**
  * The default options of a `QueryClient`, applied to every query (`queries`), mutation
@@ -118,14 +127,15 @@ export interface DefaultOptions<TError = DefaultError> {
    * Default options applied to every query, unless overridden per-query. Also accepts the
    * `shallow` option.
    */
-  queries?: OmitKeyof<QueryObserverOptions<unknown, TError>, 'queryKey'> &
-    ShallowOption
+  queries?: CoreDefaultOptions<TError>['queries'] &
+    ShallowOption & {
+      throwOnError?: ThrowOnError<unknown, TError, unknown, QueryKey>
+    }
   /**
    * Default options applied to every mutation, unless overridden per-mutation. Also accepts the
    * `shallow` option.
    */
-  mutations?: MutationObserverOptions<unknown, TError, unknown, unknown> &
-    ShallowOption
+  mutations?: MutationOptions<unknown, TError, unknown, unknown>
   /**
    * Default options used when hydrating queries and mutations; see {@link HydrateOptions}.
    */
@@ -154,3 +164,16 @@ export interface QueryClientConfig {
    */
   defaultOptions?: DefaultOptions
 }
+
+/** A boolean or predicate that sends query errors to the nearest error boundary. */
+export type ThrowOnError<
+  TQueryFnData,
+  TError,
+  TQueryData,
+  TQueryKey extends QueryKey,
+> =
+  | boolean
+  | ((
+      error: TError,
+      query: Query<TQueryFnData, TError, TQueryData, TQueryKey>,
+    ) => boolean)

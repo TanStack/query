@@ -1,7 +1,7 @@
 import { skipToken } from '@tanstack/query-core'
 import { createKey, sleep } from '@tanstack/query-test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { computed, isReadonly, isVue3, onScopeDispose, ref } from 'vue-demi'
+import { computed, isReadonly, onScopeDispose, ref } from 'vue'
 import { QueryClient } from '../queryClient'
 import { useQueries } from '../useQueries'
 import { useQueryClient } from '../useQueryClient'
@@ -421,7 +421,7 @@ describe('useQueries', () => {
     expect(queryFn).toHaveBeenCalledTimes(2)
   })
 
-  it.runIf(isVue3)('should return readonly results by default', async () => {
+  it('should return readonly results by default', async () => {
     const key = createKey()
     const queriesState = useQueries({
       queries: [
@@ -488,6 +488,38 @@ describe('useQueries', () => {
         queryKey: [...key, 'key12'],
       }),
     )
+  })
+
+  it('should use the current value for the queryKey when refetch is called on a combined result', async () => {
+    const key = createKey()
+    const queryFn = vi.fn<(id: number) => Promise<string>>((id) =>
+      sleep(10).then(() => `data ${id}`),
+    )
+    const id = ref(1)
+    const queriesState = useQueries(
+      {
+        queries: () => [
+          { queryKey: [...key, id.value], queryFn: () => queryFn(id.value) },
+        ],
+        combine: ([result]) => ({
+          data: result.data,
+          refetch: result.refetch,
+        }),
+      },
+      new QueryClient(),
+    )
+
+    for (const nextId of [2, 3]) {
+      await vi.advanceTimersByTimeAsync(10)
+      expect(queriesState.value.data).toBe(`data ${nextId - 1}`)
+      queryFn.mockClear()
+
+      id.value = nextId
+      void queriesState.value.refetch()
+      await vi.advanceTimersByTimeAsync(10)
+      expect(queriesState.value.data).toBe(`data ${nextId}`)
+      expect(queryFn).toHaveBeenCalledTimes(1)
+    }
   })
 
   it('should refetch only the specific query without affecting others', async () => {

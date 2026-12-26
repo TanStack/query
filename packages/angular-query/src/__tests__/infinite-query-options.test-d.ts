@@ -1,6 +1,7 @@
 import { QueryClient, dataTagSymbol, skipToken } from '@tanstack/query-core'
 import { createKey } from '@tanstack/query-test-utils'
 import { assertType, describe, expectTypeOf, it } from 'vitest'
+import { defaultQueryFn } from '..'
 import { infiniteQueryOptions } from '../infinite-query-options'
 import { injectInfiniteQuery } from '../inject-infinite-query'
 import { injectQuery } from '../inject-query'
@@ -15,6 +16,7 @@ import type {
 // internal data tag symbols into the consumer's .d.ts output.
 export const exportedInfiniteQueryOptions = infiniteQueryOptions({
   queryKey: ['invalid'],
+  queryFn: defaultQueryFn,
   getNextPageParam: () => 1,
   initialPageParam: 1,
 })
@@ -63,21 +65,6 @@ describe('infiniteQueryOptions', () => {
     expectTypeOf(data()).toEqualTypeOf<
       InfiniteData<string, unknown> | undefined
     >()
-  })
-
-  it('should work when passed to fetchInfiniteQuery', async () => {
-    const key = createKey()
-    const options = infiniteQueryOptions({
-      queryKey: key,
-      queryFn: () => Promise.resolve('string'),
-      getNextPageParam: () => 1,
-      initialPageParam: 1,
-    })
-
-    // oxlint-disable-next-line tanstack-query/no-restricted-syntax -- grandfathered direct test
-    const data = await new QueryClient().fetchInfiniteQuery(options)
-
-    expectTypeOf(data).toEqualTypeOf<InfiniteData<string, number>>()
   })
 
   it('should work when passed to infiniteQuery', async () => {
@@ -131,7 +118,9 @@ describe('infiniteQueryOptions', () => {
 
     const data = await new QueryClient().infiniteQuery(options)
 
-    expectTypeOf(data).toEqualTypeOf<InfiniteData<unknown, number>>()
+    expectTypeOf(data).toEqualTypeOf<
+      InfiniteData<unknown, number> | undefined
+    >()
   })
 
   it('should tag the queryKey with the result type of the QueryFn', () => {
@@ -226,23 +215,6 @@ describe('infiniteQueryOptions', () => {
     assertType(
       // @ts-expect-error cannot pass infinite options to non-infinite query functions
       queryClient.query(options),
-    )
-
-    // deprecated methods below to be removed next major version
-    assertType(
-      // @ts-expect-error cannot pass infinite options to non-infinite query functions
-      // oxlint-disable-next-line tanstack-query/no-restricted-syntax -- grandfathered direct test
-      queryClient.ensureQueryData(options),
-    )
-    assertType(
-      // @ts-expect-error cannot pass infinite options to non-infinite query functions
-      // oxlint-disable-next-line tanstack-query/no-restricted-syntax -- grandfathered direct test
-      queryClient.fetchQuery(options),
-    )
-    assertType(
-      // @ts-expect-error cannot pass infinite options to non-infinite query functions
-      // oxlint-disable-next-line tanstack-query/no-restricted-syntax -- grandfathered direct test
-      queryClient.prefetchQuery(options),
     )
   })
 
