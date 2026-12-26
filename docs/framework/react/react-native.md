@@ -9,13 +9,15 @@ React Query is designed to work out of the box with React Native.
 
 There are several options available for React Native DevTools integration:
 
-1. **Native macOS App**: A 3rd party app for debugging React Query in any js-based application:
+1. **Rozenite Plugin**: A 3rd party plugin for [React Native DevTools](https://reactnative.dev/docs/react-native-devtools) users: https://www.rozenite.dev/docs/official-plugins/tanstack-query
+
+2. **Native macOS App**: A 3rd party app for debugging React Query in any js-based application:
    https://github.com/LovesWorking/rn-better-dev-tools
 
-2. **Flipper Plugin**: A 3rd party plugin for Flipper users:
+3. **Flipper Plugin**: A 3rd party plugin for Flipper users:
    https://github.com/bgaleotti/react-query-native-devtools
 
-3. **Reactotron Plugin**: A 3rd party plugin for Reactotron users:
+4. **Reactotron Plugin**: A 3rd party plugin for Reactotron users:
    https://github.com/hsndmr/reactotron-react-query
 
 ## Online status management
@@ -41,16 +43,16 @@ import { onlineManager } from '@tanstack/react-query'
 import * as Network from 'expo-network'
 
 onlineManager.setEventListener((setOnline) => {
-  let initialised = false
+  let initialized = false
 
   const eventSubscription = Network.addNetworkStateListener((state) => {
-    initialised = true
+    initialized = true
     setOnline(!!state.isConnected)
   })
 
   Network.getNetworkStateAsync()
     .then((state) => {
-      if (!initialised) {
+      if (!initialized) {
         setOnline(!!state.isConnected)
       }
     })
@@ -67,10 +69,10 @@ onlineManager.setEventListener((setOnline) => {
 Instead of event listeners on `window`, React Native provides focus information through the [`AppState` module](https://reactnative.dev/docs/appstate#app-states). You can use the `AppState` "change" event to trigger an update when the app state changes to "active":
 
 ```tsx
+import { focusManager } from '@tanstack/react-query'
 import { useEffect } from 'react'
 import { AppState, Platform } from 'react-native'
 import type { AppStateStatus } from 'react-native'
-import { focusManager } from '@tanstack/react-query'
 
 function onAppStateChange(status: AppStateStatus) {
   if (Platform.OS !== 'web') {
@@ -91,9 +93,9 @@ In some situations, you may want to refetch the query when a React Native Screen
 This custom hook will refetch **all active stale queries** when the screen is focused again.
 
 ```tsx
-import React from 'react'
 import { useFocusEffect } from '@react-navigation/native'
 import { useQueryClient } from '@tanstack/react-query'
+import React from 'react'
 
 export function useRefreshOnFocus() {
   const queryClient = useQueryClient()

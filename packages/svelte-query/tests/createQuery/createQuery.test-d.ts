@@ -1,5 +1,5 @@
+import { createKey } from '@tanstack/query-test-utils'
 import { describe, expectTypeOf, it } from 'vitest'
-import { queryKey } from '@tanstack/query-test-utils'
 import { createQuery, queryOptions } from '../../src/index.js'
 import type {
   Query,
@@ -8,6 +8,25 @@ import type {
 } from '@tanstack/query-core'
 
 describe('createQuery', () => {
+  it('should return the correct states for a successful query', () => {
+    const key = createKey()
+    const query = createQuery<string, Error>(() => ({
+      queryKey: key,
+      queryFn: () => Promise.resolve('test'),
+    }))
+
+    if (query.isPending) {
+      expectTypeOf(query.data).toEqualTypeOf<undefined>()
+      expectTypeOf(query.error).toEqualTypeOf<null>()
+    } else if (query.isLoadingError) {
+      expectTypeOf(query.data).toEqualTypeOf<undefined>()
+      expectTypeOf(query.error).toEqualTypeOf<Error>()
+    } else {
+      expectTypeOf(query.data).toEqualTypeOf<string>()
+      expectTypeOf(query.error).toEqualTypeOf<Error | null>()
+    }
+  })
+
   it('should allow a per-query persister', () => {
     const persister = undefined as unknown as <T, TQueryKey extends QueryKey>(
       queryFn: (context: QueryFunctionContext<TQueryKey>) => T | Promise<T>,
@@ -15,106 +34,135 @@ describe('createQuery', () => {
       query: Query,
     ) => Promise<T>
 
-    const { data } = createQuery(() => ({
-      queryKey: ['todos'],
+    const query = createQuery(() => ({
+      queryKey: createKey(),
       queryFn: () => Promise.resolve(['todo']),
       persister,
     }))
 
-    expectTypeOf(data).toEqualTypeOf<Array<string> | undefined>()
+    expectTypeOf(query.data).toEqualTypeOf<Array<string> | undefined>()
   })
 
   describe('initialData', () => {
     describe('Config object overload', () => {
-      it('TData should always be defined when initialData is provided as an object', () => {
-        const key = queryKey()
-        const { data } = createQuery(() => ({
+      it('should always define TData when initialData is provided as an object', () => {
+        const key = createKey()
+        const query = createQuery(() => ({
           queryKey: key,
           queryFn: () => ({ wow: true }),
           initialData: { wow: true },
         }))
 
-        expectTypeOf(data).toEqualTypeOf<{ wow: boolean }>()
+        expectTypeOf(query.data).toEqualTypeOf<{ wow: boolean }>()
       })
 
-      it('TData should be defined when passed through queryOptions', () => {
-        const key = queryKey()
+      it('should define TData when passed through queryOptions', () => {
+        const key = createKey()
         const options = queryOptions({
           queryKey: key,
           queryFn: () => ({ wow: true }),
           initialData: { wow: true },
         })
-        const { data } = createQuery(() => options)
+        const query = createQuery(() => options)
 
-        expectTypeOf(data).toEqualTypeOf<{ wow: boolean }>()
+        expectTypeOf(query.data).toEqualTypeOf<{ wow: boolean }>()
       })
 
-      it('TData should have undefined in the union when initialData is NOT provided', () => {
-        const key = queryKey()
-        const { data } = createQuery(() => ({
+      it('should always define TData when initialData is provided as a function which ALWAYS returns the data', () => {
+        const key = createKey()
+        const query = createQuery(() => ({
+          queryKey: key,
+          queryFn: () => ({ wow: true }),
+          initialData: () => ({ wow: true }),
+        }))
+
+        expectTypeOf(query.data).toEqualTypeOf<{ wow: boolean }>()
+      })
+
+      it('should have undefined in the TData union when initialData is NOT provided', () => {
+        const key = createKey()
+        const query = createQuery(() => ({
           queryKey: key,
           queryFn: () => ({ wow: true }),
         }))
 
-        expectTypeOf(data).toEqualTypeOf<{ wow: boolean } | undefined>()
+        expectTypeOf(query.data).toEqualTypeOf<{ wow: boolean } | undefined>()
       })
 
-      it('TData should have undefined in the union when initialData is provided as a function which can return undefined', () => {
-        const key = queryKey()
-        const { data } = createQuery(() => ({
+      it('should have undefined in the TData union when initialData is provided as a function which can return undefined', () => {
+        const key = createKey()
+        const query = createQuery(() => ({
           queryKey: key,
           queryFn: () => ({ wow: true }),
           initialData: () => undefined as { wow: boolean } | undefined,
         }))
 
-        expectTypeOf(data).toEqualTypeOf<{ wow: boolean } | undefined>()
+        expectTypeOf(query.data).toEqualTypeOf<{ wow: boolean } | undefined>()
       })
     })
 
     describe('Query key overload', () => {
-      it('TData should always be defined when initialData is provided', () => {
-        const key = queryKey()
-        const { data } = createQuery(() => ({
+      it('should always define TData when initialData is provided', () => {
+        const key = createKey()
+        const query = createQuery(() => ({
           queryKey: key,
           queryFn: () => ({ wow: true }),
           initialData: { wow: true },
         }))
 
-        expectTypeOf(data).toEqualTypeOf<{ wow: boolean }>()
+        expectTypeOf(query.data).toEqualTypeOf<{ wow: boolean }>()
       })
 
-      it('TData should have undefined in the union when initialData is NOT provided', () => {
-        const key = queryKey()
-        const { data } = createQuery(() => ({
+      it('should have undefined in the TData union when initialData is NOT provided', () => {
+        const key = createKey()
+        const query = createQuery(() => ({
           queryKey: key,
           queryFn: () => ({ wow: true }),
         }))
 
-        expectTypeOf(data).toEqualTypeOf<{ wow: boolean } | undefined>()
+        expectTypeOf(query.data).toEqualTypeOf<{ wow: boolean } | undefined>()
       })
     })
 
     describe('Query key and func', () => {
-      it('TData should always be defined when initialData is provided', () => {
-        const key = queryKey()
-        const { data } = createQuery(() => ({
+      it('should always define TData when initialData is provided', () => {
+        const key = createKey()
+        const query = createQuery(() => ({
           queryKey: key,
           queryFn: () => ({ wow: true }),
           initialData: { wow: true },
         }))
 
-        expectTypeOf(data).toEqualTypeOf<{ wow: boolean }>()
+        expectTypeOf(query.data).toEqualTypeOf<{ wow: boolean }>()
       })
 
-      it('TData should have undefined in the union when initialData is NOT provided', () => {
-        const key = queryKey()
-        const { data } = createQuery(() => ({
+      it('should have undefined in the TData union when initialData is NOT provided', () => {
+        const key = createKey()
+        const query = createQuery(() => ({
           queryKey: key,
           queryFn: () => ({ wow: true }),
         }))
 
-        expectTypeOf(data).toEqualTypeOf<{ wow: boolean } | undefined>()
+        expectTypeOf(query.data).toEqualTypeOf<{ wow: boolean } | undefined>()
       })
+    })
+  })
+
+  describe('generic queryFn', () => {
+    it('should infer the result type from a generic query function', () => {
+      const key = createKey()
+
+      function queryFn<T = string>(): Promise<T> {
+        return Promise.resolve({} as T)
+      }
+
+      const query = createQuery(() => ({
+        queryKey: key,
+        queryFn: () => queryFn(),
+      }))
+
+      expectTypeOf(query.data).toEqualTypeOf<string | undefined>()
+      expectTypeOf(query.error).toEqualTypeOf<Error | null>()
     })
   })
 })

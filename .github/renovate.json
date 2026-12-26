@@ -3,10 +3,11 @@
   "configMigration": true,
   "extends": [
     "config:recommended",
+    "helpers:pinGitHubActionDigests",
     "group:allNonMajor",
     "schedule:weekly",
+    "security:minimumReleaseAgeNpm",
     ":approveMajorUpdates",
-    ":automergeMinor",
     ":disablePeerDependencies",
     ":maintainLockFilesMonthly",
     ":semanticCommits",
@@ -23,19 +24,25 @@
     "node",
     "react",
     "react-dom",
-    "tsup",
+    "tsdown",
     "typescript",
-    "typescript54",
-    "typescript55",
-    "typescript56",
     "typescript57",
     "typescript58",
     "typescript59",
-    "typescript60",
+    "typescript70",
+    "typescript71",
     "vue",
     "vue-tsc",
     "vue2",
     "vue2.7",
     "webpack"
+  ],
+  "packageRules": [
+    {
+      "description": "Keep the Next.js 14 integration on 14.x. Its README covers the known advisories. Remove this rule together with the integration.",
+      "matchFileNames": ["integrations/react/next-14/package.json"],
+      "matchPackageNames": ["next"],
+      "enabled": false
+    }
   ]
 }

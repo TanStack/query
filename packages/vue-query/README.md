@@ -1,3 +1,20 @@
+<div align="center">
+  <picture>
+    <source
+      media="(prefers-color-scheme: dark)"
+      srcset="https://tanstack.com/api/readme/query.png?framework=vue&theme=dark"
+    />
+    <source
+      media="(prefers-color-scheme: light)"
+      srcset="https://tanstack.com/api/readme/query.png?framework=vue"
+    />
+    <img
+      src="https://tanstack.com/api/readme/query.png?framework=vue"
+      alt="TanStack Vue Query"
+      width="900"
+    />
+  </picture>
+</div>
 [![Vue Query logo](https://raw.githubusercontent.com/TanStack/query/main/packages/vue-query/media/vue-query.png)](https://github.com/TanStack/query/tree/main/packages/vue-query)
 
 [![npm version](https://img.shields.io/npm/v/@tanstack/vue-query)](https://www.npmjs.com/package/@tanstack/vue-query)
@@ -61,9 +78,8 @@ Visit https://tanstack.com/query/latest/docs/vue/overview
 2. Initialize **Vue Query** via **VueQueryPlugin**
 
    ```tsx
-   import { createApp } from 'vue'
    import { VueQueryPlugin } from '@tanstack/vue-query'
-
+   import { createApp } from 'vue'
    import App from './App.vue'
 
    createApp(App).use(VueQueryPlugin).mount('#app')
@@ -72,8 +88,8 @@ Visit https://tanstack.com/query/latest/docs/vue/overview
 3. Use query
 
    ```tsx
-   import { defineComponent } from 'vue'
    import { useQuery } from '@tanstack/vue-query'
+   import { defineComponent } from 'vue'
 
    export default defineComponent({
      name: 'MyComponent',

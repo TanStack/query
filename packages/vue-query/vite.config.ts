@@ -1,6 +1,5 @@
+import vue from 'unplugin-vue/vite'
 import { defineConfig } from 'vitest/config'
-import vue from '@vitejs/plugin-vue'
-
 import packageJson from './package.json'
 
 export default defineConfig({
@@ -28,7 +27,12 @@ export default defineConfig({
       include: ['src/**/*'],
       exclude: ['src/__tests__/**'],
     },
-    typecheck: { enabled: true },
+    typecheck: {
+      enabled: true,
+      checker: '../../node_modules/typescript/bin/tsc',
+    },
+    restoreMocks: true,
+    unstubEnvs: true,
     onConsoleLog: function (log) {
       if (log.includes('Download the Vue Devtools extension')) {
         return false
