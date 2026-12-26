@@ -644,6 +644,15 @@ describe('core/utils', () => {
       expect(hashKey(key1)).toBe('["todos",[1,[{"a":1,"b":2}]]]')
     })
 
+    it('should keep the same hash when a nested array serializes to an object', () => {
+      const filters = Object.assign([1, 2], {
+        toJSON: () => ({ b: 2, a: 1 }),
+      })
+      const key = ['todos', filters]
+
+      expect(hashKey(key)).toBe(hashKey(JSON.parse(JSON.stringify(key))))
+    })
+
     it('should hash undefined object properties the same as missing properties', () => {
       const withUndefined = ['todos', { filters: undefined }]
       const withoutProperty = ['todos', {}]
