@@ -131,6 +131,7 @@ export function infiniteQueryBehavior<TQueryFnData, TError, TData, TPageParam>(
               signal: context.signal,
             },
             query,
+            context,
           )
         }
       } else {

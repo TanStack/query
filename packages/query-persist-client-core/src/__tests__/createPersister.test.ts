@@ -127,7 +127,7 @@ describe('createPersister', () => {
       storage: undefined,
     })
 
-    await persister.persisterFn(queryFn, context, query)
+    await persister.persisterFn(queryFn, context, query, {})
     expect(queryFn).toHaveBeenCalledExactlyOnceWith(context)
   })
 
@@ -137,7 +137,7 @@ describe('createPersister', () => {
       storage,
     })
 
-    await persister.persisterFn(queryFn, context, query)
+    await persister.persisterFn(queryFn, context, query, {})
     expect(queryFn).toHaveBeenCalledExactlyOnceWith(context)
   })
 
@@ -181,7 +181,7 @@ describe('createPersister', () => {
     })
     query.state.data = 'baz'
 
-    await persister.persisterFn(queryFn, context, query)
+    await persister.persisterFn(queryFn, context, query, {})
     expect(queryFn).toHaveBeenCalledExactlyOnceWith(context)
   })
 
@@ -196,7 +196,7 @@ describe('createPersister', () => {
 
     await storage.setItem(storageKey, '{invalid[item')
 
-    await persister.persisterFn(queryFn, context, query)
+    await persister.persisterFn(queryFn, context, query, {})
     await expect(storage.getItem(storageKey)).resolves.toBeUndefined()
 
     expect(queryFn).toHaveBeenCalledExactlyOnceWith(context)
@@ -216,7 +216,7 @@ describe('createPersister', () => {
       JSON.stringify(createPersistedQuery({ dataUpdatedAt: undefined })),
     )
 
-    await persister.persisterFn(queryFn, context, query)
+    await persister.persisterFn(queryFn, context, query, {})
     await expect(storage.getItem(storageKey)).resolves.toBeUndefined()
 
     expect(queryFn).toHaveBeenCalledExactlyOnceWith(context)
@@ -237,7 +237,7 @@ describe('createPersister', () => {
       JSON.stringify(createPersistedQuery({ dataUpdatedAt: Date.now() - 200 })),
     )
 
-    await persister.persisterFn(queryFn, context, query)
+    await persister.persisterFn(queryFn, context, query, {})
     await expect(storage.getItem(storageKey)).resolves.toBeUndefined()
 
     expect(queryFn).toHaveBeenCalledExactlyOnceWith(context)
@@ -260,7 +260,7 @@ describe('createPersister', () => {
       }),
     )
 
-    await persister.persisterFn(queryFn, context, query)
+    await persister.persisterFn(queryFn, context, query, {})
     await expect(storage.getItem(storageKey)).resolves.toBeUndefined()
 
     expect(queryFn).toHaveBeenCalledExactlyOnceWith(context)
@@ -426,12 +426,34 @@ describe('createPersister', () => {
       },
     )
 
-    await client.query({ queryKey, queryFn: () => 42 })
+    await client.query({
+      queryKey,
+      queryFn: () => 42,
+      persister: (...args) => persister.persisterFn(...args),
+    })
     client.setQueryData(queryKey, 43)
     await vi.advanceTimersByTimeAsync(0)
 
     expect(client.getQueryData(queryKey)).toBe(43)
     await expect(persister.retrieveQuery(queryHash)).resolves.toBe(42)
+  })
+
+  it('should still fetch when a wrapper omits the fetch context', async () => {
+    const { client, queryKey, queryHash, persister } = setupPersister(
+      ['posts'],
+      { storage: getFreshStorage() },
+    )
+
+    await client.query({
+      queryKey,
+      queryFn: () => 42,
+      persister: (fn, ctx, query) =>
+        persister.persisterFn(fn, ctx, query, undefined),
+    })
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(client.getQueryData(queryKey)).toBe(42)
+    await expect(persister.retrieveQuery(queryHash)).resolves.toBeUndefined()
   })
 
   it('should preserve the fetched pages and timestamp when a listener updates the cache', async () => {
@@ -529,7 +551,7 @@ describe('createPersister', () => {
       JSON.stringify(createPersistedQuery({ dataUpdatedAt })),
     )
 
-    await persister.persisterFn(queryFn, context, query)
+    await persister.persisterFn(queryFn, context, query, {})
     vi.spyOn(query, 'fetch').mockResolvedValue(undefined)
 
     await vi.advanceTimersByTimeAsync(0)

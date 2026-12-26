@@ -5,6 +5,7 @@ import type {
   QueryFilters,
   QueryFunctionContext,
   QueryKey,
+  QueryPersisterContext,
   QueryState,
 } from '@tanstack/query-core'
 
@@ -324,12 +325,14 @@ export function experimental_createQueryPersister<TStorageValue = string>({
    * @param queryFn - The query's own query function.
    * @param ctx - The context passed to `queryFn`.
    * @param query - The query being fetched.
+   * @param fetchContext - The context for this fetch. Without it, the persister can restore and fetch data but cannot save the result.
    * @returns A promise that resolves with the restored or fetched data.
    */
   async function persisterFn<T, TQueryKey extends QueryKey>(
     queryFn: (context: QueryFunctionContext<TQueryKey>) => T | Promise<T>,
     ctx: QueryFunctionContext<TQueryKey>,
     query: Query,
+    fetchContext: QueryPersisterContext | undefined,
   ) {
     const fetchPromise = query.promise
     const matchesFilter = persistFilters
@@ -376,11 +379,12 @@ export function experimental_createQueryPersister<TStorageValue = string>({
     if (
       matchesFilter &&
       storage != null &&
+      fetchContext &&
       fetchPromise &&
       query.promise === fetchPromise
     ) {
       const snapshot: { state?: QueryState } = {}
-      query.fetchSnapshot = snapshot
+      fetchContext.fetchSnapshot = snapshot
       const { queryHash, queryKey } = query
       const save = { queryHash, queryKey }
       scheduledSaves.set(queryHash, save)

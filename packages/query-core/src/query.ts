@@ -113,6 +113,21 @@ export interface QueryState<TData = unknown, TError = DefaultError> {
   fetchStatus: FetchStatus
 }
 
+interface FetchSnapshot<TData, TError> {
+  state?: QueryState<TData, TError>
+}
+
+/**
+ * The part of the fetch context shared with the persister for one fetch.
+ */
+export interface QueryPersisterContext<TData = unknown, TError = unknown> {
+  /**
+   * The persister can attach an empty snapshot when it schedules a save.
+   * Query Core fills it with the successful state before notifying observers.
+   */
+  fetchSnapshot?: FetchSnapshot<TData, TError>
+}
+
 /**
  * The context passed to a {@link QueryBehavior}'s `onFetch`, which can replace `fetchFn` to change
  * how the query fetches (e.g. to fetch pages for an infinite query).
@@ -122,7 +137,7 @@ export interface FetchContext<
   TError,
   TData,
   TQueryKey extends QueryKey = QueryKey,
-> {
+> extends QueryPersisterContext<TData, TError> {
   /**
    * The function that runs the fetch. By default it calls `queryFn`; `onFetch` can replace it.
    */
@@ -291,11 +306,6 @@ export class Query<
   queryHash: string
   options!: QueryOptions<TQueryFnData, TError, TData, TQueryKey>
   state: QueryState<TData, TError>
-  /**
-   * Shared with the persister so its scheduled save can read the state produced by this fetch.
-   * @internal
-   */
-  fetchSnapshot?: { state?: QueryState<TData, TError> }
   #queryType?: 'infinite'
 
   #initialState: QueryState<TData, TError>
@@ -390,21 +400,26 @@ export class Query<
    * @param newData - The data to write. Structural sharing with the current data is applied.
    * @param options - Set `updatedAt` to override the timestamp, and `manual` to mark the write as
    * manual (e.g. from `queryClient.setQueryData`).
+   * @param snapshot - Receives the state for a scheduled save of this fetch.
    * @returns The data that was written.
    */
   setData(
     newData: TData,
     options?: SetDataOptions & { manual: boolean },
+    snapshot?: FetchSnapshot<TData, TError>,
   ): TData {
     const data = replaceData(this.state.data, newData, this.options)
 
     // Set data and mark it as cached
-    this.#dispatch({
-      data,
-      type: 'success',
-      dataUpdatedAt: options?.updatedAt,
-      manual: options?.manual,
-    })
+    this.#dispatch(
+      {
+        data,
+        type: 'success',
+        dataUpdatedAt: options?.updatedAt,
+        manual: options?.manual,
+      },
+      snapshot,
+    )
 
     return data
   }
@@ -799,6 +814,7 @@ export class Query<
           queryFn,
           queryFnContext,
           this as unknown as Query,
+          context,
         )
       }
 
@@ -849,8 +865,6 @@ export class Query<
       this.#dispatch({ type: 'fetch', meta: context.fetchOptions?.meta })
     }
 
-    this.fetchSnapshot = undefined
-
     // Try to fetch the data
     const retryer = (this.#retryer = createRetryer({
       initialPromise: fetchOptions?.initialPromise as
@@ -894,7 +908,7 @@ export class Query<
           throw new Error(`${this.queryHash} data is undefined`)
         }
 
-        this.setData(data)
+        this.setData(data, undefined, context.fetchSnapshot)
 
         // Notify cache callback
         this.#cache.config.onSuccess?.(data, this as Query<any, any, any, any>)
@@ -946,7 +960,6 @@ export class Query<
         if (this.#retryer === retryer) {
           this.#retryer = undefined
           this.#fetchPromise = undefined
-          this.fetchSnapshot = undefined
         }
         this.#scheduleGcIfCached()
       }
@@ -966,7 +979,10 @@ export class Query<
     }
   }
 
-  #dispatch(action: Action<TData, TError>): void {
+  #dispatch(
+    action: Action<TData, TError>,
+    snapshot?: FetchSnapshot<TData, TError>,
+  ): void {
     const reducer = (
       state: QueryState<TData, TError>,
     ): QueryState<TData, TError> => {
@@ -1008,8 +1024,8 @@ export class Query<
           // For manual updates, capture the state to revert to it in case of a cancellation.
           this.#revertState = action.manual ? newState : undefined
 
-          if (!action.manual && this.fetchSnapshot) {
-            this.fetchSnapshot.state = newState
+          if (snapshot) {
+            snapshot.state = newState
           }
           return newState
         }
