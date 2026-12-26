@@ -224,10 +224,38 @@ describe('query observer result readers', () => {
     await vi.advanceTimersByTimeAsync(10)
     expect(reader.getSnapshot()).toBe(snapshot)
     expect(snapshot.error).toBe(error)
-    expect(select).toHaveBeenCalledTimes(1)
+    expect(select).toHaveBeenCalledTimes(2)
     expect(observer.getCurrentResult()).toBe(current)
     observer.updateResult()
     expect(observer.getCurrentResult()).toBe(current)
+  })
+
+  it('shows the refetch error when a failed selector recovers', async () => {
+    const fetchError = new Error('refetch failed')
+    const options = client.defaultQueryOptions({
+      queryKey: createKey(),
+      initialData: 1,
+      queryFn: () => Promise.reject<number>(fetchError),
+      retry: false,
+    })
+    const observer = new QueryObserver(client, options)
+    await observer.refetch()
+    let ready = false
+    const reader = observer.createResultReader({
+      ...options,
+      select: (value) => {
+        if (!ready) throw new Error('not ready')
+        return value * 2
+      },
+    })
+    expect(reader.getSnapshot().error?.message).toBe('not ready')
+
+    ready = true
+    expect(reader.getSnapshot()).toMatchObject({
+      status: 'error',
+      error: fetchError,
+      data: 2,
+    })
   })
 
   it('reuses a subscription selection made after the last snapshot read', () => {
@@ -290,7 +318,7 @@ describe('query observer result readers', () => {
     expect(select).toHaveBeenCalledTimes(2)
   })
 
-  it('caches placeholder selection failures across snapshot reads', async () => {
+  it('retries a failed selection without recomputing the placeholder', async () => {
     const options = client.defaultQueryOptions({
       queryKey: createKey(),
       queryFn: () => ({ value: 1 }),
@@ -299,8 +327,10 @@ describe('query observer result readers', () => {
     })
     const observer = new QueryObserver(client, options)
     const placeholderData = vi.fn<() => { value: number }>(() => ({ value: 2 }))
-    const select = vi.fn<() => number>((): number => {
-      throw new Error('placeholder selection failed')
+    let ready = false
+    const select = vi.fn<(data: { value: number }) => number>((data) => {
+      if (!ready) throw new Error('placeholder selection failed')
+      return data.value
     })
     const reader = observer.createResultReader({
       ...options,
@@ -310,7 +340,15 @@ describe('query observer result readers', () => {
     const snapshot = reader.getSnapshot()
     await vi.advanceTimersByTimeAsync(10)
     expect(reader.getSnapshot()).toBe(snapshot)
-    expect(select).toHaveBeenCalledTimes(1)
+    expect(snapshot.status).toBe('error')
+    ready = true
+    expect(reader.getSnapshot()).toMatchObject({
+      status: 'success',
+      data: 2,
+      isPlaceholderData: true,
+      error: null,
+    })
+    expect(select).toHaveBeenCalledTimes(3)
     expect(placeholderData).toHaveBeenCalledTimes(1)
   })
 

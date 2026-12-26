@@ -46,7 +46,7 @@ describe('observer data outcome after reset', () => {
     unsubscribe()
   })
 
-  it('should drop removed data when the placeholder selector error was already memoized', async () => {
+  it('should drop removed data when retrying a failed placeholder selection', async () => {
     const key = createKey()
     const error = new Error('label not ready')
     const select = vi.fn<(row: { label: string | null }) => string>((row) => {
@@ -80,7 +80,7 @@ describe('observer data outcome after reset', () => {
       const callsAfterReset = select.mock.calls.length
       const afterReset = reader.getSnapshot()
       expect(afterReset.error).toBe(error)
-      expect(select).toHaveBeenCalledTimes(callsAfterReset)
+      expect(select).toHaveBeenCalledTimes(callsAfterReset + 1)
       expect(afterReset).toMatchObject({
         status: 'error',
         data: undefined,

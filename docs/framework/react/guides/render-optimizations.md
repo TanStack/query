@@ -60,14 +60,11 @@ export const useTodoCount = () => {
 
 A component using the `useTodoCount` custom hook will only re-render if the length of the todos changes. It will **not** re-render if e.g. the name of a todo changed.
 
-> Note: `select` operates on successfully cached data and is not the appropriate place to throw errors. The source of truth for errors is the `queryFn`, and a `select` function that returns an error results in `data` being `undefined` and `isSuccess` being `true`. We recommend handling errors in the `queryFn` if you wish to have a query fail on incorrect data, or outside of the query hook if you have an error case not related to caching.
+If `select` throws, the hook reports the error and keeps the last successful selection if available. The data in the query cache stays unchanged. To reject invalid data for all components that use the query, validate it in `queryFn`.
 
 ### memoization
 
-The `select` function will only re-run if:
-
-- the `select` function itself changed referentially
-- `data` changed
+TanStack Query reuses a successful selection while the input data, the `select` function and the `structuralSharing` option stay the same. If `select` throws, TanStack Query runs it again the next time it computes the result. This can happen more than once per render and does not trigger a refetch.
 
 This means that an inlined `select` function, as shown above, will run on every render. To avoid this, you can wrap the `select` function in `useCallback`, or extract it to a stable function reference if it doesn't have any dependencies:
 

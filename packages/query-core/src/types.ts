@@ -625,9 +625,9 @@ export interface QueryObserverOptionsBase<
   /**
    * This option can be used to transform or select a part of the data returned by the query function. It affects
    * the returned `data` value, but does not affect what gets stored in the query cache.
-   * The `select` function will only run if `data` changed, or if the reference to the `select` function itself
-   * changes. To optimize, memoize the function so its reference stays stable across calls.
-   * If the selector throws, the observer reports the error and can keep the last valid selection.
+   * The observer reuses a successful selection while the input, `select` and `structuralSharing` stay the same.
+   * If `select` throws, the observer reports the error and keeps the last valid selection if available.
+   * It runs `select` again the next time it computes the result, even if the input has not changed.
    */
   select?: (data: TQueryData) => TData
   /**
