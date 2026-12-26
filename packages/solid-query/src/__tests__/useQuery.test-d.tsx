@@ -207,6 +207,18 @@ describe('useQuery', () => {
         expectTypeOf(query.data).toEqualTypeOf<{ wow: boolean }>()
       })
 
+      it('should define TData when queryOptions is called inline in the accessor', () => {
+        const query = useQuery(() =>
+          queryOptions({
+            queryKey: createKey(),
+            queryFn: () => ({ wow: true }),
+            initialData: { wow: true },
+          }),
+        )
+
+        expectTypeOf(query.data).toEqualTypeOf<{ wow: boolean }>()
+      })
+
       it('should always define TData when initialData is provided as a function which ALWAYS returns the data', () => {
         const query = useQuery(() => ({
           queryKey: createKey(),
@@ -222,6 +234,17 @@ describe('useQuery', () => {
           queryKey: createKey(),
           queryFn: () => ({ wow: true }),
         }))
+
+        expectTypeOf(query.data).toEqualTypeOf<{ wow: boolean } | undefined>()
+      })
+
+      it('should have undefined in the TData union when queryOptions is called inline in the accessor without initialData', () => {
+        const query = useQuery(() =>
+          queryOptions({
+            queryKey: createKey(),
+            queryFn: () => ({ wow: true }),
+          }),
+        )
 
         expectTypeOf(query.data).toEqualTypeOf<{ wow: boolean } | undefined>()
       })
@@ -277,6 +300,45 @@ describe('useQuery', () => {
 
         expectTypeOf(query.data).toEqualTypeOf<{ wow: boolean } | undefined>()
       })
+    })
+  })
+
+  describe('reconcile', () => {
+    it('should infer the parameters of a reconcile function from the query function', () => {
+      useQuery(() => ({
+        queryKey: createKey(),
+        queryFn: () => ({ wow: true }),
+        reconcile: (oldData, newData) => {
+          expectTypeOf(oldData).toEqualTypeOf<{ wow: boolean } | undefined>()
+          expectTypeOf(newData).toEqualTypeOf<{ wow: boolean }>()
+          return newData
+        },
+      }))
+    })
+
+    it('should infer the parameters of a reconcile function from select when select is defined before reconcile', () => {
+      useQuery(() => ({
+        queryKey: createKey(),
+        queryFn: () => ({ wow: true }),
+        select: (data) => data.wow,
+        reconcile: (oldData, newData) => {
+          expectTypeOf(oldData).toEqualTypeOf<boolean | undefined>()
+          expectTypeOf(newData).toEqualTypeOf<boolean>()
+          return newData
+        },
+      }))
+    })
+
+    it('should require a reconcile function to return TData', () => {
+      useQuery(() => ({
+        queryKey: createKey(),
+        queryFn: () => ({ wow: true }),
+        // @ts-expect-error reconcile must return TData, not string
+        reconcile: (_oldData, newData) => {
+          expectTypeOf(newData).toEqualTypeOf<{ wow: boolean }>()
+          return 'reconciled'
+        },
+      }))
     })
   })
 
