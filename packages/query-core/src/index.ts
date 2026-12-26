@@ -61,7 +61,7 @@ export type { MutationState } from './mutation'
 export type { MutationCacheConfig } from './mutationCache'
 export type { QueriesObserverOptions } from './queriesObserver'
 export { Query } from './query'
-export type { QueryPersisterContext, QueryState } from './query'
+export type { QueryState } from './query'
 export type { QueryCacheConfig } from './queryCache'
 export { dataTagSymbol, dataTagErrorSymbol, unsetMarker } from './types'
 export type {

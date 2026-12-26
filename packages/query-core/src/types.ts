@@ -3,12 +3,7 @@
 import type { DehydrateOptions, HydrateOptions } from './hydration'
 import type { MutationState } from './mutation'
 import type { MutationCache } from './mutationCache'
-import type {
-  FetchDirection,
-  Query,
-  QueryBehavior,
-  QueryPersisterContext,
-} from './query'
+import type { FetchDirection, Query, QueryBehavior } from './query'
 import type { QueryCache } from './queryCache'
 import type { QueryClient } from './queryClient'
 import type { RetryDelayValue, RetryValue } from './retryer'
@@ -224,13 +219,11 @@ export type QueryPersister<
       queryFn: QueryFunction<T, TQueryKey, never>,
       context: QueryFunctionContext<TQueryKey>,
       query: Query,
-      fetchContext: QueryPersisterContext,
     ) => T | Promise<T>
   : (
       queryFn: QueryFunction<T, TQueryKey, TPageParam>,
       context: QueryFunctionContext<TQueryKey>,
       query: Query,
-      fetchContext: QueryPersisterContext,
     ) => T | Promise<T>
 
 /**
@@ -413,7 +406,6 @@ export interface QueryOptions<
   /**
    * This option can be used to persist the result of a query to an external storage, bypassing the need to actually
    * call the `queryFn`. Useful for persisting a query's data across e.g. server/client boundaries.
-   * When wrapping a persister, forward all four arguments so it can access the current fetch context.
    */
   persister?: QueryPersister<TQueryFnData, NoInfer<TQueryKey>, TPageParam>
   /**

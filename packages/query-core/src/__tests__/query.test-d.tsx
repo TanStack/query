@@ -168,7 +168,6 @@ describe('query', () => {
 
       expectTypeOf<keyof TestFetchContext>().toEqualTypeOf<
         | 'fetchFn'
-        | 'fetchSnapshot'
         | 'fetchOptions'
         | 'signal'
         | 'options'
@@ -530,7 +529,6 @@ describe('query', () => {
         [
           newData: { value: string },
           options?: { updatedAt?: number } & { manual: boolean },
-          snapshot?: { state?: QueryState<{ value: string }, CustomError> },
         ]
       >()
     })
@@ -952,6 +950,7 @@ describe('query', () => {
         | 'observers'
         | 'meta'
         | 'promise'
+        | 'fetchSnapshot'
         | 'queryType'
         | 'resetState'
         | 'gcTime'
