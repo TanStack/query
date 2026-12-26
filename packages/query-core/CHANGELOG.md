@@ -1,5 +1,13 @@
 # @tanstack/query-core
 
+## 5.108.11
+
+### Patch Changes
+
+- [#12881](https://github.com/TanStack/query/pull/12881) [`0e6b624`](https://github.com/TanStack/query/commit/0e6b6246e72db1f9e5dad11f49234c5c85bb103a) - Clear stored `select` error in `QueryObserver` when `select` option is removed
+
+- [#12900](https://github.com/TanStack/query/pull/12900) [`afb2305`](https://github.com/TanStack/query/commit/afb2305b6c06855f89e4affd9fc30579e4d2369a) - Keep the original garbage collection deadline when `resetQueries` resets an idle, unused query.
+
 ## 5.108.10
 
 ### Patch Changes
