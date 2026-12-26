@@ -193,6 +193,32 @@ describe('queryCache', () => {
       expect(query.state.data).toBe('data1')
     })
 
+    it('should hash an exact key once on both hits and misses', () => {
+      const hashFn = vi.fn<typeof hashKey>((key) =>
+        String(key[0]).toLowerCase(),
+      )
+      const cache = new QueryCache({ queryKey: { hashFn } })
+      const client = new QueryClient({ queryCache: cache })
+      client.setQueryData(['posts'], 1)
+      const todos = cache.build(client, { queryKey: ['todos'] })
+
+      hashFn.mockClear()
+      expect(cache.find({ queryKey: ['TODOS'] })).toBe(todos)
+      expect(hashFn).toHaveBeenCalledTimes(1)
+
+      hashFn.mockClear()
+      expect(cache.find({ queryKey: ['missing'] })).toBeUndefined()
+      expect(hashFn).toHaveBeenCalledTimes(1)
+
+      hashFn.mockClear()
+      expect(cache.findAll({ queryKey: ['TODOS'], exact: true })).toStrictEqual(
+        [todos],
+      )
+      expect(hashFn).toHaveBeenCalledTimes(1)
+
+      client.clear()
+    })
+
     it('should use the QueryCache equality function for partial query key matching', () => {
       const equalityFn = (a: unknown, b: unknown) =>
         typeof a === 'string' && typeof b === 'string'
@@ -219,6 +245,25 @@ describe('queryCache', () => {
   })
 
   describe('findAll', () => {
+    it('should apply the remaining filters to the exact match', () => {
+      queryClient.setQueryData(['posts'], 1)
+      queryClient.setQueryData(['todos'], 2)
+      const filters = { queryKey: ['todos'], exact: true }
+      const predicate = vi.fn<(query: Query) => boolean>(() => false)
+
+      expect(queryCache.findAll({ ...filters, predicate })).toStrictEqual([])
+      expect(predicate).toHaveBeenCalledTimes(1)
+      expect(predicate).toHaveBeenCalledWith(queryCache.find(filters))
+      expect(queryCache.findAll({ ...filters, type: 'active' })).toStrictEqual(
+        [],
+      )
+      expect(queryCache.findAll({ ...filters, stale: true })).toStrictEqual([])
+      expect(
+        queryCache.findAll({ ...filters, fetchStatus: 'fetching' }),
+      ).toStrictEqual([])
+      expect(queryCache.findAll({ exact: true })).toHaveLength(2)
+    })
+
     it('should filter correctly', async () => {
       const key1 = createKey()
       const key2 = createKey()

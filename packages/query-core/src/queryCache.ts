@@ -317,7 +317,8 @@ export class QueryCache extends Subscribable<QueryCacheListener> {
    * information about a query in rare scenarios (e.g. looking at `query.state.dataUpdatedAt` to
    * decide whether a query is fresh enough to be used as an initial value).
    * @param filters - The filters to match, including the required `queryKey`. `exact` defaults to
-   * `true`.
+   * `true`. An exact lookup uses the cache's hash function once and checks the remaining
+   * filters only on the query with that hash.
    * @returns The first matching query, or `undefined`.
    * @see {@link QueryCache#findAll}
    * @example
@@ -332,6 +333,14 @@ export class QueryCache extends Subscribable<QueryCacheListener> {
   ): Query<TQueryFnData, TError, TData> | undefined {
     const defaultedFilters = { exact: true, ...filters }
 
+    if (defaultedFilters.exact) {
+      const { queryKey, ...rest } = defaultedFilters
+      const query = this.get<TQueryFnData, TError, TData>(
+        hashKeyByOptions(queryKey, this.config.queryKey),
+      )
+      return query && matchQuery(rest, query) ? query : undefined
+    }
+
     return this.getAll().find((query) =>
       matchQuery(defaultedFilters, query, this.config.queryKey),
     ) as Query<TQueryFnData, TError, TData> | undefined
@@ -342,7 +351,8 @@ export class QueryCache extends Subscribable<QueryCacheListener> {
    * that partially match a query key. If no queries match, an empty array is returned.
    *
    * This is not typically needed for most applications, but can come in handy when needing more
-   * information about queries in rare scenarios.
+   * information about queries in rare scenarios. With `exact: true` and a `queryKey`, this
+   * looks up a single query by hash and returns at most one match.
    * @param filters - The filters to match. Without filters, every query is returned.
    * @returns The matching queries.
    * @see {@link QueryCache#find}
@@ -354,6 +364,11 @@ export class QueryCache extends Subscribable<QueryCacheListener> {
    * ```
    */
   findAll(filters: QueryFilters<any> = {}): Array<Query> {
+    if (filters.exact && filters.queryKey) {
+      const query = this.find({ ...filters, queryKey: filters.queryKey })
+      return query ? [query] : []
+    }
+
     const queries = this.getAll()
     return Object.keys(filters).length > 0
       ? queries.filter((query) =>
