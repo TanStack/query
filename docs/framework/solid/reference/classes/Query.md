@@ -504,9 +504,9 @@ reset(): void;
 
 Defined in: [packages/query-core/src/query.ts:461](https://github.com/TanStack/query/blob/main/packages/query-core/src/query.ts#L461)
 
-Resets the query back to its initial state (the state it had when it was
-first created, e.g. any `initialData`), destroying it first to cancel any
-in-flight fetch.
+Silently cancels any in-flight fetch and restores the query's initial
+state, including any `initialData`. An idle query keeps its existing
+garbage collection timer.
 
 #### Returns
 
