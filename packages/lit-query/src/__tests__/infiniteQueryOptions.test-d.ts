@@ -8,6 +8,7 @@ import { createKey } from '@tanstack/query-test-utils'
 import { LitElement } from 'lit'
 import { assertType, describe, expectTypeOf, it } from 'vitest'
 import { createInfiniteQueryController } from '../createInfiniteQueryController.js'
+import { createQueryController } from '../createQueryController.js'
 import { infiniteQueryOptions } from '../infiniteQueryOptions.js'
 import type {
   DataTag,
@@ -217,6 +218,14 @@ describe('infiniteQueryOptions', () => {
       getNextPageParam: () => 1,
       initialPageParam: 1,
     })
+    assertType(
+      // @ts-expect-error cannot pass infinite options to non-infinite query functions
+      createQueryController(new Host(), options, queryClient),
+    )
+    assertType(
+      // @ts-expect-error cannot pass infinite options to non-infinite query functions
+      createQueryController(new Host(), () => options, queryClient),
+    )
     assertType(
       // @ts-expect-error cannot pass infinite options to non-infinite query functions
       queryClient.query(options),

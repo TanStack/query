@@ -40,6 +40,51 @@ describe('createInfiniteQueryController', () => {
     vi.useRealTimers()
   })
 
+  it.each(['object', 'function'] as const)(
+    'should render initialData on the first provider-backed render with %s options',
+    async (optionsType) => {
+      const key = createKey()
+      const renders: Array<Array<string> | undefined> = []
+      const options = {
+        queryKey: key,
+        queryFn: () => sleep(10).then(() => 'fetched'),
+        initialPageParam: 0,
+        getNextPageParam: () => undefined,
+        initialData: { pages: ['initial'], pageParams: [0] },
+        staleTime: Infinity,
+      }
+
+      class Consumer extends LitElement {
+        readonly infinite = createInfiniteQueryController(
+          this,
+          optionsType === 'object' ? options : () => options,
+        )
+
+        override render() {
+          renders.push(this.infinite().data?.pages)
+          return html`pages: ${this.infinite().data?.pages.join(', ')}`
+        }
+      }
+
+      customElements.define(generateElementName(), Consumer)
+      const provider = document.createElement(
+        providerTagName,
+      ) as QueryClientProvider
+      provider.client = queryClient
+      const consumer = new Consumer()
+      provider.append(consumer)
+      container.append(provider)
+      await provider.updateComplete
+      await consumer.updateComplete
+
+      expect(renders).toStrictEqual([['initial']])
+      expect(consumer.shadowRoot).toHaveTextContent('pages: initial')
+
+      consumer.infinite.destroy()
+      provider.remove()
+    },
+  )
+
   it('should resolve from the pre-connect placeholder state on the first provider connection', async () => {
     const key = createKey()
 
