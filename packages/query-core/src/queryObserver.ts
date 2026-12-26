@@ -67,19 +67,16 @@ export interface QueryObserverResultContext<
   TQueryData,
   TQueryKey extends QueryKey,
 > {
-  /** The memo key and failure of the most recent selection. */
-  selection?: {
-    key: {
-      input: TQueryData
-      select: (data: TQueryData) => TData
-      structuralSharing: QueryOptions<
-        TQueryFnData,
-        TError,
-        TQueryData,
-        TQueryKey
-      >['structuralSharing']
-    }
-    failure?: ProjectionFailure<TError>
+  /** The inputs of a reusable, successful selection. */
+  selectionKey?: {
+    input: TQueryData
+    select: (data: TQueryData) => TData
+    structuralSharing: QueryOptions<
+      TQueryFnData,
+      TError,
+      TQueryData,
+      TQueryKey
+    >['structuralSharing']
   }
   /** The last successful selection, used if selection fails. */
   selected?: {
@@ -396,11 +393,13 @@ export class QueryObserver<
     const readerOptions = { ...options }
     const context = { ...this.#resultContext }
     let result = this.#currentResult
+    let failedState: QueryState<TQueryData, TError> | undefined
 
     const getSnapshot = () => {
       const query = this.#client
         .getQueryCache()
         .build(this.#client, readerOptions)
+      const previousPlaceholder = context.placeholder
       const nextResult = this.createResult(
         query,
         readerOptions,
@@ -408,6 +407,19 @@ export class QueryObserver<
         result,
         canFetch,
       )
+      // A selector can throw a new Error on every call. Repeated reads of
+      // the same snapshot must stay stable for useSyncExternalStore.
+      if (
+        nextResult.isError &&
+        result.isError &&
+        !context.selectionKey &&
+        failedState === query.state &&
+        previousPlaceholder === context.placeholder
+      ) {
+        nextResult.error = result.error
+        nextResult.errorUpdatedAt = result.errorUpdatedAt
+      }
+      failedState = nextResult.isError ? query.state : undefined
       if (!shallowEqualObjects(nextResult, result)) {
         result = nextResult
       }
@@ -732,10 +744,7 @@ export class QueryObserver<
     const selectedQuery = context.selected?.query
     if (selectedQuery && selectedQuery.state.data === undefined) {
       context.selected = undefined
-      // Keep a cached error stable, but a successful selection needs its data.
-      if (!context.selection?.failure) {
-        context.selection = undefined
-      }
+      context.selectionKey = undefined
     }
 
     const { placeholderData, select, structuralSharing } = options
@@ -746,39 +755,39 @@ export class QueryObserver<
         ? this.#resolvePlaceholder(options, prevResult?.data, context)
         : undefined)
     const input = placeholder ? placeholder.input : newState.data
+    let failure = placeholder?.failure
+    let data: TData | undefined
     if (!select || input === undefined) {
-      context.selection = undefined
+      context.selectionKey = undefined
+      data = input as unknown as TData | undefined
     } else {
       const key = { input, select, structuralSharing }
-      const { selection, selected } = this.#resultContext
-      if (shallowEqualObjects(key, selection?.key)) {
+      const { selectionKey, selected } = this.#resultContext
+      if (shallowEqualObjects(key, selectionKey)) {
         // The observer may already have selected this data for a reader.
-        context.selection = selection
+        context.selectionKey = selectionKey
         context.selected = selected
-      } else if (!shallowEqualObjects(key, context.selection?.key)) {
+      } else if (!shallowEqualObjects(key, context.selectionKey)) {
         try {
-          const data = replaceData(prevResult?.data, select(input), options)
           context.selected = {
-            data,
+            data: replaceData(prevResult?.data, select(input), options),
             query: placeholder ? placeholder.sourceQuery : query,
           }
-          context.selection = { key }
+          context.selectionKey = key
         } catch (error) {
-          context.selection = {
-            key,
-            failure: {
-              error: error as TError,
-              errorUpdatedAt: Date.now(),
-            },
+          context.selectionKey = undefined
+          failure = {
+            error: error as TError,
+            errorUpdatedAt:
+              prevResult?.isError && prevResult.error === error
+                ? prevResult.errorUpdatedAt
+                : Date.now(),
           }
         }
       }
+      data = context.selected?.data
     }
 
-    const failure = placeholder?.failure ?? context.selection?.failure
-    const data = context.selection
-      ? context.selected?.data
-      : (input as unknown as TData | undefined)
     const isPlaceholderData = !!placeholder && !failure
     const { error, errorUpdatedAt } = failure ?? newState
     const status = failure

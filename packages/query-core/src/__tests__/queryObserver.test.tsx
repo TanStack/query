@@ -58,7 +58,7 @@ describe('queryObserver', () => {
     expect(observer.getCurrentResult().error?.message).toBe('selection failed')
   })
 
-  it('should clear a stored select error when select is removed', () => {
+  it('should return cached data when a throwing select is removed', () => {
     const queryKey = createKey()
     queryClient.setQueryData(queryKey, 'cached')
     const options = {
@@ -562,7 +562,33 @@ describe('queryObserver', () => {
     expect(observerResult2.data).toMatchObject({ myCount: 1 })
   })
 
-  it('should keep the result stable when updating a cached selector error', () => {
+  it('should retry a failed selection with unchanged data and reuse the next success', () => {
+    const select = vi.fn<(value: string) => string>((value) =>
+      value.toUpperCase(),
+    )
+    select.mockImplementationOnce(() => {
+      throw new Error('not ready')
+    })
+    const observer = new QueryObserver(queryClient, {
+      queryKey: createKey(),
+      queryFn: defaultQueryFn,
+      initialData: 'data',
+      enabled: false,
+      select,
+    })
+    expect(observer.getCurrentResult().status).toBe('error')
+
+    observer.updateResult()
+    expect(observer.getCurrentResult()).toMatchObject({
+      status: 'success',
+      data: 'DATA',
+      error: null,
+    })
+    observer.updateResult()
+    expect(select).toHaveBeenCalledTimes(2)
+  })
+
+  it('should keep the result stable when select throws the same error again', () => {
     const error = new Error('selector error')
     const observer = new QueryObserver(queryClient, {
       queryKey: createKey(),

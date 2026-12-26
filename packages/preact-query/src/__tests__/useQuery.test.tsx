@@ -751,44 +751,31 @@ describe('useQuery', () => {
     expect(states[1]).toMatchObject({ status: 'error', error })
   })
 
-  it('should not re-run a stable select when it re-renders if selector throws an error', async () => {
-    const key = createKey()
-    const error = new Error('Select Error')
-    let runs = 0
+  it('should retry a failed stable selector on rerender without refetching', () => {
+    const queryKey = createKey()
+    queryClient.setQueryData(queryKey, 'cached')
+    let ready = false
+    const select = (data: string) => {
+      if (!ready) throw new Error('not ready')
+      return data.toUpperCase()
+    }
 
     function Page() {
-      const [, rerender] = useReducer(() => ({}), {})
-      const state = useQuery<string, Error>({
-        queryKey: key,
-        queryFn: () => (runs === 0 ? 'test' : 'test2'),
-
-        select: useCallback(() => {
-          runs++
-          throw error
-        }, []),
+      const { data, error } = useQuery({
+        queryKey,
+        queryFn: defaultQueryFn,
+        enabled: false,
+        select,
       })
-      return (
-        <div>
-          <div>error: {state.error?.message}</div>
-          <button onClick={rerender}>rerender</button>
-          <button onClick={() => state.refetch()}>refetch</button>
-        </div>
-      )
+      return <div>{error?.message ?? data}</div>
     }
 
     const rendered = renderWithClient(queryClient, <Page />)
+    expect(rendered.getByText('not ready')).toBeInTheDocument()
 
-    await vi.advanceTimersByTimeAsync(0)
-    rendered.getByText('error: Select Error')
-    expect(runs).toBe(1)
-
-    fireEvent.click(rendered.getByRole('button', { name: 'rerender' }))
-    await vi.advanceTimersByTimeAsync(0)
-    expect(runs).toBe(1)
-
-    fireEvent.click(rendered.getByRole('button', { name: 'refetch' }))
-    await vi.advanceTimersByTimeAsync(0)
-    expect(runs).toBe(2)
+    ready = true
+    rendered.rerender(<Page />)
+    expect(rendered.getByText('CACHED')).toBeInTheDocument()
   })
 
   it('should track properties and only re-render when a tracked property changes', async () => {
