@@ -48,7 +48,7 @@ new QueriesObserver<TCombinedResult = QueryObserverResult[]>(
 ): QueriesObserver<TCombinedResult>;
 ```
 
-Defined in: [packages/query-core/src/queriesObserver.ts:82](https://github.com/TanStack/query/blob/main/packages/query-core/src/queriesObserver.ts#L82)
+Defined in: [packages/query-core/src/queriesObserver.ts:83](https://github.com/TanStack/query/blob/main/packages/query-core/src/queriesObserver.ts#L83)
 
 #### Parameters
 
@@ -99,7 +99,7 @@ underlying `QueryObserver` this observer manages.
 getCurrentResult(): QueryObserverResult[];
 ```
 
-Defined in: [packages/query-core/src/queriesObserver.ts:217](https://github.com/TanStack/query/blob/main/packages/query-core/src/queriesObserver.ts#L217)
+Defined in: [packages/query-core/src/queriesObserver.ts:218](https://github.com/TanStack/query/blob/main/packages/query-core/src/queriesObserver.ts#L218)
 
 Returns the most recently computed array of `QueryObserverResult`s, one
 per observed query, in the same order as the queries passed to the
@@ -126,7 +126,7 @@ const data = results.map((result) => result.data)
 getObservers(): QueryObserver<unknown, Error, unknown, unknown, readonly unknown[]>[];
 ```
 
-Defined in: [packages/query-core/src/queriesObserver.ts:236](https://github.com/TanStack/query/blob/main/packages/query-core/src/queriesObserver.ts#L236)
+Defined in: [packages/query-core/src/queriesObserver.ts:237](https://github.com/TanStack/query/blob/main/packages/query-core/src/queriesObserver.ts#L237)
 
 Returns the underlying `QueryObserver` instances this observer manages,
 in the same order as the queries passed to the constructor or
@@ -146,7 +146,7 @@ The managed query observers.
 getOptimisticResult(queries: QueryObserverOptions<unknown, Error, unknown, unknown, readonly unknown[], never>[], combine: CombineFn<TCombinedResult> | undefined): [rawResult: QueryObserverResult[], combineResult: (r?: QueryObserverResult[]) => TCombinedResult, trackResult: () => QueryObserverResult[]];
 ```
 
-Defined in: [packages/query-core/src/queriesObserver.ts:253](https://github.com/TanStack/query/blob/main/packages/query-core/src/queriesObserver.ts#L253)
+Defined in: [packages/query-core/src/queriesObserver.ts:254](https://github.com/TanStack/query/blob/main/packages/query-core/src/queriesObserver.ts#L254)
 
 The `QueriesObserver` counterpart of [QueryObserver#getOptimisticResult](QueryObserver.md#getoptimisticresult) — computes
 the result for the given (already-defaulted) queries right now, synchronously. Called by
@@ -185,7 +185,7 @@ function that returns the results wrapped for property-access tracking.
 getQueries(): Query<unknown, Error, unknown, readonly unknown[]>[];
 ```
 
-Defined in: [packages/query-core/src/queriesObserver.ts:226](https://github.com/TanStack/query/blob/main/packages/query-core/src/queriesObserver.ts#L226)
+Defined in: [packages/query-core/src/queriesObserver.ts:227](https://github.com/TanStack/query/blob/main/packages/query-core/src/queriesObserver.ts#L227)
 
 Returns the underlying `Query` instances currently being observed, in
 the same order as the queries passed to the constructor or `setQueries`.

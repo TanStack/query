@@ -2686,6 +2686,24 @@ describe('queryClient', () => {
   })
 
   describe('resetQueries', () => {
+    it('should preserve the garbage collection deadline of an unused query', async () => {
+      const key = createKey()
+      await queryClient.query({
+        queryKey: key,
+        queryFn: () => 'data',
+        gcTime: 1000,
+      })
+
+      vi.advanceTimersByTime(800)
+      await queryClient.resetQueries({ queryKey: key })
+
+      vi.advanceTimersByTime(199)
+      expect(queryClient.getQueryState(key)?.status).toBe('pending')
+
+      vi.advanceTimersByTime(1)
+      expect(queryClient.getQueryState(key)).toBeUndefined()
+    })
+
     it('should refetch active static queries after reset', async () => {
       const key = createKey()
       const queryFn = vi.fn<() => string>(() => 'data')
