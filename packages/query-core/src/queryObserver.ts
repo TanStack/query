@@ -114,7 +114,10 @@ export class QueryObserver<
     if (this.listeners.size === 1) {
       this.#currentQuery.addObserver(this)
 
-      if (shouldFetchOnMount(this.#currentQuery, this.options)) {
+      if (
+        shouldFetchOnMount(this.#currentQuery, this.options) &&
+        !isHydratingDataFresh(this.#currentQuery, this.options)
+      ) {
         this.#executeFetch()
       } else {
         this.updateResult()
@@ -615,7 +618,13 @@ export class QueryObserver<
     if (options._optimisticResults) {
       const mounted = this.hasListeners()
 
-      const fetchOnMount = !mounted && shouldFetchOnMount(query, options)
+      // The server rendered a dehydrated query as idle, so a query pending
+      // hydration must not render as fetching on its first render, even if a
+      // refetch follows in `onSubscribe`.
+      const fetchOnMount =
+        !mounted &&
+        options._hydratingDataUpdatedAt === undefined &&
+        shouldFetchOnMount(query, options)
 
       const fetchOptionally =
         mounted && shouldFetchOptionally(query, prevQuery, options, prevOptions)
@@ -955,6 +964,28 @@ function shouldFetchOptionally(
     (!options.suspense || query.state.status !== 'error') &&
     isStale(query, options)
   )
+}
+
+/**
+ * Checks whether the data a query is about to hydrate is still fresh, so the mount fetch can wait for it
+ * instead of judging staleness by the older data in the cache. `refetchOnMount: 'always'` still fetches.
+ * @param query - The query to check.
+ * @param options - The observer options.
+ * @returns `true` if the query is pending hydration and its dehydrated data is within `staleTime`.
+ */
+function isHydratingDataFresh(
+  query: Query<any, any, any, any>,
+  options: QueryObserverOptions<any, any, any, any, any>,
+): boolean {
+  const dataUpdatedAt = options._hydratingDataUpdatedAt
+  if (
+    dataUpdatedAt === undefined ||
+    resolveQueryValue(options.refetchOnMount, query) === 'always'
+  ) {
+    return false
+  }
+  const staleTime = resolveQueryValue(options.staleTime, query)
+  return staleTime === 'static' || timeUntilStale(dataUpdatedAt, staleTime) > 0
 }
 
 /**

@@ -1,6 +1,7 @@
 'use client'
 import { hydrate } from '@tanstack/query-core'
 import * as React from 'react'
+import { IsHydratingProvider } from './IsHydratingProvider'
 import { useQueryClient } from './QueryClientProvider'
 import type {
   DehydratedState,
@@ -8,6 +9,69 @@ import type {
   OmitKeyof,
   QueryClient,
 } from '@tanstack/query-core'
+
+const EMPTY_HYDRATING_QUERIES: ReadonlyMap<string, number> = new Map()
+
+// Splits the dehydrated queries into those that are new to the cache and those
+// that already exist but carry newer data, and maps the latter's hashes to the
+// `dataUpdatedAt` of their dehydrated data. Reads the cache but performs no
+// mutation, so it is a pure function of its arguments and safe to call during
+// render.
+const classifyQueries = (
+  client: QueryClient,
+  state: DehydratedState | null | undefined,
+) => {
+  if (!state || typeof state !== 'object') {
+    return {
+      newQueries: [] as DehydratedState['queries'],
+      existingQueries: [] as DehydratedState['queries'],
+      pendingQueries: EMPTY_HYDRATING_QUERIES,
+    }
+  }
+
+  const queryCache = client.getQueryCache()
+  // State is supplied from the outside and we might as well fail
+  // gracefully if it has the wrong shape, so while we type `queries`
+  // as required, we still provide a fallback.
+  // oxlint-disable-next-line typescript/no-unnecessary-condition
+  const queries = state.queries || []
+
+  const newQueries: DehydratedState['queries'] = []
+  const existingQueries: DehydratedState['queries'] = []
+  for (const dehydratedQuery of queries) {
+    const existingQuery = queryCache.get(dehydratedQuery.queryHash)
+
+    if (!existingQuery) {
+      newQueries.push(dehydratedQuery)
+    } else {
+      const hydrationIsNewer =
+        dehydratedQuery.state.dataUpdatedAt >
+          existingQuery.state.dataUpdatedAt ||
+        (dehydratedQuery.promise &&
+          existingQuery.state.status !== 'pending' &&
+          existingQuery.state.fetchStatus !== 'fetching' &&
+          dehydratedQuery.dehydratedAt > existingQuery.state.dataUpdatedAt)
+
+      if (hydrationIsNewer) {
+        existingQueries.push(dehydratedQuery)
+      }
+    }
+  }
+
+  // Reuse a stable empty map when nothing is pending so the context value keeps
+  // a stable reference and consumers don't recompute needlessly.
+  const pendingQueries =
+    existingQueries.length > 0
+      ? new Map(
+          existingQueries.map((query) => [
+            query.queryHash,
+            query.state.dataUpdatedAt,
+          ]),
+        )
+      : EMPTY_HYDRATING_QUERIES
+
+  return { newQueries, existingQueries, pendingQueries }
+}
 
 /**
  * The props accepted by `HydrationBoundary`.
@@ -45,6 +109,11 @@ export interface HydrationBoundaryProps {
  * update timestamp.
  *
  * Note: Only `queries` can be dehydrated with an `HydrationBoundary`.
+ *
+ * Queries already in the cache that are waiting for newer dehydrated data judge staleness on mount by that
+ * dehydrated data, not the older cached data: they don't refetch on mount while it is still fresh (within
+ * `staleTime`), and refetch as usual if it is stale (e.g. from cached markup). Set `refetchOnMount` to `'always'`
+ * to always refetch.
  * @param props - The dehydrated `state` to hydrate, the hydrate `options`, an optional custom
  * `queryClient`, and the `children` to render.
  * @returns The provided `children`, rendered unconditionally. New queries in `state` are hydrated into the
@@ -109,55 +178,25 @@ export const HydrationBoundary = ({
   // If the transition is aborted, we will have hydrated any _new_ queries, but
   // we throw away the fresh data for any existing ones to avoid unexpectedly
   // updating the UI.
-  const hydrationQueue: DehydratedState['queries'] | undefined =
-    React.useMemo(() => {
-      if (state) {
-        if (typeof state !== 'object') {
-          return
-        }
+  const hydrationQueue = React.useMemo(() => {
+    const { newQueries, existingQueries } = classifyQueries(client, state)
 
-        const queryCache = client.getQueryCache()
-        // State is supplied from the outside and we might as well fail
-        // gracefully if it has the wrong shape, so while we type `queries`
-        // as required, we still provide a fallback.
-        // oxlint-disable-next-line typescript/no-unnecessary-condition
-        const queries = state.queries || []
+    if (newQueries.length > 0) {
+      // It's actually fine to call this with queries/state that already exists
+      // in the cache, or is older. hydrate() is idempotent for queries.
+      // oxlint-disable-next-line react/refs -- new queries are hydrated during render on purpose, and 'options' is read through a ref so that a new 'options' object does not rerun this memo
+      hydrate(client, { queries: newQueries }, optionsRef.current)
+    }
 
-        const newQueries: DehydratedState['queries'] = []
-        const existingQueries: DehydratedState['queries'] = []
-        for (const dehydratedQuery of queries) {
-          const existingQuery = queryCache.get(dehydratedQuery.queryHash)
+    return existingQueries.length > 0 ? existingQueries : undefined
+  }, [client, state])
 
-          if (!existingQuery) {
-            newQueries.push(dehydratedQuery)
-          } else {
-            const hydrationIsNewer =
-              dehydratedQuery.state.dataUpdatedAt >
-                existingQuery.state.dataUpdatedAt ||
-              (dehydratedQuery.promise &&
-                existingQuery.state.status !== 'pending' &&
-                existingQuery.state.fetchStatus !== 'fetching' &&
-                dehydratedQuery.dehydratedAt >
-                  existingQuery.state.dataUpdatedAt)
-
-            if (hydrationIsNewer) {
-              existingQueries.push(dehydratedQuery)
-            }
-          }
-        }
-
-        if (newQueries.length > 0) {
-          // It's actually fine to call this with queries/state that already exists
-          // in the cache, or is older. hydrate() is idempotent for queries.
-          // oxlint-disable-next-line react/refs -- new queries are hydrated during render on purpose, and 'options' is read through a ref so that a new 'options' object does not rerun this memo
-          hydrate(client, { queries: newQueries }, optionsRef.current)
-        }
-        if (existingQueries.length > 0) {
-          return existingQueries
-        }
-      }
-      return undefined
-    }, [client, state])
+  // The pending map drives `_hydratingDataUpdatedAt` for consumers, which is
+  // read per observer at mount. It must be recomputed on every render (not
+  // memoized on `state` identity) so that once the deferred hydration lands and
+  // the cache catches up, the query is no longer classified as newer and its
+  // entry clears for any observer mounting afterwards.
+  const { pendingQueries } = classifyQueries(client, state)
 
   React.useEffect(() => {
     if (hydrationQueue) {
@@ -165,5 +204,7 @@ export const HydrationBoundary = ({
     }
   }, [client, hydrationQueue])
 
-  return children as React.ReactElement
+  return (
+    <IsHydratingProvider value={pendingQueries}>{children}</IsHydratingProvider>
+  )
 }

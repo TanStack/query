@@ -6,6 +6,7 @@ import {
   notifyManager,
 } from '@tanstack/query-core'
 import * as React from 'react'
+import { useIsHydrating } from './IsHydratingProvider'
 import { useIsRestoring } from './IsRestoringProvider'
 import { useQueryClient } from './QueryClientProvider'
 import { useQueryErrorResetBoundary } from './QueryErrorResetBoundary'
@@ -384,6 +385,7 @@ export function useQueries<
 ): TCombinedResult {
   const client = useQueryClient(queryClient)
   const isRestoring = useIsRestoring()
+  const hydratingQueries = useIsHydrating()
   const errorResetBoundary = useQueryErrorResetBoundary()
   const subscribed = options.subscribed !== false
 
@@ -401,9 +403,13 @@ export function useQueries<
             ? 'optimistic'
             : undefined
 
+        defaultedOptions._hydratingDataUpdatedAt = hydratingQueries.get(
+          defaultedOptions.queryHash,
+        )
+
         return defaultedOptions
       }),
-    [queries, client, isRestoring, subscribed],
+    [queries, client, isRestoring, subscribed, hydratingQueries],
   )
 
   defaultedQueries.forEach((queryOptions) => {

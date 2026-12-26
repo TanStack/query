@@ -1,6 +1,7 @@
 'use client'
 import { noop, notifyManager } from '@tanstack/query-core'
 import * as React from 'react'
+import { useIsHydrating } from './IsHydratingProvider'
 import { useIsRestoring } from './IsRestoringProvider'
 import { useQueryClient } from './QueryClientProvider'
 import { useQueryErrorResetBoundary } from './QueryErrorResetBoundary'
@@ -61,9 +62,14 @@ export function useBaseQuery<
   }
 
   const isRestoring = useIsRestoring()
+  const hydratingQueries = useIsHydrating()
   const errorResetBoundary = useQueryErrorResetBoundary()
   const client = useQueryClient(queryClient)
   const defaultedOptions = client.defaultQueryOptions(options)
+
+  defaultedOptions._hydratingDataUpdatedAt = hydratingQueries.get(
+    defaultedOptions.queryHash,
+  )
 
   const query = client
     .getQueryCache()
