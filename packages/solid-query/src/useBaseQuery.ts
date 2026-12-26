@@ -112,6 +112,8 @@ const hydratableObserverResult = <
   return obj
 }
 
+const serverResults = new WeakMap<object, any>()
+
 /**
  * Base Query Function that is used to create the query.
  * @param options - A function that returns the query options.
@@ -267,36 +269,47 @@ export function useBaseQuery<
   const [queryResource, { refetch }] = createResource<ResourceData | undefined>(
     () => {
       const obs = observer()
-      return new Promise((resolve, reject) => {
-        resolver = resolve
-        if (isServer) {
-          unsubscribe = createServerSubscriber(resolve, reject)
-        } else if (!unsubscribe && !isRestoring()) {
-          unsubscribe = createClientSubscriber()
-        }
-        obs.updateResult()
+      const promise = new Promise<ResourceData | undefined>(
+        (resolve, reject) => {
+          resolver = resolve
+          if (isServer) {
+            unsubscribe = createServerSubscriber(resolve, reject)
+          } else if (!unsubscribe && !isRestoring()) {
+            unsubscribe = createClientSubscriber()
+          }
+          obs.updateResult()
 
-        if (
-          observerResult.isError &&
-          !observerResult.isFetching &&
-          !isRestoring() &&
-          shouldThrowError(obs.options.throwOnError, [
-            observerResult.error,
-            obs.getCurrentQuery(),
-          ])
-        ) {
+          if (
+            observerResult.isError &&
+            !observerResult.isFetching &&
+            !isRestoring() &&
+            shouldThrowError(obs.options.throwOnError, [
+              observerResult.error,
+              obs.getCurrentQuery(),
+            ])
+          ) {
+            setStateWithReconciliation(observerResult)
+            return reject(observerResult.error)
+          }
+          if (!observerResult.isLoading) {
+            resolver = null
+            return resolve(
+              hydratableObserverResult(obs.getCurrentQuery(), observerResult),
+            )
+          }
+
           setStateWithReconciliation(observerResult)
-          return reject(observerResult.error)
-        }
-        if (!observerResult.isLoading) {
-          resolver = null
-          return resolve(
-            hydratableObserverResult(obs.getCurrentQuery(), observerResult),
-          )
-        }
-
-        setStateWithReconciliation(observerResult)
-      })
+        },
+      )
+      if (isServer) {
+        promise.then(
+          (value) => {
+            serverResults.set(queryResource, value)
+          },
+          () => {},
+        )
+      }
+      return promise
     },
     {
       storage: createDeepSignal,
@@ -409,9 +422,22 @@ export function useBaseQuery<
         if (state.data !== undefined) {
           return queryResource.latest?.data
         }
+        if (isServer && serverResults.has(queryResource)) {
+          return serverResults.get(queryResource)?.data
+        }
         return queryResource()?.data
       }
-      return Reflect.get(target, prop)
+      const value = Reflect.get(target, prop)
+      if (
+        isServer &&
+        queryResource.state !== 'unresolved' &&
+        queryResource.state !== 'pending' &&
+        queryResource.state !== 'errored' &&
+        typeof value !== 'function'
+      ) {
+        return serverResults.get(queryResource)?.[prop]
+      }
+      return value
     },
   }
 
