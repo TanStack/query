@@ -490,6 +490,38 @@ describe('useQueries', () => {
     )
   })
 
+  it('should use the current value for the queryKey when refetch is called on a combined result', async () => {
+    const key = createKey()
+    const queryFn = vi.fn<(id: number) => Promise<string>>((id) =>
+      sleep(10).then(() => `data ${id}`),
+    )
+    const id = ref(1)
+    const queriesState = useQueries(
+      {
+        queries: () => [
+          { queryKey: [...key, id.value], queryFn: () => queryFn(id.value) },
+        ],
+        combine: ([result]) => ({
+          data: result.data,
+          refetch: result.refetch,
+        }),
+      },
+      new QueryClient(),
+    )
+
+    for (const nextId of [2, 3]) {
+      await vi.advanceTimersByTimeAsync(10)
+      expect(queriesState.value.data).toBe(`data ${nextId - 1}`)
+      queryFn.mockClear()
+
+      id.value = nextId
+      void queriesState.value.refetch()
+      await vi.advanceTimersByTimeAsync(10)
+      expect(queriesState.value.data).toBe(`data ${nextId}`)
+      expect(queryFn).toHaveBeenCalledTimes(1)
+    }
+  })
+
   it('should refetch only the specific query without affecting others', async () => {
     const key1 = createKey()
     const key2 = createKey()
