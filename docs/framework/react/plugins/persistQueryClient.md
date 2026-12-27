@@ -161,7 +161,7 @@ There are actually three interfaces available:
 
 ## Usage with React
 
-[persistQueryClient](#persistQueryClient) will try to restore the cache and automatically subscribes to further changes, thus syncing your client to the provided storage.
+[persistQueryClient](#persistqueryclient) will try to restore the cache and automatically subscribes to further changes, thus syncing your client to the provided storage.
 
 However, restoring is asynchronous, because all persisters are async by nature, which means that if you render your App while you are restoring, you might get into race conditions if a query mounts and fetches at the same time.
 
