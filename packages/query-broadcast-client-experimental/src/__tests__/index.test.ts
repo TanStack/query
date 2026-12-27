@@ -175,6 +175,141 @@ describe('broadcastQueryClient', () => {
       expect(queryClient.getQueryState(existingKey)?.status).toBe('success')
     })
 
+    it('should accept newer incoming data for an errored query without data', () => {
+      const key = createKey()
+
+      broadcastQueryClient({
+        queryClient,
+        broadcastChannel: 'test_channel',
+      })
+
+      const q = queryCache.build(queryClient, { queryKey: key })
+      q.setState({
+        status: 'error',
+        error: new Error('request failed'),
+        errorUpdatedAt: 100,
+        fetchStatus: 'idle',
+      })
+
+      lastCreatedChannel.onmessage?.({
+        type: 'added',
+        queryHash: q.queryHash,
+        queryKey: key,
+        state: {
+          status: 'success',
+          data: { value: 'from other tab' },
+          dataUpdatedAt: 200,
+          error: null,
+        },
+      })
+
+      expect(q.state.status).toBe('success')
+      expect(q.state.data).toStrictEqual({ value: 'from other tab' })
+    })
+
+    it('should preserve cached data in a pending query', () => {
+      const key = createKey()
+
+      broadcastQueryClient({
+        queryClient,
+        broadcastChannel: 'test_channel',
+      })
+
+      queryClient.setQueryData(key, { value: 'cached' })
+      const q = queryCache.find({ queryKey: key })!
+      q.setState({ status: 'pending' })
+
+      lastCreatedChannel.onmessage?.({
+        type: 'added',
+        queryHash: q.queryHash,
+        queryKey: key,
+        state: { status: 'pending', data: undefined },
+      })
+
+      expect(q.state.data).toStrictEqual({ value: 'cached' })
+    })
+
+    it('should not overwrite a newer error with older incoming data', () => {
+      const key = createKey()
+      const err = new Error('request failed')
+
+      broadcastQueryClient({
+        queryClient,
+        broadcastChannel: 'test_channel',
+      })
+
+      const q = queryCache.build(queryClient, { queryKey: key })
+      q.setState({
+        status: 'error',
+        error: err,
+        errorUpdatedAt: 200,
+        fetchStatus: 'idle',
+      })
+
+      lastCreatedChannel.onmessage?.({
+        type: 'added',
+        queryHash: q.queryHash,
+        queryKey: key,
+        state: {
+          status: 'success',
+          data: { value: 'old data' },
+          dataUpdatedAt: 100,
+          error: null,
+        },
+      })
+
+      expect(q.state.status).toBe('error')
+      expect(q.state.error).toBe(err)
+      expect(q.state.data).toBeUndefined()
+    })
+
+    it('should preserve an error when an added message has no data', () => {
+      const key = createKey()
+      const err = new Error('request failed')
+
+      broadcastQueryClient({
+        queryClient,
+        broadcastChannel: 'test_channel',
+      })
+
+      const q = queryCache.build(queryClient, { queryKey: key })
+      q.setState({ status: 'error', error: err, fetchStatus: 'idle' })
+
+      lastCreatedChannel.onmessage?.({
+        type: 'added',
+        queryHash: q.queryHash,
+        queryKey: key,
+        state: { status: 'pending', data: undefined, error: null },
+      })
+
+      expect(q.state.status).toBe('error')
+      expect(q.state.error).toBe(err)
+    })
+
+    it('should reuse an in-flight request when another tab adds the same query', async () => {
+      const queryKey = createKey()
+      const queryFn = vi
+        .fn<() => Promise<string>>()
+        .mockResolvedValue('local data')
+      const options = { queryKey, queryFn }
+
+      broadcastQueryClient({ queryClient })
+
+      // A newly mounted query in the other tab starts with this idle state.
+      const { queryHash, state } = queryCache.build(queryClient, { queryKey })
+      const first = queryClient.query(options)
+      lastCreatedChannel.onmessage?.({
+        type: 'added',
+        queryHash,
+        queryKey,
+        state,
+      })
+      const second = queryClient.query(options)
+
+      await Promise.all([first, second])
+      expect(queryFn).toHaveBeenCalledTimes(1)
+    })
+
     it('should adopt an "added" message\'s state for an existing query that has no data yet', () => {
       const existingKey = createKey()
 
