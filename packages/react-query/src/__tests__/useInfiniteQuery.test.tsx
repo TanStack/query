@@ -1,6 +1,9 @@
 import { createKey, sleep } from '@tanstack/query-test-utils'
 import { fireEvent, render } from '@testing-library/react'
-import { createRenderStream } from '@testing-library/react-render-stream'
+import {
+  cleanup as cleanupRenderStream,
+  createRenderStream,
+} from '@testing-library/react-render-stream'
 import * as React from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
@@ -43,6 +46,7 @@ describe('useInfiniteQuery', () => {
   afterEach(() => {
     queryClient.clear()
     vi.useRealTimers()
+    cleanupRenderStream()
   })
 
   it('should return the correct states for a successful query', async () => {

@@ -8,8 +8,24 @@ import type {
   DevtoolsButtonPosition,
   DevtoolsErrorType,
   DevtoolsPosition,
+  TanstackQueryDevtoolsConfig,
   Theme,
 } from '@tanstack/query-devtools'
+
+vi.mock(import('@tanstack/query-devtools'), async (importOriginal) => {
+  const actual = await importOriginal()
+  const MockTanstackQueryDevtools = vi.fn<
+    (config: TanstackQueryDevtoolsConfig) => TanstackQueryDevtools
+  >(function (config) {
+    return new actual.TanstackQueryDevtools(config)
+  })
+  MockTanstackQueryDevtools.prototype = actual.TanstackQueryDevtools.prototype
+  return {
+    ...actual,
+    TanstackQueryDevtools:
+      MockTanstackQueryDevtools as unknown as typeof actual.TanstackQueryDevtools,
+  }
+})
 
 describe('SolidQueryDevtools', () => {
   let queryClient: QueryClient
@@ -150,6 +166,48 @@ describe('SolidQueryDevtools', () => {
     )
   })
 
+  it('should forward "shadowDOMTarget" to the devtools constructor', () => {
+    const shadowDOMTarget = document
+      .createElement('div')
+      .attachShadow({ mode: 'open' })
+
+    render(() => (
+      <SolidQueryDevtools
+        client={queryClient}
+        shadowDOMTarget={shadowDOMTarget}
+      />
+    ))
+
+    expect(TanstackQueryDevtools).toHaveBeenLastCalledWith(
+      expect.objectContaining({ shadowDOMTarget }),
+    )
+  })
+
+  it('should forward "hideDisabledQueries" to the devtools constructor', () => {
+    render(() => (
+      <SolidQueryDevtools client={queryClient} hideDisabledQueries={true} />
+    ))
+
+    expect(TanstackQueryDevtools).toHaveBeenLastCalledWith(
+      expect.objectContaining({ hideDisabledQueries: true }),
+    )
+  })
+
+  it('should forward "trustedTypesPolicy" to the devtools constructor', () => {
+    const trustedTypesPolicy = { createHTML: (html: string) => html }
+
+    render(() => (
+      <SolidQueryDevtools
+        client={queryClient}
+        trustedTypesPolicy={trustedTypesPolicy}
+      />
+    ))
+
+    expect(TanstackQueryDevtools).toHaveBeenLastCalledWith(
+      expect.objectContaining({ trustedTypesPolicy }),
+    )
+  })
+
   it('should forward a "client" change to the devtools instance after mount', () => {
     const setClient = vi.spyOn(TanstackQueryDevtools.prototype, 'setClient')
     const nextQueryClient = new QueryClient()
@@ -218,6 +276,44 @@ describe('SolidQueryDevtools', () => {
 
     setPositionSignal('top')
     expect(setPosition).toHaveBeenCalledWith('top')
+  })
+
+  it('should fall back to the default "buttonPosition" when the prop is removed after mount', () => {
+    const setButtonPosition = vi.spyOn(
+      TanstackQueryDevtools.prototype,
+      'setButtonPosition',
+    )
+    const [buttonPosition, setButtonPositionSignal] = createSignal<
+      DevtoolsButtonPosition | undefined
+    >('top-left')
+
+    render(() => (
+      <SolidQueryDevtools
+        client={queryClient}
+        buttonPosition={buttonPosition()}
+      />
+    ))
+    setButtonPosition.mockClear()
+
+    setButtonPositionSignal(undefined)
+    expect(setButtonPosition).toHaveBeenCalledTimes(1)
+    expect(setButtonPosition).toHaveBeenCalledWith('bottom-right')
+  })
+
+  it('should fall back to the default "position" when the prop is removed after mount', () => {
+    const setPosition = vi.spyOn(TanstackQueryDevtools.prototype, 'setPosition')
+    const [position, setPositionSignal] = createSignal<
+      DevtoolsPosition | undefined
+    >('top')
+
+    render(() => (
+      <SolidQueryDevtools client={queryClient} position={position()} />
+    ))
+    setPosition.mockClear()
+
+    setPositionSignal(undefined)
+    expect(setPosition).toHaveBeenCalledTimes(1)
+    expect(setPosition).toHaveBeenCalledWith('bottom')
   })
 
   it('should forward an "initialIsOpen" change to the devtools instance after mount', () => {

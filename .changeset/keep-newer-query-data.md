@@ -2,4 +2,4 @@
 '@tanstack/query-persist-client-core': patch
 ---
 
-Keep newer data in the cache when `restoreQueries` finishes reading older data from storage.
+Keep cached data when `restoreQueries` reads a stored entry with an older or equal timestamp.
