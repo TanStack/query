@@ -1,5 +1,14 @@
 # @tanstack/query-sync-storage-persister
 
+## 5.109.0
+
+### Patch Changes
+
+- [#12818](https://github.com/TanStack/query/pull/12818) [`f2510fb`](https://github.com/TanStack/query/commit/f2510fb27c9725329ee553c362af143fc068c30c) - Drop a save that has not written to the storage yet when `removeClient` is called, so the removed client is not written back to the storage.
+- Updated dependencies [[`23767d4`](https://github.com/TanStack/query/commit/23767d4409405e7c648434aae88f9a686b0f4ef6), [`b3b0bd3`](https://github.com/TanStack/query/commit/b3b0bd37cc1e4c82a98b918e48f599f042a5a151), [`227d976`](https://github.com/TanStack/query/commit/227d97631abefcf48f7f1df575e10e4d3fc36ca4)]:
+  - @tanstack/query-persist-client-core@5.109.0
+  - @tanstack/query-core@5.109.0
+
 ## 5.108.11
 
 ### Patch Changes
