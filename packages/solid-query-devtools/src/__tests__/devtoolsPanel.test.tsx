@@ -1,8 +1,30 @@
 import { render } from '@solidjs/testing-library'
 import { TanstackQueryDevtoolsPanel } from '@tanstack/query-devtools'
 import { QueryClient, QueryClientProvider } from '@tanstack/solid-query'
+import { createSignal } from 'solid-js'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import SolidQueryDevtoolsPanel from '../devtoolsPanel'
+import type {
+  DevtoolsErrorType,
+  TanstackQueryDevtoolsPanelConfig,
+  Theme,
+} from '@tanstack/query-devtools'
+
+vi.mock(import('@tanstack/query-devtools'), async (importOriginal) => {
+  const actual = await importOriginal()
+  const MockTanstackQueryDevtoolsPanel = vi.fn<
+    (config: TanstackQueryDevtoolsPanelConfig) => TanstackQueryDevtoolsPanel
+  >(function (config) {
+    return new actual.TanstackQueryDevtoolsPanel(config)
+  })
+  MockTanstackQueryDevtoolsPanel.prototype =
+    actual.TanstackQueryDevtoolsPanel.prototype
+  return {
+    ...actual,
+    TanstackQueryDevtoolsPanel:
+      MockTanstackQueryDevtoolsPanel as unknown as typeof actual.TanstackQueryDevtoolsPanel,
+  }
+})
 
 describe('SolidQueryDevtoolsPanel', () => {
   let queryClient: QueryClient
@@ -22,6 +44,8 @@ describe('SolidQueryDevtoolsPanel', () => {
   })
 
   it('should not throw an error if query client is provided via context', () => {
+    const mount = vi.spyOn(TanstackQueryDevtoolsPanel.prototype, 'mount')
+
     expect(() =>
       render(() => (
         <QueryClientProvider client={queryClient}>
@@ -29,12 +53,26 @@ describe('SolidQueryDevtoolsPanel', () => {
         </QueryClientProvider>
       )),
     ).not.toThrow()
+    expect(mount).toHaveBeenCalledWith(
+      expect.toSatisfy(
+        (element) =>
+          element === document.querySelector('.tsqd-parent-container'),
+      ),
+    )
   })
 
   it('should not throw an error if query client is provided via props', () => {
+    const mount = vi.spyOn(TanstackQueryDevtoolsPanel.prototype, 'mount')
+
     expect(() =>
       render(() => <SolidQueryDevtoolsPanel client={queryClient} />),
     ).not.toThrow()
+    expect(mount).toHaveBeenCalledWith(
+      expect.toSatisfy(
+        (element) =>
+          element === document.querySelector('.tsqd-parent-container'),
+      ),
+    )
   })
 
   it('should forward "onClose" to the devtools instance', () => {
@@ -113,6 +151,144 @@ describe('SolidQueryDevtoolsPanel', () => {
     expect(setClient).toHaveBeenCalledWith(
       expect.toSatisfy((client) => client === queryClient),
     )
+  })
+
+  it('should forward "shadowDOMTarget" to the devtools constructor', () => {
+    const shadowDOMTarget = document
+      .createElement('div')
+      .attachShadow({ mode: 'open' })
+
+    render(() => (
+      <SolidQueryDevtoolsPanel
+        client={queryClient}
+        shadowDOMTarget={shadowDOMTarget}
+      />
+    ))
+
+    expect(TanstackQueryDevtoolsPanel).toHaveBeenLastCalledWith(
+      expect.objectContaining({ shadowDOMTarget }),
+    )
+  })
+
+  it('should forward "hideDisabledQueries" to the devtools constructor', () => {
+    render(() => (
+      <SolidQueryDevtoolsPanel
+        client={queryClient}
+        hideDisabledQueries={true}
+      />
+    ))
+
+    expect(TanstackQueryDevtoolsPanel).toHaveBeenLastCalledWith(
+      expect.objectContaining({ hideDisabledQueries: true }),
+    )
+  })
+
+  it('should forward "trustedTypesPolicy" to the devtools constructor', () => {
+    const trustedTypesPolicy = { createHTML: (html: string) => html }
+
+    render(() => (
+      <SolidQueryDevtoolsPanel
+        client={queryClient}
+        trustedTypesPolicy={trustedTypesPolicy}
+      />
+    ))
+
+    expect(TanstackQueryDevtoolsPanel).toHaveBeenLastCalledWith(
+      expect.objectContaining({ trustedTypesPolicy }),
+    )
+  })
+
+  it('should forward a "client" change to the devtools instance after mount', () => {
+    const setClient = vi.spyOn(
+      TanstackQueryDevtoolsPanel.prototype,
+      'setClient',
+    )
+    const nextQueryClient = new QueryClient()
+    const [client, setClientSignal] = createSignal(queryClient)
+
+    render(() => <SolidQueryDevtoolsPanel client={client()} />)
+    setClient.mockClear()
+
+    setClientSignal(nextQueryClient)
+    expect(setClient).toHaveBeenCalledTimes(1)
+    expect(setClient).toHaveBeenCalledWith(
+      expect.toSatisfy((client) => client === nextQueryClient),
+    )
+  })
+
+  it('should fall back to the context client when the "client" prop is removed after mount', () => {
+    const setClient = vi.spyOn(
+      TanstackQueryDevtoolsPanel.prototype,
+      'setClient',
+    )
+    const contextQueryClient = new QueryClient()
+    const [client, setClientSignal] = createSignal<QueryClient | undefined>(
+      queryClient,
+    )
+
+    render(() => (
+      <QueryClientProvider client={contextQueryClient}>
+        <SolidQueryDevtoolsPanel client={client()} />
+      </QueryClientProvider>
+    ))
+    setClient.mockClear()
+
+    setClientSignal(undefined)
+    expect(setClient).toHaveBeenCalledTimes(1)
+    expect(setClient).toHaveBeenCalledWith(
+      expect.toSatisfy((client) => client === contextQueryClient),
+    )
+  })
+
+  it('should forward an "onClose" change to the devtools instance after mount', () => {
+    const setOnClose = vi.spyOn(
+      TanstackQueryDevtoolsPanel.prototype,
+      'setOnClose',
+    )
+    const [onClose, setOnCloseSignal] = createSignal(vi.fn<() => void>())
+
+    render(() => (
+      <SolidQueryDevtoolsPanel client={queryClient} onClose={onClose()} />
+    ))
+    setOnClose.mockClear()
+
+    const nextOnClose = vi.fn<() => void>()
+    setOnCloseSignal(() => nextOnClose)
+    expect(setOnClose).toHaveBeenCalledWith(nextOnClose)
+  })
+
+  it('should forward an "errorTypes" change to the devtools instance after mount', () => {
+    const setErrorTypes = vi.spyOn(
+      TanstackQueryDevtoolsPanel.prototype,
+      'setErrorTypes',
+    )
+    const [errorTypes, setErrorTypesSignal] = createSignal<
+      Array<DevtoolsErrorType>
+    >([])
+
+    render(() => (
+      <SolidQueryDevtoolsPanel client={queryClient} errorTypes={errorTypes()} />
+    ))
+    setErrorTypes.mockClear()
+
+    const nextErrorTypes = [
+      { name: 'Network', initializer: () => new Error('Network') },
+    ]
+    setErrorTypesSignal(nextErrorTypes)
+    expect(setErrorTypes).toHaveBeenCalledWith(nextErrorTypes)
+  })
+
+  it('should forward a "theme" change to the devtools instance after mount', () => {
+    const setTheme = vi.spyOn(TanstackQueryDevtoolsPanel.prototype, 'setTheme')
+    const [theme, setThemeSignal] = createSignal<Theme>('light')
+
+    render(() => (
+      <SolidQueryDevtoolsPanel client={queryClient} theme={theme()} />
+    ))
+    setTheme.mockClear()
+
+    setThemeSignal('dark')
+    expect(setTheme).toHaveBeenCalledWith('dark')
   })
 
   it('should preserve the default container height when "style" omits "height"', () => {
