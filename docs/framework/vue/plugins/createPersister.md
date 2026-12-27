@@ -133,7 +133,7 @@ For example `Object.entries(localStorage)` for `localStorage` or `entries` from 
 
 `persister.removeQueries(queryClient, filters)` removes matching records from storage and leaves the in-memory cache unchanged. It also cancels matching saves that this persister has scheduled but has not started. It cannot stop a write that is already in progress.
 
-In v6, pass the client as the first argument so removal uses the same key matching rules as restoration. Omit the filters to remove all records with the persister's prefix.
+`removeQueries` and `restoreQueries` use the same key matching rules from the client's `QueryCache`. Omit the filters to remove all records with the persister's prefix.
 
 ```ts
 await persister.removeQueries(queryClient, {
