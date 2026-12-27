@@ -1,6 +1,6 @@
 import pluginReact from '@eslint-react/eslint-plugin'
 import { defineConfig } from 'oxlint'
-import rootConfig from './root.oxlint.config.ts'
+import rootConfig, { reactJsxOverride } from './root.oxlint.config.ts'
 
 export default defineConfig({
   extends: [rootConfig],
@@ -42,4 +42,5 @@ export default defineConfig({
     '@eslint-react/unsupported-syntax': 'off',
     '@eslint-react/use-memo': 'off',
   },
+  overrides: [reactJsxOverride],
 })
