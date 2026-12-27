@@ -86,7 +86,7 @@ if (query.hasNextPage && !query.isFetching) {
 
 ## Paginated Alternative
 
-If your UI shows one page at a time, a normal query with a page in the key can be a better fit. The [Pagination example](../examples/pagination) uses `createQueryController`, `placeholderData: keepPreviousData`, prefetching, and mutations to demonstrate that pattern.
+If your UI shows one page at a time, a normal query with a page in the key can be a better fit. The [Pagination example](../examples/pagination) uses `createQueryController`, `placeholderData: keepPreviousData`, and prefetching to demonstrate that pattern.
 
 ## Rendering
 
