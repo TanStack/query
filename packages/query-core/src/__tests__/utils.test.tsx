@@ -158,6 +158,34 @@ describe('core/utils', () => {
   })
 
   describe('partialMatchKey', () => {
+    it('should compare values that are not plain objects by their hash', () => {
+      // Dates have no enumerable keys, so they used to match any other value
+      // at the same position. They are compared the way the cache compares
+      // them instead.
+      expect(partialMatchKey({ at: new Date(1) } as any, { at: new Date(2) } as any)).toBe(
+        false,
+      )
+      expect(partialMatchKey({ at: new Date(1) } as any, { at: new Date(1) } as any)).toBe(
+        true,
+      )
+      expect(partialMatchKey({ a: new Date(1) } as any, { a: new Map() } as any)).toBe(false)
+      // Map, Set and RegExp all hash to `{}`, so the cache cannot tell them
+      // apart either and they keep matching each other.
+      expect(partialMatchKey({ a: /a/ } as any, { a: /b/ } as any)).toBe(true)
+    })
+
+    it('should only match queries whose key has the same non-plain value', () => {
+      const queryClient = new QueryClient()
+      queryClient.setQueryData(['report', { at: new Date(1) }], 'first')
+      queryClient.setQueryData(['report', { at: new Date(2) }], 'second')
+
+      expect(
+        queryClient.getQueryCache().findAll({
+          queryKey: ['report', { at: new Date(1) }],
+        }),
+      ).toHaveLength(1)
+    })
+
     it('should return `true` if a includes b', () => {
       const a = [{ a: { b: 'b' }, c: 'c', d: [{ d: 'd ' }] }]
       const b = [{ a: { b: 'b' }, c: 'c', d: [] }]

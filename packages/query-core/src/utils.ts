@@ -365,9 +365,19 @@ export function partialMatchKey(a: any, b: any): boolean {
       return true
     }
 
+    // Anything that is not a plain object (Date, RegExp, Map, Set, a class
+    // instance) has no enumerable keys, so the loop below would treat two
+    // different values as a match. Compare them the same way the cache does
+    // instead, so a partial key can never match a key with a different hash.
+    const aIsPlainObject = isPlainObject(a)
+    const bIsPlainObject = isPlainObject(b)
+    if (!aIsPlainObject || !bIsPlainObject) {
+      return hashKey(a as any) === hashKey(b as any)
+    }
+
     const bKeys = Object.keys(b)
     for (const key of bKeys) {
-      if (!partialMatchKey(a[key], b[key])) {
+      if (!partialMatchKey(a[key] as any, b[key] as any)) {
         return false
       }
     }
