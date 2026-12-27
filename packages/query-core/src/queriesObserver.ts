@@ -1,14 +1,24 @@
 import { notifyManager } from './notifyManager'
 import { QueryObserver } from './queryObserver'
 import { Subscribable } from './subscribable'
-import { replaceEqualDeep, shallowEqualObjects } from './utils'
+import {
+  replaceEqualDeep,
+  shallowEqualObjects,
+  shouldThrowError,
+} from './utils'
+import type { QueryClient } from './queryClient'
 import type {
   DefaultedQueryObserverOptions,
   QueryObserverOptions,
   QueryObserverResult,
 } from './types'
-import type { QueryClient } from './queryClient'
 
+/**
+ * Returns the items of `array1` that are not in `array2`.
+ * @param array1 - The items to filter.
+ * @param array2 - The items to exclude.
+ * @returns A new array with the items of `array1` that are not in `array2`.
+ */
 function difference<T>(array1: Array<T>, array2: Array<T>): Array<T> {
   const excludeSet = new Set(array2)
   return array1.filter((x) => !excludeSet.has(x))
@@ -20,6 +30,9 @@ type CombineFn<TCombinedResult> = (
   result: Array<QueryObserverResult>,
 ) => TCombinedResult
 
+/**
+ * Options for a `QueriesObserver` that apply to all of its queries at once.
+ */
 export interface QueriesObserverOptions<
   TCombinedResult = Array<QueryObserverResult>,
 > {
@@ -40,7 +53,6 @@ export interface QueriesObserverOptions<
  * given, as a combined value derived from that array). It manages one
  * internal `QueryObserver` per query, and is the primitive that framework
  * adapters (e.g. `useQueries`) build their hooks on top of.
- *
  * @example
  * ```ts
  * const observer = new QueriesObserver(queryClient, [
@@ -66,6 +78,7 @@ export class QueriesObserver<
   #lastResult?: Array<QueryObserverResult>
   #lastQueryHashes?: Array<string>
   #observerMatches: Array<QueryObserverMatch> = []
+  #hasOptimisticQueryChange = false
 
   constructor(
     client: QueryClient,
@@ -75,25 +88,20 @@ export class QueriesObserver<
     super()
 
     this.#client = client
-    this.#options = options
     this.#queries = []
     this.#observers = []
     this.#result = []
 
-    this.setQueries(queries)
+    this.setQueries(queries, options)
   }
 
-  protected onSubscribe(): void {
+  protected override onSubscribe(): void {
     if (this.listeners.size === 1) {
-      this.#observers.forEach((observer) => {
-        observer.subscribe((result) => {
-          this.#onUpdate(observer, result)
-        })
-      })
+      this.#observers.forEach((observer) => this.#subscribeTo(observer))
     }
   }
 
-  protected onUnsubscribe(): void {
+  protected override onUnsubscribe(): void {
     if (!this.listeners.size) {
       this.destroy()
     }
@@ -115,7 +123,8 @@ export class QueriesObserver<
    * are reused for queries that match an already-observed query hash;
    * observers for queries that are no longer present are destroyed, and new
    * observers are created and subscribed to for newly added queries.
-   *
+   * @param queries - The options of the queries to observe.
+   * @param options - Replaces the observer's options, e.g. its `combine` function.
    * @example
    * ```ts
    * observer.setQueries([
@@ -156,6 +165,7 @@ export class QueriesObserver<
       const newResult = newObservers.map((observer) =>
         observer.getCurrentResult(),
       )
+      this.#hasOptimisticQueryChange = false
 
       const hasLengthChange = prevObservers.length !== newObservers.length
       const hasIndexChange = newObservers.some(
@@ -185,11 +195,9 @@ export class QueriesObserver<
         difference(prevObservers, newObservers).forEach((observer) => {
           observer.destroy()
         })
-        difference(newObservers, prevObservers).forEach((observer) => {
-          observer.subscribe((result) => {
-            this.#onUpdate(observer, result)
-          })
-        })
+        difference(newObservers, prevObservers).forEach((observer) =>
+          this.#subscribeTo(observer),
+        )
       }
 
       this.#notify()
@@ -200,7 +208,7 @@ export class QueriesObserver<
    * Returns the most recently computed array of `QueryObserverResult`s, one
    * per observed query, in the same order as the queries passed to the
    * constructor or `setQueries`.
-   *
+   * @returns The current results.
    * @example
    * ```ts
    * const results = observer.getCurrentResult()
@@ -214,6 +222,7 @@ export class QueriesObserver<
   /**
    * Returns the underlying `Query` instances currently being observed, in
    * the same order as the queries passed to the constructor or `setQueries`.
+   * @returns The observed queries.
    */
   getQueries() {
     return this.#observers.map((observer) => observer.getCurrentQuery())
@@ -223,6 +232,7 @@ export class QueriesObserver<
    * Returns the underlying `QueryObserver` instances this observer manages,
    * in the same order as the queries passed to the constructor or
    * `setQueries`.
+   * @returns The managed query observers.
    */
   getObservers() {
     return this.#observers
@@ -233,7 +243,13 @@ export class QueriesObserver<
    * the result for the given (already-defaulted) queries right now, synchronously. Called by
    * framework adapters (e.g. `useQueries`) ahead of subscribing, returning a tuple of the raw
    * per-query results, a function to compute the combined result from them, and a function to
-   * wrap the results for property-access tracking.
+   * wrap the results for property-access tracking. When the queries match the observed ones, the
+   * results also become the current result, so a later `setQueries` call with the same queries
+   * does not notify the listeners about them.
+   * @param queries - The defaulted options of the queries to compute the result for.
+   * @param combine - The `combine` function used by the returned `combineResult`, if any.
+   * @returns A tuple of the per-query results, a function that computes the combined result, and a
+   * function that returns the results wrapped for property-access tracking.
    */
   getOptimisticResult(
     queries: Array<QueryObserverOptions>,
@@ -247,6 +263,20 @@ export class QueriesObserver<
     const result = matches.map((match) =>
       match.observer.getOptimisticResult(match.defaultedQueryOptions),
     )
+    // A different list can leave optimistic results on shared observers.
+    // Keep those results out of the current list until setQueries runs.
+    this.#hasOptimisticQueryChange =
+      matches.length !== this.#observers.length ||
+      matches.some((match, index) => match.observer !== this.#observers[index])
+    if (
+      !this.#hasOptimisticQueryChange &&
+      matches.some(
+        (match, index) =>
+          match.observer.getCurrentResult() !== this.#result[index],
+      )
+    ) {
+      this.#result = matches.map((match) => match.observer.getCurrentResult())
+    }
     const queryHashes = matches.map(
       (match) => match.defaultedQueryOptions.queryHash,
     )
@@ -323,8 +353,15 @@ export class QueriesObserver<
     return (
       !this.#options?.combine ||
       this.#observers.some((observer, index) => {
+        const result = this.#result[index]
         return (
-          observer.options.suspense && this.#result[index]?.data === undefined
+          (observer.options.suspense && result?.data === undefined) ||
+          (!!result?.isError &&
+            !result.isFetching &&
+            shouldThrowError(observer.options.throwOnError, [
+              result.error,
+              observer.getCurrentQuery(),
+            ]))
         )
       })
     )
@@ -365,11 +402,24 @@ export class QueriesObserver<
     return observers
   }
 
+  #subscribeTo(observer: QueryObserver): void {
+    // Create the listener here, not in `setQueries`: a listener created there
+    // keeps the previous observers, and their queries, alive (#12656)
+    observer.subscribe((result) => {
+      this.#onUpdate(observer, result)
+    })
+  }
+
   #onUpdate(observer: QueryObserver, result: QueryObserverResult): void {
     const index = this.#observers.indexOf(observer)
     if (index !== -1) {
-      this.#result = this.#result.slice()
-      this.#result[index] = result
+      if (this.#options?.combine && !this.#hasOptimisticQueryChange) {
+        // combine can read a property that it skipped on the previous call.
+        this.#result = this.#observers.map((child) => child.getCurrentResult())
+      } else {
+        this.#result = this.#result.slice()
+        this.#result[index] = result
+      }
       this.#notify()
     }
   }
@@ -383,6 +433,9 @@ export class QueriesObserver<
         : this.#combineResult(
             this.#trackResult(this.#result, this.#observerMatches),
             this.#options?.combine,
+            this.#observerMatches.map(
+              (match) => match.defaultedQueryOptions.queryHash,
+            ),
           )
 
       if (shouldSkipCombine || previousResult !== newResult) {

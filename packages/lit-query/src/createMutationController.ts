@@ -1,20 +1,18 @@
-import {
-  MutationObserver,
-  type DefaultError,
-  type MutateFunction,
-  type MutationObserverOptions,
-  type MutationObserverResult,
-} from '@tanstack/query-core'
-import type { QueryClient } from '@tanstack/query-core'
-import type { ReactiveControllerHost } from 'lit'
-import {
-  createValueAccessor,
-  readAccessor,
-  type Accessor,
-  type ValueAccessor,
-} from './accessor.js'
+import { MutationObserver } from '@tanstack/query-core'
+import { createValueAccessor, readAccessor } from './accessor.js'
 import { createMissingQueryClientError } from './context.js'
 import { BaseController } from './controllers/BaseController.js'
+import { renderResult } from './render.js'
+import type {
+  DefaultError,
+  MutateFunction,
+  MutationObserverOptions,
+  MutationObserverResult,
+  QueryClient,
+} from '@tanstack/query-core'
+import type { ReactiveControllerHost } from 'lit'
+import type { Accessor, ValueAccessor } from './accessor.js'
+import type { RendererResult, ResultRenderers } from './render.js'
 
 /**
  * Options accepted by `createMutationController`.
@@ -69,8 +67,24 @@ export type MutationResultAccessor<TData, TError, TVariables, TOnMutateResult> =
     >['reset']
     /** Removes the controller from its Lit host and unsubscribes observers. */
     destroy: () => void
+    /** Renders the mutation result using the appropriate renderer from the given set, based on the result's `status`. Returns `undefined` if no renderer matches. */
+    render: <
+      TRenderers extends ResultRenderers<
+        MutationObserverResult<TData, TError, TVariables, TOnMutateResult>
+      >,
+    >(
+      renderers: TRenderers,
+    ) => RendererResult<
+      MutationObserverResult<TData, TError, TVariables, TOnMutateResult>,
+      TRenderers
+    >
   }
 
+/**
+ * Returns the result used while no `QueryClient` is available: `'idle'`, with a `mutate` that
+ * rejects with the missing client error.
+ * @returns A new result object in that state.
+ */
 function createIdleMutationResult<
   TData,
   TError,
@@ -91,22 +105,9 @@ function createIdleMutationResult<
     status: 'idle',
     submittedAt: 0,
     variables: undefined,
-    mutate: (() =>
-      Promise.reject(
-        createMissingQueryClientError(),
-      )) as MutationObserverResult<
-      TData,
-      TError,
-      TVariables,
-      TOnMutateResult
-    >['mutate'],
-    reset: (() => undefined) as MutationObserverResult<
-      TData,
-      TError,
-      TVariables,
-      TOnMutateResult
-    >['reset'],
-  } as MutationObserverResult<TData, TError, TVariables, TOnMutateResult>
+    mutate: () => Promise.reject(createMissingQueryClientError()),
+    reset: () => undefined,
+  }
 }
 
 class MutationController<
@@ -153,7 +154,7 @@ class MutationController<
     this.result = observer.getCurrentResult()
   }
 
-  protected onConnected(): void {
+  protected override onConnected(): void {
     if (!this.syncClient()) {
       return
     }
@@ -165,12 +166,12 @@ class MutationController<
     }
   }
 
-  protected onDisconnected(): void {
+  protected override onDisconnected(): void {
     this.unsubscribeObserver()
     this.syncClient()
   }
 
-  protected onHostUpdate(): void {
+  protected override onHostUpdate(): void {
     if (typeof this.options !== 'function') {
       return
     }
@@ -178,7 +179,7 @@ class MutationController<
     this.refreshOptions()
   }
 
-  protected onQueryClientChanged(): void {
+  protected override onQueryClientChanged(): void {
     if (!this.syncClient() || !this.connectedState) {
       return
     }
@@ -305,7 +306,6 @@ class MutationController<
  *
  * If `queryClient` is omitted, the controller resolves the client from the
  * nearest connected `QueryClientProvider`.
- *
  * @param host - The Lit reactive controller host that owns the mutation
  * subscription.
  * @param options - Mutation observer options, or a getter that returns options.
@@ -313,7 +313,6 @@ class MutationController<
  * controllers that should not resolve a client from Lit context.
  * @returns An accessor for the latest mutation result with mutation helper
  * methods.
- *
  * @example
  * ```ts
  * import { LitElement, html } from 'lit'
@@ -358,6 +357,13 @@ export function createMutationController<
       mutateAsync: controller.mutateAsync,
       reset: controller.reset,
       destroy: () => controller.destroy(),
+      render: <
+        TRenderers extends ResultRenderers<
+          MutationObserverResult<TData, TError, TVariables, TOnMutateResult>
+        >,
+      >(
+        renderers: TRenderers,
+      ) => renderResult(controller.current, renderers),
     },
   )
 }

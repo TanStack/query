@@ -7,7 +7,7 @@ React Query is now written in **TypeScript** to make sure the library and your p
 
 Things to keep in mind:
 
-- TanStack Query follows [DefinitelyTyped's support window](https://github.com/DefinitelyTyped/DefinitelyTyped#support-window) and supports TypeScript versions released within the last 2 years. At the moment, that means TypeScript **5.6** and newer.
+- TanStack Query follows [DefinitelyTyped's support window](https://github.com/DefinitelyTyped/DefinitelyTyped#support-window) and supports TypeScript versions released within the last 2 years. At the moment, that means TypeScript **5.7** and newer.
 - Changes to types in this repository are considered **non-breaking** and are usually released as **patch** semver changes (otherwise every type enhancement would be a major version!).
 - It is **highly recommended that you lock your react-query package version to a specific patch release and upgrade with the expectation that types may be fixed or upgraded between any release**
 - The non-type-related public API of React Query still follows semver very strictly.
@@ -59,6 +59,22 @@ const { data } = useQuery({ queryKey: ['groups'], queryFn: fetchGroups })
 [typescript playground](https://www.typescriptlang.org/play?#code/JYWwDg9gTgLgBAbzgVwM4FMCKz1QJ5wC+cAZlBCHAORToCGAxjALQCOO+VAsAFCiSw4dAB7AIqUuUpURY1Nx68YeMOjgBxcsjBwAvIjjAAJgC44AO2QgARriK9eDCOdTwS6GAwAWmiNon6ABQAlGYAClLAGAA8vtoA2gC6AHx6qbLiAHQA5h6BVAD02Vpg8sGZMF7o5oG0qJAuarqpdQ0YmUZ0MHTBDjxOLvBInd1EeigY2Lh4gfFUxX6lVIkANKQe3nGlvTwFBXAHhwB6APxwA65wI3RmW0lwAD4o5kboJMDm6Ea8QA)
 
 [//]: # 'TypeInference3'
+
+With `useInfiniteQuery`, TypeScript infers the type of `data.pageParams` from `initialPageParam`. If you provide a `select` function, its return type determines the type of `data`.
+
+```tsx
+const { data } = useInfiniteQuery({
+  queryKey: ['projects'],
+  queryFn: ({ pageParam }) => fetchProjects(pageParam),
+  initialPageParam: 0,
+  getNextPageParam: (lastPage) => lastPage.nextId,
+})
+
+const pageParams = data?.pageParams
+//    ^? const pageParams: number[] | undefined
+```
+
+When you pass the `queryKey` from `infiniteQueryOptions` to `getQueryData` or `setQueryData`, TypeScript also checks the page parameter type. The cache stores the original pages and page parameters even if `select` transforms the hook result.
 
 ## Type Narrowing
 

@@ -1,9 +1,4 @@
-import {
-  hashKey,
-  matchQuery,
-  notifyManager,
-  partialMatchKey,
-} from '@tanstack/query-core'
+import { hashKey, matchQuery, partialMatchKey } from '@tanstack/query-core'
 import type {
   Query,
   QueryClient,
@@ -13,24 +8,62 @@ import type {
   QueryState,
 } from '@tanstack/query-core'
 
+/**
+ * A single query as stored by {@link experimental_createQueryPersister}.
+ */
 export interface PersistedQuery {
+  /**
+   * The `buster` the query was saved with. Entries with a different `buster` are discarded.
+   */
   buster: string
+  /**
+   * The hash of the query.
+   */
   queryHash: string
+  /**
+   * The key of the query.
+   */
   queryKey: QueryKey
+  /**
+   * The state of the query, including its data and when it was last updated.
+   */
   state: QueryState
 }
 
+/**
+ * A value, or a promise that resolves to it.
+ */
 export type MaybePromise<T> = T | Promise<T>
 
+/**
+ * A key-value storage, such as `localStorage` or `AsyncStorage`, whose methods may be synchronous
+ * or return promises.
+ */
 export interface AsyncStorage<TStorageValue = string> {
+  /**
+   * Reads the value stored under `key`, or `null`/`undefined` if there is none.
+   */
   getItem: (key: string) => MaybePromise<TStorageValue | undefined | null>
+  /**
+   * Stores `value` under `key`.
+   */
   setItem: (key: string, value: TStorageValue) => MaybePromise<unknown>
+  /**
+   * Removes the value stored under `key`.
+   */
   removeItem: (key: string) => MaybePromise<void>
+  /**
+   * Returns all stored key-value pairs. Required for removing expired entries in bulk.
+   */
   entries?: () => MaybePromise<Array<[key: string, value: TStorageValue]>>
 }
 
+/**
+ * Options for {@link experimental_createQueryPersister}.
+ */
 export interface StoragePersisterOptions<TStorageValue = string> {
-  /** The storage client used for setting and retrieving items from cache.
+  /**
+   * The storage client used for setting and retrieving items from cache.
    * For SSR pass in `undefined`.
    */
   storage: AsyncStorage<TStorageValue> | undefined | null
@@ -65,8 +98,9 @@ export interface StoragePersisterOptions<TStorageValue = string> {
   /**
    * If set to `true`, the query will refetch on successful query restoration if the data is stale.
    * If set to `false`, the query will not refetch on successful query restoration.
-   * If set to `'always'`, the query will always refetch on successful query restoration.
-   * Defaults to `true`.
+   * If set to `'always'`, the query will refetch even if the restored data is fresh.
+   * Removing the query or updating its data before the refetch runs skips the refetch.
+   * @defaultValue true
    */
   refetchOnRestore?: boolean | 'always'
   /**
@@ -78,24 +112,47 @@ export interface StoragePersisterOptions<TStorageValue = string> {
 export const PERSISTER_KEY_PREFIX = 'tanstack-query'
 
 /**
+ * Checks scheduled saves and stored records against the same filters.
+ * @param query - The query key and hash used for persistence.
+ * @param filters - An exact or partial key filter. An omitted key matches every query.
+ * @returns Whether the query matches the filter.
+ */
+function matchesPersistedQuery(
+  query: Pick<PersistedQuery, 'queryKey' | 'queryHash'>,
+  filters: Pick<QueryFilters, 'queryKey' | 'exact'>,
+) {
+  const { queryKey, exact } = filters
+  return (
+    !queryKey ||
+    (exact
+      ? query.queryHash === hashKey(queryKey)
+      : partialMatchKey(query.queryKey, queryKey))
+  )
+}
+
+/**
  * Warning: experimental feature.
  * This utility function enables fine-grained query persistence.
  * Simple add it as a `persister` parameter to `useQuery` or `defaultOptions` on `queryClient`.
  *
  * ```
  * useQuery({
-     queryKey: ['myKey'],
-     queryFn: fetcher,
-     persister: createPersister({
-       storage: localStorage,
-     }),
-   })
-   ```
+ *   queryKey: ['myKey'],
+ *   queryFn: fetcher,
+ *   persister: createPersister({
+ *     storage: localStorage,
+ *   }),
+ * })
+ * ```
+ * @param options - The storage to persist to, and the options for serializing, expiring, and
+ * filtering persisted queries.
+ * @returns The `persisterFn` to pass as a query's `persister`, plus functions to persist, retrieve,
+ * restore, remove, and garbage collect persisted queries manually.
  */
 export function experimental_createQueryPersister<TStorageValue = string>({
   storage,
   buster = '',
-  maxAge = 1000 * 60 * 60 * 24,
+  maxAge = 24 * 60 * 60 * 1000,
   serialize = JSON.stringify as Required<
     StoragePersisterOptions<TStorageValue>
   >['serialize'],
@@ -104,8 +161,44 @@ export function experimental_createQueryPersister<TStorageValue = string>({
   >['deserialize'],
   prefix = PERSISTER_KEY_PREFIX,
   refetchOnRestore = true,
-  filters,
+  filters: persistFilters,
 }: StoragePersisterOptions<TStorageValue>) {
+  const scheduledSaves = new Map<
+    string,
+    Pick<PersistedQuery, 'queryKey' | 'queryHash'>
+  >()
+
+  /**
+   * Checks the fields used to filter, expire, and restore a deserialized query.
+   * @param value - The deserialized value to check.
+   * @returns `true` if the value can be processed as a persisted query.
+   */
+  function isValidPersistedQuery(value: unknown) {
+    if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+      return false
+    }
+
+    const persistedQuery = value as Partial<Omit<PersistedQuery, 'state'>> & {
+      state?: Partial<QueryState> | null
+    }
+    const state = persistedQuery.state
+
+    return (
+      typeof persistedQuery.queryHash === 'string' &&
+      Array.isArray(persistedQuery.queryKey) &&
+      typeof state === 'object' &&
+      state !== null &&
+      !Array.isArray(state) &&
+      Number.isFinite(state.dataUpdatedAt)
+    )
+  }
+
+  /**
+   * Checks whether a persisted query should be discarded.
+   * @param persistedQuery - The persisted query to check.
+   * @returns `true` if it has no `dataUpdatedAt`, is older than `maxAge`, or has a different
+   * `buster`.
+   */
   function isExpiredOrBusted(persistedQuery: PersistedQuery) {
     if (persistedQuery.state.dataUpdatedAt) {
       const queryAge = Date.now() - persistedQuery.state.dataUpdatedAt
@@ -122,6 +215,14 @@ export function experimental_createQueryPersister<TStorageValue = string>({
     return true
   }
 
+  /**
+   * Reads the persisted data of a query from storage. Expired, busted, or unreadable entries are
+   * removed instead.
+   * @param queryHash - The hash of the query to read.
+   * @param afterRestoreMacroTask - Scheduled with the persisted query after it is restored.
+   * @returns A promise that resolves with the persisted data, or `undefined` if nothing was
+   * restored.
+   */
   async function retrieveQuery<T>(
     queryHash: string,
     afterRestoreMacroTask?: (persistedQuery: PersistedQuery) => void,
@@ -134,6 +235,9 @@ export function experimental_createQueryPersister<TStorageValue = string>({
           let persistedQuery: PersistedQuery
           try {
             persistedQuery = await deserialize(storedData)
+            if (!isValidPersistedQuery(persistedQuery)) {
+              throw new Error('Invalid persisted query')
+            }
           } catch {
             await storage.removeItem(storageKey)
             return
@@ -143,10 +247,8 @@ export function experimental_createQueryPersister<TStorageValue = string>({
             await storage.removeItem(storageKey)
           } else {
             if (afterRestoreMacroTask) {
-              // Just after restoring we want to get fresh data from the server if it's stale
-              notifyManager.schedule(() =>
-                afterRestoreMacroTask(persistedQuery),
-              )
+              // Wait for the query to apply the restored data before refetching.
+              setTimeout(() => afterRestoreMacroTask(persistedQuery), 0)
             }
             // We must resolve the promise here, as otherwise we will have `loading` state in the app until `queryFn` resolves
             return persistedQuery.state.data as T
@@ -166,6 +268,12 @@ export function experimental_createQueryPersister<TStorageValue = string>({
     return
   }
 
+  /**
+   * Persists the query with the given key, if it exists in the client's cache.
+   * @param queryKey - The key of the query to persist.
+   * @param queryClient - The client whose cache holds the query.
+   * @returns A promise that resolves once the query is persisted.
+   */
   async function persistQueryByKey(
     queryKey: QueryKey,
     queryClient: QueryClient,
@@ -185,33 +293,63 @@ export function experimental_createQueryPersister<TStorageValue = string>({
     }
   }
 
-  async function persistQuery(query: Query) {
+  /**
+   * Persists the current state in place of any scheduled save for the same key.
+   * @param query - The query to persist.
+   * @returns A promise that resolves once the entry is written.
+   */
+  function persistQuery({ queryKey, queryHash, state }: Query) {
+    scheduledSaves.delete(queryHash)
+    return writeQuery({ queryKey, queryHash, state, buster })
+  }
+
+  /**
+   * Writes a snapshot to storage.
+   * @param entry - The state and key to save.
+   * @returns A promise that resolves once the entry is written.
+   */
+  async function writeQuery(entry: PersistedQuery) {
     if (storage != null) {
-      const storageKey = `${prefix}-${query.queryHash}`
-      storage.setItem(
-        storageKey,
-        await serialize({
-          state: query.state,
-          queryKey: query.queryKey,
-          queryHash: query.queryHash,
-          buster: buster,
-        }),
+      await storage.setItem(
+        `${prefix}-${entry.queryHash}`,
+        await serialize(entry),
       )
     }
   }
 
+  /**
+   * The `persister` of a query: restores its data from storage if the query has none yet, otherwise
+   * runs `queryFn` and persists the fetched state. Later manual updates stay in memory unless
+   * explicitly saved.
+   * @param queryFn - The query's own query function.
+   * @param ctx - The context passed to `queryFn`.
+   * @param query - The query being fetched.
+   * @returns A promise that resolves with the restored or fetched data.
+   */
   async function persisterFn<T, TQueryKey extends QueryKey>(
     queryFn: (context: QueryFunctionContext<TQueryKey>) => T | Promise<T>,
     ctx: QueryFunctionContext<TQueryKey>,
     query: Query,
   ) {
-    const matchesFilter = filters ? matchQuery(filters, query) : true
+    const snapshot = query.fetchSnapshot
+    const matchesFilter = persistFilters
+      ? matchQuery(persistFilters, query)
+      : true
 
     // Try to restore only if we do not have any data in the cache and we have persister defined
     if (matchesFilter && query.state.data === undefined && storage != null) {
+      // The restore adds one update. A later write increments the count even for equal data.
+      const restoredUpdateCount = query.state.dataUpdateCount + 1
       const restoredData = await retrieveQuery(
         query.queryHash,
         (persistedQuery: PersistedQuery) => {
+          if (
+            ctx.client.getQueryCache().get(query.queryHash) !== query ||
+            query.state.dataUpdateCount !== restoredUpdateCount
+          ) {
+            return
+          }
+
           // Set proper updatedAt, since resolving in the first pass overrides those values
           query.setState({
             dataUpdatedAt: persistedQuery.state.dataUpdatedAt,
@@ -235,16 +373,35 @@ export function experimental_createQueryPersister<TStorageValue = string>({
     // If we did not restore, or restoration failed - fetch
     const queryFnResult = await queryFn(ctx)
 
-    if (matchesFilter && storage != null) {
-      // Persist if we have storage defined, we use timeout to get proper state to be persisted
-      notifyManager.schedule(() => {
-        persistQuery(query)
-      })
+    if (
+      matchesFilter &&
+      storage != null &&
+      snapshot &&
+      query.fetchSnapshot === snapshot
+    ) {
+      const { queryHash, queryKey } = query
+      const save = { queryHash, queryKey }
+      scheduledSaves.set(queryHash, save)
+
+      setTimeout(() => {
+        if (scheduledSaves.get(queryHash) !== save) {
+          return
+        }
+        scheduledSaves.delete(queryHash)
+        if (snapshot.state) {
+          writeQuery({ ...save, state: snapshot.state, buster })
+        }
+      }, 0)
     }
 
     return Promise.resolve(queryFnResult)
   }
 
+  /**
+   * Removes expired, busted, or unreadable entries from storage. Requires the storage to implement
+   * `entries`.
+   * @returns A promise that resolves once every entry is checked.
+   */
   async function persisterGc() {
     if (storage?.entries) {
       const storageKeyPrefix = `${prefix}-`
@@ -254,6 +411,9 @@ export function experimental_createQueryPersister<TStorageValue = string>({
           let persistedQuery: PersistedQuery
           try {
             persistedQuery = await deserialize(value)
+            if (!isValidPersistedQuery(persistedQuery)) {
+              throw new Error('Invalid persisted query')
+            }
           } catch {
             await storage.removeItem(key)
             continue
@@ -270,12 +430,18 @@ export function experimental_createQueryPersister<TStorageValue = string>({
     }
   }
 
+  /**
+   * Restores every persisted query matching `filters` into the client's cache with
+   * `queryClient.setQueryData`. Requires the storage to implement `entries`.
+   * @param queryClient - The client to restore the queries into.
+   * @param filters - The `queryKey` and `exact` filters to match. Without them, every query is
+   * restored.
+   * @returns A promise that resolves once every entry is checked.
+   */
   async function restoreQueries(
     queryClient: QueryClient,
     filters: Pick<QueryFilters, 'queryKey' | 'exact'> = {},
   ): Promise<void> {
-    const { exact, queryKey } = filters
-
     if (storage?.entries) {
       const storageKeyPrefix = `${prefix}-`
       const entries = await storage.entries()
@@ -284,6 +450,9 @@ export function experimental_createQueryPersister<TStorageValue = string>({
           let persistedQuery: PersistedQuery
           try {
             persistedQuery = await deserialize(value)
+            if (!isValidPersistedQuery(persistedQuery)) {
+              throw new Error('Invalid persisted query')
+            }
           } catch {
             await storage.removeItem(key)
             continue
@@ -293,14 +462,8 @@ export function experimental_createQueryPersister<TStorageValue = string>({
             continue
           }
 
-          if (queryKey) {
-            if (exact) {
-              if (persistedQuery.queryHash !== hashKey(queryKey)) {
-                continue
-              }
-            } else if (!partialMatchKey(persistedQuery.queryKey, queryKey)) {
-              continue
-            }
+          if (!matchesPersistedQuery(persistedQuery, filters)) {
+            continue
           }
 
           queryClient.setQueryData(
@@ -319,17 +482,29 @@ export function experimental_createQueryPersister<TStorageValue = string>({
     }
   }
 
+  /**
+   * Removes every persisted query matching `filters` from storage and cancels matching saves
+   * scheduled by this persister. Saves that have already started are unaffected.
+   * Requires the storage to implement `entries`.
+   * @param filters - The `queryKey` and `exact` filters to match. Without them, every query is
+   * removed.
+   * @returns A promise that resolves once every entry is checked.
+   */
   async function removeQueries(
     filters: Pick<QueryFilters, 'queryKey' | 'exact'> = {},
   ): Promise<void> {
-    const { exact, queryKey } = filters
-
     if (storage?.entries) {
+      for (const [queryHash, query] of scheduledSaves) {
+        if (matchesPersistedQuery(query, filters)) {
+          scheduledSaves.delete(queryHash)
+        }
+      }
+
       const entries = await storage.entries()
       const storageKeyPrefix = `${prefix}-`
       for (const [key, value] of entries) {
         if (key.startsWith(storageKeyPrefix)) {
-          if (!queryKey) {
+          if (!filters.queryKey) {
             await storage.removeItem(key)
             continue
           }
@@ -337,20 +512,17 @@ export function experimental_createQueryPersister<TStorageValue = string>({
           let persistedQuery: PersistedQuery
           try {
             persistedQuery = await deserialize(value)
+            if (!isValidPersistedQuery(persistedQuery)) {
+              throw new Error('Invalid persisted query')
+            }
           } catch {
             await storage.removeItem(key)
             continue
           }
 
-          if (exact) {
-            if (persistedQuery.queryHash !== hashKey(queryKey)) {
-              continue
-            }
-          } else if (!partialMatchKey(persistedQuery.queryKey, queryKey)) {
-            continue
+          if (matchesPersistedQuery(persistedQuery, filters)) {
+            await storage.removeItem(key)
           }
-
-          await storage.removeItem(key)
         }
       }
     } else if (process.env.NODE_ENV === 'development') {

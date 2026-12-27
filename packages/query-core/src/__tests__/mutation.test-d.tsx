@@ -1,8 +1,8 @@
 import { describe, expectTypeOf, it } from 'vitest'
-import { QueryClient } from '../queryClient'
 import { MutationCache } from '../mutationCache'
-import type { MutationObserver } from '../mutationObserver'
+import { QueryClient } from '../queryClient'
 import type { Action, Mutation, MutationState } from '../mutation'
+import type { MutationObserver } from '../mutationObserver'
 import type {
   DefaultError,
   MutateFunction,
@@ -12,7 +12,7 @@ import type {
 } from '../types'
 
 class CustomError extends Error {
-  name = 'CustomError' as const
+  override name = 'CustomError' as const
 }
 
 describe('mutation', () => {

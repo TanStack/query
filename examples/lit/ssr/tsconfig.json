@@ -8,7 +8,9 @@
     "noEmit": true,
     "isolatedModules": true,
     "skipLibCheck": true,
-    "useDefineForClassFields": false
+    "allowJs": true,
+    "useDefineForClassFields": false,
+    "checkJs": true
   },
-  "include": ["config/**/*.d.ts", "src/**/*.ts", "vite.config.ts"]
+  "include": ["src", "server.js", "*.config.ts", "*.config.js"]
 }

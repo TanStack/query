@@ -1,15 +1,14 @@
 import { QueryClient } from '@tanstack/query-core'
-import type { InfiniteData } from '@tanstack/query-core'
-import { queryKey } from '@tanstack/query-test-utils'
+import { createKey } from '@tanstack/query-test-utils'
 import { describe, expectTypeOf, it } from 'vitest'
-
-import type { UseInfiniteQueryOptions } from '../types'
 import { useInfiniteQuery } from '../useInfiniteQuery'
+import type { InfiniteData } from '@tanstack/query-core'
+import type { UseInfiniteQueryOptions } from '../types'
 
 describe('pageParam', () => {
-  it('initialPageParam should define type of param passed to queryFunctionContext', () => {
+  it('should define type of param passed to queryFunctionContext with initialPageParam', () => {
     useInfiniteQuery({
-      queryKey: queryKey(),
+      queryKey: createKey(),
       queryFn: ({ pageParam }) => {
         expectTypeOf(pageParam).toEqualTypeOf<number>()
       },
@@ -18,9 +17,21 @@ describe('pageParam', () => {
     })
   })
 
-  it('direction should be passed to queryFn of useInfiniteQuery', () => {
+  it('should infer string cursors with defined initial data', () => {
+    const { data } = useInfiniteQuery({
+      queryKey: createKey(),
+      queryFn: () => 1,
+      initialPageParam: 'start',
+      getNextPageParam: () => undefined,
+      initialData: { pages: [1], pageParams: ['start'] },
+    })
+
+    expectTypeOf(data).toEqualTypeOf<InfiniteData<number, string>>()
+  })
+
+  it('should pass direction to queryFn of useInfiniteQuery', () => {
     useInfiniteQuery({
-      queryKey: queryKey(),
+      queryKey: createKey(),
       queryFn: ({ direction }) => {
         expectTypeOf(direction).toEqualTypeOf<'forward' | 'backward'>()
       },
@@ -29,19 +40,20 @@ describe('pageParam', () => {
     })
   })
 
-  it('initialPageParam should define type of param passed to queryFunctionContext for fetchInfiniteQuery', () => {
+  it('should define type of param passed to queryFunctionContext with initialPageParam for fetchInfiniteQuery', () => {
     const queryClient = new QueryClient()
-    // eslint-disable-next-line no-restricted-syntax -- grandfathered direct test
+    // oxlint-disable-next-line eslint-js/no-restricted-syntax -- grandfathered direct test
     queryClient.fetchInfiniteQuery({
-      queryKey: queryKey(),
+      queryKey: createKey(),
       queryFn: ({ pageParam }) => {
         expectTypeOf(pageParam).toEqualTypeOf<number>()
       },
+      getNextPageParam: () => undefined,
       initialPageParam: 1,
     })
   })
 
-  it('initialPageParam should define type of param passed to queryFunctionContext for infiniteQuery', () => {
+  it('should define type of param passed to queryFunctionContext with initialPageParam for infiniteQuery', () => {
     const queryClient = new QueryClient()
     queryClient.infiniteQuery({
       queryKey: ['key'],
@@ -49,26 +61,29 @@ describe('pageParam', () => {
         expectTypeOf(pageParam).toEqualTypeOf<number>()
         return Promise.resolve(pageParam)
       },
+      getNextPageParam: () => undefined,
       initialPageParam: 1,
     })
   })
 
-  it('initialPageParam should define type of param passed to queryFunctionContext for prefetchInfiniteQuery', () => {
+  it('should define type of param passed to queryFunctionContext with initialPageParam for prefetchInfiniteQuery', () => {
     const queryClient = new QueryClient()
-    // eslint-disable-next-line no-restricted-syntax -- grandfathered direct test
+    // oxlint-disable-next-line eslint-js/no-restricted-syntax -- grandfathered direct test
     queryClient.prefetchInfiniteQuery({
-      queryKey: queryKey(),
+      queryKey: createKey(),
       queryFn: ({ pageParam }) => {
         expectTypeOf(pageParam).toEqualTypeOf<number>()
       },
+      getNextPageParam: () => undefined,
       initialPageParam: 1,
     })
   })
 })
+
 describe('select', () => {
   it('should still return paginated data if no select result', () => {
     const infiniteQuery = useInfiniteQuery({
-      queryKey: queryKey(),
+      queryKey: createKey(),
       queryFn: ({ pageParam }) => {
         return pageParam * 5
       },
@@ -76,15 +91,59 @@ describe('select', () => {
       getNextPageParam: () => undefined,
     })
 
-    // TODO: Order of generics prevents pageParams to be typed correctly. Using `unknown` for now
     expectTypeOf(infiniteQuery.data).toEqualTypeOf<
-      InfiniteData<number, unknown> | undefined
+      InfiniteData<number, number> | undefined
     >()
+  })
+
+  it('should keep never when provided as the result type', () => {
+    const { data } = useInfiniteQuery<number, Error, never>({
+      queryKey: createKey(),
+      queryFn: () => 1,
+      initialPageParam: 0,
+      getNextPageParam: () => undefined,
+      select: () => {
+        throw new Error('No result')
+      },
+    })
+
+    expectTypeOf(data).toEqualTypeOf<undefined>()
+  })
+
+  it('should preserve an explicit generic select result', () => {
+    function useSelected<T>(select: (data: InfiniteData<number, number>) => T) {
+      return useInfiniteQuery<number, Error, T, ReadonlyArray<string>, number>({
+        queryKey: ['items'],
+        queryFn: () => 1,
+        initialPageParam: 0,
+        getNextPageParam: () => undefined,
+        select,
+      })
+    }
+
+    expectTypeOf(useSelected((data) => data.pages).data).toEqualTypeOf<
+      Array<number> | undefined
+    >()
+  })
+
+  it('should preserve page params returned by select', () => {
+    const { data } = useInfiniteQuery({
+      queryKey: createKey(),
+      queryFn: () => 1,
+      initialPageParam: 0,
+      getNextPageParam: () => undefined,
+      select: ({ pages, pageParams }) => ({
+        pages,
+        pageParams: pageParams.map(String),
+      }),
+    })
+
+    expectTypeOf(data).toEqualTypeOf<InfiniteData<number, string> | undefined>()
   })
 
   it('should be able to transform data to arbitrary result', () => {
     const infiniteQuery = useInfiniteQuery({
-      queryKey: queryKey(),
+      queryKey: createKey(),
       queryFn: ({ pageParam }) => {
         return pageParam * 5
       },
@@ -99,10 +158,11 @@ describe('select', () => {
     expectTypeOf(infiniteQuery.data).toEqualTypeOf<'selected' | undefined>()
   })
 })
+
 describe('getNextPageParam / getPreviousPageParam', () => {
   it('should get typed params', () => {
     const infiniteQuery = useInfiniteQuery({
-      queryKey: queryKey(),
+      queryKey: createKey(),
       queryFn: ({ pageParam }) => {
         return String(pageParam)
       },
@@ -128,9 +188,8 @@ describe('getNextPageParam / getPreviousPageParam', () => {
       },
     })
 
-    // TODO: Order of generics prevents pageParams to be typed correctly. Using `unknown` for now
     expectTypeOf(infiniteQuery.data).toEqualTypeOf<
-      InfiniteData<string, unknown> | undefined
+      InfiniteData<string, number> | undefined
     >()
   })
 })
@@ -143,7 +202,7 @@ describe('error booleans', () => {
       isLoadingError,
       isRefetchError,
     } = useInfiniteQuery({
-      queryKey: queryKey(),
+      queryKey: createKey(),
       queryFn: ({ pageParam }) => {
         return pageParam * 5
       },
@@ -161,7 +220,7 @@ describe('error booleans', () => {
 describe('UseInfiniteQueryOptions', () => {
   it('should default TData to InfiniteData<TQueryFnData>', () => {
     const options: UseInfiniteQueryOptions<number, Error> = {
-      queryKey: queryKey(),
+      queryKey: createKey(),
       queryFn: () => 5,
       initialPageParam: 1,
       getNextPageParam: () => undefined,

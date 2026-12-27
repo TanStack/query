@@ -7,25 +7,25 @@ title: experimental_createQueryPersister
 
 This utility comes as a separate package and is available under the `'@tanstack/query-persist-client-core'` import.
 
-```bash
+```sh
 npm install @tanstack/query-persist-client-core
 ```
 
 or
 
-```bash
+```sh
 pnpm add @tanstack/query-persist-client-core
 ```
 
 or
 
-```bash
+```sh
 yarn add @tanstack/query-persist-client-core
 ```
 
 or
 
-```bash
+```sh
 bun add @tanstack/query-persist-client-core
 ```
 
@@ -39,7 +39,7 @@ bun add @tanstack/query-persist-client-core
 - Pass that `persister` as an option to your Query. This can be done either by passing it to the `defaultOptions` of the `QueryClient` or to any `useQuery` hook instance.
   - If you pass this `persister` as `defaultOptions`, all queries will be persisted to the provided `storage`. You can additionally narrow this down by passing `filters`. In contrast to the `persistClient` plugin, this will not persist the whole query client as a single item, but each query separately. As a key, the query hash is used.
   - If you provide this `persister` to a single `useQuery` hook, only this Query will be persisted.
-- Note: `queryClient.setQueryData()` operations are not persisted, this means that if you perform an optimistic update and refresh the page before the query has been invalidated, your changes to the query data will be lost. See https://github.com/TanStack/query/issues/6310
+- The persister saves the fetched data even if you call `queryClient.setQueryData()` before the save runs. To save your manual update instead, call `persister.persistQueryByKey(queryKey, queryClient)`. See [#6310](https://github.com/TanStack/query/issues/6310).
 
 This way, you do not need to store whole `QueryClient`, but choose what is worth to be persisted in your application. Each query is lazily restored (when the Query is first used) and persisted (after each run of the `queryFn`), so it does not need to be throttled. `staleTime` is also respected after restoring the Query, so if data is considered `stale`, it will be refetched immediately after restoring. If data is `fresh`, the `queryFn` will not run.
 
@@ -47,18 +47,18 @@ Garbage collecting a Query from memory **does not** affect the persisted data. T
 
 ```tsx
 import AsyncStorage from '@react-native-async-storage/async-storage'
-import { QueryClient } from '@tanstack/react-query'
 import { experimental_createQueryPersister } from '@tanstack/query-persist-client-core'
+import { QueryClient } from '@tanstack/react-query'
 
 const persister = experimental_createQueryPersister({
   storage: AsyncStorage,
-  maxAge: 1000 * 60 * 60 * 12, // 12 hours
+  maxAge: 12 * 60 * 60 * 1000, // 12 hours
 })
 
 const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
-      gcTime: 1000 * 30, // 30 seconds
+      gcTime: 30 * 1000, // 30 seconds
       persister: persister.persisterFn,
     },
   },
@@ -81,7 +81,7 @@ This utility might be used along `setQueryData` to persist optimistic update to 
 ```tsx
 const persister = experimental_createQueryPersister({
   storage: AsyncStorage,
-  maxAge: 1000 * 60 * 60 * 12, // 12 hours
+  maxAge: 12 * 60 * 60 * 1000, // 12 hours
 })
 
 const queryClient = useQueryClient()
@@ -103,6 +103,8 @@ useMutation({
 
 This function would attempt to retrieve persisted query by `queryHash`.  
 If `query` is `expired`, `busted` or `malformed` it would be removed from the storage instead, and `undefined` would be returned.
+
+Persisted entries must have a string `queryHash`, an array `queryKey`, and a `state` object with a finite numeric `dataUpdatedAt`. Entries that do not meet these requirements are removed during retrieval, garbage collection, restoration, and filtered removal, without interrupting processing of other entries. `null` remains valid query data.
 
 ### `persisterGc(): Promise<void>`
 
@@ -128,8 +130,9 @@ For example `Object.entries(localStorage)` for `localStorage` or `entries` from 
 
 ### `removeQueries(filters): Promise<void>`
 
-When using `queryClient.removeQueries`, the data remains in the persister and needs to be removed separately.
-This function can be used to remove queries that are currently stored by persister.
+`queryClient.removeQueries()` removes queries from memory and leaves the stored data in place. If you remove a query or update its data just after a restore, the persister skips the scheduled timestamp update and refetch.
+
+`persister.removeQueries()` removes matching records from storage. It also cancels matching saves that this persister has scheduled but has not started. It cannot stop a write that is already in progress.
 
 The filter object supports the following properties:
 
@@ -187,7 +190,7 @@ export interface StoragePersisterOptions {
   /**
    * If set to `true`, the query will refetch on successful query restoration if the data is stale.
    * If set to `false`, the query will not refetch on successful query restoration.
-   * If set to `'always'`, the query will always refetch on successful query restoration.
+   * If set to `'always'`, the query will refetch even if the restored data is fresh.
    * Defaults to `true`.
    */
   refetchOnRestore?: boolean | 'always'
@@ -210,7 +213,7 @@ The default options are:
 ```tsx
 {
   prefix = 'tanstack-query',
-  maxAge = 1000 * 60 * 60 * 24,
+  maxAge = 24 * 60 * 60 * 1000,
   serialize = JSON.stringify,
   deserialize = JSON.parse,
   refetchOnRestore = true,

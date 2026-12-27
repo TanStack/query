@@ -1,12 +1,13 @@
 import { InfiniteQueryObserver } from '@tanstack/query-core'
+import { useBaseQuery } from './useBaseQuery'
 import type {
   DefaultError,
   InfiniteData,
   QueryClient,
   QueryKey,
   QueryObserver,
+  UnsetMarker,
 } from '@tanstack/query-core'
-
 import type {
   DefinedInitialDataInfiniteOptions,
   UndefinedInitialDataInfiniteOptions,
@@ -16,26 +17,26 @@ import type {
   UseInfiniteQueryOptions,
   UseInfiniteQueryResult,
 } from './types'
-import { useBaseQuery } from './useBaseQuery'
+
+// Reserve the third slot so explicit TData arguments use the original overload.
+// For inferred calls, TPageParam needs to come before the default for TData.
 
 /**
  * The options for `useInfiniteQuery` are identical to `useQuery`, with the addition of
  * `initialPageParam`, `getNextPageParam`, `getPreviousPageParam`, and `maxPages`.
  *
- * This overload is selected when `initialData` is set.
- *
- * @remarks Keep in mind that imperative fetch calls, such as `fetchNextPage`, may interfere with the default
- * refetch behavior, resulting in outdated data. Make sure to call these functions only in response to user
- * actions, or add conditions like `hasNextPage && !isFetching`.
- * @see {@link infiniteQueryOptions} to share these options between `useInfiniteQuery` and imperative APIs like `queryClient.infiniteQuery`.
- * @param options - The {@link DefinedInitialDataInfiniteOptions} to use — everything you can pass to `useInfiniteQuery`, with `initialData` set.
+ * This overload is selected when `initialData` is known to be defined.
+ * @param options - The {@link DefinedInitialDataInfiniteOptions} to use — everything you can pass to `useInfiniteQuery`, with `initialData` known to be defined.
  * @param queryClient - Use this to use a custom `QueryClient`. Otherwise, the one from the nearest context will
  * be used.
  * @returns The same properties as `useQuery`, with the addition of `fetchNextPage`, `fetchPreviousPage`,
  * `hasNextPage`, `hasPreviousPage`, `isFetchingNextPage`, and `isFetchingPreviousPage`. `data.pages` and
  * `data.pageParams` are also added, as long as a `select` doesn't change `TData` away from its default
- * `InfiniteData<TQueryFnData>` shape.
- *
+ * `InfiniteData<TQueryFnData, TPageParam>` shape.
+ * @remarks Keep in mind that imperative fetch calls, such as `fetchNextPage`, may interfere with the default
+ * refetch behavior, resulting in outdated data. Make sure to call these functions only in response to user
+ * actions, or add conditions like `hasNextPage && !isFetching`.
+ * @see {@link infiniteQueryOptions} to share these options between `useInfiniteQuery` and imperative APIs like `queryClient.infiniteQuery`.
  * @example
  * ```tsx
  * import { useInfiniteQuery } from '@tanstack/preact-query'
@@ -65,6 +66,25 @@ import { useBaseQuery } from './useBaseQuery'
 export function useInfiniteQuery<
   TQueryFnData,
   TError = DefaultError,
+  TExplicitData extends UnsetMarker = UnsetMarker,
+  TQueryKey extends QueryKey = QueryKey,
+  TPageParam = unknown,
+  TData = TExplicitData extends UnsetMarker
+    ? InfiniteData<TQueryFnData, TPageParam>
+    : TExplicitData,
+>(
+  options: DefinedInitialDataInfiniteOptions<
+    TQueryFnData,
+    TError,
+    TData,
+    TQueryKey,
+    TPageParam
+  >,
+  queryClient?: QueryClient,
+): DefinedUseInfiniteQueryResult<TData, TError>
+export function useInfiniteQuery<
+  TQueryFnData,
+  TError = DefaultError,
   TData = InfiniteData<TQueryFnData>,
   TQueryKey extends QueryKey = QueryKey,
   TPageParam = unknown,
@@ -82,19 +102,17 @@ export function useInfiniteQuery<
 /**
  * The options for `useInfiniteQuery` are identical to `useQuery`, with the addition of
  * `initialPageParam`, `getNextPageParam`, `getPreviousPageParam`, and `maxPages`.
- *
- * @remarks Keep in mind that imperative fetch calls, such as `fetchNextPage`, may interfere with the default
- * refetch behavior, resulting in outdated data. Make sure to call these functions only in response to user
- * actions, or add conditions like `hasNextPage && !isFetching`.
- * @see {@link infiniteQueryOptions} to share these options between `useInfiniteQuery` and imperative APIs like `queryClient.infiniteQuery`.
  * @param options - The {@link UndefinedInitialDataInfiniteOptions} to use — everything you can pass to `useInfiniteQuery`.
  * @param queryClient - Use this to use a custom `QueryClient`. Otherwise, the one from the nearest context will
  * be used.
  * @returns The same properties as `useQuery`, with the addition of `fetchNextPage`, `fetchPreviousPage`,
  * `hasNextPage`, `hasPreviousPage`, `isFetchingNextPage`, and `isFetchingPreviousPage`. `data.pages` and
  * `data.pageParams` are also added, as long as a `select` doesn't change `TData` away from its default
- * `InfiniteData<TQueryFnData>` shape.
- *
+ * `InfiniteData<TQueryFnData, TPageParam>` shape.
+ * @remarks Keep in mind that imperative fetch calls, such as `fetchNextPage`, may interfere with the default
+ * refetch behavior, resulting in outdated data. Make sure to call these functions only in response to user
+ * actions, or add conditions like `hasNextPage && !isFetching`.
+ * @see {@link infiniteQueryOptions} to share these options between `useInfiniteQuery` and imperative APIs like `queryClient.infiniteQuery`.
  * @example
  * Fetching the next page from a "Load More" button click:
  * ```tsx
@@ -133,7 +151,6 @@ export function useInfiniteQuery<
  *   )
  * }
  * ```
- *
  * @example
  * Fetching the next page automatically as the user scrolls, using an `IntersectionObserver` on a
  * sentinel element after the list:
@@ -191,6 +208,25 @@ export function useInfiniteQuery<
 export function useInfiniteQuery<
   TQueryFnData,
   TError = DefaultError,
+  TExplicitData extends UnsetMarker = UnsetMarker,
+  TQueryKey extends QueryKey = QueryKey,
+  TPageParam = unknown,
+  TData = TExplicitData extends UnsetMarker
+    ? InfiniteData<TQueryFnData, TPageParam>
+    : TExplicitData,
+>(
+  options: UndefinedInitialDataInfiniteOptions<
+    TQueryFnData,
+    TError,
+    TData,
+    TQueryKey,
+    TPageParam
+  >,
+  queryClient?: QueryClient,
+): UseInfiniteQueryResult<TData, TError>
+export function useInfiniteQuery<
+  TQueryFnData,
+  TError = DefaultError,
   TData = InfiniteData<TQueryFnData>,
   TQueryKey extends QueryKey = QueryKey,
   TPageParam = unknown,
@@ -208,19 +244,17 @@ export function useInfiniteQuery<
 /**
  * The options for `useInfiniteQuery` are identical to `useQuery`, with the addition of
  * `initialPageParam`, `getNextPageParam`, `getPreviousPageParam`, and `maxPages`.
- *
- * @remarks Keep in mind that imperative fetch calls, such as `fetchNextPage`, may interfere with the default
- * refetch behavior, resulting in outdated data. Make sure to call these functions only in response to user
- * actions, or add conditions like `hasNextPage && !isFetching`.
- * @see {@link infiniteQueryOptions} to share these options between `useInfiniteQuery` and imperative APIs like `queryClient.infiniteQuery`.
  * @param options - The {@link UseInfiniteQueryOptions} to use — everything you can pass to `useInfiniteQuery`.
  * @param queryClient - Use this to use a custom `QueryClient`. Otherwise, the one from the nearest context will
  * be used.
  * @returns The same properties as `useQuery`, with the addition of `fetchNextPage`, `fetchPreviousPage`,
  * `hasNextPage`, `hasPreviousPage`, `isFetchingNextPage`, and `isFetchingPreviousPage`. `data.pages` and
  * `data.pageParams` are also added, as long as a `select` doesn't change `TData` away from its default
- * `InfiniteData<TQueryFnData>` shape.
- *
+ * `InfiniteData<TQueryFnData, TPageParam>` shape.
+ * @remarks Keep in mind that imperative fetch calls, such as `fetchNextPage`, may interfere with the default
+ * refetch behavior, resulting in outdated data. Make sure to call these functions only in response to user
+ * actions, or add conditions like `hasNextPage && !isFetching`.
+ * @see {@link infiniteQueryOptions} to share these options between `useInfiniteQuery` and imperative APIs like `queryClient.infiniteQuery`.
  * @example
  * Fetching the next page from a "Load More" button click:
  * ```tsx
@@ -259,7 +293,6 @@ export function useInfiniteQuery<
  *   )
  * }
  * ```
- *
  * @example
  * Fetching the next page automatically as the user scrolls, using an `IntersectionObserver` on a
  * sentinel element after the list:
@@ -313,7 +346,6 @@ export function useInfiniteQuery<
  *   )
  * }
  * ```
- *
  * @example
  * A query that's disabled, type safe, until `postId` is set — pass `skipToken` as `queryFn`
  * instead of setting `enabled: false`:
@@ -344,6 +376,25 @@ export function useInfiniteQuery<
  * }
  * ```
  */
+export function useInfiniteQuery<
+  TQueryFnData,
+  TError = DefaultError,
+  TExplicitData extends UnsetMarker = UnsetMarker,
+  TQueryKey extends QueryKey = QueryKey,
+  TPageParam = unknown,
+  TData = TExplicitData extends UnsetMarker
+    ? InfiniteData<TQueryFnData, TPageParam>
+    : TExplicitData,
+>(
+  options: UseInfiniteQueryOptions<
+    TQueryFnData,
+    TError,
+    TData,
+    TQueryKey,
+    TPageParam
+  >,
+  queryClient?: QueryClient,
+): UseInfiniteQueryResult<TData, TError>
 export function useInfiniteQuery<
   TQueryFnData,
   TError = DefaultError,

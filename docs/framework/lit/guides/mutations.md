@@ -6,13 +6,13 @@ title: Mutations
 Unlike queries, mutations are used to create, update, delete, or otherwise perform server side effects. In Lit, use [`createMutationController`](../reference/functions/createMutationController.md).
 
 ```ts
-import { LitElement, html } from 'lit'
 import {
   QueryClient,
   QueryClientProvider,
   createMutationController,
   createQueryController,
 } from '@tanstack/lit-query'
+import { LitElement, html } from 'lit'
 
 const queryClient = new QueryClient()
 
@@ -110,57 +110,78 @@ The accessor includes `reset`:
 
 ```ts
 html`
-  ${mutation.isError
-    ? html`<button @click=${() => this.addTodo.reset()}>Clear error</button>`
-    : null}
+  ${
+    mutation.isError
+      ? html`<button @click=${() => this.addTodo.reset()}>Clear error</button>`
+      : null
+  }
 `
 ```
 
 ## Side Effects
 
-Mutation options support `onMutate`, `onError`, `onSuccess`, and `onSettled`. The pagination example passes an explicit `queryClient` to the controller and uses the same in-scope client for optimistic updates and rollback:
+Mutation options support `onMutate`, `onError`, `onSuccess`, and `onSettled`. Each callback receives a context whose `client` is the controller's `QueryClient`. The optimistic updates example uses it to write the new todo to the cache before the mutation finishes, and to roll back on failure. Its `mutationFn` comes from the example's `todosMutations.create()`:
 
 ```ts
-private readonly favoriteMutation = createMutationController(
-  this,
-  {
-    mutationKey: ['toggle-project-favorite'],
-    mutationFn: async (input) => {
-      const response = await toggleProjectFavoriteOnServer(input)
-      return response.project
-    },
-    onMutate: async (variables) => {
-      await queryClient.cancelQueries({ queryKey: ['projects'] })
-      const snapshots = queryClient.getQueriesData<ProjectsPageResponse>({
-        queryKey: ['projects'],
-      })
+private readonly addTodoMutation = createMutationController<
+  Todo,
+  Error,
+  string,
+  { previousTodos: Array<Todo> | undefined }
+>(this, () => ({
+  ...todosMutations.create(),
+  onMutate: async (text, { client }) => {
+    await client.cancelQueries({ queryKey: todosQueries.list().queryKey })
 
-      for (const [key, existing] of snapshots) {
-        if (!existing) continue
+    const previousTodos = client.getQueryData(todosQueries.list().queryKey)
 
-        queryClient.setQueryData<ProjectsPageResponse>(key, {
-          ...existing,
-          projects: existing.projects.map((project) =>
-            project.id === variables.id
-              ? { ...project, isFavorite: variables.isFavorite }
-              : project,
-          ),
-        })
-      }
+    client.setQueryData(todosQueries.list().queryKey, (old = []) => [
+      ...old,
+      { id: `optimistic-${Date.now()}`, text, createdAt: Date.now() },
+    ])
 
-      return { snapshots }
-    },
-    onError: (_error, _variables, context) => {
-      for (const [key, snapshot] of context?.snapshots ?? []) {
-        queryClient.setQueryData(key, snapshot)
-      }
-    },
-    onSettled: async () => {
-      await queryClient.invalidateQueries({ queryKey: ['projects'] })
-    },
+    return { previousTodos }
   },
-  queryClient,
-)
+  onError: (_error, _text, onMutateResult, { client }) => {
+    client.setQueryData(
+      todosQueries.list().queryKey,
+      onMutateResult?.previousTodos,
+    )
+  },
+  onSettled: (_data, _error, _text, _onMutateResult, { client }) =>
+    client.invalidateQueries({ queryKey: todosQueries.list().queryKey }),
+}))
 ```
 
-For the exact runnable flow, see the [Pagination example](../examples/pagination).
+For the exact runnable flow, see the [Optimistic Updates example](../examples/optimistic-updates).
+
+## Rendering
+
+For convenience, the mutation accessor also includes a `render` method, based on the [Task API](https://lit.dev/docs/data/task/#rendering-tasks). It takes an object of renderers for each status, and returns the output of the matching renderer:
+
+```ts
+import { createMutationController } from '@tanstack/lit-query'
+import { LitElement, html } from 'lit'
+
+class AddTodo extends LitElement {
+  private readonly addTodo = createMutationController(this, {
+    mutationFn: createTodo,
+  })
+
+  render() {
+    return html`
+      <button @click=${() => this.addTodo.mutate({ title: 'New todo' })}>
+        Add Todo
+      </button>
+      ${this.addTodo.render({
+        idle: () => html`<p>No todo added yet</p>`,
+        pending: () => html`<p>Adding...</p>`,
+        error: ({ error }) => html`<p>Error: ${error.message}</p>`,
+        success: ({ data }) => html`<p>Added todo: ${data.title}</p>`,
+      })}
+    `
+  }
+}
+```
+
+Unlike queries, mutations have an `idle` status, which applies before the mutation runs and after `reset()`. Each renderer receives the mutation result, narrowed to the matching status. If no renderer matches, `render` returns `undefined`, so you can omit `idle` when there is nothing to show.

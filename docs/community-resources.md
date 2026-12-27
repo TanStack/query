@@ -86,6 +86,11 @@ utilities:
       url: 'https://github.com/lukemorales/query-key-factory',
       description: 'A library for creating typesafe standardized query keys, useful for cache management in @tanstack/query',
     },
+    {
+      title: 'Query Key Kit',
+      url: 'https://github.com/amjadiqbal/query-key-kit',
+      description: 'Typed query-key hierarchy and scoped invalidation helpers for TanStack Query v5, returning queryOptions()-shaped objects with DataTag keys. Same API as query-key-factory (see the migration notes); framework-agnostic (built on query-core types).',
+    },
 
     {
       title: 'React Query Kit',
@@ -172,8 +177,13 @@ others:
     },
     {
       title: 'oRPC',
-      url: 'https://orpc.unnoq.com/docs/integrations/tanstack-query',
+      url: 'https://orpc.dev/docs/integrations/tanstack-query',
       description: 'Easy to build APIs that are end-to-end type-safe and adhere to OpenAPI standards.',
+    },
+    {
+      title: 'query_kit',
+      url: 'https://query-kit.dev/',
+      description: "A port of TanStack Query's query-core to Dart, with a Flutter binding: caching, background refetching, mutations and infinite queries, checked against TanStack Query's own test suite.",
     },
     {
       title: 'Rapini',
@@ -194,6 +204,11 @@ others:
       title: 'Tanstack Query Visualizer',
       url: 'https://tanstack-query-visualizer.sofi.coop/',
       description: 'An interactive sandbox that visualizes the relationship between mutations and query keys.',
+    },
+    {
+      title: 'tanstack-fetch',
+      url: 'https://mohamadgarmabi.github.io/tanstack-fetch/',
+      description: 'A typed fetch client for queryFn: returns data, throws a typed FetchError and honors AbortSignal. Auth/refresh and status interceptors, SSR, SSE and uploads, with adapters for React, Vue, Solid, Svelte and Angular.',
     },
     {
       title: 'ts-rest',

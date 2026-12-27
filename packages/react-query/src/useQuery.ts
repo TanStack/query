@@ -3,26 +3,27 @@ import { QueryObserver } from '@tanstack/query-core'
 import { useBaseQuery } from './useBaseQuery'
 import type { DefaultError, QueryClient, QueryKey } from '@tanstack/query-core'
 import type {
+  DefinedInitialDataOptions,
+  UndefinedInitialDataOptions,
+} from './queryOptions'
+import type {
   DefinedUseQueryResult,
   UseQueryOptions,
   UseQueryResult,
 } from './types'
-import type {
-  DefinedInitialDataOptions,
-  UndefinedInitialDataOptions,
-} from './queryOptions'
 
 /**
- * This overload is selected when `initialData` is set, so the resulting `data` is never `undefined`.
- *
- * @see {@link queryOptions} to share these options between `useQuery` and imperative APIs like `queryClient.query`.
- * @param options - The {@link DefinedInitialDataOptions} to use — everything you can pass to `useQuery`, with `initialData` set.
+ * This overload is selected when `initialData` is known to be defined, so the resulting `data` is typed as never
+ * `undefined` (unless a `select` changes `TData` to include `undefined`). At runtime, `data` is still `undefined`
+ * if `select` throws on its first call.
+ * @param options - The {@link DefinedInitialDataOptions} to use — everything you can pass to `useQuery`, with `initialData` known to be defined.
  * @param queryClient - Use this to use a custom `QueryClient`. Otherwise, the one from the nearest context will
  * be used.
- * @returns The current query result, typed so that `status` is `success` — or `error` if a fetch attempt
- * fails while keeping the existing data (`status` never resolves to `pending` in this overload's type,
- * since `initialData` guarantees data upfront). `isSuccess`/`isError` are derived booleans for convenience.
- *
+ * @returns The current query result, typed so that `status` is `success` or `error` (`status` never
+ * resolves to `pending` in this overload's type, since `initialData` guarantees data upfront). `status` is
+ * `error` if the query has an error from a fetch that failed after its retries or if `select` threw, and
+ * `success` otherwise. `isSuccess`/`isError` are derived booleans for convenience.
+ * @see {@link queryOptions} to share these options between `useQuery` and imperative APIs like `queryClient.query`.
  * @example
  * ```tsx
  * import { useQuery } from '@tanstack/react-query'
@@ -58,14 +59,16 @@ export function useQuery<
 ): DefinedUseQueryResult<TData, TError>
 
 /**
- * @see {@link queryOptions} to share these options between `useQuery` and imperative APIs like `queryClient.query`.
+ * This overload is selected when `initialData` is omitted, may be `undefined`, or is a function that may
+ * return `undefined`, so the resulting `data` can be `undefined`.
  * @param options - The {@link UndefinedInitialDataOptions} to use — everything you can pass to `useQuery`.
  * @param queryClient - Use this to use a custom `QueryClient`. Otherwise, the one from the nearest context will
  * be used.
- * @returns The current query result. `status` is `pending` if there is no cached data to display, `error` if
- * the last fetch attempt failed, or `success` if the query has data to display. `isPending`/`isSuccess`/`isError`
+ * @returns The current query result. `status` is `error` if the query has an error from a fetch that failed
+ * after its retries or if `select` threw, `success` if the query has cached data (even if `select` returns
+ * `undefined`) or data from `placeholderData`, and `pending` otherwise. `isPending`/`isSuccess`/`isError`
  * are derived booleans for convenience.
- *
+ * @see {@link queryOptions} to share these options between `useQuery` and imperative APIs like `queryClient.query`.
  * @example
  * ```tsx
  * import { useQuery } from '@tanstack/react-query'
@@ -91,7 +94,6 @@ export function useQuery<
  *   )
  * }
  * ```
- *
  * @example
  * The same query, checking `isPending`/`isError` instead of `status` — pick whichever reads better to you:
  * ```tsx
@@ -125,14 +127,17 @@ export function useQuery<
 ): UseQueryResult<TData, TError>
 
 /**
- * @see {@link queryOptions} to share these options between `useQuery` and imperative APIs like `queryClient.query`.
+ * Fallback overload for options whose `initialData` presence isn't statically known — for example, an
+ * object typed as {@link UseQueryOptions} rather than an object literal. Prefer one of the other overloads
+ * when possible, since they infer whether `data` can be `undefined` from `initialData` directly.
  * @param options - The {@link UseQueryOptions} to use — everything you can pass to `useQuery`.
  * @param queryClient - Use this to use a custom `QueryClient`. Otherwise, the one from the nearest context will
  * be used.
- * @returns The current query result. `status` is `pending` if there is no cached data to display, `error` if
- * the last fetch attempt failed, or `success` if the query has data to display. `isPending`/`isSuccess`/`isError`
+ * @returns The current query result. `status` is `error` if the query has an error from a fetch that failed
+ * after its retries or if `select` threw, `success` if the query has cached data (even if `select` returns
+ * `undefined`) or data from `placeholderData`, and `pending` otherwise. `isPending`/`isSuccess`/`isError`
  * are derived booleans for convenience.
- *
+ * @see {@link queryOptions} to share these options between `useQuery` and imperative APIs like `queryClient.query`.
  * @example
  * ```tsx
  * import { useQuery } from '@tanstack/react-query'
@@ -158,7 +163,6 @@ export function useQuery<
  *   )
  * }
  * ```
- *
  * @example
  * `select` derives whatever `data` a component needs from the cached value, without changing what's
  * actually stored in the cache — the cache still holds the full `Post[]`, but `data` here is a `number`:
@@ -178,7 +182,6 @@ export function useQuery<
  *   return <span>{data} posts</span>
  * }
  * ```
- *
  * @example
  * A dependent query, only enabled once `postId` is set — use `isLoading`, not `isPending`, so the
  * loading state doesn't show while the query is disabled:
@@ -199,7 +202,6 @@ export function useQuery<
  *   return <h1>{data?.title}</h1>
  * }
  * ```
- *
  * @example
  * The same dependent query, type safe: `skipToken` disables the query without needing the
  * non-null assertion above, since `queryFn` is only ever called when `postId` is defined.
@@ -221,9 +223,10 @@ export function useQuery<
  *   return <h1>{data?.title}</h1>
  * }
  * ```
- *
  * @example
- * Seeding a detail query from an already-cached list, to skip the loading state:
+ * Seeding a detail query from an already-cached list, to skip the loading state. `initialDataUpdatedAt` carries
+ * over the list's own fetch time, so that if you set a `staleTime`, it's measured from when the list was
+ * fetched rather than from now:
  * ```tsx
  * import { useQuery, useQueryClient } from '@tanstack/react-query'
  *
@@ -237,6 +240,8 @@ export function useQuery<
  *       queryClient
  *         .getQueryData<Array<Post>>(['posts'])
  *         ?.find((post) => post.id === postId),
+ *     initialDataUpdatedAt: () =>
+ *       queryClient.getQueryState(['posts'])?.dataUpdatedAt,
  *   })
  *
  *   if (isError) return <span>Error: {error.message}</span>
@@ -244,7 +249,6 @@ export function useQuery<
  *   return <h1>{data?.title}</h1>
  * }
  * ```
- *
  * @example
  * Paginated data, keeping the previous page's data visible while the next page loads:
  * ```tsx

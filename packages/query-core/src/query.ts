@@ -1,17 +1,20 @@
+import { infiniteQueryBehavior } from './infiniteQueryBehavior'
+import { notifyManager } from './notifyManager'
+import { Removable } from './removable'
+import { CancelledError, canFetch, createRetryer } from './retryer'
 import {
   ensureQueryFn,
+  fetchSignal,
   noop,
   replaceData,
   resolveQueryValue,
   skipToken,
   timeUntilStale,
 } from './utils'
-import { notifyManager } from './notifyManager'
-import { CancelledError, canFetch, createRetryer } from './retryer'
-import { Removable } from './removable'
-import { infiniteQueryBehavior } from './infiniteQueryBehavior'
 import type { QueryCache } from './queryCache'
 import type { QueryClient } from './queryClient'
+import type { QueryObserver } from './queryObserver'
+import type { Retryer } from './retryer'
 import type {
   CancelOptions,
   DefaultError,
@@ -26,8 +29,6 @@ import type {
   SetDataOptions,
   StaleTime,
 } from './types'
-import type { QueryObserver } from './queryObserver'
-import type { Retryer } from './retryer'
 
 // TYPES
 
@@ -112,42 +113,97 @@ export interface QueryState<TData = unknown, TError = DefaultError> {
   fetchStatus: FetchStatus
 }
 
+/**
+ * The context passed to a {@link QueryBehavior}'s `onFetch`, which can replace `fetchFn` to change
+ * how the query fetches (e.g. to fetch pages for an infinite query).
+ */
 export interface FetchContext<
   TQueryFnData,
   TError,
   TData,
   TQueryKey extends QueryKey = QueryKey,
 > {
+  /**
+   * The function that runs the fetch. By default it calls `queryFn`; `onFetch` can replace it.
+   */
   fetchFn: () => unknown | Promise<unknown>
+  /**
+   * The options of this fetch.
+   */
   fetchOptions?: FetchOptions
+  /**
+   * The `AbortSignal` that aborts when the fetch is cancelled.
+   */
   signal: AbortSignal
+  /**
+   * The options of the query.
+   */
   options: QueryOptions<TQueryFnData, TError, TData, any>
+  /**
+   * The `QueryClient` the query belongs to.
+   */
   client: QueryClient
+  /**
+   * The key of the query.
+   */
   queryKey: TQueryKey
+  /**
+   * The state of the query when the fetch starts.
+   */
   state: QueryState<TData, TError>
 }
 
+/**
+ * Customizes how a query fetches, e.g. the behavior that fetches the pages of an infinite query.
+ */
 export interface QueryBehavior<
   TQueryFnData = unknown,
   TError = DefaultError,
   TData = TQueryFnData,
   TQueryKey extends QueryKey = QueryKey,
 > {
+  /**
+   * Called before each fetch of the query, e.g. to replace `fetchFn` in the context.
+   */
   onFetch: (
     context: FetchContext<TQueryFnData, TError, TData, TQueryKey>,
     query: Query,
   ) => void
 }
 
+/**
+ * The direction an infinite query fetches in: `'forward'` for the next page, `'backward'` for the
+ * previous one.
+ */
 export type FetchDirection = 'forward' | 'backward'
 
+/**
+ * Metadata for a fetch, e.g. the direction when an infinite query fetches more pages.
+ */
 export interface FetchMeta {
+  /**
+   * Set when an infinite query fetches another page, with the direction to fetch in.
+   */
   fetchMore?: { direction: FetchDirection }
 }
 
+/**
+ * Options for a single fetch of a query.
+ */
 export interface FetchOptions<TData = unknown> {
+  /**
+   * If `true`, an in-flight fetch is cancelled before starting a new one, when the query already
+   * has data. Otherwise, the in-flight fetch is reused.
+   */
   cancelRefetch?: boolean
+  /**
+   * Metadata of the fetch, stored in the query's `fetchMeta` state.
+   */
   meta?: FetchMeta
+  /**
+   * A promise to use for the first attempt instead of calling `fetchFn`, e.g. a pending promise
+   * restored by `hydrate`.
+   */
   initialPromise?: Promise<TData>
 }
 
@@ -191,6 +247,10 @@ interface SetStateAction<TData, TError> {
   state: Partial<QueryState<TData, TError>>
 }
 
+/**
+ * The actions a query dispatches to update its state, e.g. when it starts fetching, fails, or
+ * succeeds.
+ */
 export type Action<TData, TError> =
   | ContinueAction
   | ErrorAction<TError>
@@ -211,7 +271,6 @@ export type Action<TData, TError> =
  * code typically interacts with queries indirectly through `QueryClient` or
  * a framework hook like `useQuery`. Direct access to a `Query` instance is
  * possible via `queryCache.find()`/`findAll()` for inspecting cache state.
- *
  * @example
  * ```ts
  * const queryCache = queryClient.getQueryCache()
@@ -232,6 +291,11 @@ export class Query<
   queryHash: string
   options!: QueryOptions<TQueryFnData, TError, TData, TQueryKey>
   state: QueryState<TData, TError>
+  /**
+   * Shared with the persister so its scheduled save can read the state produced by this fetch.
+   * @internal
+   */
+  fetchSnapshot?: { state?: QueryState<TData, TError> }
   #queryType?: 'infinite'
 
   #initialState: QueryState<TData, TError>
@@ -239,6 +303,7 @@ export class Query<
   #cache: QueryCache
   #client: QueryClient
   #retryer?: Retryer<TData>
+  #fetchPromise?: Promise<TData>
   observers: Array<QueryObserver<any, any, any, any, any>>
   #defaultOptions?: QueryOptions<TQueryFnData, TError, TData, TQueryKey>
   #abortSignalConsumed: boolean
@@ -260,12 +325,17 @@ export class Query<
   }
   /**
    * The `meta` object passed in the query's options, if any.
+   * @returns The query's `meta`, or `undefined` if none was set.
    */
   get meta(): QueryMeta | undefined {
     return this.options.meta
   }
 
-  /** @internal */
+  /**
+   * `'infinite'` for an infinite query, otherwise `undefined`.
+   * @internal
+   * @returns The type of the query, set from the `_type` option (e.g. `'infinite'`).
+   */
   get queryType() {
     return this.#queryType
   }
@@ -273,12 +343,18 @@ export class Query<
   /**
    * The promise for the currently in-flight fetch, if the query is fetching.
    * `undefined` when the query is not fetching.
+   * @returns The promise of the in-flight fetch, or `undefined`.
    */
   get promise(): Promise<TData> | undefined {
     return this.#retryer?.promise
   }
 
-  /** @internal */
+  /**
+   * Replaces the query's options and applies their `gcTime`. If the query has no data yet, it gets
+   * the `initialData` from the new options, if any.
+   * @internal
+   * @param options - The new query options, merged on top of the query's default options.
+   */
   setOptions(
     options?: QueryOptions<TQueryFnData, TError, TData, TQueryKey>,
   ): void {
@@ -290,7 +366,7 @@ export class Query<
 
     this.updateGcTime(this.options.gcTime)
 
-    // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- the constructor calls 'setOptions' before it assigns 'state'
     if (this.state && this.state.data === undefined) {
       const defaultState = getDefaultState(this.options)
       if (defaultState.data !== undefined) {
@@ -302,13 +378,20 @@ export class Query<
     }
   }
 
-  protected optionalRemove() {
+  protected override optionalRemove() {
     if (!this.observers.length && this.state.fetchStatus === 'idle') {
       this.#cache.remove(this)
     }
   }
 
-  /** @internal */
+  /**
+   * Writes new data to the query and marks it as successfully fetched.
+   * @internal
+   * @param newData - The data to write. Structural sharing with the current data is applied.
+   * @param options - Set `updatedAt` to override the timestamp, and `manual` to mark the write as
+   * manual (e.g. from `queryClient.setQueryData`).
+   * @returns The data that was written.
+   */
   setData(
     newData: TData,
     options?: SetDataOptions & { manual: boolean },
@@ -330,6 +413,7 @@ export class Query<
    * Merges the given partial state directly into this query's state, notifying observers. Used
    * by persistence and broadcast plugins to restore a state snapshot, and by devtools to let a
    * user manually trigger a loading/error state or edit the cached data.
+   * @param state - The partial state to merge into the query's state.
    */
   setState(state: Partial<QueryState<TData, TError>>): void {
     this.#dispatch({ type: 'setState', state })
@@ -339,7 +423,9 @@ export class Query<
    * Cancels the query's currently in-flight fetch, if any.
    * - Returns a promise that resolves once the cancellation has settled.
    * - If no fetch is in progress, resolves immediately.
-   *
+   * @param options - Set `revert` to restore the state from before the fetch started, and `silent`
+   * to suppress the cancellation error when a new fetch replaces the cancelled one.
+   * @returns A promise that resolves once the cancellation has settled.
    * @example
    * ```ts
    * await query.cancel()
@@ -352,36 +438,40 @@ export class Query<
   }
 
   /**
-   * Clears the query's garbage collection timeout and silently cancels any
-   * in-flight fetch. Called by `QueryCache` when the query is removed from
+   * Silently cancels any in-flight fetch, then clears the query's garbage
+   * collection timeout. Called by `QueryCache` when the query is removed from
    * the cache.
-   *
    * @see {@link Query#cancel}
    */
-  destroy(): void {
-    super.destroy()
-
+  override destroy(): void {
     this.cancel({ silent: true })
+    // An abort listener can unsubscribe and schedule GC during cancellation.
+    super.destroy()
   }
 
-  /** @internal */
+  /**
+   * The state the query was created with.
+   * @internal
+   * @returns The state the query had when it was first created, used by {@link Query#reset}.
+   */
   get resetState(): QueryState<TData, TError> {
     return this.#initialState
   }
 
   /**
-   * Resets the query back to its initial state (the state it had when it was
-   * first created, e.g. any `initialData`), destroying it first to cancel any
-   * in-flight fetch.
+   * Silently cancels any in-flight fetch and restores the query's initial
+   * state, including any `initialData`. An idle query keeps its existing
+   * garbage collection timer.
    */
   reset(): void {
-    this.destroy()
+    this.cancel({ silent: true })
     this.setState(this.resetState)
   }
 
   /**
    * Returns `true` if the query has at least one observer for which `enabled`
    * does not resolve to `false`.
+   * @returns `true` if the query has an enabled observer.
    */
   isActive(): boolean {
     return this.observers.some(
@@ -396,6 +486,7 @@ export class Query<
    *   (see `isActive`).
    * - If the query has no observers, it is disabled when its `queryFn` is
    *   `skipToken` or it has never been fetched.
+   * @returns `true` if the query is disabled.
    */
   isDisabled(): boolean {
     if (this.getObserversCount() > 0) {
@@ -408,16 +499,22 @@ export class Query<
   /**
    * Returns `true` if the query has been fetched, i.e. it has resolved with
    * either data or an error at least once.
+   * @returns `true` if the query has been fetched.
    */
   isFetched() {
     return this.state.dataUpdateCount + this.state.errorUpdateCount > 0
   }
 
   /**
-   * Returns `true` if the query has at least one observer configured with
+   * Returns `true` if the query has data and at least one observer configured with
    * `staleTime: 'static'`, meaning it is treated as never stale.
+   * @returns `true` if the query is static.
    */
   isStatic(): boolean {
+    if (this.state.data === undefined) {
+      return false
+    }
+
     if (this.getObserversCount() > 0) {
       return this.observers.some(
         (observer) =>
@@ -435,7 +532,7 @@ export class Query<
    *   `staleTime` and `enabled` state).
    * - If the query has no observers, it is considered stale when it has no
    *   data or has been invalidated.
-   *
+   * @returns `true` if the query is stale.
    * @see {@link Query#isStaleByTime}
    * @example
    * ```ts
@@ -463,11 +560,13 @@ export class Query<
    * - `staleTime: 'static'` is never stale.
    * - An invalidated query is always stale.
    * - Otherwise, staleness is based on elapsed time since `dataUpdatedAt`.
-   *
+   * @param staleTime - The time, in milliseconds, after which data is considered stale, or
+   * `'static'` to never treat existing data as stale. A query without data is stale either way.
+   * @returns `true` if the query's data is stale.
    * @see {@link Query#isStale}
    * @example
    * ```ts
-   * const isStale = query.isStaleByTime(1000 * 60)
+   * const isStale = query.isStaleByTime(60 * 1000)
    * ```
    */
   isStaleByTime(staleTime: StaleTime = 0): boolean {
@@ -487,7 +586,11 @@ export class Query<
     return !timeUntilStale(this.state.dataUpdatedAt, staleTime)
   }
 
-  /** @internal */
+  /**
+   * Refetches the query when the window regains focus, if an observer wants that, and continues a
+   * paused fetch.
+   * @internal
+   */
   onFocus(): void {
     const observer = this.observers.find((x) => x.shouldFetchOnWindowFocus())
 
@@ -497,7 +600,11 @@ export class Query<
     this.#retryer?.continue()
   }
 
-  /** @internal */
+  /**
+   * Refetches the query when the app reconnects, if an observer wants that, and continues a paused
+   * fetch.
+   * @internal
+   */
   onOnline(): void {
     const observer = this.observers.find((x) => x.shouldFetchOnReconnect())
 
@@ -507,7 +614,12 @@ export class Query<
     this.#retryer?.continue()
   }
 
-  /** @internal */
+  /**
+   * Subscribes an observer to the query and stops its garbage collection.
+   * @internal
+   * @param observer - The observer to add. Adding an observer that is already subscribed does
+   * nothing.
+   */
   addObserver(observer: QueryObserver<any, any, any, any, any>): void {
     if (!this.observers.includes(observer)) {
       this.observers.push(observer)
@@ -519,7 +631,13 @@ export class Query<
     }
   }
 
-  /** @internal */
+  /**
+   * Unsubscribes an observer from the query.
+   * @internal
+   * @param observer - The observer to remove. When the last observer is removed, the in-flight
+   * fetch is cancelled if its abort signal was consumed (otherwise only its retries are stopped),
+   * and garbage collection is scheduled if the query is still in the cache.
+   */
   removeObserver(observer: QueryObserver<any, any, any, any, any>): void {
     const index = this.observers.indexOf(observer)
     if (index !== -1) {
@@ -540,7 +658,7 @@ export class Query<
           }
         }
 
-        this.scheduleGc()
+        this.#scheduleGcIfCached()
       }
 
       this.#cache.notify({ type: 'observerRemoved', query: this, observer })
@@ -549,7 +667,7 @@ export class Query<
 
   /**
    * Returns the number of observers currently subscribed to this query.
-   *
+   * @returns The number of observers.
    * @example
    * ```ts
    * if (query.getObserversCount() === 0) {
@@ -565,7 +683,6 @@ export class Query<
    * Marks the query as invalidated, unless it is already invalidated. This
    * updates `state.isInvalidated` and notifies observers, but does not by
    * itself trigger a refetch.
-   *
    * @example
    * ```ts
    * query.invalidate()
@@ -586,6 +703,13 @@ export class Query<
    *   cancelled first.
    * - If `options` is passed, it replaces the query's current options
    *   before fetching.
+   * @param options - Query options that replace the query's current options before fetching. They
+   * are not applied when an in-flight fetch is reused.
+   * @param fetchOptions - Set `cancelRefetch` to cancel an in-flight fetch first (only if the query
+   * already has data), and `meta` to pass extra information to the query's behavior.
+   * @returns A promise that resolves with the fetched data, or rejects with the fetch error. If the
+   * fetch is cancelled with `revert` while the query has data, it resolves with the restored data
+   * instead.
    */
   async fetch(
     options?: QueryOptions<TQueryFnData, TError, TData, TQueryKey>,
@@ -601,11 +725,11 @@ export class Query<
       if (this.state.data !== undefined && fetchOptions?.cancelRefetch) {
         // Silently cancel current fetch if the user wants to cancel refetch
         this.cancel({ silent: true })
-      } else if (this.#retryer) {
+      } else if (this.#retryer && this.#fetchPromise) {
         // make sure that retries that were potentially cancelled due to unmounts can continue
         this.#retryer.continueRetry()
         // Return current promise if we are already fetching
-        return this.#retryer.promise
+        return this.#fetchPromise
       }
     }
 
@@ -636,12 +760,15 @@ export class Query<
     // Adds an enumerable signal property to the object that
     // which sets abortSignalConsumed to true when the signal
     // is read.
-    const addSignalProperty = (object: unknown) => {
-      Object.defineProperty(object, 'signal', {
-        enumerable: true,
-        get: () => {
-          this.#abortSignalConsumed = true
-          return abortController.signal
+    const addSignalProperty = (object: object) => {
+      Object.defineProperties(object, {
+        [fetchSignal]: { value: abortController.signal, enumerable: true },
+        signal: {
+          enumerable: true,
+          get: () => {
+            this.#abortSignalConsumed = true
+            return abortController.signal
+          },
         },
       })
     }
@@ -722,6 +849,8 @@ export class Query<
       this.#dispatch({ type: 'fetch', meta: context.fetchOptions?.meta })
     }
 
+    this.fetchSnapshot = {}
+
     // Try to fetch the data
     const retryer = (this.#retryer = createRetryer({
       initialPromise: fetchOptions?.initialPromise as
@@ -752,69 +881,87 @@ export class Query<
       canRun: () => true,
     }))
 
-    try {
-      const data = await retryer.start()
-      // this is more of a runtime guard
-      // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition
-      if (data === undefined) {
-        if (process.env.NODE_ENV !== 'production') {
-          console.error(
-            `Query data cannot be undefined. Please make sure to return a value other than undefined from your query function. Affected query key: ${this.queryHash}`,
-          )
-        }
-        throw new Error(`${this.queryHash} data is undefined`)
-      }
-
-      this.setData(data)
-
-      // Notify cache callback
-      this.#cache.config.onSuccess?.(data, this as Query<any, any, any, any>)
-      this.#cache.config.onSettled?.(
-        data,
-        this.state.error as any,
-        this as Query<any, any, any, any>,
-      )
-      return data
-    } catch (error) {
-      if (error instanceof CancelledError) {
-        if (error.silent) {
-          // silent cancellation implies a new fetch is going to be started,
-          // so we piggyback onto that promise
-          return this.#retryer.promise
-        } else if (error.revert) {
-          // transform error into reverted state data
-          // if the initial fetch was cancelled, we have no data, so we have
-          // to get reject with a CancelledError
-          if (this.state.data === undefined) {
-            throw error
+    const fetchPromise = (async () => {
+      try {
+        const data = await retryer.promise
+        // this is more of a runtime guard
+        if (data === undefined) {
+          if (process.env.NODE_ENV !== 'production') {
+            console.error(
+              `Query data cannot be undefined. Please make sure to return a value other than undefined from your query function. Affected query key: ${this.queryHash}`,
+            )
           }
-          return this.state.data
+          throw new Error(`${this.queryHash} data is undefined`)
         }
-      }
-      this.#dispatch({
-        type: 'error',
-        error: error as TError,
-      })
 
-      // Notify cache callback
-      this.#cache.config.onError?.(
-        error as any,
-        this as Query<any, any, any, any>,
-      )
-      this.#cache.config.onSettled?.(
-        this.state.data,
-        error as any,
-        this as Query<any, any, any, any>,
-      )
+        this.setData(data)
 
-      throw error // rethrow the error for further handling
-    } finally {
-      // The settled retryer's promise would otherwise pin this fetch's raw
-      // result (a second copy after structural sharing) for the query's lifetime
-      if (this.#retryer === retryer) {
-        this.#retryer = undefined
+        // Notify cache callback
+        this.#cache.config.onSuccess?.(data, this as Query<any, any, any, any>)
+        this.#cache.config.onSettled?.(
+          data,
+          this.state.error as any,
+          this as Query<any, any, any, any>,
+        )
+        return data
+      } catch (error) {
+        if (error instanceof CancelledError) {
+          if (error.silent) {
+            if (this.#retryer !== retryer && this.#fetchPromise) {
+              // A new fetch replaced the silently cancelled one,
+              // so we piggyback onto that promise.
+              return this.#fetchPromise
+            }
+            throw error
+          } else if (error.revert) {
+            // transform error into reverted state data
+            // if the initial fetch was cancelled, we have no data, so we have
+            // to get reject with a CancelledError
+            if (this.state.data === undefined) {
+              throw error
+            }
+            return this.state.data
+          }
+        }
+        this.#dispatch({
+          type: 'error',
+          error: error as TError,
+        })
+
+        // Notify cache callback
+        this.#cache.config.onError?.(
+          error as any,
+          this as Query<any, any, any, any>,
+        )
+        this.#cache.config.onSettled?.(
+          this.state.data,
+          error as any,
+          this as Query<any, any, any, any>,
+        )
+
+        throw error // rethrow the error for further handling
+      } finally {
+        // The settled retryer's promise would otherwise pin this fetch's raw
+        // result (a second copy after structural sharing) for the query's lifetime
+        if (this.#retryer === retryer) {
+          this.#retryer = undefined
+          this.#fetchPromise = undefined
+          this.fetchSnapshot = undefined
+        }
+        this.#scheduleGcIfCached()
       }
-      // Schedule query gc after fetching
+    })()
+    this.#fetchPromise = fetchPromise
+    retryer.start()
+    return fetchPromise
+  }
+
+  #scheduleGcIfCached(): void {
+    if (
+      this.#cache.get<TQueryFnData, TError, TData, TQueryKey>(
+        this.queryHash,
+      ) === this
+    ) {
       this.scheduleGc()
     }
   }
@@ -846,7 +993,7 @@ export class Query<
             ...fetchState(state.data, this.options),
             fetchMeta: action.meta ?? null,
           }
-        case 'success':
+        case 'success': {
           const newState = {
             ...state,
             ...successState(action.data, action.dataUpdatedAt),
@@ -861,8 +1008,12 @@ export class Query<
           // For manual updates, capture the state to revert to it in case of a cancellation.
           this.#revertState = action.manual ? newState : undefined
 
+          if (!action.manual && this.fetchSnapshot) {
+            this.fetchSnapshot.state = newState
+          }
           return newState
-        case 'error':
+        }
+        case 'error': {
           const error = action.error
           return {
             ...state,
@@ -877,6 +1028,7 @@ export class Query<
             // note that "no data" always means stale so we can set unconditionally here
             isInvalidated: true,
           }
+        }
         case 'invalidate':
           return {
             ...state,
@@ -904,6 +1056,14 @@ export class Query<
   }
 }
 
+/**
+ * Returns the state changes applied when a query starts fetching.
+ * @param data - The query's current data. If it is `undefined`, the query is also reset to
+ * `'pending'` with no error.
+ * @param options - The query options, whose `networkMode` decides whether the query is `'fetching'`
+ * or `'paused'`.
+ * @returns The partial query state for a starting fetch.
+ */
 export function fetchState<
   TQueryFnData,
   TError,
@@ -925,6 +1085,12 @@ export function fetchState<
   } as const
 }
 
+/**
+ * Returns the state changes applied when a query receives data.
+ * @param data - The new data.
+ * @param dataUpdatedAt - The timestamp the data is recorded with. Defaults to the current time.
+ * @returns The partial query state for a successful update.
+ */
 function successState<TData>(data: TData | undefined, dataUpdatedAt?: number) {
   return {
     data,
@@ -935,6 +1101,12 @@ function successState<TData>(data: TData | undefined, dataUpdatedAt?: number) {
   }
 }
 
+/**
+ * Returns the initial state of a query, based on its `initialData` and `initialDataUpdatedAt`
+ * options.
+ * @param options - The query options.
+ * @returns The initial query state: `'success'` if `initialData` is set, otherwise `'pending'`.
+ */
 function getDefaultState<
   TQueryFnData,
   TError,

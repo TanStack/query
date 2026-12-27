@@ -1,19 +1,37 @@
 <script setup lang="ts">
-import { computed, onMounted, onScopeDispose, ref, watchEffect } from 'vue'
-import { onlineManager, useQueryClient } from '@tanstack/vue-query'
 import { TanstackQueryDevtoolsPanel } from '@tanstack/query-devtools'
+import {
+  VUE_QUERY_CLIENT,
+  onlineManager,
+  useQueryClient,
+} from '@tanstack/vue-query'
+import {
+  computed,
+  inject,
+  onMounted,
+  onScopeDispose,
+  ref,
+  watchEffect,
+} from 'vue'
+import type { QueryClient } from '@tanstack/vue-query'
 import type { DevtoolsPanelOptions } from './types'
 
 const props = defineProps<DevtoolsPanelOptions>()
 const style = computed<any>(() => {
   return {
-    height: '500px',
+    height: '100%',
+    display: 'flex',
+    flexDirection: 'column',
     ...props.style,
   }
 })
 
 const div = ref<HTMLElement>()
-const client = props.client || useQueryClient()
+const contextClient = inject<QueryClient | undefined>(
+  VUE_QUERY_CLIENT,
+  undefined,
+)
+const client = props.client || contextClient || useQueryClient()
 const devtools = new TanstackQueryDevtoolsPanel({
   client,
   queryFlavor: 'Vue Query',
@@ -23,14 +41,15 @@ const devtools = new TanstackQueryDevtoolsPanel({
   position: 'bottom',
   initialIsOpen: true,
   errorTypes: props.errorTypes,
-  styleNonce: props.styleNonce,
   shadowDOMTarget: props.shadowDOMTarget,
+  trustedTypesPolicy: props.trustedTypesPolicy,
   hideDisabledQueries: props.hideDisabledQueries,
   onClose: props.onClose,
   theme: props.theme,
 })
 
 watchEffect(() => {
+  devtools.setClient(props.client || contextClient || client)
   devtools.setOnClose(props.onClose ?? (() => {}))
   devtools.setErrorTypes(props.errorTypes || [])
   devtools.setTheme(props.theme)

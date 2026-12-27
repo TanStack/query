@@ -2,8 +2,7 @@ import { assertType, describe, expectTypeOf, it } from 'vitest'
 import { QueryClient } from '../queryClient'
 import {
   addConsumeAwareSignal,
-  addToEnd,
-  addToStart,
+  addToArray,
   ensureQueryFn,
   functionalUpdate,
   hashKey,
@@ -26,13 +25,6 @@ import {
   sleep,
   timeUntilStale,
 } from '../utils'
-import type {
-  MutationFilters,
-  QueryFilters,
-  QueryTypeFilter,
-  SkipToken,
-  Updater,
-} from '../utils'
 import type { Mutation } from '../mutation'
 import type { Query } from '../query'
 import type {
@@ -42,9 +34,16 @@ import type {
   QueryKey,
   QueryOptions,
 } from '../types'
+import type {
+  MutationFilters,
+  QueryFilters,
+  QueryTypeFilter,
+  SkipToken,
+  Updater,
+} from '../utils'
 
 class CustomError extends Error {
-  name = 'CustomError' as const
+  override name = 'CustomError' as const
 }
 
 describe('QueryFilters', () => {
@@ -117,8 +116,6 @@ describe('QueryFilters', () => {
     >()
   })
 
-  // we test that there are not type errors here
-  // eslint-disable-next-line vitest/expect-expect
   it('should work with unions of different lengths', () => {
     type Key =
       | readonly ['foo']
@@ -127,7 +124,9 @@ describe('QueryFilters', () => {
 
     const queryKey: Key = ['foo', 'bar'] as any as Key
 
-    new QueryClient().invalidateQueries({ queryKey })
+    expectTypeOf(new QueryClient().invalidateQueries).toBeCallableWith({
+      queryKey,
+    })
   })
 
   it('should error on invalid query keys', () => {
@@ -405,7 +404,7 @@ describe('Updater', () => {
 
   it('should keep the value branch assignable but not callable', () => {
     expectTypeOf<
-      Exclude<Updater<number, string>, Function>
+      Exclude<Updater<number, string>, (...args: Array<any>) => any>
     >().toEqualTypeOf<string>()
 
     // @ts-expect-error the value branch is not a function
@@ -414,7 +413,10 @@ describe('Updater', () => {
   })
 
   it('should type the function branch input as TInput and output as TOutput', () => {
-    type UpdaterFn = Extract<Updater<number, string>, Function>
+    type UpdaterFn = Extract<
+      Updater<number, string>,
+      (...args: Array<any>) => any
+    >
 
     expectTypeOf<UpdaterFn>().parameter(0).toEqualTypeOf<number>()
     expectTypeOf<UpdaterFn>().returns.toEqualTypeOf<string>()
@@ -630,7 +632,7 @@ describe('matchMutation', () => {
 
 describe('replaceEqualDeep', () => {
   it('should return the type of b and not relate it to a', () => {
-    const result = replaceEqualDeep({ a: 1 } as unknown, { b: '1' })
+    const result = replaceEqualDeep({ a: 1 }, { b: '1' })
     expectTypeOf(result).toEqualTypeOf<{ b: string }>()
 
     expectTypeOf(replaceEqualDeep<number>)
@@ -642,8 +644,8 @@ describe('replaceEqualDeep', () => {
   })
 
   it('should accept the depth argument optionally', () => {
-    expectTypeOf(replaceEqualDeep(1 as unknown, 2)).toEqualTypeOf<number>()
-    expectTypeOf(replaceEqualDeep(1 as unknown, 2, 0)).toEqualTypeOf<number>()
+    expectTypeOf(replaceEqualDeep(1, 2)).toEqualTypeOf<number>()
+    expectTypeOf(replaceEqualDeep(1, 2, 0)).toEqualTypeOf<number>()
   })
 })
 
@@ -683,9 +685,9 @@ describe('keepPreviousData', () => {
   })
 })
 
-describe('addToEnd', () => {
+describe('addToArray (append)', () => {
   it('should return a mutable Array<T>', () => {
-    const result = addToEnd([1, 2], 3)
+    const result = addToArray([1, 2], 3)
     expectTypeOf(result).toEqualTypeOf<Array<number>>()
 
     // the result is mutable, so push is available
@@ -693,21 +695,21 @@ describe('addToEnd', () => {
   })
 
   it('should accept the max argument optionally', () => {
-    expectTypeOf(addToEnd([1], 2)).toEqualTypeOf<Array<number>>()
-    expectTypeOf(addToEnd([1], 2, 5)).toEqualTypeOf<Array<number>>()
+    expectTypeOf(addToArray([1], 2)).toEqualTypeOf<Array<number>>()
+    expectTypeOf(addToArray([1], 2, 5)).toEqualTypeOf<Array<number>>()
   })
 
   it('should reject a readonly array of items', () => {
     const items: ReadonlyArray<number> = [1, 2]
-    expectTypeOf(addToEnd([...items], 3)).toEqualTypeOf<Array<number>>()
+    expectTypeOf(addToArray([...items], 3)).toEqualTypeOf<Array<number>>()
     // @ts-expect-error a readonly array is not assignable to Array<T>
-    addToEnd(items, 3)
+    addToArray(items, 3)
   })
 })
 
-describe('addToStart', () => {
+describe('addToArray (prepend)', () => {
   it('should return a mutable Array<T>', () => {
-    const result = addToStart([1, 2], 3)
+    const result = addToArray([1, 2], 3, undefined, true)
     expectTypeOf(result).toEqualTypeOf<Array<number>>()
 
     result.push(4)
@@ -715,9 +717,11 @@ describe('addToStart', () => {
 
   it('should reject a readonly array of items', () => {
     const items: ReadonlyArray<number> = [1, 2]
-    expectTypeOf(addToStart([...items], 3)).toEqualTypeOf<Array<number>>()
+    expectTypeOf(addToArray([...items], 3, undefined, true)).toEqualTypeOf<
+      Array<number>
+    >()
     // @ts-expect-error a readonly array is not assignable to Array<T>
-    addToStart(items, 3)
+    addToArray(items, 3, undefined, true)
   })
 })
 
@@ -834,7 +838,7 @@ describe('addConsumeAwareSignal', () => {
   it('should only accept an onCancelled callback taking no arguments', () => {
     expectTypeOf(addConsumeAwareSignal<{ a: number }>)
       .parameter(2)
-      .toEqualTypeOf<VoidFunction>()
+      .toEqualTypeOf<() => void>()
   })
 })
 

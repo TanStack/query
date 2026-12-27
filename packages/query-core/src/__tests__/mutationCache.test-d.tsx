@@ -12,7 +12,7 @@ import type {
 } from '..'
 
 class CustomError extends Error {
-  name = 'CustomError' as const
+  override name = 'CustomError' as const
 }
 
 describe('mutationCache', () => {
@@ -38,6 +38,7 @@ describe('mutationCache', () => {
         | 'build'
         | 'add'
         | 'remove'
+        | 'has'
         | 'canRun'
         | 'runNext'
         | 'clear'
