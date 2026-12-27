@@ -10,6 +10,7 @@ import { MutationCache } from '../mutationCache'
 import { QueryCache } from '../queryCache'
 import { QueryClient } from '../queryClient'
 import { queryOptions } from '../queryOptions'
+import type { InvalidateQueryFilters } from '@tanstack/query-core'
 
 // Get the prototype methods dynamically
 const prototypeMethods = Object.getOwnPropertyNames(
@@ -243,7 +244,7 @@ describe('QueryCache', () => {
   })
 
   describe('invalidateQueries', () => {
-    it('should invalidate and refetch only the query matching a getter filter', async ({
+    it('should use the same getter filter for invalidation and refetch', async ({
       onTestFinished,
     }) => {
       const queryClient = new QueryClient()
@@ -264,12 +265,17 @@ describe('QueryCache', () => {
       onTestFinished(todos.subscribe(() => {}))
       onTestFinished(profile.subscribe(() => {}))
 
-      const invalidation = queryClient.invalidateQueries(() => ({
-        queryKey: ['todos'],
+      const target = ref('todos')
+      const getFilters = vi.fn<() => InvalidateQueryFilters>(() => ({
+        queryKey: [target.value],
       }))
+      const invalidation = queryClient.invalidateQueries(getFilters)
+      target.value = 'profile'
+
       expect(todos.getCurrentResult().isStale).toBe(true)
       expect(profile.getCurrentResult().isStale).toBe(false)
       await invalidation
+      expect(getFilters).toHaveBeenCalledTimes(1)
       expect(fetchTodos).toHaveBeenCalledTimes(1)
       expect(fetchProfile).not.toHaveBeenCalled()
     })

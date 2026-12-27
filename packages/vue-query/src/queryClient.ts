@@ -34,7 +34,6 @@ import type {
 import type { Ref } from 'vue-demi'
 import type { UseQueryOptions } from './queryOptions'
 import type {
-  MaybeGetter,
   MaybeRef,
   MaybeRefDeep,
   MaybeRefOrGetter,
@@ -280,18 +279,12 @@ export class QueryClient extends QC {
    * @returns A promise that resolves after refetching, or immediately for `refetchType: 'none'`.
    */
   override invalidateQueries<TTaggedQueryKey extends QueryKey = QueryKey>(
-    filters?:
+    filters:
       | InvalidateQueryFilters<TTaggedQueryKey>
-      | (() => InvalidateQueryFilters<TTaggedQueryKey>),
-    options?: MaybeRefDeep<InvalidateOptions>,
-  ): Promise<void>
-  override invalidateQueries<TTaggedQueryKey extends QueryKey = QueryKey>(
-    filters: MaybeGetter<
-      MaybeRefDeep<InvalidateQueryFilters<TTaggedQueryKey>>
-    > = {},
+      | (() => InvalidateQueryFilters<TTaggedQueryKey>) = {},
     options: MaybeRefDeep<InvalidateOptions> = {},
   ): Promise<void> {
-    const filtersCloned = cloneDeepUnref(
+    const filtersCloned = cloneDeepUnref<InvalidateQueryFilters>(
       typeof filters === 'function' ? filters() : filters,
     )
     const optionsCloned = cloneDeepUnref(options)
@@ -305,7 +298,7 @@ export class QueryClient extends QC {
       return Promise.resolve()
     }
 
-    const refetchFilters: RefetchQueryFilters<TTaggedQueryKey> = {
+    const refetchFilters: RefetchQueryFilters = {
       ...filtersCloned,
       type: filtersCloned.refetchType ?? filtersCloned.type ?? 'active',
     }
