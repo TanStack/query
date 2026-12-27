@@ -367,12 +367,15 @@ export const preactConfig = defineConfig({
   },
 })
 
-// The native rule only checks JSX and TSX. Other files keep the @eslint-react rule.
+// These native rules skip plain TS files. Files other than JSX and TSX keep the @eslint-react rules.
 export const reactJsxOverride = {
   files: ['**/*.{jsx,tsx}'],
   rules: {
     'react/no-direct-mutation-state': 'error',
+    'react/no-render-return-value': 'error',
     '@eslint-react/no-direct-mutation-state': 'off',
+    // @eslint-react/dom-no-render still catches named and aliased imports.
+    '@eslint-react/dom-no-render-return-value': 'off',
   },
 } satisfies OxlintOverride
 
