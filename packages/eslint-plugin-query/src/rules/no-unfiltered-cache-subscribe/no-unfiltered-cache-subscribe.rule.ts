@@ -1256,12 +1256,10 @@ export const rule = createRule({
               parent.type === AST_NODE_TYPES.NewExpression) &&
             parent.arguments.includes(cur as TSESTree.CallExpressionArgument)
           ) {
-            if (
-              !(
-                parent.type === AST_NODE_TYPES.CallExpression &&
-                isZeroParamLocalFn(parent.callee)
-              )
-            ) {
+            if (!(
+              parent.type === AST_NODE_TYPES.CallExpression &&
+              isZeroParamLocalFn(parent.callee)
+            )) {
               hasFilter = true
             }
           } else if (isEventEscaped(cur)) {
