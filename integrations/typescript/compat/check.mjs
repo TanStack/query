@@ -76,9 +76,9 @@ function declarations(value) {
   return Object.values(value ?? {}).flatMap(declarations)
 }
 
-/** Writes a program for each published entry point. */
-function entryPointPrograms() {
-  const programs = []
+/** Finds the declaration files of the published entry points. */
+function entryPoints() {
+  const entries = []
   for (const name of Object.keys(readJson('package.json').dependencies)) {
     // Not published
     if (!name.startsWith('@tanstack/') || name.endsWith('/query-test-utils')) {
@@ -90,20 +90,19 @@ function entryPointPrograms() {
     if (files.length === 0) {
       throw new Error(`No published declarations found in ${name}`)
     }
-    for (const [index, file] of files.entries()) {
-      const program = `programs/${name}/${index}`
-      mkdirSync(program, { recursive: true })
-      writeFileSync(
-        `${program}/tsconfig.json`,
-        JSON.stringify({
-          extends: path.resolve('tests/tsconfig.json'),
-          files: [path.join(directory, file)],
-        }),
-      )
-      programs.push(program)
-    }
+    entries.push(...files.map((file) => path.join(directory, file)))
   }
-  return programs
+  return entries
+}
+
+function writeProgram(name, files) {
+  const program = `programs/${name}`
+  mkdirSync(program, { recursive: true })
+  writeFileSync(
+    `${program}/tsconfig.json`,
+    JSON.stringify({ extends: path.resolve('tests/tsconfig.json'), files }),
+  )
+  return program
 }
 
 // pnpm also links every package here, where TypeScript finds packages that the
@@ -116,7 +115,9 @@ await check('type test projects', globSync('tests/packages/*/tsconfig*.json'))
 // The latest version also checks every entry point on its own: next to others, a
 // declaration that one of them forgets to import can come from another.
 if (entryPointsFlag) {
-  const programs = entryPointPrograms()
+  const programs = entryPoints().map((file, index) =>
+    writeProgram(index, [file]),
+  )
   // This project's own dependencies would hide undeclared ones as well
   for (const link of globSync('node_modules/{[!.@]*,@*/*}', {
     exclude: ['node_modules/@types/node'],
@@ -124,4 +125,9 @@ if (entryPointsFlag) {
     rmSync(link, { recursive: true })
   }
   await check('entry points', programs)
+} else {
+  // Most packages have no type tests, so nothing else loads their declarations
+  await check('program with all entry points', [
+    writeProgram('all', entryPoints()),
+  ])
 }

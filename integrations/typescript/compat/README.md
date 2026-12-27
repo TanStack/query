@@ -5,7 +5,7 @@ Checks that the published packages work with the last five minor versions of Typ
 ## What it checks
 
 - The type tests of the packages (`packages/*/**/*.test-d.*`) run against the built packages with `skipLibCheck: false`, so errors in our declarations fail as well. Errors in the declarations of other libraries are ignored.
-- TypeScript 7.1 also checks every published entry point on its own. There, a package that does not declare a dependency its types need fails.
+- Every version also checks the declarations of all published entry points, because most packages have no type tests. TypeScript 7.1 checks each entry point on its own. There, a package that does not declare a dependency its types need fails.
 - `run-installed.mjs` runs the check in a copy of this project outside the repository. `pnpm deploy` packs the packages for it as for publishing, so nothing resolves to `src`.
 - Type tests named `*.internal.test-d.*` cover things a package does not export, and are left out.
 - The Angular packages are left out, because each Angular version supports fewer TypeScript versions. `integrations/angular/types-*` check them.
