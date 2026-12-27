@@ -149,6 +149,9 @@ export function queryOptions<
  * `createQueryController`. These options can be shared across controllers and
  * imperative APIs such as `queryClient.query`. `options.queryKey` is required
  * and is the query key to generate options for.
+ *
+ * This overload is selected when `queryFn` is not `skipToken` and `initialData`
+ * is omitted, may be `undefined`, or is a function that may return `undefined`.
  * @param options - The {@link UnusedSkipTokenOptions} to use — everything you
  * can pass to `createQueryController`.
  * @returns The same options object, typed so that `queryKey` carries the
@@ -202,6 +205,9 @@ export function queryOptions<
  * `createQueryController`. These options can be shared across controllers and
  * imperative APIs such as `queryClient.query`. `options.queryKey` is required
  * and is the query key to generate options for.
+ *
+ * This overload is selected when `queryFn` is, or may be, `skipToken`, whether
+ * or not `initialData` is defined.
  * @param options - The {@link UndefinedInitialDataOptions} to use — everything
  * you can pass to `createQueryController`.
  * @returns The same options object, typed so that `queryKey` carries the
