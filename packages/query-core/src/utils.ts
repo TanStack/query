@@ -340,6 +340,14 @@ export function hashKey(queryKey: QueryKey | MutationKey): string {
  * @returns `true` if every array element or object property in `b` matches the one at the same
  * position in `a`.
  */
+/**
+ * Whether the value is a Date, including one created in another realm, such as
+ * an iframe, where `instanceof Date` is false.
+ */
+function isDate(value: unknown): value is Date {
+  return Object.prototype.toString.call(value) === '[object Date]'
+}
+
 export function partialMatchKey(a: QueryKey, b: QueryKey): boolean
 export function partialMatchKey(a: any, b: any): boolean {
   if (a === b) {
@@ -353,6 +361,12 @@ export function partialMatchKey(a: any, b: any): boolean {
   if (a && b && typeof a === 'object' && typeof b === 'object') {
     if (Array.isArray(a) !== Array.isArray(b)) {
       return false
+    }
+
+    // a Date has no own enumerable keys, so it would match any other object
+    if (isDate(a) || isDate(b)) {
+      // Object.is keeps two invalid dates (NaN) equal, as their keys are
+      return isDate(a) && isDate(b) && Object.is(a.getTime(), b.getTime())
     }
 
     if (Array.isArray(a) && Array.isArray(b)) {

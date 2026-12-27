@@ -2455,6 +2455,68 @@ describe('queryClient', () => {
       expect(queryFn2).toHaveBeenCalledTimes(1)
     })
 
+    it('should only match a query whose Date in the key is the same instant', async () => {
+      const january = new Date('2024-01-01T00:00:00.000Z')
+      const june = new Date('2024-06-01T00:00:00.000Z')
+      const queryFn = vi.fn<() => string>().mockReturnValue('data')
+
+      await queryClient.query({
+        queryKey: ['items', { since: january }],
+        queryFn,
+      })
+      await queryClient.query({ queryKey: ['items', { since: june }], queryFn })
+
+      await queryClient.invalidateQueries({
+        queryKey: ['items', { since: january }],
+      })
+
+      expect(
+        queryClient.getQueryState(['items', { since: january }])?.isInvalidated,
+      ).toBe(true)
+      expect(
+        queryClient.getQueryState(['items', { since: june }])?.isInvalidated,
+      ).toBe(false)
+    })
+
+    it('should match two invalid dates in the key', async () => {
+      const queryFn = vi.fn<() => string>().mockReturnValue('data')
+
+      await queryClient.query({
+        queryKey: ['items', { since: new Date(NaN) }],
+        queryFn,
+      })
+
+      await queryClient.invalidateQueries({
+        queryKey: ['items', { since: new Date(NaN) }],
+      })
+
+      expect(
+        queryClient.getQueryState(['items', { since: new Date(NaN) }])
+          ?.isInvalidated,
+      ).toBe(true)
+    })
+
+    it('should match a Date created in another realm', async () => {
+      const { runInNewContext } = await import('node:vm')
+      const foreign = runInNewContext(
+        'new Date("2024-01-01T00:00:00.000Z")',
+      ) as Date
+      const queryFn = vi.fn<() => string>().mockReturnValue('data')
+
+      await queryClient.query({
+        queryKey: ['items', { since: foreign }],
+        queryFn,
+      })
+
+      await queryClient.invalidateQueries({
+        queryKey: ['items', { since: new Date('2024-01-01T00:00:00.000Z') }],
+      })
+
+      expect(
+        queryClient.getQueryState(['items', { since: foreign }])?.isInvalidated,
+      ).toBe(true)
+    })
+
     it('should not refetch inactive queries by default', async () => {
       const key1 = createKey()
       const key2 = createKey()
