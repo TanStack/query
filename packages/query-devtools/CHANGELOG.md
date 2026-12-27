@@ -1,5 +1,12 @@
 # @tanstack/query-devtools
 
+## 5.109.0
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @tanstack/query-core@5.109.0
+
 ## 5.108.11
 
 ### Patch Changes
