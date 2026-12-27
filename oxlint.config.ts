@@ -4,6 +4,7 @@ import pluginVitest from '@vitest/eslint-plugin'
 import pluginJestDom from 'eslint-plugin-jest-dom'
 import pluginTestingLibrary from 'eslint-plugin-testing-library'
 import { defineConfig } from 'oxlint'
+import type { OxlintOverride } from 'oxlint'
 
 export default defineConfig({
   extends: [tanstackConfig],
@@ -365,6 +366,15 @@ export const preactConfig = defineConfig({
     'unicode-bom': 'error',
   },
 })
+
+// The native rule only checks JSX and TSX. Other files keep the @eslint-react rule.
+export const reactJsxOverride = {
+  files: ['**/*.{jsx,tsx}'],
+  rules: {
+    'react/no-direct-mutation-state': 'error',
+    '@eslint-react/no-direct-mutation-state': 'off',
+  },
+} satisfies OxlintOverride
 
 /**
  * Native Oxlint equivalent of 'eslint-plugin-vue' 'flat/recommended', applied on top of the root config.
