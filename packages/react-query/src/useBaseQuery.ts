@@ -138,7 +138,13 @@ export function useBaseQuery<
       result,
       errorResetBoundary,
       throwOnError: defaultedOptions.throwOnError,
-      query,
+      query:
+        query ??
+        client
+          .getQueryCache()
+          .get<TQueryFnData, TError, TQueryData, TQueryKey>(
+            defaultedOptions.queryHash,
+          ),
       suspense: defaultedOptions.suspense,
     })
   ) {

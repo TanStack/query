@@ -1,5 +1,38 @@
 # @tanstack/react-query-devtools
 
+## 5.108.11
+
+### Patch Changes
+
+- Updated dependencies [[`1265af9`](https://github.com/TanStack/query/commit/1265af9d9d14de2b93be35893e84ebfb57259e7a)]:
+  - @tanstack/react-query@5.108.11
+  - @tanstack/query-devtools@5.108.11
+
+## 5.108.10
+
+### Patch Changes
+
+- Updated dependencies [[`af5dcd5`](https://github.com/TanStack/query/commit/af5dcd523398cc7dafa16a0fb3ca039fe2df41d3)]:
+  - @tanstack/query-devtools@5.108.10
+  - @tanstack/react-query@5.108.10
+
+## 5.108.9
+
+### Patch Changes
+
+- Updated dependencies [[`cd5a8ff`](https://github.com/TanStack/query/commit/cd5a8ff455e4e01c85eca127f047072a5ed5fb2e)]:
+  - @tanstack/react-query@5.108.9
+  - @tanstack/query-devtools@5.108.9
+
+## 5.108.8
+
+### Patch Changes
+
+- [#12829](https://github.com/TanStack/query/pull/12829) [`8ad8640`](https://github.com/TanStack/query/commit/8ad8640617b67ecc0b7a4786683dbc9bf31c2d94) - Reset the devtools to the default `buttonPosition` and `position` when those props are removed after mount, as the Vue, Angular and Svelte devtools do, instead of keeping the removed values.
+- Updated dependencies [[`95d6c5e`](https://github.com/TanStack/query/commit/95d6c5ed5ab0ba2971ab92848be6669d148cdd3e)]:
+  - @tanstack/query-devtools@5.108.8
+  - @tanstack/react-query@5.108.8
+
 ## 5.108.7
 
 ### Patch Changes
