@@ -9,9 +9,12 @@ title: DefinedInitialDataOptions
 type DefinedInitialDataOptions<TQueryFnData = unknown, TError = DefaultError, TData = TQueryFnData, TQueryKey extends QueryKey = QueryKey> = Omit<QueryObserverOptions<TQueryFnData, TError, TData, TQueryFnData, TQueryKey>, "queryFn"> & object;
 ```
 
-Defined in: [packages/lit-query/src/queryOptions.ts:16](https://github.com/TanStack/query/blob/main/packages/lit-query/src/queryOptions.ts#L16)
+Defined in: [packages/lit-query/src/queryOptions.ts:23](https://github.com/TanStack/query/blob/main/packages/lit-query/src/queryOptions.ts#L23)
 
-Query options with `initialData` that guarantees defined query data.
+The options accepted by the `queryOptions` overload selected when
+`initialData` is known to be defined — a value, or a function that always
+returns one — so `initialData` is checked against the type your `queryFn`
+resolves to.
 
 ## Type Parameters
 
@@ -19,17 +22,25 @@ Query options with `initialData` that guarantees defined query data.
 
 `TQueryFnData` = `unknown`
 
+The type your `queryFn` resolves to.
+
 ### TError
 
 `TError` = [`DefaultError`](DefaultError.md)
+
+The type of errors your `queryFn` may throw.
 
 ### TData
 
 `TData` = `TQueryFnData`
 
+The type `data` ends up as after `select` runs.
+
 ### TQueryKey
 
 `TQueryKey` *extends* [`QueryKey`](QueryKey.md) = [`QueryKey`](QueryKey.md)
+
+The type of your `queryKey`.
 
 ## Type Declaration
 

@@ -1,4 +1,4 @@
-import { fileURLToPath } from 'node:url'
+import pluginReact from '@eslint-react/eslint-plugin'
 import { tanstackConfig } from '@tanstack/oxlint-config'
 import pluginVitest from '@vitest/eslint-plugin'
 import pluginJestDom from 'eslint-plugin-jest-dom'
@@ -10,8 +10,7 @@ export default defineConfig({
   plugins: ['import', 'typescript', 'unicorn', 'vitest'],
   jsPlugins: [
     { name: 'cspell', specifier: '@cspell/eslint-plugin' },
-    // Absolute path so that package configs can extend this config
-    fileURLToPath(new URL('./scripts/oxlint-plugin.ts', import.meta.url)),
+    { name: 'eslint-js', specifier: 'oxlint-plugin-eslint' },
   ],
   env: tanstackConfig.env,
   settings: {
@@ -65,7 +64,7 @@ export default defineConfig({
      * will be grandfathered in and allowed to continue using the deprecated methods.
      * They should not be removed, but new tests should use the new methods instead.
      */
-    'tanstack-query/no-restricted-syntax': [
+    'eslint-js/no-restricted-syntax': [
       'error',
       {
         selector: 'ExportAllDeclaration',
@@ -364,6 +363,72 @@ export const preactConfig = defineConfig({
     radix: 'warn',
     'unicode-bom': 'error',
   },
+})
+
+/**
+ * '@eslint-react' `recommended` with native Oxlint rules where available, applied on top of the root config.
+ */
+export const reactConfig = defineConfig({
+  plugins: ['import', 'typescript', 'unicorn', 'vitest', 'react'],
+  jsPlugins: ['@eslint-react/eslint-plugin'],
+  rules: {
+    'react/error-boundaries': 'error',
+    'react/exhaustive-deps': 'error',
+    'react/globals': 'error',
+    'react/immutability': 'error',
+    'react/incompatible-library': 'error',
+    'react/jsx-no-comment-textnodes': 'warn',
+    'react/no-clone-element': 'warn',
+    'react/no-namespace': 'error',
+    'react/no-react-children': 'warn',
+    'react/preserve-manual-memoization': 'error',
+    'react/purity': 'error',
+    'react/refs': 'error',
+    'react/rules-of-hooks': 'error',
+    'react/set-state-in-effect': 'error',
+    'react/set-state-in-render': 'error',
+    'react/static-components': 'error',
+    'react/unsupported-syntax': 'error',
+    'react/use-memo': 'error',
+    ...pluginReact.configs.recommended.rules,
+    '@eslint-react/no-context-provider': 'off', // We need to be React 18 compatible
+    '@eslint-react/no-use-context': 'off', // We need to be React 18 compatible
+    // Covered by Oxlint's native 'react' plugin
+    '@eslint-react/error-boundaries': 'off',
+    '@eslint-react/exhaustive-deps': 'off',
+    '@eslint-react/globals': 'off',
+    '@eslint-react/immutability': 'off',
+    '@eslint-react/jsx-no-comment-textnodes': 'off',
+    '@eslint-react/jsx-no-namespace': 'off',
+    '@eslint-react/no-clone-element': 'off',
+    '@eslint-react/purity': 'off',
+    '@eslint-react/refs': 'off',
+    '@eslint-react/rules-of-hooks': 'off',
+    '@eslint-react/set-state-in-effect': 'off',
+    '@eslint-react/set-state-in-render': 'off',
+    '@eslint-react/static-components': 'off',
+    '@eslint-react/unsupported-syntax': 'off',
+    '@eslint-react/use-memo': 'off',
+    // Covered by react/no-react-children
+    '@eslint-react/no-children-count': 'off',
+    '@eslint-react/no-children-for-each': 'off',
+    '@eslint-react/no-children-map': 'off',
+    '@eslint-react/no-children-only': 'off',
+    '@eslint-react/no-children-to-array': 'off',
+  },
+  overrides: [
+    {
+      // These native rules skip plain TS files. Files other than JSX and TSX keep the @eslint-react rules.
+      files: ['**/*.{jsx,tsx}'],
+      rules: {
+        'react/no-direct-mutation-state': 'error',
+        'react/no-render-return-value': 'error',
+        '@eslint-react/no-direct-mutation-state': 'off',
+        // @eslint-react/dom-no-render still catches named and aliased imports.
+        '@eslint-react/dom-no-render-return-value': 'off',
+      },
+    },
+  ],
 })
 
 /**
