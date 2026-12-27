@@ -2,4 +2,4 @@
 "@tanstack/solid-query": patch
 ---
 
-fix(solid-query): rejeter les erreurs de requête côté serveur même sans données
+fix(solid-query): reject server-side query errors even without data
