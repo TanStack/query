@@ -1,5 +1,17 @@
 # @tanstack/query-persist-client-core
 
+## 5.109.0
+
+### Patch Changes
+
+- [#12793](https://github.com/TanStack/query/pull/12793) [`23767d4`](https://github.com/TanStack/query/commit/23767d4409405e7c648434aae88f9a686b0f4ef6) - Handle failed background refetches and saves in `experimental_createQueryPersister`. If storage cleanup fails during a restore, the persister can still fetch fresh data or restore the remaining queries.
+
+- [#12835](https://github.com/TanStack/query/pull/12835) [`b3b0bd3`](https://github.com/TanStack/query/commit/b3b0bd37cc1e4c82a98b918e48f599f042a5a151) - Keep cached data when `restoreQueries` reads a stored entry with an older or equal timestamp.
+
+- [#12493](https://github.com/TanStack/query/pull/12493) [`227d976`](https://github.com/TanStack/query/commit/227d97631abefcf48f7f1df575e10e4d3fc36ca4) - Subscribe to cache changes in `persistQueryClient` even when restoring fails, so a failed restore (e.g. a corrupted persisted cache) no longer stops the cache from being persisted for the rest of the session.
+- Updated dependencies []:
+  - @tanstack/query-core@5.109.0
+
 ## 5.108.11
 
 ### Patch Changes
