@@ -7,6 +7,7 @@ import type {
   QueryClient,
   QueryKey,
   QueryObserver,
+  UnsetMarker,
 } from '@tanstack/query-core'
 import type {
   DefinedInitialDataInfiniteOptions,
@@ -17,6 +18,9 @@ import type {
   UseInfiniteQueryOptions,
   UseInfiniteQueryResult,
 } from './types'
+
+// Reserve the third slot so explicit TData arguments use the original overload.
+// For inferred calls, TPageParam needs to come before the default for TData.
 
 /**
  * The options for `useInfiniteQuery` are identical to `useQuery`, with the addition of
@@ -29,7 +33,7 @@ import type {
  * @returns The same properties as `useQuery`, with the addition of `fetchNextPage`, `fetchPreviousPage`,
  * `hasNextPage`, `hasPreviousPage`, `isFetchingNextPage`, and `isFetchingPreviousPage`. `data.pages` and
  * `data.pageParams` are also added, as long as a `select` doesn't change `TData` away from its default
- * `InfiniteData<TQueryFnData>` shape.
+ * `InfiniteData<TQueryFnData, TPageParam>` shape.
  * @remarks Keep in mind that imperative fetch calls, such as `fetchNextPage`, may interfere with the default
  * refetch behavior, resulting in outdated data. Make sure to call these functions only in response to user
  * actions, or add conditions like `hasNextPage && !isFetching`.
@@ -63,6 +67,25 @@ import type {
 export function useInfiniteQuery<
   TQueryFnData,
   TError = DefaultError,
+  TExplicitData extends UnsetMarker = UnsetMarker,
+  TQueryKey extends QueryKey = QueryKey,
+  TPageParam = unknown,
+  TData = TExplicitData extends UnsetMarker
+    ? InfiniteData<TQueryFnData, TPageParam>
+    : TExplicitData,
+>(
+  options: DefinedInitialDataInfiniteOptions<
+    TQueryFnData,
+    TError,
+    TData,
+    TQueryKey,
+    TPageParam
+  >,
+  queryClient?: QueryClient,
+): DefinedUseInfiniteQueryResult<TData, TError>
+export function useInfiniteQuery<
+  TQueryFnData,
+  TError = DefaultError,
   TData = InfiniteData<TQueryFnData>,
   TQueryKey extends QueryKey = QueryKey,
   TPageParam = unknown,
@@ -86,7 +109,7 @@ export function useInfiniteQuery<
  * @returns The same properties as `useQuery`, with the addition of `fetchNextPage`, `fetchPreviousPage`,
  * `hasNextPage`, `hasPreviousPage`, `isFetchingNextPage`, and `isFetchingPreviousPage`. `data.pages` and
  * `data.pageParams` are also added, as long as a `select` doesn't change `TData` away from its default
- * `InfiniteData<TQueryFnData>` shape.
+ * `InfiniteData<TQueryFnData, TPageParam>` shape.
  * @remarks Keep in mind that imperative fetch calls, such as `fetchNextPage`, may interfere with the default
  * refetch behavior, resulting in outdated data. Make sure to call these functions only in response to user
  * actions, or add conditions like `hasNextPage && !isFetching`.
@@ -186,6 +209,25 @@ export function useInfiniteQuery<
 export function useInfiniteQuery<
   TQueryFnData,
   TError = DefaultError,
+  TExplicitData extends UnsetMarker = UnsetMarker,
+  TQueryKey extends QueryKey = QueryKey,
+  TPageParam = unknown,
+  TData = TExplicitData extends UnsetMarker
+    ? InfiniteData<TQueryFnData, TPageParam>
+    : TExplicitData,
+>(
+  options: UndefinedInitialDataInfiniteOptions<
+    TQueryFnData,
+    TError,
+    TData,
+    TQueryKey,
+    TPageParam
+  >,
+  queryClient?: QueryClient,
+): UseInfiniteQueryResult<TData, TError>
+export function useInfiniteQuery<
+  TQueryFnData,
+  TError = DefaultError,
   TData = InfiniteData<TQueryFnData>,
   TQueryKey extends QueryKey = QueryKey,
   TPageParam = unknown,
@@ -209,7 +251,7 @@ export function useInfiniteQuery<
  * @returns The same properties as `useQuery`, with the addition of `fetchNextPage`, `fetchPreviousPage`,
  * `hasNextPage`, `hasPreviousPage`, `isFetchingNextPage`, and `isFetchingPreviousPage`. `data.pages` and
  * `data.pageParams` are also added, as long as a `select` doesn't change `TData` away from its default
- * `InfiniteData<TQueryFnData>` shape.
+ * `InfiniteData<TQueryFnData, TPageParam>` shape.
  * @remarks Keep in mind that imperative fetch calls, such as `fetchNextPage`, may interfere with the default
  * refetch behavior, resulting in outdated data. Make sure to call these functions only in response to user
  * actions, or add conditions like `hasNextPage && !isFetching`.
@@ -335,6 +377,25 @@ export function useInfiniteQuery<
  * }
  * ```
  */
+export function useInfiniteQuery<
+  TQueryFnData,
+  TError = DefaultError,
+  TExplicitData extends UnsetMarker = UnsetMarker,
+  TQueryKey extends QueryKey = QueryKey,
+  TPageParam = unknown,
+  TData = TExplicitData extends UnsetMarker
+    ? InfiniteData<TQueryFnData, TPageParam>
+    : TExplicitData,
+>(
+  options: UseInfiniteQueryOptions<
+    TQueryFnData,
+    TError,
+    TData,
+    TQueryKey,
+    TPageParam
+  >,
+  queryClient?: QueryClient,
+): UseInfiniteQueryResult<TData, TError>
 export function useInfiniteQuery<
   TQueryFnData,
   TError = DefaultError,

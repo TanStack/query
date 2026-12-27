@@ -103,17 +103,14 @@ export const rule = createRule({
               return
             }
 
-            // we need the fallbacks for backwards compat with eslint < 8.37.0
-            // oxlint-disable-next-line typescript/no-unnecessary-condition
-            const sourceCode = context.sourceCode ?? context.getSourceCode()
             if (
               node.callee.name !== 'QueryClient' &&
-              !hasReactImport(sourceCode.getScope(node))
+              !hasReactImport(context.sourceCode.getScope(node))
             ) {
               return
             }
 
-            const nodeText = sourceCode.getText(node)
+            const nodeText = context.sourceCode.getText(node)
             const variableName = parent.id.name
 
             return (fixer: TSESLint.RuleFixer) => {

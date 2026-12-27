@@ -1,6 +1,6 @@
 {
   "name": "@tanstack/react-query-devtools",
-  "version": "5.108.7",
+  "version": "5.108.11",
   "description": "Developer tools to interact with and visualize the TanStack/react-query cache",
   "author": "tannerlinsley",
   "license": "MIT",
@@ -79,7 +79,6 @@
     "@tanstack/query-devtools": "workspace:*"
   },
   "devDependencies": {
-    "@eslint-react/eslint-plugin": "catalog:",
     "@tanstack/react-query": "workspace:*",
     "@testing-library/react": "catalog:",
     "@types/react": "catalog:",
