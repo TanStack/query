@@ -9,6 +9,7 @@ title: QueryResultAccessor
 type QueryResultAccessor<TData, TError> = ValueAccessor<QueryObserverResult<TData, TError>> & {
   destroy: () => void;
   refetch: QueryObserverResult<TData, TError>["refetch"];
+  render: <TRenderers>(renderers: TRenderers) => RendererResult<QueryObserverResult<TData, TError>, TRenderers>;
   suspense: () => Promise<QueryObserverResult<TData, TError>>;
 };
 ```

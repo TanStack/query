@@ -10,6 +10,7 @@ type MutationResultAccessor<TData, TError, TVariables, TOnMutateResult> = ValueA
   destroy: () => void;
   mutate: (...args: Parameters<MutateFunction<TData, TError, TVariables, TOnMutateResult>>) => void;
   mutateAsync: MutationObserverResult<TData, TError, TVariables, TOnMutateResult>["mutate"];
+  render: <TRenderers>(renderers: TRenderers) => RendererResult<MutationObserverResult<TData, TError, TVariables, TOnMutateResult>, TRenderers>;
   reset: MutationObserverResult<TData, TError, TVariables, TOnMutateResult>["reset"];
 };
 ```

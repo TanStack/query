@@ -11,6 +11,7 @@ type InfiniteQueryResultAccessor<TData, TError> = ValueAccessor<InfiniteQueryObs
   fetchNextPage: InfiniteQueryObserverResult<TData, TError>["fetchNextPage"];
   fetchPreviousPage: InfiniteQueryObserverResult<TData, TError>["fetchPreviousPage"];
   refetch: InfiniteQueryObserverResult<TData, TError>["refetch"];
+  render: <TRenderers>(renderers: TRenderers) => RendererResult<InfiniteQueryObserverResult<TData, TError>, TRenderers>;
 };
 ```
 
