@@ -118,6 +118,8 @@ This function restores queries from storage. For example, an app that starts off
 
 If the persister cannot remove an expired or unreadable entry, or one with a different `buster`, it continues with the remaining entries.
 
+If a query is already in the cache, `restoreQueries` replaces its data only when the stored entry has a later `dataUpdatedAt` timestamp. If the timestamps match, it keeps the cached data.
+
 The filter object supports the following properties:
 
 - `queryKey?: QueryKey`
