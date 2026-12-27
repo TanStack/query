@@ -4,19 +4,12 @@ lockfile:
   includeResolutionSettings: true
 minimumReleaseAge: 1440
 minimumReleaseAgeExcludePrune: true
-minimumReleaseAgeExclude:
-  - 'solid-js@1.9.20' # Adds setTrustedTypesPolicy, which the devtools use.
 linkWorkspacePackages: true
 preferWorkspacePackages: true
 blockExoticSubdeps: true
 shellEmulator: true
 trustPolicy: 'no-downgrade'
 trustPolicyExcludePrune: true
-trustPolicyExclude:
-  - 'semver@5.7.2' # Socket score 100/100; popular and healthy.
-  - 'semver@6.3.1' # Socket score 100/100; popular and healthy.
-  - 'solid-js@1.9.20' # Published by hand, without the provenance of the 2.x releases. Adds setTrustedTypesPolicy.
-  - 'ua-parser-js@1.0.41' # Socket score 100/100; popular and healthy.
 
 catalog:
   typescript: 6.0.3
@@ -41,7 +34,7 @@ catalog:
   # solid
   '@solidjs/testing-library': ^0.8.10
   eslint-plugin-solid: ^0.18.1
-  solid-js: ^1.9.18
+  solid-js: ^1.9.21
   unplugin-solid: ^2.0.0
   vite-plugin-solid: ^2.11.15
 

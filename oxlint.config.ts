@@ -148,17 +148,17 @@ export default defineConfig({
         'jsdoc-js/require-param': ['error', { checkDestructured: false }],
         'jsdoc/check-access': 'error',
         'jsdoc-js/check-alignment': 'error',
-        'jsdoc-js/check-property-names': 'error',
+        'jsdoc/check-property-names': 'error',
         'jsdoc-js/check-template-names': 'error',
         'jsdoc-js/check-types': 'error',
         'jsdoc-js/check-values': 'error',
-        'jsdoc-js/empty-tags': 'error',
+        'jsdoc/empty-tags': 'error',
         'jsdoc-js/escape-inline-tags': 'error',
         'jsdoc/implements-on-classes': 'error',
         'jsdoc-js/informative-docs': 'error',
         'jsdoc-js/match-description': 'error',
         'jsdoc-js/multiline-blocks': 'error',
-        'jsdoc-js/no-bad-blocks': 'error',
+        'jsdoc/no-bad-blocks': 'error',
         'jsdoc-js/no-blank-block-descriptions': 'error',
         'jsdoc/no-blank-blocks': 'error',
         // Native `no-defaults` doesn't report `@default` values yet
@@ -167,9 +167,9 @@ export default defineConfig({
         'jsdoc-js/no-types': 'error',
         'jsdoc-js/reject-any-type': 'error',
         'jsdoc-js/reject-function-type': 'error',
-        'jsdoc-js/require-asterisk-prefix': 'error',
+        'jsdoc/require-asterisk-prefix': 'error',
         'jsdoc-js/require-description': 'error',
-        'jsdoc-js/require-hyphen-before-param-description': 'error',
+        'jsdoc/require-hyphen-before-param-description': 'error',
         'jsdoc-js/require-next-description': 'error',
         'jsdoc-js/require-next-type': 'error',
         'jsdoc/require-param-description': 'error',
@@ -177,14 +177,14 @@ export default defineConfig({
         'jsdoc/require-property': 'error',
         'jsdoc/require-property-description': 'error',
         'jsdoc/require-property-name': 'error',
-        'jsdoc-js/require-returns': 'error',
+        'jsdoc/require-returns': 'error',
         'jsdoc-js/require-returns-check': 'error',
         'jsdoc/require-returns-description': 'error',
         'jsdoc/require-template-description': 'error',
         'jsdoc-js/require-throws': 'error',
         'jsdoc/require-throws-description': 'error',
         'jsdoc/require-throws-type': 'error',
-        'jsdoc-js/require-yields': 'error',
+        'jsdoc/require-yields': 'error',
         'jsdoc-js/require-yields-check': 'error',
         'jsdoc/require-yields-description': 'error',
         'jsdoc/require-yields-type': 'error',
@@ -275,20 +275,6 @@ export default defineConfig({
       rules: {
         // Type tests narrow results with `if` to check the type of each state
         'vitest-js/no-conditional-in-test': 'off',
-        // Native rules can skip import-free .test-d files outside __tests__,
-        // so the JS rules replace them here instead of running alongside them
-        'vitest/padding-around-after-all-blocks': 'off',
-        'vitest/padding-around-after-each-blocks': 'off',
-        'vitest/padding-around-before-all-blocks': 'off',
-        'vitest/padding-around-before-each-blocks': 'off',
-        'vitest/padding-around-describe-blocks': 'off',
-        'vitest/padding-around-test-blocks': 'off',
-        'vitest-js/padding-around-after-all-blocks': 'error',
-        'vitest-js/padding-around-after-each-blocks': 'error',
-        'vitest-js/padding-around-before-all-blocks': 'error',
-        'vitest-js/padding-around-before-each-blocks': 'error',
-        'vitest-js/padding-around-describe-blocks': 'error',
-        'vitest-js/padding-around-test-blocks': 'error',
       },
     },
   ],
@@ -297,12 +283,15 @@ export default defineConfig({
 /**
  * Native Oxlint equivalent of 'eslint-config-preact', applied on top of the root config.
  *
- * Not ported because Oxlint does not implement them: `no-dupe-args`, `no-undef`,
+ * Not ported because Oxlint does not implement them: `no-dupe-args`,
  * `no-undef-init`, `strict`, `react/jsx-no-bind`, `react/jsx-uses-react`,
- * `react/jsx-uses-vars`, `react/no-deprecated`, `react/prefer-stateless-function`
- * and `react/require-render-return`.
+ * `react/jsx-uses-vars`, `react/no-deprecated` and `react/prefer-stateless-function`.
+ * The `expect` and `browser` globals are not ported either, because tests import `expect` from Vitest.
+ *
+ * Oxlint does not inherit `env` and `settings` through `extends`, so package configs spread them.
  */
 export const preactConfig = defineConfig({
+  env: { browser: true, node: true },
   plugins: ['import', 'typescript', 'unicorn', 'vitest', 'react'],
   settings: {
     react: { version: '16.0' },
@@ -321,6 +310,7 @@ export const preactConfig = defineConfig({
     'no-prototype-builtins': 'error',
     'no-setter-return': 'error',
     'no-this-before-super': 'error',
+    'no-undef': 'error',
     'no-unexpected-multiline': 'error',
     'no-unreachable': 'error',
     'no-unsafe-negation': 'error',
@@ -339,6 +329,7 @@ export const preactConfig = defineConfig({
     'react/no-is-mounted': 'error',
     'react/no-string-refs': 'error',
     'react/prefer-es6-class': 'error',
+    'react/require-render-return': 'error',
     'react/self-closing-comp': 'error',
 
     // Hooks

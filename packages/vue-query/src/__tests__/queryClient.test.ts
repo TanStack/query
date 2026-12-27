@@ -277,12 +277,14 @@ describe('QueryCache', () => {
         queryKey: queryKeyRef,
       })
 
+      expect(invalidateQueries).toHaveBeenCalledTimes(1)
       expect(invalidateQueries).toHaveBeenCalledWith(
         { queryKey: queryKeyUnref, refetchType: 'none' },
         {},
       )
       expect(refetchQueries).not.toHaveBeenCalled()
       await vi.advanceTimersByTimeAsync(0)
+      expect(refetchQueries).toHaveBeenCalledTimes(1)
       expect(refetchQueries).toHaveBeenCalledWith(
         { queryKey: queryKeyUnref, type: 'active' },
         {},
