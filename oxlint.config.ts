@@ -367,7 +367,7 @@ export const preactConfig = defineConfig({
   },
 })
 
-// These native rules only check JSX and TSX. Other files keep the @eslint-react rules.
+// These native rules skip plain TS files. Files other than JSX and TSX keep the @eslint-react rules.
 export const reactJsxOverride = {
   files: ['**/*.{jsx,tsx}'],
   rules: {
