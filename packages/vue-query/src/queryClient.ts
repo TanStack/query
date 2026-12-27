@@ -89,11 +89,12 @@ export class QueryClient extends QC {
     return super.isFetching(cloneDeepUnref(filters))
   }
 
+  /**
+   * Counts pending mutations that match the filters. By default, the predicate receives
+   * a mutation with `unknown` data and `DefaultError` as its error type.
+   */
   override isMutating<
-    TMutationFilters extends MutationFilters<any, any> = MutationFilters<
-      any,
-      any
-    >,
+    TMutationFilters extends MutationFilters<any, any> = MutationFilters,
   >(filters?: NoInfer<Omit<TMutationFilters, 'status'>>): number
   /** Counts pending mutations and accepts refs in the filters. */
   override isMutating(
