@@ -18,7 +18,7 @@ runs:
       shell: bash
       run: |
         node "$GITHUB_ACTION_PATH/size-limit.mjs" "$RUNNER_TEMP/size-limit-base" |
-          tee "$RUNNER_TEMP/size-limit.md" >> "$GITHUB_STEP_SUMMARY"
+          tee "$RUNNER_TEMP/size-limit.md" | tee -a "$GITHUB_STEP_SUMMARY"
     - name: Update size-limit comment
       if: >-
         !cancelled() && steps.size.outputs.measured == 'true' &&
