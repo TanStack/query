@@ -62,6 +62,31 @@ const queryClient = new QueryClient({
 })
 ```
 
+### Save hydrated queries
+
+Hydration can put server data in the cache without calling the browser's `queryFn`. By default, the per-query persister misses those results.
+
+On the client, call `subscribe` once before hydration or the first fetch. Use the same persister for the queries you want to save.
+
+```ts
+const persister = experimental_createQueryPersister({
+  storage,
+  filters: { queryKey: ['posts'] },
+})
+
+const queryClient = new QueryClient({
+  defaultOptions: { queries: { persister: persister.persisterFn } },
+})
+
+const unsubscribe = persister.subscribe(queryClient)
+```
+
+The subscription saves data that the cache accepts, including results that arrive later through a streamed promise. It only saves queries that use this persister and match its filters. Set the persister in the client defaults or with `setQueryDefaults` before hydration. A component that mounts later cannot configure it in time.
+
+Cache events do not identify the source of the data. The subscription can also save `initialData` and data other plugins add to the cache. It skips manual writes from `setQueryData`.
+
+Call `unsubscribe()` to stop listening. The persister still handles regular fetches.
+
 ### Adapted defaults
 
 The `createPersister` plugin technically wraps the `queryFn`, so it doesn't restore if the `queryFn` doesn't run. In that way, it acts as a caching layer between the Query and the network. Thus, the `networkMode` defaults to `'offlineFirst'` when a persister is used, so that restoring from the persistent storage can also happen even if there is no network connection.
