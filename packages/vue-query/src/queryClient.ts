@@ -34,6 +34,7 @@ import type {
 import type { Ref } from 'vue-demi'
 import type { UseQueryOptions } from './queryOptions'
 import type {
+  MaybeGetter,
   MaybeRef,
   MaybeRefDeep,
   MaybeRefOrGetter,
@@ -271,6 +272,13 @@ export class QueryClient extends QC {
     return super.cancelQueries(cloneDeepUnref(filters), cloneDeepUnref(options))
   }
 
+  /**
+   * Invalidates matching queries immediately and refetches active matches on the next Vue tick.
+   * @param filters - Selects which queries to invalidate and refetch. A getter is called once
+   * and refs in its result are unwrapped before matching. Omit to invalidate all queries.
+   * @param options - Options for the refetch, such as `cancelRefetch` and `throwOnError`.
+   * @returns A promise that resolves after refetching, or immediately for `refetchType: 'none'`.
+   */
   override invalidateQueries<TTaggedQueryKey extends QueryKey = QueryKey>(
     filters?:
       | InvalidateQueryFilters<TTaggedQueryKey>
@@ -278,17 +286,15 @@ export class QueryClient extends QC {
     options?: MaybeRefDeep<InvalidateOptions>,
   ): Promise<void>
   override invalidateQueries<TTaggedQueryKey extends QueryKey = QueryKey>(
-    filters:
-      | MaybeRefDeep<InvalidateQueryFilters<TTaggedQueryKey>>
-      | (() => InvalidateQueryFilters<TTaggedQueryKey>) = {},
-    options: MaybeRefDeep<InvalidateOptions> | (() => InvalidateOptions) = {},
+    filters: MaybeGetter<
+      MaybeRefDeep<InvalidateQueryFilters<TTaggedQueryKey>>
+    > = {},
+    options: MaybeRefDeep<InvalidateOptions> = {},
   ): Promise<void> {
     const filtersCloned = cloneDeepUnref(
-      filters as MaybeRefDeep<InvalidateQueryFilters<TTaggedQueryKey>>,
+      typeof filters === 'function' ? filters() : filters,
     )
-    const optionsCloned = cloneDeepUnref(
-      options as MaybeRefDeep<InvalidateOptions>,
-    )
+    const optionsCloned = cloneDeepUnref(options)
 
     super.invalidateQueries(
       { ...filtersCloned, refetchType: 'none' },

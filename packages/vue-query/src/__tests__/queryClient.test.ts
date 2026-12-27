@@ -1,4 +1,8 @@
-import { QueryClient as QueryClientOrigin } from '@tanstack/query-core'
+import {
+  QueryCache as CoreQueryCache,
+  QueryClient as QueryClientOrigin,
+  QueryObserver,
+} from '@tanstack/query-core'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ref, unref } from 'vue-demi'
 import { infiniteQueryOptions } from '../infiniteQueryOptions'
@@ -239,6 +243,53 @@ describe('QueryCache', () => {
   })
 
   describe('invalidateQueries', () => {
+    it('should invalidate and refetch only the query matching a getter filter', async ({
+      onTestFinished,
+    }) => {
+      const queryClient = new QueryClient()
+      const fetchTodos = vi.fn<() => string>(() => 'updated todos')
+      const fetchProfile = vi.fn<() => string>(() => 'updated profile')
+      const todos = new QueryObserver(queryClient, {
+        queryKey: ['todos'],
+        queryFn: fetchTodos,
+        initialData: 'todos',
+        staleTime: Infinity,
+      })
+      const profile = new QueryObserver(queryClient, {
+        queryKey: ['profile'],
+        queryFn: fetchProfile,
+        initialData: 'profile',
+        staleTime: Infinity,
+      })
+      onTestFinished(todos.subscribe(() => {}))
+      onTestFinished(profile.subscribe(() => {}))
+
+      const invalidation = queryClient.invalidateQueries(() => ({
+        queryKey: ['todos'],
+      }))
+      expect(todos.getCurrentResult().isStale).toBe(true)
+      expect(profile.getCurrentResult().isStale).toBe(false)
+      await invalidation
+      expect(fetchTodos).toHaveBeenCalledTimes(1)
+      expect(fetchProfile).not.toHaveBeenCalled()
+    })
+
+    it('should unwrap refs in a getter filter with a core query cache', async () => {
+      const queryClient = new QueryClient({ queryCache: new CoreQueryCache() })
+      queryClient.setQueryData(queryKeyUnref, 'data')
+      queryClient.setQueryData(['foo', 'other'], 'other')
+
+      await queryClient.invalidateQueries(() => ({
+        queryKey: queryKeyRef,
+        refetchType: 'none',
+      }))
+
+      expect(queryClient.getQueryState(queryKeyUnref)?.isInvalidated).toBe(true)
+      expect(queryClient.getQueryState(['foo', 'other'])?.isInvalidated).toBe(
+        false,
+      )
+    })
+
     it('should properly unwrap 2 parameter', () => {
       const queryClient = new QueryClient()
 
