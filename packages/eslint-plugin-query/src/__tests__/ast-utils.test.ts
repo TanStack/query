@@ -1,4 +1,4 @@
-import { AST_NODE_TYPES } from '@typescript-eslint/utils'
+import { AST_NODE_TYPES } from '@typescript-eslint/types'
 import { describe, expect, it } from 'vitest'
 import { ExhaustiveDepsUtils } from '../rules/exhaustive-deps/exhaustive-deps.utils'
 import { ASTUtils } from '../utils/ast-utils'

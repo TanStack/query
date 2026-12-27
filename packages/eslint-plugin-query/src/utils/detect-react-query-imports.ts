@@ -1,5 +1,5 @@
-import { TSESTree } from '@typescript-eslint/utils'
-import type { ESLintUtils, TSESLint } from '@typescript-eslint/utils'
+import { AST_NODE_TYPES } from '@typescript-eslint/types'
+import type { ESLintUtils, TSESLint, TSESTree } from '@typescript-eslint/utils'
 
 type Create = Parameters<
   ReturnType<typeof ESLintUtils.RuleCreator>
@@ -35,9 +35,8 @@ export function detectTanstackQueryImports(create: EnhancedCreate): Create {
       isSpecificTanstackQueryImport(node, source) {
         return !!tanstackQueryImportSpecifiers.find((specifier) => {
           if (
-            specifier.type === TSESTree.AST_NODE_TYPES.ImportSpecifier &&
-            specifier.parent.type ===
-              TSESTree.AST_NODE_TYPES.ImportDeclaration &&
+            specifier.type === AST_NODE_TYPES.ImportSpecifier &&
+            specifier.parent.type === AST_NODE_TYPES.ImportDeclaration &&
             specifier.parent.source.value === source
           ) {
             return node.name === specifier.local.name
@@ -48,7 +47,7 @@ export function detectTanstackQueryImports(create: EnhancedCreate): Create {
       },
       isTanstackQueryImport(node) {
         return !!tanstackQueryImportSpecifiers.find((specifier) => {
-          if (specifier.type === TSESTree.AST_NODE_TYPES.ImportSpecifier) {
+          if (specifier.type === AST_NODE_TYPES.ImportSpecifier) {
             return node.name === specifier.local.name
           }
 

@@ -7927,6 +7927,9 @@ importers:
 
   packages/eslint-plugin-query:
     dependencies:
+      '@typescript-eslint/types':
+        specifier: ^8.71.0
+        version: 8.72.2
       '@typescript-eslint/utils':
         specifier: ^8.71.0
         version: 8.72.2(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)
