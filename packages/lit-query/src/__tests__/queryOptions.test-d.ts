@@ -1,16 +1,18 @@
+import {
+  createQueriesController,
+  createQueryController,
+  queryOptions,
+} from '@tanstack/lit-query'
 import { QueryClient, dataTagSymbol, skipToken } from '@tanstack/query-core'
 import { createKey } from '@tanstack/query-test-utils'
 import { LitElement } from 'lit'
 import { assertType, describe, expectTypeOf, it } from 'vitest'
-import { createQueriesController } from '../createQueriesController.js'
-import { createQueryController } from '../createQueryController.js'
-import { queryOptions } from '../queryOptions.js'
+import type { CreateQueryOptions } from '@tanstack/lit-query'
 import type {
   DataTag,
   InitialDataFunction,
   QueryPersister,
 } from '@tanstack/query-core'
-import type { CreateQueryOptions } from '../createQueryController.js'
 
 class Host extends LitElement {}
 

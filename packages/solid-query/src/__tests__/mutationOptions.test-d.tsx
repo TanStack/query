@@ -1,15 +1,19 @@
 import { QueryClient } from '@tanstack/query-core'
 import { createKey } from '@tanstack/query-test-utils'
+import {
+  mutationOptions,
+  useIsMutating,
+  useMutation,
+  useMutationState,
+} from '@tanstack/solid-query'
 import { assertType, describe, expectTypeOf, it } from 'vitest'
-import { useIsMutating, useMutation, useMutationState } from '..'
-import { mutationOptions } from '../mutationOptions'
 import type {
   DefaultError,
   MutationFunctionContext,
   MutationState,
   WithRequired,
 } from '@tanstack/query-core'
-import type { MutationOptions, UseMutationResult } from '../types'
+import type { MutationOptions, UseMutationResult } from '@tanstack/solid-query'
 
 describe('mutationOptions', () => {
   it('should not allow excess properties', () => {

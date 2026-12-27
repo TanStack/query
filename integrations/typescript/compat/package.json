@@ -1,0 +1,73 @@
+{
+  "name": "@tanstack/query-integration-typescript-compat",
+  "private": true,
+  "type": "module",
+  "files": [
+    "check.mjs",
+    "tests"
+  ],
+  "scripts": {
+    "test:types--58": "node run-installed.mjs 58",
+    "test:types--59": "node run-installed.mjs 59",
+    "test:types--60": "node run-installed.mjs 60",
+    "test:types--70": "node run-installed.mjs 70",
+    "test:types--71": "node run-installed.mjs 71 --entry-points"
+  },
+  "dependencies": {
+    "@tanstack/eslint-plugin-query": "workspace:*",
+    "@tanstack/lit-query": "workspace:*",
+    "@tanstack/preact-query": "workspace:*",
+    "@tanstack/preact-query-devtools": "workspace:*",
+    "@tanstack/preact-query-persist-client": "workspace:*",
+    "@tanstack/query-async-storage-persister": "workspace:*",
+    "@tanstack/query-broadcast-client-experimental": "workspace:*",
+    "@tanstack/query-core": "workspace:*",
+    "@tanstack/query-devtools": "workspace:*",
+    "@tanstack/query-persist-client-core": "workspace:*",
+    "@tanstack/query-sync-storage-persister": "workspace:*",
+    "@tanstack/query-test-utils": "workspace:*",
+    "@tanstack/react-query": "workspace:*",
+    "@tanstack/react-query-devtools": "workspace:*",
+    "@tanstack/react-query-next-experimental": "workspace:*",
+    "@tanstack/react-query-persist-client": "workspace:*",
+    "@tanstack/solid-query": "workspace:*",
+    "@tanstack/solid-query-devtools": "workspace:*",
+    "@tanstack/solid-query-persist-client": "workspace:*",
+    "@tanstack/svelte-query": "workspace:*",
+    "@tanstack/svelte-query-devtools": "workspace:*",
+    "@tanstack/svelte-query-persist-client": "workspace:*",
+    "@tanstack/vue-query": "workspace:*",
+    "@tanstack/vue-query-devtools": "workspace:*",
+    "@types/node": "^24.19.2",
+    "@types/react": "catalog:",
+    "eslint": "catalog:",
+    "lit": "^3.3.3",
+    "next": "^16.4.5",
+    "preact": "catalog:",
+    "react": "catalog:",
+    "react-dom": "catalog:",
+    "solid-js": "catalog:",
+    "svelte": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "^5.0.5",
+    "vue": "catalog:",
+    "vue-demi": "^0.14.10"
+  },
+  "devDependencies": {
+    "typescript58": "npm:typescript@5.8",
+    "typescript59": "npm:typescript@5.9",
+    "typescript60": "npm:typescript@6.0",
+    "typescript70": "npm:typescript@7.0",
+    "typescript71": "npm:typescript@7.1"
+  },
+  "nx": {
+    "targets": {
+      "test:types": {
+        "executor": "nx:noop",
+        "dependsOn": [
+          "test:types--*"
+        ]
+      }
+    }
+  }
+}

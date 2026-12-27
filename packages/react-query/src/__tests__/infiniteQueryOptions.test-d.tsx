@@ -1,10 +1,12 @@
 import { QueryClient, dataTagSymbol, skipToken } from '@tanstack/query-core'
 import { createKey } from '@tanstack/query-test-utils'
+import {
+  infiniteQueryOptions,
+  useInfiniteQuery,
+  useQuery,
+  useSuspenseInfiniteQuery,
+} from '@tanstack/react-query'
 import { assertType, describe, expectTypeOf, it } from 'vitest'
-import { infiniteQueryOptions } from '../infiniteQueryOptions'
-import { useInfiniteQuery } from '../useInfiniteQuery'
-import { useQuery } from '../useQuery'
-import { useSuspenseInfiniteQuery } from '../useSuspenseInfiniteQuery'
 import type {
   DataTag,
   InfiniteData,

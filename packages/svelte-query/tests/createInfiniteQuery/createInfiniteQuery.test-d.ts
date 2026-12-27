@@ -1,7 +1,10 @@
 import { QueryClient } from '@tanstack/query-core'
 import { createKey } from '@tanstack/query-test-utils'
+import {
+  createInfiniteQuery,
+  infiniteQueryOptions,
+} from '@tanstack/svelte-query'
 import { describe, expectTypeOf, it } from 'vitest'
-import { createInfiniteQuery, infiniteQueryOptions } from '../../src/index.js'
 import type { InfiniteData } from '@tanstack/query-core'
 
 describe('createInfiniteQuery', () => {

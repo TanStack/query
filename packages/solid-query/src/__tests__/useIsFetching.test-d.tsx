@@ -1,5 +1,5 @@
+import { useIsFetching } from '@tanstack/solid-query'
 import { describe, expectTypeOf, it } from 'vitest'
-import { useIsFetching } from '../useIsFetching'
 
 describe('useIsFetching', () => {
   it('should accept filters without fetchStatus', () => {
