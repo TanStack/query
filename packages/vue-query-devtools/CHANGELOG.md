@@ -1,5 +1,120 @@
 # @tanstack/vue-query-devtools
 
+## 6.4.14
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @tanstack/query-devtools@5.108.11
+  - @tanstack/vue-query@5.108.11
+
+## 6.4.13
+
+### Patch Changes
+
+- Updated dependencies [[`af5dcd5`](https://github.com/TanStack/query/commit/af5dcd523398cc7dafa16a0fb3ca039fe2df41d3), [`9e333de`](https://github.com/TanStack/query/commit/9e333de0cdb0847c0ae731dfa15a759dea2eb3d2)]:
+  - @tanstack/query-devtools@5.108.10
+  - @tanstack/vue-query@5.108.10
+
+## 6.4.12
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @tanstack/query-devtools@5.108.9
+  - @tanstack/vue-query@5.108.9
+
+## 6.4.11
+
+### Patch Changes
+
+- [#12810](https://github.com/TanStack/query/pull/12810) [`92d70a9`](https://github.com/TanStack/query/commit/92d70a956173c66bb23379e2b769e41b260b95a1) - Fall back to the context `QueryClient` when a `client` prop passed at mount is removed, instead of keeping the removed client.
+- Updated dependencies [[`95d6c5e`](https://github.com/TanStack/query/commit/95d6c5ed5ab0ba2971ab92848be6669d148cdd3e)]:
+  - @tanstack/query-devtools@5.108.8
+  - @tanstack/vue-query@5.108.8
+
+## 6.4.10
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @tanstack/query-devtools@5.108.7
+  - @tanstack/vue-query@5.108.7
+
+## 6.4.9
+
+### Patch Changes
+
+- Updated dependencies [[`1961863`](https://github.com/TanStack/query/commit/196186315e6df976e4e4b532b9598372faab8f09)]:
+  - @tanstack/vue-query@5.108.6
+  - @tanstack/query-devtools@5.108.6
+
+## 6.4.8
+
+### Patch Changes
+
+- Updated dependencies [[`18b1ade`](https://github.com/TanStack/query/commit/18b1aded329058c074cda6b1c1a08aba73fdc914), [`72bd512`](https://github.com/TanStack/query/commit/72bd5125b12707d4d1061ec06c66fb4576f2e08e)]:
+  - @tanstack/query-devtools@5.108.5
+  - @tanstack/vue-query@5.108.5
+
+## 6.4.7
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @tanstack/query-devtools@5.108.4
+  - @tanstack/vue-query@5.108.4
+
+## 6.4.6
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @tanstack/query-devtools@5.108.3
+  - @tanstack/vue-query@5.108.3
+
+## 6.4.5
+
+### Patch Changes
+
+- [#12628](https://github.com/TanStack/query/pull/12628) [`80d6c41`](https://github.com/TanStack/query/commit/80d6c41fb8ee27db069874d1be75646bf48a64b0) - The devtools no longer use goober. Their styles are a static stylesheet adopted into the document or shadow root the devtools render in, instead of a `<style>` element in `<head>`. This means:
+
+  - The devtools are styled on pages with a Content Security Policy that blocks inline `<style>` elements. `styleNonce` is no longer needed and is deprecated.
+  - Devtools rendered inside a shadow root are styled without passing `shadowDOMTarget`.
+  - With `shadowDOMTarget`, the settings menu is styled.
+  - The picture-in-picture window gets all styles, including ones the devtools use only after it opened.
+  - The devtools no longer write to the shared `#_goober` style element or set `window.__nonce__`.
+  - Browsers without adoptable stylesheets (before Safari 16.4 and Firefox 101) show the devtools unstyled.
+
+- [#12643](https://github.com/TanStack/query/pull/12643) [`fd62c95`](https://github.com/TanStack/query/commit/fd62c9583ec0e1fe65ae56542876f47184534930) - Add a `trustedTypesPolicy` option, so the devtools render on pages that enforce `require-trusted-types-for 'script'`.
+- Updated dependencies [[`f7abc93`](https://github.com/TanStack/query/commit/f7abc938a8a7fe801d78f4cfdb98d65422f276b2), [`80d6c41`](https://github.com/TanStack/query/commit/80d6c41fb8ee27db069874d1be75646bf48a64b0), [`fd62c95`](https://github.com/TanStack/query/commit/fd62c9583ec0e1fe65ae56542876f47184534930)]:
+  - @tanstack/query-devtools@5.108.2
+  - @tanstack/vue-query@5.108.2
+
+## 6.4.4
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @tanstack/query-devtools@5.108.1
+  - @tanstack/vue-query@5.108.1
+
+## 6.4.3
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @tanstack/query-devtools@5.108.0
+  - @tanstack/vue-query@5.108.0
+
+## 6.4.2
+
+### Patch Changes
+
+- Updated dependencies [[`b160291`](https://github.com/TanStack/query/commit/b160291d135f82ec650cc12365b53d567cac94fb)]:
+  - @tanstack/query-devtools@5.107.2
+  - @tanstack/vue-query@5.107.2
+
 ## 6.4.1
 
 ### Patch Changes

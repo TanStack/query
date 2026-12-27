@@ -8,7 +8,6 @@ export default defineConfig({
     'cspell/spellchecker': 'off',
     'typescript/no-unnecessary-condition': 'off',
     'import/no-duplicates': 'off',
-    'import-js/order': 'off',
     'no-shadow': 'off',
     'sort-imports': 'off',
   },
@@ -24,7 +23,7 @@ export default defineConfig({
       files: ['src/**/__testfixtures__/**'],
       rules: {
         // Codemod fixtures intentionally preserve historical QueryClient syntax.
-        'tanstack-query/no-restricted-syntax': 'off',
+        'eslint-js/no-restricted-syntax': 'off',
       },
     },
   ],

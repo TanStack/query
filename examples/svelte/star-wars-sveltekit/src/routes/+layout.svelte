@@ -1,9 +1,9 @@
 <script lang="ts">
-  import { resolve } from '$app/paths'
-  import '../app.css'
-  import { browser } from '$app/environment'
   import { QueryClientProvider, QueryClient } from '@tanstack/svelte-query'
+  import '../app.css'
   import { SvelteQueryDevtools } from '@tanstack/svelte-query-devtools'
+  import { browser } from '$app/env'
+  import { resolve } from '$app/paths'
   import type { LayoutProps } from './$types'
 
   let { children }: LayoutProps = $props()
@@ -18,7 +18,7 @@
 </script>
 
 <svelte:head>
-  <title>TanStack Query Svelte Star Wars Example</title>
+  <title>TanStack Svelte Query Star Wars Example (SvelteKit)</title>
 </svelte:head>
 
 <QueryClientProvider client={queryClient}>
@@ -27,9 +27,9 @@
   >
     <a class="uppercase hover:underline" href={resolve('/')}>Home</a>
     <a class="uppercase hover:underline" href={resolve('/films')}>Films</a>
-    <a class="uppercase hover:underline" href={resolve('/characters')}
-      >Characters</a
-    >
+    <a class="uppercase hover:underline" href={resolve('/characters')}>
+      Characters
+    </a>
   </nav>
   <div class="p-2">
     {@render children()}

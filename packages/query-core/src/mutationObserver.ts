@@ -2,6 +2,7 @@ import { getDefaultState } from './mutation'
 import { notifyManager } from './notifyManager'
 import { Subscribable } from './subscribable'
 import { hashKey, shallowEqualObjects } from './utils'
+import type { Action, Mutation } from './mutation'
 import type { QueryClient } from './queryClient'
 import type {
   DefaultError,
@@ -10,7 +11,6 @@ import type {
   MutationObserverOptions,
   MutationObserverResult,
 } from './types'
-import type { Action, Mutation } from './mutation'
 
 // TYPES
 
@@ -109,7 +109,7 @@ export class MutationObserver<
       | MutationObserverOptions<TData, TError, TVariables, TOnMutateResult>
       | undefined
     this.options = this.#client.defaultMutationOptions(options)
-    if (!shallowEqualObjects(this.options, prevOptions)) {
+    if (prevOptions && !shallowEqualObjects(this.options, prevOptions)) {
       this.#client.getMutationCache().notify({
         type: 'observerOptionsUpdated',
         mutation: this.#currentMutation,

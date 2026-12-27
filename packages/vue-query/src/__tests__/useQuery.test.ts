@@ -1,3 +1,10 @@
+import {
+  QueryObserver,
+  experimental_streamedQuery,
+  noop,
+  skipToken,
+} from '@tanstack/query-core'
+import { createKey, sleep } from '@tanstack/query-test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   computed,
@@ -9,16 +16,9 @@ import {
   reactive,
   ref,
 } from 'vue-demi'
-import {
-  QueryObserver,
-  experimental_streamedQuery,
-  noop,
-  skipToken,
-} from '@tanstack/query-core'
-import { createKey, sleep } from '@tanstack/query-test-utils'
 import { keepPreviousData } from '..'
-import { useQuery } from '../useQuery'
 import { useBaseQuery } from '../useBaseQuery'
+import { useQuery } from '../useQuery'
 import { useQueryClient } from '../useQueryClient'
 import type { Query, QueryObserverResult } from '@tanstack/query-core'
 
@@ -133,7 +133,7 @@ describe('useQuery', () => {
     expect(query.status.value).toBe(query.state.status)
     expect(status.value).toBe('success')
     expect(data.value).toBe('Some data')
-    expect(query.state.refetch).toBeTypeOf('function')
+    expect(query.state.refetch).toBe(query.refetch)
 
     const refetchResult = query.refetch()
     await vi.advanceTimersByTimeAsync(10)
@@ -447,6 +447,7 @@ describe('useQuery', () => {
 
     checked.value = true
     await vi.advanceTimersByTimeAsync(0)
+    expect(queryFn).toHaveBeenCalledTimes(1)
     expect(queryFn).toHaveBeenCalledWith(
       expect.objectContaining({ queryKey: key }),
     )
@@ -689,6 +690,28 @@ describe('useQuery', () => {
       status: { value: 'error' },
       data: { value: 'initial' },
       isError: { value: true },
+    })
+  })
+
+  it('should use placeholder data while the query loads', async () => {
+    const key = createKey()
+
+    const query = useQuery({
+      queryKey: key,
+      queryFn: () => sleep(10).then(() => 'data'),
+      placeholderData: 'placeholder',
+    })
+
+    expect(query).toMatchObject({
+      data: { value: 'placeholder' },
+      isSuccess: { value: true },
+      isPlaceholderData: { value: true },
+    })
+    await vi.advanceTimersByTimeAsync(10)
+    expect(query).toMatchObject({
+      data: { value: 'data' },
+      isSuccess: { value: true },
+      isPlaceholderData: { value: false },
     })
   })
 

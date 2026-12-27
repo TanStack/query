@@ -1,154 +1,28 @@
-import { fileURLToPath } from 'node:url'
+import pluginReact from '@eslint-react/eslint-plugin'
+import { tanstackConfig } from '@tanstack/oxlint-config'
 import pluginVitest from '@vitest/eslint-plugin'
 import pluginJestDom from 'eslint-plugin-jest-dom'
-import pluginJsdoc from 'eslint-plugin-jsdoc'
 import pluginTestingLibrary from 'eslint-plugin-testing-library'
 import { defineConfig } from 'oxlint'
 
-/**
- * Oxlint ships a native `jsdoc` plugin that only covers part of
- * 'eslint-plugin-jsdoc', so the original plugin is loaded as a JS plugin
- * under the `jsdoc-js` alias and its recommended rules are renamed to match.
- */
-const jsdocRecommendedRules = Object.fromEntries(
-  Object.entries(
-    pluginJsdoc.configs['flat/recommended-typescript-error'].rules ?? {},
-  ).map(([name, value]) => [name.replace(/^jsdoc\//, 'jsdoc-js/'), value]),
-)
-
 export default defineConfig({
+  extends: [tanstackConfig],
   plugins: ['import', 'typescript', 'unicorn', 'vitest'],
   jsPlugins: [
-    { name: 'import-js', specifier: 'eslint-plugin-import-x' },
     { name: 'cspell', specifier: '@cspell/eslint-plugin' },
-    '@stylistic/eslint-plugin',
-    // Absolute path so that package configs can extend this config
-    fileURLToPath(new URL('./scripts/oxlint/plugin.ts', import.meta.url)),
+    { name: 'eslint-js', specifier: 'oxlint-plugin-eslint' },
   ],
-  categories: {
-    correctness: 'off',
-  },
-  options: {
-    typeAware: true,
-  },
-  env: {
-    browser: true,
-    es2020: true,
-  },
+  env: tanstackConfig.env,
   settings: {
     vitest: { typecheck: true },
   },
   ignorePatterns: [
     'examples/**',
     'integrations/**',
-    '**/.nx/**',
-    '**/.svelte-kit/**',
-    '**/build/**',
-    '**/coverage/**',
-    '**/dist/**',
-    '**/snap/**',
-    '**/vite.config.*.timestamp-*.*',
+    ...tanstackConfig.ignorePatterns,
   ],
   rules: {
-    // JavaScript
-    'for-direction': 'error',
-    'no-async-promise-executor': 'error',
-    'no-class-assign': 'error',
-    'no-compare-neg-zero': 'error',
-    'no-cond-assign': 'error',
-    'no-constant-binary-expression': 'error',
-    'no-constant-condition': 'error',
-    'no-control-regex': 'error',
-    'no-debugger': 'error',
-    'no-delete-var': 'error',
-    'no-dupe-else-if': 'error',
-    'no-duplicate-case': 'error',
-    'no-empty-character-class': 'error',
-    'no-empty-pattern': 'error',
-    'no-empty-static-block': 'error',
-    'no-ex-assign': 'error',
-    'no-extra-boolean-cast': 'error',
-    'no-fallthrough': 'error',
-    'no-global-assign': 'error',
-    'no-invalid-regexp': 'error',
-    'no-irregular-whitespace': 'error',
-    'no-loss-of-precision': 'error',
-    'no-misleading-character-class': 'error',
-    'no-nonoctal-decimal-escape': 'error',
-    'no-regex-spaces': 'error',
-    'no-self-assign': 'error',
-    'no-shadow': 'warn',
-    'no-shadow-restricted-names': 'error',
-    'no-sparse-arrays': 'error',
-    'no-unsafe-finally': 'error',
-    'no-unsafe-optional-chaining': 'error',
-    'no-unused-labels': 'error',
-    'no-unused-private-class-members': 'error',
-    'no-useless-backreference': 'error',
-    'no-useless-catch': 'error',
-    'no-useless-escape': 'error',
-    'no-var': 'error',
-    'no-with': 'error',
-    'require-yield': 'error',
-    'sort-imports': ['error', { ignoreDeclarationSort: true }],
-    'use-isnan': 'error',
-    'valid-typeof': 'error',
-
-    // Imports
-    'import/consistent-type-specifier-style': ['error', 'prefer-top-level'],
-    'import/first': 'error',
-    'import/newline-after-import': 'error',
-    'import/no-commonjs': 'error',
-    'import/no-duplicates': 'error',
-    'import-js/order': [
-      'error',
-      {
-        groups: [
-          'builtin',
-          'external',
-          'internal',
-          'parent',
-          'sibling',
-          'index',
-          'object',
-          'type',
-        ],
-      },
-    ],
-
-    // TypeScript
-    'typescript/array-type': [
-      'error',
-      { default: 'generic', readonly: 'generic' },
-    ],
-    'typescript/ban-ts-comment': [
-      'error',
-      { 'ts-expect-error': false, 'ts-ignore': 'allow-with-description' },
-    ],
-    'typescript/consistent-type-imports': ['error', { prefer: 'type-imports' }],
-    'typescript/method-signature-style': ['error', 'property'],
-    'typescript/no-duplicate-enum-values': 'error',
-    'typescript/no-extra-non-null-assertion': 'error',
-    'typescript/no-for-in-array': 'error',
-    'typescript/no-inferrable-types': ['error', { ignoreParameters: true }],
-    'typescript/no-misused-new': 'error',
-    'typescript/no-namespace': 'error',
-    'typescript/no-non-null-asserted-optional-chain': 'error',
-    'typescript/no-unnecessary-condition': 'error',
-    'typescript/no-unnecessary-type-assertion': 'error',
-    'typescript/no-wrapper-object-types': 'error',
-    'typescript/prefer-as-const': 'error',
-    'typescript/prefer-for-of': 'warn',
-    'typescript/require-await': 'warn',
-    'typescript/triple-slash-reference': 'error',
-    'tanstack-query/type-parameter-naming': 'error',
-
-    // Node
-    'unicorn/prefer-node-protocol': 'error',
-
-    // Stylistic
-    '@stylistic/spaced-comment': 'error',
-
+    'vitest/no-focused-tests': 'error',
     // Spelling
     'cspell/spellchecker': [
       'warn',
@@ -182,15 +56,20 @@ export default defineConfig({
     ],
 
     /**
-     * Disallows direct calls to deprecated imperative query methods of `QueryClient`
+     * Disallows star exports and direct calls to deprecated imperative query
+     * methods of `QueryClient`
      * for new tests and code
      *
      * Existing tests that directly test the methods from before the refactoring
      * will be grandfathered in and allowed to continue using the deprecated methods.
      * They should not be removed, but new tests should use the new methods instead.
      */
-    'tanstack-query/no-restricted-syntax': [
+    'eslint-js/no-restricted-syntax': [
       'error',
+      {
+        selector: 'ExportAllDeclaration',
+        message: 'Use explicit named exports.',
+      },
       {
         selector:
           'CallExpression[callee.type="MemberExpression"]:matches([callee.property.name="fetchQuery"], [callee.computed=true][callee.property.value="fetchQuery"])',
@@ -236,9 +115,13 @@ export default defineConfig({
         '**/*.test.{ts,tsx}',
         '**/*.test-d.{ts,tsx}',
       ],
+      plugins: ['jsdoc'],
+      // The native `jsdoc` plugin only covers part of 'eslint-plugin-jsdoc', so
+      // the rest runs as a JS plugin under the `jsdoc-js` alias
       jsPlugins: [{ name: 'jsdoc-js', specifier: 'eslint-plugin-jsdoc' }],
       rules: {
-        ...jsdocRecommendedRules,
+        // Includes every rule enabled by 'eslint-plugin-jsdoc'
+        // `flat/recommended-typescript-error`; recheck it on upgrades
         'jsdoc-js/check-tag-names': [
           'error',
           { definedTags: ['defaultValue'] },
@@ -262,27 +145,57 @@ export default defineConfig({
           },
         ],
         'jsdoc-js/require-param': ['error', { checkDestructured: false }],
+        'jsdoc/check-access': 'error',
+        'jsdoc-js/check-alignment': 'error',
+        'jsdoc/check-property-names': 'error',
         'jsdoc-js/check-template-names': 'error',
+        'jsdoc-js/check-types': 'error',
+        'jsdoc-js/check-values': 'error',
+        'jsdoc/empty-tags': 'error',
+        'jsdoc-js/escape-inline-tags': 'error',
+        'jsdoc/implements-on-classes': 'error',
         'jsdoc-js/informative-docs': 'error',
         'jsdoc-js/match-description': 'error',
-        'jsdoc-js/no-bad-blocks': 'error',
+        'jsdoc-js/multiline-blocks': 'error',
+        'jsdoc/no-bad-blocks': 'error',
         'jsdoc-js/no-blank-block-descriptions': 'error',
-        'jsdoc-js/no-blank-blocks': 'error',
-        'jsdoc-js/require-asterisk-prefix': 'error',
+        'jsdoc/no-blank-blocks': 'error',
+        // Native `no-defaults` doesn't report `@default` values yet
+        'jsdoc-js/no-defaults': 'error',
+        'jsdoc-js/no-multi-asterisks': 'error',
+        'jsdoc-js/no-types': 'error',
+        'jsdoc-js/reject-any-type': 'error',
+        'jsdoc-js/reject-function-type': 'error',
+        'jsdoc/require-asterisk-prefix': 'error',
         'jsdoc-js/require-description': 'error',
-        'jsdoc-js/require-hyphen-before-param-description': 'error',
+        'jsdoc/require-hyphen-before-param-description': 'error',
         'jsdoc-js/require-next-description': 'error',
-        'jsdoc-js/require-template-description': 'error',
+        'jsdoc-js/require-next-type': 'error',
+        'jsdoc/require-param-description': 'error',
+        'jsdoc/require-param-name': 'error',
+        'jsdoc/require-property': 'error',
+        'jsdoc/require-property-description': 'error',
+        'jsdoc/require-property-name': 'error',
+        'jsdoc/require-returns': 'error',
+        'jsdoc-js/require-returns-check': 'error',
+        'jsdoc/require-returns-description': 'error',
+        'jsdoc/require-template-description': 'error',
         'jsdoc-js/require-throws': 'error',
-        'jsdoc-js/require-throws-description': 'error',
-        'jsdoc-js/require-yields-description': 'error',
+        'jsdoc/require-throws-description': 'error',
+        'jsdoc/require-throws-type': 'error',
+        'jsdoc/require-yields': 'error',
+        'jsdoc-js/require-yields-check': 'error',
+        'jsdoc/require-yields-description': 'error',
+        'jsdoc/require-yields-type': 'error',
         'jsdoc-js/sort-tags': 'error',
+        'jsdoc-js/tag-lines': 'error',
+        'jsdoc-js/ts-no-empty-object-type': 'error',
+        'jsdoc-js/valid-types': 'error',
       },
     },
     {
       files: ['**/*.spec.ts*', '**/*.test.ts*', '**/*.test-d.ts*'],
       jsPlugins: [
-        // Unlike the native rule, also checks `expectTypeOf` calls
         { name: 'vitest-js', specifier: '@vitest/eslint-plugin' },
         { name: 'jest-dom', specifier: 'eslint-plugin-jest-dom' },
         { name: 'testing-library', specifier: 'eslint-plugin-testing-library' },
@@ -346,16 +259,14 @@ export default defineConfig({
         'vitest/require-mock-type-parameters': 'error',
         'vitest/require-to-throw-message': 'error',
         'vitest/require-top-level-describe': 'error',
-        'vitest/valid-expect': 'off',
         'vitest-js/no-conditional-in-test': 'error',
-        'vitest-js/padding-around-after-all-blocks': 'error',
-        'vitest-js/padding-around-after-each-blocks': 'error',
-        'vitest-js/padding-around-before-all-blocks': 'error',
-        'vitest-js/padding-around-before-each-blocks': 'error',
-        'vitest-js/padding-around-describe-blocks': 'error',
-        'vitest-js/padding-around-test-blocks': 'error',
+        'vitest/padding-around-after-all-blocks': 'error',
+        'vitest/padding-around-after-each-blocks': 'error',
+        'vitest/padding-around-before-all-blocks': 'error',
+        'vitest/padding-around-before-each-blocks': 'error',
+        'vitest/padding-around-describe-blocks': 'error',
+        'vitest/padding-around-test-blocks': 'error',
         'vitest-js/prefer-vi-mocked': 'error',
-        'vitest-js/valid-expect': 'error',
       },
     },
     {
@@ -371,12 +282,15 @@ export default defineConfig({
 /**
  * Native Oxlint equivalent of 'eslint-config-preact', applied on top of the root config.
  *
- * Not ported because Oxlint does not implement them: `no-dupe-args`, `no-undef`,
+ * Not ported because Oxlint does not implement them: `no-dupe-args`,
  * `no-undef-init`, `strict`, `react/jsx-no-bind`, `react/jsx-uses-react`,
- * `react/jsx-uses-vars`, `react/no-deprecated`, `react/prefer-stateless-function`
- * and `react/require-render-return`.
+ * `react/jsx-uses-vars`, `react/no-deprecated` and `react/prefer-stateless-function`.
+ * The `expect` and `browser` globals are not ported either, because tests import `expect` from Vitest.
+ *
+ * Oxlint does not inherit `env` and `settings` through `extends`, so package configs spread them.
  */
 export const preactConfig = defineConfig({
+  env: { browser: true, node: true },
   plugins: ['import', 'typescript', 'unicorn', 'vitest', 'react'],
   settings: {
     react: { version: '16.0' },
@@ -395,6 +309,7 @@ export const preactConfig = defineConfig({
     'no-prototype-builtins': 'error',
     'no-setter-return': 'error',
     'no-this-before-super': 'error',
+    'no-undef': 'error',
     'no-unexpected-multiline': 'error',
     'no-unreachable': 'error',
     'no-unsafe-negation': 'error',
@@ -413,6 +328,7 @@ export const preactConfig = defineConfig({
     'react/no-is-mounted': 'error',
     'react/no-string-refs': 'error',
     'react/prefer-es6-class': 'error',
+    'react/require-render-return': 'error',
     'react/self-closing-comp': 'error',
 
     // Hooks
@@ -447,6 +363,72 @@ export const preactConfig = defineConfig({
     radix: 'warn',
     'unicode-bom': 'error',
   },
+})
+
+/**
+ * '@eslint-react' `recommended` with native Oxlint rules where available, applied on top of the root config.
+ */
+export const reactConfig = defineConfig({
+  plugins: ['import', 'typescript', 'unicorn', 'vitest', 'react'],
+  jsPlugins: ['@eslint-react/eslint-plugin'],
+  rules: {
+    'react/error-boundaries': 'error',
+    'react/exhaustive-deps': 'error',
+    'react/globals': 'error',
+    'react/immutability': 'error',
+    'react/incompatible-library': 'error',
+    'react/jsx-no-comment-textnodes': 'warn',
+    'react/no-clone-element': 'warn',
+    'react/no-namespace': 'error',
+    'react/no-react-children': 'warn',
+    'react/preserve-manual-memoization': 'error',
+    'react/purity': 'error',
+    'react/refs': 'error',
+    'react/rules-of-hooks': 'error',
+    'react/set-state-in-effect': 'error',
+    'react/set-state-in-render': 'error',
+    'react/static-components': 'error',
+    'react/unsupported-syntax': 'error',
+    'react/use-memo': 'error',
+    ...pluginReact.configs.recommended.rules,
+    '@eslint-react/no-context-provider': 'off', // We need to be React 18 compatible
+    '@eslint-react/no-use-context': 'off', // We need to be React 18 compatible
+    // Covered by Oxlint's native 'react' plugin
+    '@eslint-react/error-boundaries': 'off',
+    '@eslint-react/exhaustive-deps': 'off',
+    '@eslint-react/globals': 'off',
+    '@eslint-react/immutability': 'off',
+    '@eslint-react/jsx-no-comment-textnodes': 'off',
+    '@eslint-react/jsx-no-namespace': 'off',
+    '@eslint-react/no-clone-element': 'off',
+    '@eslint-react/purity': 'off',
+    '@eslint-react/refs': 'off',
+    '@eslint-react/rules-of-hooks': 'off',
+    '@eslint-react/set-state-in-effect': 'off',
+    '@eslint-react/set-state-in-render': 'off',
+    '@eslint-react/static-components': 'off',
+    '@eslint-react/unsupported-syntax': 'off',
+    '@eslint-react/use-memo': 'off',
+    // Covered by react/no-react-children
+    '@eslint-react/no-children-count': 'off',
+    '@eslint-react/no-children-for-each': 'off',
+    '@eslint-react/no-children-map': 'off',
+    '@eslint-react/no-children-only': 'off',
+    '@eslint-react/no-children-to-array': 'off',
+  },
+  overrides: [
+    {
+      // These native rules skip plain TS files. Files other than JSX and TSX keep the @eslint-react rules.
+      files: ['**/*.{jsx,tsx}'],
+      rules: {
+        'react/no-direct-mutation-state': 'error',
+        'react/no-render-return-value': 'error',
+        '@eslint-react/no-direct-mutation-state': 'off',
+        // @eslint-react/dom-no-render still catches named and aliased imports.
+        '@eslint-react/dom-no-render-return-value': 'off',
+      },
+    },
+  ],
 })
 
 /**

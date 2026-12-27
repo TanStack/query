@@ -1,3 +1,6 @@
+import { QueryClient, keepPreviousData } from '@tanstack/query-core'
+import { createKey, sleep } from '@tanstack/query-test-utils'
+import { LitElement, html } from 'lit'
 import {
   afterEach,
   beforeAll,
@@ -7,9 +10,6 @@ import {
   it,
   vi,
 } from 'vitest'
-import { QueryClient, keepPreviousData } from '@tanstack/query-core'
-import { createKey, sleep } from '@tanstack/query-test-utils'
-import { LitElement, html } from 'lit'
 import { QueryClientProvider } from '../QueryClientProvider.js'
 import { createQueryController } from '../createQueryController.js'
 import { generateElementName } from './utils.js'
@@ -783,6 +783,44 @@ describe('createQueryController', () => {
     expect(host.shadowRoot).toHaveTextContent(
       'status: error, error: select-failed',
     )
+  })
+
+  it('should use placeholder data while the query loads', async () => {
+    const key = createKey()
+
+    class Host extends LitElement {
+      readonly query = createQueryController(
+        this,
+        {
+          queryKey: key,
+          queryFn: () => sleep(10).then(() => 'data'),
+          placeholderData: 'placeholder',
+        },
+        queryClient,
+      )
+
+      override render() {
+        const result = this.query()
+        return html`
+          <p>data: ${result.data}</p>
+          <p>isSuccess: ${result.isSuccess}</p>
+          <p>isPlaceholderData: ${result.isPlaceholderData}</p>
+        `
+      }
+    }
+
+    customElements.define(generateElementName(), Host)
+    const host = new Host()
+    container.append(host)
+    await host.updateComplete
+
+    expect(host.shadowRoot).toHaveTextContent('data: placeholder')
+    expect(host.shadowRoot).toHaveTextContent('isSuccess: true')
+    expect(host.shadowRoot).toHaveTextContent('isPlaceholderData: true')
+    await vi.advanceTimersByTimeAsync(10)
+    expect(host.shadowRoot).toHaveTextContent('data: data')
+    expect(host.shadowRoot).toHaveTextContent('isSuccess: true')
+    expect(host.shadowRoot).toHaveTextContent('isPlaceholderData: false')
   })
 
   it('should preserve prior data during key transitions with keepPreviousData', async () => {
@@ -1867,6 +1905,117 @@ describe('createQueryController', () => {
     })
     expect(host.query().data).toBe('data-2')
     expect(host.shadowRoot).toHaveTextContent('status: success, data: data-2')
+
+    host.query.destroy()
+  })
+
+  it('should render query results based on the current status', async () => {
+    const key = createKey()
+
+    class Host extends LitElement {
+      readonly query = createQueryController(
+        this,
+        {
+          queryKey: key,
+          queryFn: () => sleep(10).then(() => 'ok'),
+          retry: false,
+        },
+        queryClient,
+      )
+
+      override render() {
+        return html`${this.query.render({
+          pending: () => 'pending-ui',
+          success: (result) => `success-${result.data}`,
+          error: () => 'error-ui',
+        })}`
+      }
+    }
+
+    customElements.define(generateElementName(), Host)
+    const host = new Host()
+    expect(
+      host.query.render({
+        pending: () => 'pending-ui',
+        success: () => 'success-ui',
+        error: () => 'error-ui',
+      }),
+    ).toBe('pending-ui')
+
+    container.append(host)
+    await host.updateComplete
+    expect(host.shadowRoot).toHaveTextContent('pending-ui')
+
+    await vi.advanceTimersByTimeAsync(10)
+    await host.updateComplete
+    expect(host.shadowRoot).toHaveTextContent('success-ok')
+
+    host.query.destroy()
+  })
+
+  it('should render the error branch when a query fails', async () => {
+    const key = createKey()
+
+    class Host extends LitElement {
+      readonly query = createQueryController(
+        this,
+        {
+          queryKey: key,
+          queryFn: async () => {
+            throw new Error('render-failed')
+          },
+          retry: false,
+        },
+        queryClient,
+      )
+
+      override render() {
+        return html`${this.query.render({
+          pending: () => 'pending-ui',
+          success: () => 'success-ui',
+          error: (result) => result.error.message,
+        })}`
+      }
+    }
+
+    customElements.define(generateElementName(), Host)
+    const host = new Host()
+    container.append(host)
+    await vi.advanceTimersByTimeAsync(0)
+    await host.updateComplete
+
+    expect(host.shadowRoot).toHaveTextContent('render-failed')
+    host.query.destroy()
+  })
+
+  it('should return undefined when no renderer matches the query status', async () => {
+    const key = createKey()
+
+    class Host extends LitElement {
+      readonly query = createQueryController(
+        this,
+        {
+          queryKey: key,
+          queryFn: () => sleep(10).then(() => 'ok'),
+          retry: false,
+        },
+        queryClient,
+      )
+    }
+
+    customElements.define(generateElementName(), Host)
+    const host = new Host()
+    expect(host.query.render({ error: () => 'error-ui' })).toBeUndefined()
+
+    container.append(host)
+    await vi.advanceTimersByTimeAsync(10)
+    await host.updateComplete
+    expect(
+      host.query.render({
+        pending: () => 'pending-ui',
+        error: () => 'error-ui',
+      }),
+    ).toBeUndefined()
 
     host.query.destroy()
   })

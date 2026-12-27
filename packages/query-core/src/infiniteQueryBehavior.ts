@@ -1,11 +1,9 @@
 import {
   addConsumeAwareSignal,
-  addToEnd,
-  addToStart,
+  addToArray,
   ensureQueryFn,
   fetchSignal,
 } from './utils'
-import type { FetchSignalContext } from './utils'
 import type { QueryBehavior } from './query'
 import type {
   InfiniteData,
@@ -14,6 +12,7 @@ import type {
   QueryFunctionContext,
   QueryKey,
 } from './types'
+import type { FetchSignalContext } from './utils'
 
 /**
  * Creates the behavior that fetches the pages of an infinite query: the next or previous page for
@@ -83,11 +82,9 @@ export function infiniteQueryBehavior<TQueryFnData, TError, TData, TPageParam>(
           const page = await queryFn(queryFnContext)
 
           const { maxPages } = context.options
-          const addTo = previous ? addToStart : addToEnd
-
           return {
-            pages: addTo(data.pages, page, maxPages),
-            pageParams: addTo(data.pageParams, param, maxPages),
+            pages: addToArray(data.pages, page, maxPages, previous),
+            pageParams: addToArray(data.pageParams, param, maxPages, previous),
           }
         }
 

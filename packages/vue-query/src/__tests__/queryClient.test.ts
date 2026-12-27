@@ -1,10 +1,10 @@
+import { QueryClient as QueryClientOrigin } from '@tanstack/query-core'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ref, unref } from 'vue-demi'
-import { QueryClient as QueryClientOrigin } from '@tanstack/query-core'
-import { QueryClient } from '../queryClient'
-import { QueryCache } from '../queryCache'
-import { MutationCache } from '../mutationCache'
 import { infiniteQueryOptions } from '../infiniteQueryOptions'
+import { MutationCache } from '../mutationCache'
+import { QueryCache } from '../queryCache'
+import { QueryClient } from '../queryClient'
 import { queryOptions } from '../queryOptions'
 
 // Get the prototype methods dynamically
@@ -91,7 +91,7 @@ describe('QueryCache', () => {
     it('should properly unwrap parameter', () => {
       const queryClient = new QueryClient()
 
-      // oxlint-disable-next-line tanstack-query/no-restricted-syntax -- grandfathered direct test
+      // oxlint-disable-next-line eslint-js/no-restricted-syntax -- grandfathered direct test
       queryClient.ensureQueryData({
         queryKey: queryKeyRef,
         queryFn: fn,
@@ -277,12 +277,14 @@ describe('QueryCache', () => {
         queryKey: queryKeyRef,
       })
 
+      expect(invalidateQueries).toHaveBeenCalledTimes(1)
       expect(invalidateQueries).toHaveBeenCalledWith(
         { queryKey: queryKeyUnref, refetchType: 'none' },
         {},
       )
       expect(refetchQueries).not.toHaveBeenCalled()
       await vi.advanceTimersByTimeAsync(0)
+      expect(refetchQueries).toHaveBeenCalledTimes(1)
       expect(refetchQueries).toHaveBeenCalledWith(
         { queryKey: queryKeyUnref, type: 'active' },
         {},
@@ -360,7 +362,7 @@ describe('QueryCache', () => {
     it('should properly unwrap parameter', () => {
       const queryClient = new QueryClient()
 
-      // oxlint-disable-next-line tanstack-query/no-restricted-syntax -- grandfathered direct test
+      // oxlint-disable-next-line eslint-js/no-restricted-syntax -- grandfathered direct test
       queryClient.fetchQuery({
         queryKey: queryKeyRef,
       })
@@ -420,7 +422,7 @@ describe('QueryCache', () => {
     it('should properly unwrap parameters', () => {
       const queryClient = new QueryClient()
 
-      // oxlint-disable-next-line tanstack-query/no-restricted-syntax -- grandfathered direct test
+      // oxlint-disable-next-line eslint-js/no-restricted-syntax -- grandfathered direct test
       queryClient.prefetchQuery({ queryKey: queryKeyRef, queryFn: fn })
 
       expect(QueryClientOrigin.prototype.prefetchQuery).toHaveBeenCalledWith({
@@ -434,9 +436,10 @@ describe('QueryCache', () => {
     it('should properly unwrap parameter', () => {
       const queryClient = new QueryClient()
 
-      // oxlint-disable-next-line tanstack-query/no-restricted-syntax -- grandfathered direct test
+      // oxlint-disable-next-line eslint-js/no-restricted-syntax -- grandfathered direct test
       queryClient.fetchInfiniteQuery({
         queryKey: queryKeyRef,
+        getNextPageParam: () => undefined,
         initialPageParam: 0,
       })
 
@@ -459,7 +462,7 @@ describe('QueryCache', () => {
         getNextPageParam: () => 12,
       })
 
-      // oxlint-disable-next-line tanstack-query/no-restricted-syntax -- grandfathered direct test
+      // oxlint-disable-next-line eslint-js/no-restricted-syntax -- grandfathered direct test
       queryClient.fetchInfiniteQuery(options)
 
       expect(
@@ -528,11 +531,13 @@ describe('QueryCache', () => {
   describe('prefetchInfiniteQuery', () => {
     it('should properly unwrap parameters', () => {
       const queryClient = new QueryClient()
+      const getNextPageParam = () => undefined
 
-      // oxlint-disable-next-line tanstack-query/no-restricted-syntax -- grandfathered direct test
+      // oxlint-disable-next-line eslint-js/no-restricted-syntax -- grandfathered direct test
       queryClient.prefetchInfiniteQuery({
         queryKey: queryKeyRef,
         queryFn: fn,
+        getNextPageParam,
         initialPageParam: 0,
       })
 
@@ -542,6 +547,7 @@ describe('QueryCache', () => {
         initialPageParam: 0,
         queryKey: queryKeyUnref,
         queryFn: fn,
+        getNextPageParam,
       })
     })
   })

@@ -1,5 +1,109 @@
 # @tanstack/query-async-storage-persister
 
+## 5.108.11
+
+### Patch Changes
+
+- Updated dependencies [[`0e6b624`](https://github.com/TanStack/query/commit/0e6b6246e72db1f9e5dad11f49234c5c85bb103a), [`afb2305`](https://github.com/TanStack/query/commit/afb2305b6c06855f89e4affd9fc30579e4d2369a), [`0de1673`](https://github.com/TanStack/query/commit/0de1673499a2cfa7e58b3c18a426cb768432dce0), [`93928f3`](https://github.com/TanStack/query/commit/93928f33f3047c897f295c2e27b0354ed6aeec9f)]:
+  - @tanstack/query-core@5.108.11
+  - @tanstack/query-persist-client-core@5.108.11
+
+## 5.108.10
+
+### Patch Changes
+
+- Updated dependencies [[`9e333de`](https://github.com/TanStack/query/commit/9e333de0cdb0847c0ae731dfa15a759dea2eb3d2), [`0caf457`](https://github.com/TanStack/query/commit/0caf457f1009165a959c63e1aa92bc7f80fb2c00)]:
+  - @tanstack/query-core@5.108.10
+  - @tanstack/query-persist-client-core@5.108.10
+
+## 5.108.9
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @tanstack/query-core@5.108.9
+  - @tanstack/query-persist-client-core@5.108.9
+
+## 5.108.8
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @tanstack/query-core@5.108.8
+  - @tanstack/query-persist-client-core@5.108.8
+
+## 5.108.7
+
+### Patch Changes
+
+- Updated dependencies [[`ff9d9f9`](https://github.com/TanStack/query/commit/ff9d9f96dd6b5ea2605d26b087a55d602823f003)]:
+  - @tanstack/query-core@5.108.7
+  - @tanstack/query-persist-client-core@5.108.7
+
+## 5.108.6
+
+### Patch Changes
+
+- Updated dependencies [[`1961863`](https://github.com/TanStack/query/commit/196186315e6df976e4e4b532b9598372faab8f09)]:
+  - @tanstack/query-core@5.108.6
+  - @tanstack/query-persist-client-core@5.108.6
+
+## 5.108.5
+
+### Patch Changes
+
+- Updated dependencies [[`c7a77c6`](https://github.com/TanStack/query/commit/c7a77c62393d1287326cf2302443094d02805453), [`331f45a`](https://github.com/TanStack/query/commit/331f45a2dedc8d9ba3661e86bacf86cf518facee), [`bee5eb0`](https://github.com/TanStack/query/commit/bee5eb04c355f623b8b66986cf4eace737567249), [`d36ae98`](https://github.com/TanStack/query/commit/d36ae98f2081f38540f7dcb2e8782ae4bcee5623)]:
+  - @tanstack/query-core@5.108.5
+  - @tanstack/query-persist-client-core@5.108.5
+
+## 5.108.4
+
+### Patch Changes
+
+- Updated dependencies [[`89bb082`](https://github.com/TanStack/query/commit/89bb0820d8cf4b0ffd4819af6534c8c4057607db)]:
+  - @tanstack/query-core@5.108.4
+  - @tanstack/query-persist-client-core@5.108.4
+
+## 5.108.3
+
+### Patch Changes
+
+- Updated dependencies [[`7843249`](https://github.com/TanStack/query/commit/78432497d348ca7977c6700a5b0339591bbf8bfe), [`6b849cf`](https://github.com/TanStack/query/commit/6b849cff275dfa1a39d9fd56a47804fbcacdadd0), [`08de6c5`](https://github.com/TanStack/query/commit/08de6c5a88234dc37cd06362e4e23feca3930428), [`0538c98`](https://github.com/TanStack/query/commit/0538c98330f0a78c2d01d7fbc009275aa7215a47), [`3e36f30`](https://github.com/TanStack/query/commit/3e36f30e00530f9dffead1d6fe75c3c49fc9217c), [`a1e2497`](https://github.com/TanStack/query/commit/a1e24973a8d4e540b7f6f48bc9b33131cbe6dc77)]:
+  - @tanstack/query-core@5.108.3
+  - @tanstack/query-persist-client-core@5.108.3
+
+## 5.108.2
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @tanstack/query-core@5.108.2
+  - @tanstack/query-persist-client-core@5.108.2
+
+## 5.108.1
+
+### Patch Changes
+
+- Updated dependencies [[`0cf8f49`](https://github.com/TanStack/query/commit/0cf8f49e8f9cf24a8c6a7f17efb7cf4d91ea8f01)]:
+  - @tanstack/query-core@5.108.1
+  - @tanstack/query-persist-client-core@5.108.1
+
+## 5.108.0
+
+### Patch Changes
+
+- Updated dependencies [[`5fc9a3e`](https://github.com/TanStack/query/commit/5fc9a3e9a8768eb3bc23da4ae903c966423a2286)]:
+  - @tanstack/query-core@5.108.0
+  - @tanstack/query-persist-client-core@5.108.0
+
+## 5.107.2
+
+### Patch Changes
+
+- Updated dependencies [[`b160291`](https://github.com/TanStack/query/commit/b160291d135f82ec650cc12365b53d567cac94fb)]:
+  - @tanstack/query-core@5.107.2
+  - @tanstack/query-persist-client-core@5.107.2
+
 ## 5.107.1
 
 ### Patch Changes

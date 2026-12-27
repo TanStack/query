@@ -1,3 +1,6 @@
+import { QueryClient } from '@tanstack/query-core'
+import { createKey, sleep } from '@tanstack/query-test-utils'
+import { LitElement, html } from 'lit'
 import {
   afterEach,
   beforeAll,
@@ -7,9 +10,6 @@ import {
   it,
   vi,
 } from 'vitest'
-import { QueryClient } from '@tanstack/query-core'
-import { createKey, sleep } from '@tanstack/query-test-utils'
-import { LitElement, html } from 'lit'
 import { QueryClientProvider } from '../QueryClientProvider.js'
 import { createMutationController } from '../createMutationController.js'
 import { useIsMutating } from '../useIsMutating.js'
@@ -121,8 +121,8 @@ describe('useIsMutating', () => {
     expect(
       queryClient
         .getMutationCache()
-        .findAll({ mutationKey: consumer.mutationKey }).length,
-    ).toBeGreaterThan(0)
+        .findAll({ mutationKey: consumer.mutationKey }),
+    ).toHaveLength(1)
     expect(
       providerClient
         .getMutationCache()

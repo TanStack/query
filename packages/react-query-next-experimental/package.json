@@ -1,6 +1,6 @@
 {
   "name": "@tanstack/react-query-next-experimental",
-  "version": "5.107.1",
+  "version": "5.108.11",
   "description": "Hydration utils for React Query in the NextJs app directory",
   "author": "tannerlinsley",
   "license": "MIT",
@@ -53,12 +53,10 @@
     "!src/__tests__"
   ],
   "devDependencies": {
-    "@eslint-react/eslint-plugin": "catalog:",
     "@tanstack/react-query": "workspace:*",
     "@types/react": "catalog:",
     "@vitejs/plugin-react": "catalog:",
-    "eslint-plugin-react-hooks": "catalog:",
-    "next": "^16.4.4",
+    "next": "^16.4.5",
     "react": "catalog:",
     "typescript": "catalog:"
   },

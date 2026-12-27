@@ -14,10 +14,6 @@ Vue Query supports prefetching multiple queries on the server and then _dehydrat
 First create `vue-query.ts` file in your `plugins` directory with the following content:
 
 ```ts
-import type {
-  DehydratedState,
-  VueQueryPluginOptions,
-} from '@tanstack/vue-query'
 import {
   VueQueryPlugin,
   QueryClient,
@@ -26,6 +22,10 @@ import {
 } from '@tanstack/vue-query'
 // Nuxt 3 app aliases
 import { defineNuxtPlugin, useState } from '#imports'
+import type {
+  DehydratedState,
+  VueQueryPluginOptions,
+} from '@tanstack/vue-query'
 
 export default defineNuxtPlugin((nuxt) => {
   const vueQueryState = useState<DehydratedState | null>('vue-query')
@@ -76,8 +76,8 @@ export default defineComponent({
 First create `vue-query.js` file in your `plugins` directory with the following content:
 
 ```js
-import Vue from 'vue'
 import { VueQueryPlugin, QueryClient, hydrate } from '@tanstack/vue-query'
+import Vue from 'vue'
 
 export default (context) => {
   // Modify your Vue Query global settings here
@@ -178,15 +178,15 @@ As demonstrated, it's fine to prefetch some queries and let others fetch on the 
 Sync VueQuery client state with [vite-ssr](https://github.com/frandiox/vite-ssr) in order to serialize it in the DOM:
 
 ```js
-// main.js (entry point)
-import App from './App.vue'
-import viteSSR from 'vite-ssr/vue'
 import {
   QueryClient,
   VueQueryPlugin,
   hydrate,
   dehydrate,
 } from '@tanstack/vue-query'
+import viteSSR from 'vite-ssr/vue'
+// main.js (entry point)
+import App from './App.vue'
 
 export default viteSSR(App, { routes: [] }, ({ app, initialState }) => {
   // -- This is Vite SSR main hook, which is called once per request
@@ -255,8 +255,8 @@ This refetching of stale queries is a perfect match when caching markup in a CDN
 
 ```vue
 <script setup>
-import { computed, onServerPrefetch } from 'vue'
 import { useQuery } from '@tanstack/vue-query'
+import { computed, onServerPrefetch } from 'vue'
 
 const { data: user, suspense: userSuspense } = useQuery({
   queryKey: ['user'],
@@ -282,11 +282,38 @@ onServerPrefetch(async () => {
 
 ### High memory consumption on server
 
-In case you are creating the `QueryClient` for every request, Vue Query creates the isolated cache for this client, which is preserved in memory for the `gcTime` period. That may lead to high memory consumption on server in case of high number of requests during that period.
+On the server, `gcTime` defaults to `Infinity`. With `Infinity`, no garbage collection timer is scheduled, and the cache is freed from memory together with the `QueryClient` once the request finishes.
 
-On the server, `gcTime` defaults to `Infinity` which disables manual garbage collection and will automatically clear memory once a request has finished. If you are explicitly setting a non-Infinity `gcTime` then you will be responsible for clearing the cache early.
+Any finite `gcTime` schedules a timer for each query, and that timer keeps the query in memory until it fires. In Node.js, a timer also keeps alive the [`AsyncLocalStorage`](https://nodejs.org/api/async_context.html#class-asynclocalstorage) context it was created in. If your server framework stores the request in that context, the request stays in memory even after the response is sent, until the timer fires.
 
-To clear the cache after it is not needed and to lower memory consumption, you can add a call to [`queryClient.clear()`](../reference/classes/QueryClient.md#clear) after the request is handled and dehydrated state has been sent to the client.
+This is easy to miss: a `gcTime` set in `defaultOptions` applies on the server too, so a value intended for the client also replaces `Infinity` on the server.
+
+```ts
+const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: {
+      // This also applies on the server
+      gcTime: 1000 * 60,
+    },
+  },
+})
+```
+
+If you only want a custom `gcTime` in the browser, keep `Infinity` on the server:
+
+```ts
+import { environmentManager, QueryClient } from '@tanstack/vue-query'
+
+const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: {
+      gcTime: environmentManager.isServer() ? Infinity : 1000 * 60,
+    },
+  },
+})
+```
+
+If you set a finite `gcTime` on the server, call [`queryClient.clear()`](../reference/classes/QueryClient.md#clear) once you no longer need the client, for example after you have dehydrated or rendered with it. This removes every query from the cache and cancels its pending fetch and garbage collection timer.
 
 ## `dehydrate`/`hydrate` options
 

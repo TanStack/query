@@ -1,17 +1,8 @@
-import { nextTick, ref } from 'vue-demi'
 import { QueryClient as QC } from '@tanstack/query-core'
-import { cloneDeepUnref } from './utils'
-import { QueryCache } from './queryCache'
+import { nextTick, ref } from 'vue-demi'
 import { MutationCache } from './mutationCache'
-import type { UseQueryOptions } from './queryOptions'
-import type { Ref } from 'vue-demi'
-import type {
-  MaybeRef,
-  MaybeRefDeep,
-  MaybeRefOrGetter,
-  NoUnknown,
-  QueryClientConfig,
-} from './types'
+import { QueryCache } from './queryCache'
+import { cloneDeepUnref } from './utils'
 import type {
   CancelOptions,
   DefaultError,
@@ -40,6 +31,18 @@ import type {
   SetDataOptions,
   Updater,
 } from '@tanstack/query-core'
+import type { Ref } from 'vue-demi'
+import type { UseQueryOptions } from './queryOptions'
+import type {
+  MaybeRef,
+  MaybeRefDeep,
+  MaybeRefOrGetter,
+  NoUnknown,
+  QueryClientConfig,
+} from './types'
+
+// Apply NoInfer to each member so TypeScript can check object literals against nullable data.
+type DistributiveNoInfer<T> = T extends unknown ? NoInfer<T> : never
 
 type VueQueryExecutionOptions<TOptions extends { queryKey: unknown }> =
   MaybeRef<{
@@ -149,7 +152,7 @@ export class QueryClient extends QC {
       EnsureQueryDataOptions<TQueryFnData, TError, TData, TQueryKey>
     >,
   ): Promise<TData> {
-    // oxlint-disable-next-line tanstack-query/no-restricted-syntax -- grandfathered deprecated wrapper implementation
+    // oxlint-disable-next-line eslint-js/no-restricted-syntax -- grandfathered deprecated wrapper implementation
     return super.ensureQueryData(
       cloneDeepUnref(
         options as MaybeRefDeep<
@@ -173,14 +176,17 @@ export class QueryClient extends QC {
     queryKey: TTaggedQueryKey,
     updater: Updater<
       InferDataFromTag<NoInfer<TQueryFnData>, TTaggedQueryKey> | undefined,
-      NoInfer<TInferredQueryFnData> | undefined
+      DistributiveNoInfer<TInferredQueryFnData> | undefined
     >,
     options?: MaybeRefDeep<SetDataOptions>,
   ): NoInfer<TInferredQueryFnData> | undefined
   /** {@inheritDoc QueryClient.setQueryData:0} */
   override setQueryData<TQueryFnData, TData = NoUnknown<TQueryFnData>>(
     queryKey: MaybeRefDeep<QueryKey>,
-    updater: Updater<NoInfer<TData> | undefined, NoInfer<TData> | undefined>,
+    updater: Updater<
+      NoInfer<TData> | undefined,
+      DistributiveNoInfer<TData> | undefined
+    >,
     options?: MaybeRefDeep<SetDataOptions>,
   ): NoInfer<TData> | undefined
   override setQueryData<TData>(
@@ -440,7 +446,7 @@ export class QueryClient extends QC {
       FetchQueryOptions<TQueryFnData, TError, TData, TQueryKey, TPageParam>
     >,
   ): Promise<TData> {
-    // oxlint-disable-next-line tanstack-query/no-restricted-syntax -- grandfathered deprecated wrapper implementation
+    // oxlint-disable-next-line eslint-js/no-restricted-syntax -- grandfathered deprecated wrapper implementation
     return super.fetchQuery(
       cloneDeepUnref(
         options as MaybeRefDeep<
@@ -490,7 +496,7 @@ export class QueryClient extends QC {
       FetchQueryOptions<TQueryFnData, TError, TData, TQueryKey>
     >,
   ): Promise<void> {
-    // oxlint-disable-next-line tanstack-query/no-restricted-syntax -- grandfathered deprecated wrapper implementation
+    // oxlint-disable-next-line eslint-js/no-restricted-syntax -- grandfathered deprecated wrapper implementation
     return super.prefetchQuery(
       cloneDeepUnref(
         options as MaybeRefDeep<
@@ -569,8 +575,7 @@ export class QueryClient extends QC {
 
   /**
    * Fetches and caches an infinite query, or returns its cached data if it isn't stale.
-   * @param options - The infinite query options, including the `queryKey`, the `queryFn`, and the
-   * `initialPageParam`.
+   * @param options - The infinite query options, including `initialPageParam` and `getNextPageParam`.
    * @returns A promise that resolves to the cached or fetched {@link InfiniteData}, or rejects with
    * the fetch error.
    * @deprecated Use queryClient.infiniteQuery(options) instead. This method will be removed in the next major version.
@@ -628,15 +633,14 @@ export class QueryClient extends QC {
       >
     >,
   ): Promise<InfiniteData<TData, TPageParam>> {
-    // oxlint-disable-next-line tanstack-query/no-restricted-syntax -- grandfathered deprecated wrapper implementation
+    // oxlint-disable-next-line eslint-js/no-restricted-syntax -- grandfathered deprecated wrapper implementation
     return super.fetchInfiniteQuery(cloneDeepUnref(options))
   }
 
   /**
    * Fetches and caches an infinite query like {@link QueryClient#fetchInfiniteQuery}, but ignores
    * the result and any error.
-   * @param options - The infinite query options, including the `queryKey`, the `queryFn`, and the
-   * `initialPageParam`.
+   * @param options - The infinite query options, including `initialPageParam` and `getNextPageParam`.
    * @returns A promise that resolves once the fetch settles. It never rejects.
    * @deprecated use void queryClient.infiniteQuery(options) instead. You can swallow errors with `.catch(noop)`. This method will be removed in the next major version.
    */
@@ -693,7 +697,7 @@ export class QueryClient extends QC {
       >
     >,
   ): Promise<void> {
-    // oxlint-disable-next-line tanstack-query/no-restricted-syntax -- grandfathered deprecated wrapper implementation
+    // oxlint-disable-next-line eslint-js/no-restricted-syntax -- grandfathered deprecated wrapper implementation
     return super.prefetchInfiniteQuery(cloneDeepUnref(options))
   }
 

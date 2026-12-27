@@ -1,5 +1,120 @@
 # @tanstack/react-query-devtools
 
+## 5.108.11
+
+### Patch Changes
+
+- Updated dependencies [[`1265af9`](https://github.com/TanStack/query/commit/1265af9d9d14de2b93be35893e84ebfb57259e7a)]:
+  - @tanstack/react-query@5.108.11
+  - @tanstack/query-devtools@5.108.11
+
+## 5.108.10
+
+### Patch Changes
+
+- Updated dependencies [[`af5dcd5`](https://github.com/TanStack/query/commit/af5dcd523398cc7dafa16a0fb3ca039fe2df41d3)]:
+  - @tanstack/query-devtools@5.108.10
+  - @tanstack/react-query@5.108.10
+
+## 5.108.9
+
+### Patch Changes
+
+- Updated dependencies [[`cd5a8ff`](https://github.com/TanStack/query/commit/cd5a8ff455e4e01c85eca127f047072a5ed5fb2e)]:
+  - @tanstack/react-query@5.108.9
+  - @tanstack/query-devtools@5.108.9
+
+## 5.108.8
+
+### Patch Changes
+
+- [#12829](https://github.com/TanStack/query/pull/12829) [`8ad8640`](https://github.com/TanStack/query/commit/8ad8640617b67ecc0b7a4786683dbc9bf31c2d94) - Reset the devtools to the default `buttonPosition` and `position` when those props are removed after mount, as the Vue, Angular and Svelte devtools do, instead of keeping the removed values.
+- Updated dependencies [[`95d6c5e`](https://github.com/TanStack/query/commit/95d6c5ed5ab0ba2971ab92848be6669d148cdd3e)]:
+  - @tanstack/query-devtools@5.108.8
+  - @tanstack/react-query@5.108.8
+
+## 5.108.7
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @tanstack/query-devtools@5.108.7
+  - @tanstack/react-query@5.108.7
+
+## 5.108.6
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @tanstack/query-devtools@5.108.6
+  - @tanstack/react-query@5.108.6
+
+## 5.108.5
+
+### Patch Changes
+
+- Updated dependencies [[`18b1ade`](https://github.com/TanStack/query/commit/18b1aded329058c074cda6b1c1a08aba73fdc914), [`c7a77c6`](https://github.com/TanStack/query/commit/c7a77c62393d1287326cf2302443094d02805453), [`72bd512`](https://github.com/TanStack/query/commit/72bd5125b12707d4d1061ec06c66fb4576f2e08e)]:
+  - @tanstack/query-devtools@5.108.5
+  - @tanstack/react-query@5.108.5
+
+## 5.108.4
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @tanstack/query-devtools@5.108.4
+  - @tanstack/react-query@5.108.4
+
+## 5.108.3
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @tanstack/query-devtools@5.108.3
+  - @tanstack/react-query@5.108.3
+
+## 5.108.2
+
+### Patch Changes
+
+- [#12628](https://github.com/TanStack/query/pull/12628) [`80d6c41`](https://github.com/TanStack/query/commit/80d6c41fb8ee27db069874d1be75646bf48a64b0) - The devtools no longer use goober. Their styles are a static stylesheet adopted into the document or shadow root the devtools render in, instead of a `<style>` element in `<head>`. This means:
+
+  - The devtools are styled on pages with a Content Security Policy that blocks inline `<style>` elements. `styleNonce` is no longer needed and is deprecated.
+  - Devtools rendered inside a shadow root are styled without passing `shadowDOMTarget`.
+  - With `shadowDOMTarget`, the settings menu is styled.
+  - The picture-in-picture window gets all styles, including ones the devtools use only after it opened.
+  - The devtools no longer write to the shared `#_goober` style element or set `window.__nonce__`.
+  - Browsers without adoptable stylesheets (before Safari 16.4 and Firefox 101) show the devtools unstyled.
+
+- [#12643](https://github.com/TanStack/query/pull/12643) [`fd62c95`](https://github.com/TanStack/query/commit/fd62c9583ec0e1fe65ae56542876f47184534930) - Add a `trustedTypesPolicy` option, so the devtools render on pages that enforce `require-trusted-types-for 'script'`.
+- Updated dependencies [[`f7abc93`](https://github.com/TanStack/query/commit/f7abc938a8a7fe801d78f4cfdb98d65422f276b2), [`80d6c41`](https://github.com/TanStack/query/commit/80d6c41fb8ee27db069874d1be75646bf48a64b0), [`fd62c95`](https://github.com/TanStack/query/commit/fd62c9583ec0e1fe65ae56542876f47184534930)]:
+  - @tanstack/query-devtools@5.108.2
+  - @tanstack/react-query@5.108.2
+
+## 5.108.1
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @tanstack/query-devtools@5.108.1
+  - @tanstack/react-query@5.108.1
+
+## 5.108.0
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @tanstack/query-devtools@5.108.0
+  - @tanstack/react-query@5.108.0
+
+## 5.107.2
+
+### Patch Changes
+
+- Updated dependencies [[`b160291`](https://github.com/TanStack/query/commit/b160291d135f82ec650cc12365b53d567cac94fb)]:
+  - @tanstack/query-devtools@5.107.2
+  - @tanstack/react-query@5.107.2
+
 ## 5.107.1
 
 ### Patch Changes

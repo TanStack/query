@@ -1,5 +1,109 @@
 # @tanstack/svelte-query-persist-client
 
+## 6.4.14
+
+### Patch Changes
+
+- Updated dependencies [[`0de1673`](https://github.com/TanStack/query/commit/0de1673499a2cfa7e58b3c18a426cb768432dce0), [`93928f3`](https://github.com/TanStack/query/commit/93928f33f3047c897f295c2e27b0354ed6aeec9f)]:
+  - @tanstack/query-persist-client-core@5.108.11
+  - @tanstack/svelte-query@6.4.14
+
+## 6.4.13
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @tanstack/query-persist-client-core@5.108.10
+  - @tanstack/svelte-query@6.4.13
+
+## 6.4.12
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @tanstack/query-persist-client-core@5.108.9
+  - @tanstack/svelte-query@6.4.12
+
+## 6.4.11
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @tanstack/query-persist-client-core@5.108.8
+  - @tanstack/svelte-query@6.4.11
+
+## 6.4.10
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @tanstack/query-persist-client-core@5.108.7
+  - @tanstack/svelte-query@6.4.10
+
+## 6.4.9
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @tanstack/query-persist-client-core@5.108.6
+  - @tanstack/svelte-query@6.4.9
+
+## 6.4.8
+
+### Patch Changes
+
+- Updated dependencies [[`d36ae98`](https://github.com/TanStack/query/commit/d36ae98f2081f38540f7dcb2e8782ae4bcee5623)]:
+  - @tanstack/query-persist-client-core@5.108.5
+  - @tanstack/svelte-query@6.4.8
+
+## 6.4.7
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @tanstack/query-persist-client-core@5.108.4
+  - @tanstack/svelte-query@6.4.7
+
+## 6.4.6
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @tanstack/query-persist-client-core@5.108.3
+  - @tanstack/svelte-query@6.4.6
+
+## 6.4.5
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @tanstack/query-persist-client-core@5.108.2
+  - @tanstack/svelte-query@6.4.5
+
+## 6.4.4
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @tanstack/query-persist-client-core@5.108.1
+  - @tanstack/svelte-query@6.4.4
+
+## 6.4.3
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @tanstack/query-persist-client-core@5.108.0
+  - @tanstack/svelte-query@6.4.3
+
+## 6.4.2
+
+### Patch Changes
+
+- Updated dependencies [[`b160291`](https://github.com/TanStack/query/commit/b160291d135f82ec650cc12365b53d567cac94fb)]:
+  - @tanstack/query-persist-client-core@5.107.2
+  - @tanstack/svelte-query@6.4.2
+
 ## 6.4.1
 
 ### Patch Changes

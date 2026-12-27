@@ -1,5 +1,5 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createKey, sleep } from '@tanstack/query-test-utils'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   CancelledError,
   MutationObserver,
@@ -481,7 +481,7 @@ describe('queryClient', () => {
 
       queryClient.setQueryData([key, 'id'], 'bar')
       await expect(
-        // oxlint-disable-next-line tanstack-query/no-restricted-syntax -- grandfathered direct test
+        // oxlint-disable-next-line eslint-js/no-restricted-syntax -- grandfathered direct test
         queryClient.ensureQueryData({ queryKey: [key, 'id'], queryFn }),
       ).resolves.toBe('bar')
     })
@@ -492,7 +492,7 @@ describe('queryClient', () => {
 
       queryClient.setQueryData([key, 'id'], null)
       await expect(
-        // oxlint-disable-next-line tanstack-query/no-restricted-syntax -- grandfathered direct test
+        // oxlint-disable-next-line eslint-js/no-restricted-syntax -- grandfathered direct test
         queryClient.ensureQueryData({ queryKey: [key, 'id'], queryFn }),
       ).resolves.toBeNull()
     })
@@ -502,7 +502,7 @@ describe('queryClient', () => {
       const queryFn = () => Promise.resolve('data')
 
       await expect(
-        // oxlint-disable-next-line tanstack-query/no-restricted-syntax -- grandfathered direct test
+        // oxlint-disable-next-line eslint-js/no-restricted-syntax -- grandfathered direct test
         queryClient.ensureQueryData({ queryKey: [key], queryFn }),
       ).resolves.toBe('data')
     })
@@ -518,7 +518,7 @@ describe('queryClient', () => {
         })
 
       await expect(
-        // oxlint-disable-next-line tanstack-query/no-restricted-syntax -- grandfathered direct test
+        // oxlint-disable-next-line eslint-js/no-restricted-syntax -- grandfathered direct test
         queryClient.ensureQueryData({
           queryKey: [key, 'id'],
           queryFn,
@@ -527,7 +527,7 @@ describe('queryClient', () => {
       ).resolves.toBe('old')
       await vi.advanceTimersByTimeAsync(TIMEOUT + 10)
       await expect(
-        // oxlint-disable-next-line tanstack-query/no-restricted-syntax -- grandfathered direct test
+        // oxlint-disable-next-line eslint-js/no-restricted-syntax -- grandfathered direct test
         queryClient.ensureQueryData({
           queryKey: [key, 'id'],
           queryFn,
@@ -541,7 +541,7 @@ describe('queryClient', () => {
       const queryFn = vi.fn<() => Promise<string>>().mockResolvedValue('data')
 
       await expect(
-        // oxlint-disable-next-line tanstack-query/no-restricted-syntax -- grandfathered direct test
+        // oxlint-disable-next-line eslint-js/no-restricted-syntax -- grandfathered direct test
         queryClient.ensureQueryData({
           queryKey: [key, 'id'],
           queryFn,
@@ -656,7 +656,7 @@ describe('queryClient', () => {
 
       queryClient.setQueryData([key, 'id'], { pages: ['bar'], pageParams: [0] })
       await expect(
-        // oxlint-disable-next-line tanstack-query/no-restricted-syntax -- grandfathered direct test
+        // oxlint-disable-next-line eslint-js/no-restricted-syntax -- grandfathered direct test
         queryClient.ensureInfiniteQueryData({
           queryKey: [key, 'id'],
           queryFn,
@@ -671,7 +671,7 @@ describe('queryClient', () => {
       const queryFn = () => Promise.resolve('data')
 
       await expect(
-        // oxlint-disable-next-line tanstack-query/no-restricted-syntax -- grandfathered direct test
+        // oxlint-disable-next-line eslint-js/no-restricted-syntax -- grandfathered direct test
         queryClient.ensureInfiniteQueryData({
           queryKey: [key, 'id'],
           queryFn,
@@ -689,7 +689,7 @@ describe('queryClient', () => {
       const queryFn = () => sleep(TIMEOUT).then(() => 'new')
 
       await expect(
-        // oxlint-disable-next-line tanstack-query/no-restricted-syntax -- grandfathered direct test
+        // oxlint-disable-next-line eslint-js/no-restricted-syntax -- grandfathered direct test
         queryClient.ensureInfiniteQueryData({
           queryKey: [key, 'id'],
           queryFn,
@@ -700,7 +700,7 @@ describe('queryClient', () => {
       ).resolves.toStrictEqual({ pages: ['old'], pageParams: [0] })
       await vi.advanceTimersByTimeAsync(TIMEOUT + 10)
       await expect(
-        // oxlint-disable-next-line tanstack-query/no-restricted-syntax -- grandfathered direct test
+        // oxlint-disable-next-line eslint-js/no-restricted-syntax -- grandfathered direct test
         queryClient.ensureInfiniteQueryData({
           queryKey: [key, 'id'],
           queryFn,
@@ -796,7 +796,7 @@ describe('queryClient', () => {
         Promise.resolve('data')
 
       await expect(
-        // oxlint-disable-next-line tanstack-query/no-restricted-syntax -- grandfathered direct test
+        // oxlint-disable-next-line eslint-js/no-restricted-syntax -- grandfathered direct test
         queryClient.fetchQuery<StrictData, any, StrictData, StrictQueryKey>({
           queryKey: key,
           queryFn: fetchFn,
@@ -809,7 +809,7 @@ describe('queryClient', () => {
       const key = createKey()
 
       await expect(
-        // oxlint-disable-next-line tanstack-query/no-restricted-syntax -- grandfathered direct test
+        // oxlint-disable-next-line eslint-js/no-restricted-syntax -- grandfathered direct test
         queryClient.fetchQuery({
           queryKey: key,
           queryFn: (): Promise<unknown> => {
@@ -823,13 +823,13 @@ describe('queryClient', () => {
       const key = createKey()
 
       const fetchFn = () => Promise.resolve('data')
-      // oxlint-disable-next-line tanstack-query/no-restricted-syntax -- grandfathered direct test
+      // oxlint-disable-next-line eslint-js/no-restricted-syntax -- grandfathered direct test
       const first = await queryClient.fetchQuery({
         queryKey: key,
         queryFn: fetchFn,
       })
 
-      // oxlint-disable-next-line tanstack-query/no-restricted-syntax -- grandfathered direct test
+      // oxlint-disable-next-line eslint-js/no-restricted-syntax -- grandfathered direct test
       const second = await queryClient.fetchQuery({
         queryKey: key,
         queryFn: fetchFn,
@@ -844,7 +844,7 @@ describe('queryClient', () => {
         Promise.resolve({ data: 'data' }),
       )
 
-      // oxlint-disable-next-line tanstack-query/no-restricted-syntax -- grandfathered direct test
+      // oxlint-disable-next-line eslint-js/no-restricted-syntax -- grandfathered direct test
       const first = await queryClient.fetchQuery({
         queryKey: key,
         queryFn: fetchFn,
@@ -858,7 +858,7 @@ describe('queryClient', () => {
         refetchType: 'none',
       })
 
-      // oxlint-disable-next-line tanstack-query/no-restricted-syntax -- grandfathered direct test
+      // oxlint-disable-next-line eslint-js/no-restricted-syntax -- grandfathered direct test
       const second = await queryClient.fetchQuery({
         queryKey: key,
         queryFn: fetchFn,
@@ -871,7 +871,7 @@ describe('queryClient', () => {
 
     it('should be able to fetch when garbage collection time is set to 0 and then be removed', async () => {
       const key1 = createKey()
-      // oxlint-disable-next-line tanstack-query/no-restricted-syntax -- grandfathered direct test
+      // oxlint-disable-next-line eslint-js/no-restricted-syntax -- grandfathered direct test
       const promise = queryClient.fetchQuery({
         queryKey: key1,
         queryFn: () => sleep(10).then(() => 1),
@@ -885,7 +885,7 @@ describe('queryClient', () => {
 
     it('should keep a query in cache if garbage collection time is Infinity', async () => {
       const key1 = createKey()
-      // oxlint-disable-next-line tanstack-query/no-restricted-syntax -- grandfathered direct test
+      // oxlint-disable-next-line eslint-js/no-restricted-syntax -- grandfathered direct test
       const promise = queryClient.fetchQuery({
         queryKey: key1,
         queryFn: () => sleep(10).then(() => 1),
@@ -901,7 +901,7 @@ describe('queryClient', () => {
       const key = createKey()
       queryClient.setQueryData(key, 'og')
       const fetchFn = () => Promise.resolve('new')
-      // oxlint-disable-next-line tanstack-query/no-restricted-syntax -- grandfathered direct test
+      // oxlint-disable-next-line eslint-js/no-restricted-syntax -- grandfathered direct test
       const first = await queryClient.fetchQuery({
         queryKey: key,
         queryFn: fetchFn,
@@ -918,7 +918,7 @@ describe('queryClient', () => {
       const queryFn = () => ++count
 
       queryClient.setQueryData(key, count)
-      // oxlint-disable-next-line tanstack-query/no-restricted-syntax -- grandfathered direct test
+      // oxlint-disable-next-line eslint-js/no-restricted-syntax -- grandfathered direct test
       const firstPromise = queryClient.fetchQuery({
         queryKey: key,
         queryFn,
@@ -926,14 +926,14 @@ describe('queryClient', () => {
       })
       await expect(firstPromise).resolves.toBe(0)
       await vi.advanceTimersByTimeAsync(10)
-      // oxlint-disable-next-line tanstack-query/no-restricted-syntax -- grandfathered direct test
+      // oxlint-disable-next-line eslint-js/no-restricted-syntax -- grandfathered direct test
       const secondPromise = queryClient.fetchQuery({
         queryKey: key,
         queryFn,
         staleTime: 10,
       })
       await expect(secondPromise).resolves.toBe(1)
-      // oxlint-disable-next-line tanstack-query/no-restricted-syntax -- grandfathered direct test
+      // oxlint-disable-next-line eslint-js/no-restricted-syntax -- grandfathered direct test
       const thirdPromise = queryClient.fetchQuery({
         queryKey: key,
         queryFn,
@@ -941,7 +941,7 @@ describe('queryClient', () => {
       })
       await expect(thirdPromise).resolves.toBe(1)
       await vi.advanceTimersByTimeAsync(10)
-      // oxlint-disable-next-line tanstack-query/no-restricted-syntax -- grandfathered direct test
+      // oxlint-disable-next-line eslint-js/no-restricted-syntax -- grandfathered direct test
       const fourthPromise = queryClient.fetchQuery({
         queryKey: key,
         queryFn,
@@ -953,7 +953,7 @@ describe('queryClient', () => {
     it('should allow new meta', async () => {
       const key = createKey()
 
-      // oxlint-disable-next-line tanstack-query/no-restricted-syntax -- grandfathered direct test
+      // oxlint-disable-next-line eslint-js/no-restricted-syntax -- grandfathered direct test
       const first = await queryClient.fetchQuery({
         queryKey: key,
         queryFn: ({ meta }) => Promise.resolve(meta),
@@ -963,7 +963,7 @@ describe('queryClient', () => {
       })
       expect(first).toStrictEqual({ foo: true })
 
-      // oxlint-disable-next-line tanstack-query/no-restricted-syntax -- grandfathered direct test
+      // oxlint-disable-next-line eslint-js/no-restricted-syntax -- grandfathered direct test
       const second = await queryClient.fetchQuery({
         queryKey: key,
         queryFn: ({ meta }) => Promise.resolve(meta),
@@ -1428,22 +1428,28 @@ describe('queryClient', () => {
         Promise.resolve(data.pages[0])
 
       await expect(
-        // oxlint-disable-next-line tanstack-query/no-restricted-syntax -- grandfathered direct test
+        // oxlint-disable-next-line eslint-js/no-restricted-syntax -- grandfathered direct test
         queryClient.fetchInfiniteQuery<
           StrictData,
           any,
           StrictData,
           StrictQueryKey,
           number
-        >({ queryKey: key, queryFn: fetchFn, initialPageParam: 0 }),
+        >({
+          queryKey: key,
+          queryFn: fetchFn,
+          getNextPageParam: () => undefined,
+          initialPageParam: 0,
+        }),
       ).resolves.toStrictEqual(data)
     })
 
     it('should return infinite query data', async () => {
       const key = createKey()
-      // oxlint-disable-next-line tanstack-query/no-restricted-syntax -- grandfathered direct test
+      // oxlint-disable-next-line eslint-js/no-restricted-syntax -- grandfathered direct test
       const result = await queryClient.fetchInfiniteQuery({
         queryKey: key,
+        getNextPageParam: () => undefined,
         initialPageParam: 10,
         queryFn: ({ pageParam }) => Number(pageParam),
       })
@@ -1480,7 +1486,12 @@ describe('queryClient', () => {
           StrictData,
           StrictQueryKey,
           number
-        >({ queryKey: key, queryFn: fetchFn, initialPageParam: 0 }),
+        >({
+          queryKey: key,
+          queryFn: fetchFn,
+          getNextPageParam: () => undefined,
+          initialPageParam: 0,
+        }),
       ).resolves.toStrictEqual(data)
     })
 
@@ -1488,6 +1499,7 @@ describe('queryClient', () => {
       const key = createKey()
       const result = await queryClient.infiniteQuery({
         queryKey: key,
+        getNextPageParam: () => undefined,
         initialPageParam: 10,
         queryFn: ({ pageParam }) => Number(pageParam),
       })
@@ -1512,6 +1524,7 @@ describe('queryClient', () => {
         queryClient.infiniteQuery({
           queryKey: key,
           queryFn,
+          getNextPageParam: () => undefined,
           initialPageParam: 0,
           // @ts-expect-error enabled is not supported for imperative queries
           enabled: false,
@@ -1537,6 +1550,7 @@ describe('queryClient', () => {
       const result = await queryClient.infiniteQuery({
         queryKey: key,
         queryFn,
+        getNextPageParam: () => undefined,
         initialPageParam: 0,
         // @ts-expect-error enabled is not supported for imperative queries
         enabled: false,
@@ -1557,6 +1571,7 @@ describe('queryClient', () => {
       const result = await queryClient.infiniteQuery({
         queryKey: key,
         queryFn: skipToken,
+        getNextPageParam: () => undefined,
         initialPageParam: 0,
         staleTime: 'static',
       })
@@ -1576,6 +1591,7 @@ describe('queryClient', () => {
         queryClient.infiniteQuery({
           queryKey: key,
           queryFn: skipToken,
+          getNextPageParam: () => undefined,
           initialPageParam: 0,
           select,
         }),
@@ -1589,6 +1605,7 @@ describe('queryClient', () => {
         queryClient.infiniteQuery({
           queryKey: createKey(),
           queryFn: skipToken,
+          getNextPageParam: () => undefined,
           initialPageParam: 0,
         }),
       ).rejects.toThrow('Missing queryFn')
@@ -1628,6 +1645,7 @@ describe('queryClient', () => {
       const result = await queryClient.infiniteQuery({
         queryKey: key,
         queryFn,
+        getNextPageParam: () => undefined,
         initialPageParam: 0,
         staleTime,
       })
@@ -1650,6 +1668,7 @@ describe('queryClient', () => {
       const first = await queryClient.infiniteQuery({
         queryKey: key,
         queryFn,
+        getNextPageParam: () => undefined,
         initialPageParam: 0,
         staleTime: 'static',
       })
@@ -1667,6 +1686,7 @@ describe('queryClient', () => {
       const second = await queryClient.infiniteQuery({
         queryKey: key,
         queryFn,
+        getNextPageParam: () => undefined,
         initialPageParam: 0,
         staleTime: 'static',
       })
@@ -1679,6 +1699,7 @@ describe('queryClient', () => {
 
       const result = await queryClient.infiniteQuery({
         queryKey: key,
+        getNextPageParam: () => undefined,
         initialPageParam: 10,
         queryFn: ({ pageParam }) => Number(pageParam),
         select: (data) => data.pages.map((page) => page * 2),
@@ -1697,14 +1718,19 @@ describe('queryClient', () => {
       const fetchFn: QueryFunction<StrictData, StrictQueryKey, number> = () =>
         Promise.resolve('data')
 
-      // oxlint-disable-next-line tanstack-query/no-restricted-syntax -- grandfathered direct test
+      // oxlint-disable-next-line eslint-js/no-restricted-syntax -- grandfathered direct test
       await queryClient.prefetchInfiniteQuery<
         StrictData,
         any,
         StrictData,
         StrictQueryKey,
         number
-      >({ queryKey: key, queryFn: fetchFn, initialPageParam: 0 })
+      >({
+        queryKey: key,
+        queryFn: fetchFn,
+        getNextPageParam: () => undefined,
+        initialPageParam: 0,
+      })
 
       const result = queryClient.getQueryData(key)
 
@@ -1717,10 +1743,11 @@ describe('queryClient', () => {
     it('should return infinite query data', async () => {
       const key = createKey()
 
-      // oxlint-disable-next-line tanstack-query/no-restricted-syntax -- grandfathered direct test
+      // oxlint-disable-next-line eslint-js/no-restricted-syntax -- grandfathered direct test
       await queryClient.prefetchInfiniteQuery({
         queryKey: key,
         queryFn: ({ pageParam }) => Number(pageParam),
+        getNextPageParam: () => undefined,
         initialPageParam: 10,
       })
 
@@ -1735,7 +1762,7 @@ describe('queryClient', () => {
     it('should prefetch multiple pages', async () => {
       const key = createKey()
 
-      // oxlint-disable-next-line tanstack-query/no-restricted-syntax -- grandfathered direct test
+      // oxlint-disable-next-line eslint-js/no-restricted-syntax -- grandfathered direct test
       await queryClient.prefetchInfiniteQuery({
         queryKey: key,
         queryFn: ({ pageParam }) => String(pageParam),
@@ -1757,7 +1784,7 @@ describe('queryClient', () => {
       const key = createKey()
       let count = 0
 
-      // oxlint-disable-next-line tanstack-query/no-restricted-syntax -- grandfathered direct test
+      // oxlint-disable-next-line eslint-js/no-restricted-syntax -- grandfathered direct test
       await queryClient.prefetchInfiniteQuery({
         queryKey: key,
         queryFn: ({ pageParam }) => String(pageParam),
@@ -1794,6 +1821,7 @@ describe('queryClient', () => {
         .infiniteQuery<StrictData, any, StrictData, StrictQueryKey, number>({
           queryKey: key,
           queryFn: fetchFn,
+          getNextPageParam: () => undefined,
           initialPageParam: 0,
         })
         .catch(noop)
@@ -1813,6 +1841,7 @@ describe('queryClient', () => {
         .infiniteQuery({
           queryKey: key,
           queryFn: ({ pageParam }) => Number(pageParam),
+          getNextPageParam: () => undefined,
           initialPageParam: 10,
         })
         .catch(noop)
@@ -1886,7 +1915,7 @@ describe('queryClient', () => {
       const fetchFn: QueryFunction<StrictData, StrictQueryKey> = () =>
         Promise.resolve('data')
 
-      // oxlint-disable-next-line tanstack-query/no-restricted-syntax -- grandfathered direct test
+      // oxlint-disable-next-line eslint-js/no-restricted-syntax -- grandfathered direct test
       await queryClient.prefetchQuery<
         StrictData,
         any,
@@ -1902,7 +1931,7 @@ describe('queryClient', () => {
     it('should return undefined when an error is thrown', async () => {
       const key = createKey()
 
-      // oxlint-disable-next-line tanstack-query/no-restricted-syntax -- grandfathered direct test
+      // oxlint-disable-next-line eslint-js/no-restricted-syntax -- grandfathered direct test
       const result = await queryClient.prefetchQuery({
         queryKey: key,
         queryFn: (): Promise<unknown> => {
@@ -1916,7 +1945,7 @@ describe('queryClient', () => {
     it('should be garbage collected after gcTime if unused', async () => {
       const key = createKey()
 
-      // oxlint-disable-next-line tanstack-query/no-restricted-syntax -- grandfathered direct test
+      // oxlint-disable-next-line eslint-js/no-restricted-syntax -- grandfathered direct test
       await queryClient.prefetchQuery({
         queryKey: key,
         queryFn: () => 'data',
@@ -1974,7 +2003,7 @@ describe('queryClient', () => {
           gcTime: 10,
         })
         .catch(noop)
-      expect(queryCache.find({ queryKey: key })).toBeDefined()
+      expect(queryCache.find({ queryKey: key })?.state.data).toBe('data')
       await vi.advanceTimersByTimeAsync(15)
       expect(queryCache.find({ queryKey: key })).toBeUndefined()
     })
@@ -2657,6 +2686,24 @@ describe('queryClient', () => {
   })
 
   describe('resetQueries', () => {
+    it('should preserve the garbage collection deadline of an unused query', async () => {
+      const key = createKey()
+      await queryClient.query({
+        queryKey: key,
+        queryFn: () => 'data',
+        gcTime: 1000,
+      })
+
+      vi.advanceTimersByTime(800)
+      await queryClient.resetQueries({ queryKey: key })
+
+      vi.advanceTimersByTime(199)
+      expect(queryClient.getQueryState(key)?.status).toBe('pending')
+
+      vi.advanceTimersByTime(1)
+      expect(queryClient.getQueryState(key)).toBeUndefined()
+    })
+
     it('should refetch active static queries after reset', async () => {
       const key = createKey()
       const queryFn = vi.fn<() => string>(() => 'data')

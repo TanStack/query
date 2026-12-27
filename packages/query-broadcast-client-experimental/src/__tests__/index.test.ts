@@ -1,10 +1,10 @@
 import { QueryClient } from '@tanstack/query-core'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createKey, sleep } from '@tanstack/query-test-utils'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { broadcastQueryClient } from '..'
-import type { BroadcastErrorEvent } from '..'
 import type { QueryCache } from '@tanstack/query-core'
 import type { BroadcastChannel } from 'broadcast-channel'
+import type { BroadcastErrorEvent } from '..'
 
 const mockPostMessage = vi
   .fn<BroadcastChannel['postMessage']>()
@@ -61,6 +61,17 @@ describe('broadcastQueryClient', () => {
     })
     unsubscribe()
     expect(queryCache.hasListeners()).toBe(false)
+  })
+
+  it('should close the channel after cleanup', () => {
+    const unsubscribe = broadcastQueryClient({
+      queryClient,
+      broadcastChannel: 'test_channel',
+    })
+    expect(mockClose).not.toHaveBeenCalled()
+
+    unsubscribe()
+    expect(mockClose).toHaveBeenCalledTimes(1)
   })
 
   describe('incoming message handling', () => {
@@ -273,6 +284,30 @@ describe('broadcastQueryClient', () => {
 
       expect(q.state.status).toBe('error')
       expect(q.state.error).toBe(err)
+    })
+
+    it('should reuse an in-flight request when another tab adds the same query', async () => {
+      const queryKey = createKey()
+      const queryFn = vi
+        .fn<() => Promise<string>>()
+        .mockResolvedValue('local data')
+      const options = { queryKey, queryFn }
+
+      broadcastQueryClient({ queryClient })
+
+      // A newly mounted query in the other tab starts with this idle state.
+      const { queryHash, state } = queryCache.build(queryClient, { queryKey })
+      const first = queryClient.query(options)
+      lastCreatedChannel.onmessage?.({
+        type: 'added',
+        queryHash,
+        queryKey,
+        state,
+      })
+      const second = queryClient.query(options)
+
+      await Promise.all([first, second])
+      expect(queryFn).toHaveBeenCalledTimes(1)
     })
 
     it('should adopt an "added" message\'s state for an existing query that has no data yet', () => {

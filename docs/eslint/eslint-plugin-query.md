@@ -125,8 +125,8 @@ The plugin can also be used with [Oxlint](https://oxc.rs/docs/guide/usage/linter
 To enable all of the recommended rules for our plugin, add the plugin to `jsPlugins` and spread the rules of the `recommended` config:
 
 ```ts
-import { defineConfig } from 'oxlint'
 import pluginQuery from '@tanstack/eslint-plugin-query'
+import { defineConfig } from 'oxlint'
 
 export default defineConfig({
   jsPlugins: ['@tanstack/eslint-plugin-query'],
@@ -179,3 +179,4 @@ A JSON config cannot import the configs of our plugin, so add the plugin to `jsP
 - [@tanstack/query/no-void-query-fn](./no-void-query-fn.md)
 - [@tanstack/query/mutation-property-order](./mutation-property-order.md)
 - [@tanstack/query/prefer-query-options](./prefer-query-options.md)
+- [@tanstack/query/no-unfiltered-cache-subscribe](./no-unfiltered-cache-subscribe.md)

@@ -1,13 +1,13 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { isVue2, isVue3, ref } from 'vue-demi'
 import { environmentManager } from '@tanstack/query-core'
 import { createKey, sleep } from '@tanstack/query-test-utils'
-import { QueryClient } from '../queryClient'
-import { VueQueryPlugin } from '../vueQueryPlugin'
-import { VUE_QUERY_CLIENT } from '../utils'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { isVue2, isVue3, ref } from 'vue-demi'
 import { setupDevtools } from '../devtools/devtools'
-import { useQuery } from '../useQuery'
+import { QueryClient } from '../queryClient'
 import { useQueries } from '../useQueries'
+import { useQuery } from '../useQuery'
+import { VUE_QUERY_CLIENT } from '../utils'
+import { VueQueryPlugin } from '../vueQueryPlugin'
 import type { App, ComponentOptions } from 'vue'
 
 vi.mock(import('../devtools/devtools'))
@@ -325,7 +325,9 @@ describe('VueQueryPlugin', () => {
       expect(clientPersisterOnSuccess).not.toHaveBeenCalled()
       await vi.advanceTimersByTimeAsync(10)
       expect(clientPersisterOnSuccess).toHaveBeenCalledTimes(1)
-      expect(clientPersisterOnSuccess).toHaveBeenCalledWith(customClient)
+      expect(clientPersisterOnSuccess).toHaveBeenCalledWith(
+        expect.toSatisfy((client) => client === customClient),
+      )
     })
 
     it('should reset isRestoring and not call clientPersisterOnSuccess when restoring fails', async () => {

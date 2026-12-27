@@ -1,11 +1,10 @@
 <script lang="ts">
-  import type { QueryClient } from '@tanstack/query-core'
   import {
     HydrationBoundary,
     createQuery,
     setQueryClientContext,
   } from '../../src/index.js'
-  import type { DehydratedState } from '@tanstack/query-core'
+  import type { DehydratedState, QueryClient } from '@tanstack/query-core'
 
   type Props = {
     queryClient: QueryClient

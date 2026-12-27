@@ -1,6 +1,6 @@
 import { rules } from './rules'
-import type { ESLint, Linter } from 'eslint'
 import type { RuleModule } from '@typescript-eslint/utils/ts-eslint'
+import type { ESLint, Linter } from 'eslint'
 
 type RuleKey = keyof typeof rules
 
@@ -33,6 +33,7 @@ const recommendedRules = {
   '@tanstack/query/infinite-query-property-order': 'error',
   '@tanstack/query/no-void-query-fn': 'error',
   '@tanstack/query/mutation-property-order': 'error',
+  '@tanstack/query/no-unfiltered-cache-subscribe': 'warn',
 } as const
 
 const recommendedStrictRules = {

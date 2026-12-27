@@ -1,7 +1,7 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { act, render } from '@testing-library/preact'
 import { QueryClient, QueryClientProvider } from '@tanstack/preact-query'
 import { TanstackQueryDevtoolsPanel } from '@tanstack/query-devtools'
+import { act, render } from '@testing-library/preact'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { PreactQueryDevtoolsPanel as PreactQueryDevtoolsPanelComponent } from '../PreactQueryDevtoolsPanel'
 
 const mountMock = vi.fn<TanstackQueryDevtoolsPanel['mount']>()
@@ -50,14 +50,26 @@ describe('PreactQueryDevtoolsPanel', () => {
         </QueryClientProvider>,
       ),
     ).not.toThrow()
-    expect(mountMock).toHaveBeenCalledWith(expect.any(HTMLDivElement))
+    expect(mountMock).toHaveBeenCalledWith(
+      expect.toSatisfy(
+        (element) =>
+          // oxlint-disable-next-line testing-library/no-node-access -- the devtools mount container has no role or text to query by
+          element === document.querySelector('.tsqd-parent-container'),
+      ),
+    )
   })
 
   it('should not throw an error if query client is provided via props', () => {
     expect(() =>
       render(<PreactQueryDevtoolsPanel client={queryClient} />),
     ).not.toThrow()
-    expect(mountMock).toHaveBeenCalledWith(expect.any(HTMLDivElement))
+    expect(mountMock).toHaveBeenCalledWith(
+      expect.toSatisfy(
+        (element) =>
+          // oxlint-disable-next-line testing-library/no-node-access -- the devtools mount container has no role or text to query by
+          element === document.querySelector('.tsqd-parent-container'),
+      ),
+    )
   })
 
   it('should forward "onClose" to the devtools instance', () => {
@@ -100,17 +112,17 @@ describe('PreactQueryDevtoolsPanel', () => {
     expect(setThemeMock).toHaveBeenCalledWith('dark')
   })
 
+  it('should forward an undefined "theme" to the devtools instance when the prop is omitted', () => {
+    render(<PreactQueryDevtoolsPanel client={queryClient} />)
+
+    expect(setThemeMock).toHaveBeenCalledWith(undefined)
+  })
+
   it('should forward the resolved "QueryClient" via "setClient"', () => {
     render(<PreactQueryDevtoolsPanel client={queryClient} />)
 
-    expect(setClientMock).toHaveBeenCalledWith(queryClient)
-  })
-
-  it('should forward "styleNonce" to the devtools constructor', () => {
-    render(<PreactQueryDevtoolsPanel client={queryClient} styleNonce="abc" />)
-
-    expect(TanstackQueryDevtoolsPanel).toHaveBeenCalledWith(
-      expect.objectContaining({ styleNonce: 'abc' }),
+    expect(setClientMock).toHaveBeenCalledWith(
+      expect.toSatisfy((client) => client === queryClient),
     )
   })
 
@@ -144,6 +156,21 @@ describe('PreactQueryDevtoolsPanel', () => {
     )
   })
 
+  it('should forward "trustedTypesPolicy" to the devtools constructor', () => {
+    const trustedTypesPolicy = { createHTML: (html: string) => html }
+
+    render(
+      <PreactQueryDevtoolsPanel
+        client={queryClient}
+        trustedTypesPolicy={trustedTypesPolicy}
+      />,
+    )
+
+    expect(TanstackQueryDevtoolsPanel).toHaveBeenCalledWith(
+      expect.objectContaining({ trustedTypesPolicy }),
+    )
+  })
+
   it('should create the devtools instance only once across re-renders', () => {
     const { rerender } = render(
       <PreactQueryDevtoolsPanel client={queryClient} errorTypes={[]} />,
@@ -152,6 +179,84 @@ describe('PreactQueryDevtoolsPanel', () => {
     rerender(<PreactQueryDevtoolsPanel client={queryClient} errorTypes={[]} />)
 
     expect(TanstackQueryDevtoolsPanel).toHaveBeenCalledTimes(1)
+  })
+
+  it('should forward a "client" change to the devtools instance after mount', () => {
+    const nextQueryClient = new QueryClient()
+    const { rerender } = render(
+      <PreactQueryDevtoolsPanel client={queryClient} />,
+    )
+    setClientMock.mockClear()
+
+    rerender(<PreactQueryDevtoolsPanel client={nextQueryClient} />)
+
+    expect(setClientMock).toHaveBeenCalledTimes(1)
+    expect(setClientMock).toHaveBeenCalledWith(
+      expect.toSatisfy((client) => client === nextQueryClient),
+    )
+  })
+
+  it('should fall back to the context client when the "client" prop is removed after mount', () => {
+    const contextQueryClient = new QueryClient()
+    const { rerender } = render(
+      <QueryClientProvider client={contextQueryClient}>
+        <PreactQueryDevtoolsPanel client={queryClient} />
+      </QueryClientProvider>,
+    )
+    setClientMock.mockClear()
+
+    rerender(
+      <QueryClientProvider client={contextQueryClient}>
+        <PreactQueryDevtoolsPanel />
+      </QueryClientProvider>,
+    )
+
+    expect(setClientMock).toHaveBeenCalledTimes(1)
+    expect(setClientMock).toHaveBeenCalledWith(
+      expect.toSatisfy((client) => client === contextQueryClient),
+    )
+  })
+
+  it('should forward an "onClose" change to the devtools instance after mount', () => {
+    const onClose = vi.fn<() => void>()
+    const { rerender } = render(
+      <PreactQueryDevtoolsPanel client={queryClient} onClose={onClose} />,
+    )
+    setOnCloseMock.mockClear()
+
+    const nextOnClose = vi.fn<() => void>()
+    rerender(
+      <PreactQueryDevtoolsPanel client={queryClient} onClose={nextOnClose} />,
+    )
+
+    expect(setOnCloseMock).toHaveBeenCalledWith(nextOnClose)
+  })
+
+  it('should forward an "errorTypes" change to the devtools instance after mount', () => {
+    const { rerender } = render(
+      <PreactQueryDevtoolsPanel client={queryClient} errorTypes={[]} />,
+    )
+    setErrorTypesMock.mockClear()
+
+    const errorTypes = [
+      { name: 'Network', initializer: () => new Error('Network') },
+    ]
+    rerender(
+      <PreactQueryDevtoolsPanel client={queryClient} errorTypes={errorTypes} />,
+    )
+
+    expect(setErrorTypesMock).toHaveBeenCalledWith(errorTypes)
+  })
+
+  it('should forward a "theme" change to the devtools instance after mount', () => {
+    const { rerender } = render(
+      <PreactQueryDevtoolsPanel client={queryClient} theme="light" />,
+    )
+    setThemeMock.mockClear()
+
+    rerender(<PreactQueryDevtoolsPanel client={queryClient} theme="dark" />)
+
+    expect(setThemeMock).toHaveBeenCalledWith('dark')
   })
 
   it('should preserve the default container height when "style" omits "height"', () => {

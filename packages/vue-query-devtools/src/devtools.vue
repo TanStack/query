@@ -1,13 +1,22 @@
 <script setup lang="ts">
-import { onMounted, onScopeDispose, ref, watchEffect } from 'vue'
-import { onlineManager, useQueryClient } from '@tanstack/vue-query'
 import { TanstackQueryDevtools } from '@tanstack/query-devtools'
+import {
+  VUE_QUERY_CLIENT,
+  onlineManager,
+  useQueryClient,
+} from '@tanstack/vue-query'
+import { inject, onMounted, onScopeDispose, ref, watchEffect } from 'vue'
+import type { QueryClient } from '@tanstack/vue-query'
 import type { DevtoolsOptions } from './types'
 
 const props = defineProps<DevtoolsOptions>()
 
 const div = ref<HTMLElement>()
-const client = props.client || useQueryClient()
+const contextClient = inject<QueryClient | undefined>(
+  VUE_QUERY_CLIENT,
+  undefined,
+)
+const client = props.client || contextClient || useQueryClient()
 const devtools = new TanstackQueryDevtools({
   client,
   queryFlavor: 'Vue Query',
@@ -17,14 +26,14 @@ const devtools = new TanstackQueryDevtools({
   position: props.position,
   initialIsOpen: props.initialIsOpen,
   errorTypes: props.errorTypes,
-  styleNonce: props.styleNonce,
   shadowDOMTarget: props.shadowDOMTarget,
+  trustedTypesPolicy: props.trustedTypesPolicy,
   hideDisabledQueries: props.hideDisabledQueries,
   theme: props.theme,
 })
 
 watchEffect(() => {
-  devtools.setClient(props.client || client)
+  devtools.setClient(props.client || contextClient || client)
   devtools.setButtonPosition(props.buttonPosition || 'bottom-right')
   devtools.setPosition(props.position || 'bottom')
   devtools.setInitialIsOpen(props.initialIsOpen)

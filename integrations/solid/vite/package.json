@@ -9,8 +9,8 @@
   "dependencies": {
     "@tanstack/solid-query": "workspace:*",
     "@tanstack/solid-query-devtools": "workspace:*",
-    "solid-js": "^1.9.18",
-    "vite": "^8.3.5",
+    "solid-js": "^1.9.21",
+    "vite": "^8.3.8",
     "vite-plugin-solid": "^2.11.15"
   },
   "devDependencies": {

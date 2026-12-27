@@ -9,10 +9,8 @@ import {
   unref,
   watch,
 } from 'vue-demi'
-
 import { useQueryClient } from './useQueryClient'
 import { cloneDeepUnref } from './utils'
-import type { Ref } from 'vue-demi'
 import type {
   DefaultError,
   DefinedQueryObserverResult,
@@ -22,8 +20,9 @@ import type {
   QueryObserverResult,
   ThrowOnError,
 } from '@tanstack/query-core'
-import type { UseQueryOptions } from './queryOptions'
+import type { Ref } from 'vue-demi'
 import type { QueryClient } from './queryClient'
+import type { UseQueryOptions } from './queryOptions'
 import type { DeepUnwrapRef, MaybeRefDeep, ShallowOption } from './types'
 
 // This defines the `UseQueryOptions` that are accepted in `QueriesOptions` & `GetOptions`.
@@ -411,10 +410,11 @@ export function useQueries<
     })
   })
 
+  // `combine` only runs in `getOptimisticResult`, with results whose `refetch`
+  // uses the current queries. So the observer has to notify about every change.
   const observer = new QueriesObserver<TCombinedResult>(
     client,
     defaultedQueries.value,
-    options as QueriesObserverOptions<TCombinedResult>,
   )
 
   const getOptimisticResult = () => {
@@ -464,10 +464,7 @@ export function useQueries<
   }
 
   watch(defaultedQueries, (queriesValue) => {
-    observer.setQueries(
-      queriesValue,
-      options as QueriesObserverOptions<TCombinedResult>,
-    )
+    observer.setQueries(queriesValue)
     state.value = getOptimisticResult()
   })
 

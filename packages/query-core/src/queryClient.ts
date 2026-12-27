@@ -1,3 +1,8 @@
+import { focusManager } from './focusManager'
+import { MutationCache } from './mutationCache'
+import { notifyManager } from './notifyManager'
+import { onlineManager } from './onlineManager'
+import { QueryCache } from './queryCache'
 import {
   functionalUpdate,
   hashKey,
@@ -7,11 +12,7 @@ import {
   resolveQueryValue,
   skipToken,
 } from './utils'
-import { QueryCache } from './queryCache'
-import { MutationCache } from './mutationCache'
-import { focusManager } from './focusManager'
-import { onlineManager } from './onlineManager'
-import { notifyManager } from './notifyManager'
+import type { QueryState } from './query'
 import type {
   CancelOptions,
   DefaultError,
@@ -41,10 +42,12 @@ import type {
   ResetOptions,
   SetDataOptions,
 } from './types'
-import type { QueryState } from './query'
 import type { MutationFilters, QueryFilters, Updater } from './utils'
 
 // TYPES
+
+// Apply NoInfer to each member so TypeScript can check object literals against nullable data.
+type DistributiveNoInfer<T> = T extends unknown ? NoInfer<T> : never
 
 interface QueryDefaults {
   queryKey: QueryKey
@@ -218,7 +221,7 @@ export class QueryClient {
     const cachedData = query.state.data
 
     if (cachedData === undefined) {
-      // oxlint-disable-next-line tanstack-query/no-restricted-syntax
+      // oxlint-disable-next-line eslint-js/no-restricted-syntax
       return this.fetchQuery(options)
     }
 
@@ -226,7 +229,7 @@ export class QueryClient {
       options.revalidateIfStale &&
       query.isStaleByTime(resolveQueryValue(defaultedOptions.staleTime, query))
     ) {
-      // oxlint-disable-next-line tanstack-query/no-restricted-syntax
+      // oxlint-disable-next-line eslint-js/no-restricted-syntax
       void this.prefetchQuery(defaultedOptions)
     }
 
@@ -271,7 +274,8 @@ export class QueryClient {
    * via {@link QueryClient#getQueryData}, in place.
    * @param queryKey - The query key to set data for.
    * @param updater - Either the new data, or a function that receives the current data (which
-   * may be `undefined`) and returns the new data.
+   * may be `undefined`) and returns the new data. The new data can be `null` if the query data
+   * type includes `null`.
    * @param options - Set `updatedAt` to override the timestamp the written data is recorded with.
    * @returns The data that was written, or `undefined` if the updater returned `undefined` — in that case
    * the write is skipped and the cache is left unchanged.
@@ -291,7 +295,7 @@ export class QueryClient {
     queryKey: TTaggedQueryKey,
     updater: Updater<
       InferDataFromTag<NoInfer<TQueryFnData>, TTaggedQueryKey> | undefined,
-      NoInfer<TInferredQueryFnData> | undefined
+      DistributiveNoInfer<TInferredQueryFnData> | undefined
     >,
     options?: SetDataOptions,
   ): NoInfer<TInferredQueryFnData> | undefined {
@@ -695,7 +699,7 @@ export class QueryClient {
   >(
     options: FetchQueryOptions<TQueryFnData, TError, TData, TQueryKey>,
   ): Promise<void> {
-    // oxlint-disable-next-line tanstack-query/no-restricted-syntax
+    // oxlint-disable-next-line eslint-js/no-restricted-syntax
     return this.fetchQuery(options).then(noop).catch(noop)
   }
 
@@ -703,20 +707,24 @@ export class QueryClient {
    * Asynchronous method to fetch and cache an infinite query, resolving with an
    * {@link InfiniteData} object or throwing with the error.
    *
-   * Behaves like {@link QueryClient#query}, accepting the same options (minus
-   * `initialPageParam`), plus the required `initialPageParam`, and an optional `pages` /
-   * `getNextPageParam` pair used to refetch a fixed number of pages from the start.
+   * Requires `initialPageParam` and `getNextPageParam`. Use `pages` to specify how many
+   * pages to fetch. If you omit `pages`, the client fetches up to the number of cached
+   * pages, or one page if the cache has no pages.
    *
    * This method replaces the deprecated `fetchInfiniteQuery`, and — combined with
    * `{ staleTime: 'static' }` — the deprecated `ensureInfiniteQueryData`.
-   * @param options - The infinite query options, including the `queryKey`, the `queryFn`, and the
-   * `initialPageParam`.
+   * @param options - The query to fetch and the options that control which pages to fetch.
    * @returns A promise that resolves to the {@link InfiniteData}, or to the result of `select` if
    * provided. It rejects with the error from the fetch or from `select`.
    * @example
    * ```ts
    * try {
-   *   const data = await queryClient.infiniteQuery({ queryKey, queryFn, initialPageParam: 0 })
+   *   const data = await queryClient.infiniteQuery({
+   *     queryKey,
+   *     queryFn,
+   *     initialPageParam: 0,
+   *     getNextPageParam: (lastPage) => lastPage.nextCursor,
+   *   })
    *   console.log(data.pages)
    * } catch (error) {
    *   console.log(error)
@@ -748,8 +756,7 @@ export class QueryClient {
 
   /**
    * Fetches and caches an infinite query, or returns its cached data if it isn't stale.
-   * @param options - The infinite query options, including the `queryKey`, the `queryFn`, and the
-   * `initialPageParam`.
+   * @param options - The infinite query options, including `initialPageParam` and `getNextPageParam`.
    * @returns A promise that resolves to the cached or fetched {@link InfiniteData}, or rejects with
    * the fetch error.
    * @deprecated Use queryClient.infiniteQuery(options) instead. This method will be removed in the next major version.
@@ -770,15 +777,14 @@ export class QueryClient {
     >,
   ): Promise<InfiniteData<TData, TPageParam>> {
     options._type = 'infinite'
-    // oxlint-disable-next-line tanstack-query/no-restricted-syntax
+    // oxlint-disable-next-line eslint-js/no-restricted-syntax
     return this.fetchQuery(options as any)
   }
 
   /**
    * Fetches and caches an infinite query like {@link QueryClient#fetchInfiniteQuery}, but ignores
    * the result and any error.
-   * @param options - The infinite query options, including the `queryKey`, the `queryFn`, and the
-   * `initialPageParam`.
+   * @param options - The infinite query options, including `initialPageParam` and `getNextPageParam`.
    * @returns A promise that resolves once the fetch settles. It never rejects.
    * @deprecated Use queryClient.infiniteQuery(options) instead. You can swallow errors with `.catch(noop)`. This method will be removed in the next major version.
    */
@@ -797,15 +803,14 @@ export class QueryClient {
       TPageParam
     >,
   ): Promise<void> {
-    // oxlint-disable-next-line tanstack-query/no-restricted-syntax
+    // oxlint-disable-next-line eslint-js/no-restricted-syntax
     return this.fetchInfiniteQuery(options).then(noop).catch(noop)
   }
 
   /**
    * Returns the cached data of an infinite query, or fetches it if there is none. With
    * `revalidateIfStale`, stale cached data is also refetched in the background.
-   * @param options - The infinite query options. If the query has no cached data yet, it is fetched
-   * with these options.
+   * @param options - The infinite query options, including `initialPageParam` and `getNextPageParam`.
    * @returns A promise that resolves to the cached {@link InfiniteData}, or to the fetched data if
    * nothing was cached yet.
    * @deprecated Use queryClient.infiniteQuery({ ...options, staleTime: 'static' }) instead. This method will be removed in the next major version.
@@ -827,7 +832,7 @@ export class QueryClient {
   ): Promise<InfiniteData<TData, TPageParam>> {
     options._type = 'infinite'
 
-    // oxlint-disable-next-line tanstack-query/no-restricted-syntax
+    // oxlint-disable-next-line eslint-js/no-restricted-syntax
     return this.ensureQueryData(options as any)
   }
 
@@ -1161,6 +1166,8 @@ export class QueryClient {
 
   /**
    * Clears both the query cache and the mutation cache this client is connected to.
+   * This clears their garbage collection timers and cancels in-flight query fetches.
+   * Running mutations continue to execute.
    * @example
    * ```ts
    * import { QueryClient } from '@tanstack/query-core'

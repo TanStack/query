@@ -1,6 +1,5 @@
-import { notifyManager } from '@tanstack/query-core'
+import { subscribeToSnapshot } from '@tanstack/query-core'
 import { useCallback } from 'preact/hooks'
-
 import { useQueryClient } from './QueryClientProvider'
 import { useSyncExternalStore } from './utils'
 import type { QueryClient, QueryFilters } from '@tanstack/query-core'
@@ -48,7 +47,10 @@ export function useIsFetching(
   return useSyncExternalStore(
     useCallback(
       (onStoreChange) =>
-        queryCache.subscribe(notifyManager.batchCalls(onStoreChange)),
+        subscribeToSnapshot(
+          (listener) => queryCache.subscribe(listener),
+          onStoreChange,
+        ),
       [queryCache],
     ),
     () => client.isFetching(filters),

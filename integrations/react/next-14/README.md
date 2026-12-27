@@ -1,34 +1,32 @@
-This is a [Next.js](https://nextjs.org/) project bootstrapped with [`create-next-app`](https://github.com/vercel/next.js/tree/canary/packages/create-next-app).
+# TanStack React Query Next.js 14 Integration
 
-## Getting Started
+Checks that `@tanstack/react-query` and `@tanstack/react-query-devtools` build with Next.js 14 and React 18 using the App Router.
 
-First, run the development server:
+## What it checks
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-```
+- `app/providers.tsx` creates a `QueryClient` with `React.useState` and renders `QueryClientProvider` with `ReactQueryDevtools` in a client component.
+- `app/page.tsx` is a server component that builds options with `queryOptions` and renders `app/client-component.tsx`, which reads a query with `useQuery`.
+- `next.config.js` sets `eslint.ignoreDuringBuilds` and `typescript.ignoreBuildErrors`, so the build does not type-check.
+- CI runs the `build` script (`next build`).
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+To run it from the repository root:
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+- `pnpm nx run @tanstack/query-integration-react-next-14:build`
 
-This project uses [`next/font`](https://nextjs.org/docs/basic-features/font-optimization) to automatically optimize and load Inter, a custom Google Font.
+## Known security advisories
 
-## Learn More
+`pnpm audit` reports advisories for `next@14.2.35`, the last Next.js 14 release. The fixes are only in Next.js 15 and 16, so there is no 14.x version to update to. The critical ones are remote code execution on a running server:
 
-To learn more about Next.js, take a look at the following resources:
+- [CVE-2026-75604](https://github.com/advisories/GHSA-p293-qw3h-jr36): servers hosted on Windows.
+- [GHSA-2xp9-vwfh-vxw4](https://github.com/advisories/GHSA-2xp9-vwfh-vxw4): AVIF files in the Image Optimization API.
+- [GHSA-2464-fhr4-w9xw](https://github.com/advisories/GHSA-2464-fhr4-w9xw): SVG files in the Image Optimization API.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+They do not affect how this integration uses Next.js 14:
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js/) - your feedback and contributions are welcome!
+- The advisories need a running Next.js server that handles untrusted requests. This package only runs `next build`. It has no `dev` or `start` script.
+- The package is private and is never published or deployed.
+- The app does not use `next/image`, middleware, rewrites, or server actions.
 
-## Deploy on Vercel
+Do not serve this app or copy it as a starting point. Use a patched Next.js version instead.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/deployment) for more details.
+Do not update `next` to a newer major version here, because this integration checks Next.js 14 with React 18. It will be removed in TanStack Query v6, which requires React 19.

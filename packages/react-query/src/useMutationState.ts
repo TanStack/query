@@ -1,7 +1,6 @@
 'use client'
+import { replaceEqualDeep, subscribeToSnapshot } from '@tanstack/query-core'
 import * as React from 'react'
-
-import { notifyManager, replaceEqualDeep } from '@tanstack/query-core'
 import { useQueryClient } from './QueryClientProvider'
 import type {
   Mutation,
@@ -197,7 +196,10 @@ export function useMutationState<
   return React.useSyncExternalStore(
     React.useCallback(
       (onStoreChange) =>
-        mutationCache.subscribe(notifyManager.batchCalls(onStoreChange)),
+        subscribeToSnapshot(
+          (listener) => mutationCache.subscribe(listener),
+          onStoreChange,
+        ),
       [mutationCache],
     ),
     getSnapshot,

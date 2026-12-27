@@ -1,13 +1,32 @@
-import { AST_NODE_TYPES, ESLintUtils } from '@typescript-eslint/utils'
+import {
+  AST_NODE_TYPES,
+  ASTUtils as ESLintASTUtils,
+  ESLintUtils,
+} from '@typescript-eslint/utils'
 import { ASTUtils } from '../../utils/ast-utils'
-import { getDocsUrl } from '../../utils/get-docs-url'
 import { detectTanstackQueryImports } from '../../utils/detect-react-query-imports'
+import { getDocsUrl } from '../../utils/get-docs-url'
 import type { TSESLint } from '@typescript-eslint/utils'
 import type { ExtraRuleDocs } from '../../types'
 
 export const name = 'stable-query-client'
 
 const createRule = ESLintUtils.RuleCreator<ExtraRuleDocs>(getDocsUrl)
+
+/**
+ * Checks whether the fixer can reference `React.useState` at the call site.
+ * @param scope - The scope containing the client constructor.
+ * @returns Whether `React` resolves to a runtime default or namespace import from React.
+ */
+function hasReactImport(scope: TSESLint.Scope.Scope) {
+  const specifier = ESLintASTUtils.findVariable(scope, 'React')?.defs[0]?.node
+  return (
+    (specifier?.type === AST_NODE_TYPES.ImportNamespaceSpecifier ||
+      specifier?.type === AST_NODE_TYPES.ImportDefaultSpecifier) &&
+    specifier.parent.source.value === 'react' &&
+    specifier.parent.importKind !== 'type'
+  )
+}
 
 export const rule = createRule({
   name,
@@ -35,10 +54,10 @@ export const rule = createRule({
       NewExpression: (node) => {
         if (
           node.callee.type !== AST_NODE_TYPES.Identifier ||
-          node.callee.name !== 'QueryClient' ||
           !helpers.isSpecificTanstackQueryImport(
             node.callee,
             '@tanstack/react-query',
+            'QueryClient',
           )
         ) {
           return
@@ -84,10 +103,14 @@ export const rule = createRule({
               return
             }
 
-            // we need the fallbacks for backwards compat with eslint < 8.37.0
-            // oxlint-disable-next-line typescript/no-unnecessary-condition
-            const sourceCode = context.sourceCode ?? context.getSourceCode()
-            const nodeText = sourceCode.getText(node)
+            if (
+              node.callee.name !== 'QueryClient' &&
+              !hasReactImport(context.sourceCode.getScope(node))
+            ) {
+              return
+            }
+
+            const nodeText = context.sourceCode.getText(node)
             const variableName = parent.id.name
 
             return (fixer: TSESLint.RuleFixer) => {
