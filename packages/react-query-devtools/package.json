@@ -79,7 +79,6 @@
     "@tanstack/query-devtools": "workspace:*"
   },
   "devDependencies": {
-    "@eslint-react/eslint-plugin": "catalog:",
     "@tanstack/react-query": "workspace:*",
     "@testing-library/react": "catalog:",
     "@types/react": "catalog:",

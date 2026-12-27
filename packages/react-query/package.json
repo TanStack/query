@@ -65,7 +65,6 @@
     "@tanstack/query-core": "workspace:*"
   },
   "devDependencies": {
-    "@eslint-react/eslint-plugin": "catalog:",
     "@tanstack/query-persist-client-core": "workspace:*",
     "@tanstack/query-test-utils": "workspace:*",
     "@testing-library/react": "catalog:",
