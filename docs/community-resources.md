@@ -177,7 +177,7 @@ others:
     },
     {
       title: 'query_kit',
-      url: 'https://query-kit.dualmeta.io/',
+      url: 'https://query-kit.dev/',
       description: "A port of TanStack Query's query-core to Dart, with a Flutter binding: caching, background refetching, mutations and infinite queries, checked against TanStack Query's own test suite.",
     },
     {
