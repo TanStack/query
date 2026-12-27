@@ -175,6 +175,30 @@ describe('broadcastQueryClient', () => {
       expect(queryClient.getQueryState(existingKey)?.status).toBe('success')
     })
 
+    it('should reuse an in-flight request when another tab adds the same query', async () => {
+      const queryKey = createKey()
+      const queryFn = vi
+        .fn<() => Promise<string>>()
+        .mockResolvedValue('local data')
+      const options = { queryKey, queryFn }
+
+      broadcastQueryClient({ queryClient })
+
+      // A newly mounted query in the other tab starts with this idle state.
+      const { queryHash, state } = queryCache.build(queryClient, { queryKey })
+      const first = queryClient.query(options)
+      lastCreatedChannel.onmessage?.({
+        type: 'added',
+        queryHash,
+        queryKey,
+        state,
+      })
+      const second = queryClient.query(options)
+
+      await Promise.all([first, second])
+      expect(queryFn).toHaveBeenCalledTimes(1)
+    })
+
     it('should adopt an "added" message\'s state for an existing query that has no data yet', () => {
       const existingKey = createKey()
 
