@@ -82,7 +82,7 @@ describe('VirtualList', () => {
     return { ...rendered, items, setItems, onClick, viewport }
   }
 
-  it('bounds mounted rows and scrolls to distant items in both directions', () => {
+  it('should bound mounted rows and scroll to distant items in both directions', () => {
     const list = renderList()
     expect(list.getAllByRole('button').length).toBeLessThan(100)
     expect(list.getByRole('button', { name: 'Item 0' })).toBeVisible()
@@ -101,7 +101,7 @@ describe('VirtualList', () => {
     ).not.toBeInTheDocument()
   })
 
-  it('keeps click identity after a same-count reorder at a distant offset', () => {
+  it('should keep click identity after a same-count reorder at a distant offset', () => {
     const list = renderList()
     list.viewport.scrollTo({ top: 28000 })
     list.setItems((items) => [...items].reverse())
@@ -119,7 +119,7 @@ describe('VirtualList', () => {
     expect(list.getByRole('button', { name: 'Item 0' })).toBeVisible()
   })
 
-  it('uses replacement objects for reused keys and new keys at the same index', () => {
+  it('should use replacement objects for reused keys and new keys at the same index', () => {
     const list = renderList()
     list.viewport.scrollTo({ top: 28000 })
     const button = list.getAllByRole('button')[5]
@@ -150,7 +150,7 @@ describe('VirtualList', () => {
     ).not.toBeInTheDocument()
   })
 
-  it('measures a resized row after its index changes', async () => {
+  it('should measure a resized row after its index changes', async () => {
     const list = renderList()
     const button = list.getByRole('button', { name: 'Item 0' })
     list.setItems((items) => {
@@ -172,7 +172,7 @@ describe('VirtualList', () => {
     expect(list.getByRole('button', { name: 'Item 1999' })).toBeVisible()
   })
 
-  it('keeps a usable range after removal, an empty list, and repopulation', () => {
+  it('should keep a usable range after removal, an empty list, and repopulation', () => {
     const list = renderList()
     list.viewport.scrollTo({ top: list.viewport.scrollHeight })
     const remaining = list.items().slice(0, 2)

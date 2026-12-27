@@ -34,7 +34,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Setup Tools
-        uses: TanStack/config/.github/setup@e4b48f16568324f76f467aa4c2aac2f05db632c3
+        uses: TanStack/config/.github/setup@e3cc8e6ec57318842dd54ffba909c99357530f67 # v1.0.0
       # Only on pushes: regenerating on every pull request would add large, unrelated diffs.
       - name: Generate reference docs
         if: ${{ github.event_name == 'push' || github.event.inputs.generate-docs == true }}

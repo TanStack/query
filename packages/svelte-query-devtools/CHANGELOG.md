@@ -1,5 +1,64 @@
 # @tanstack/svelte-query-devtools
 
+## 6.4.14
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @tanstack/query-devtools@5.108.11
+  - @tanstack/svelte-query@6.4.14
+
+## 6.4.13
+
+### Patch Changes
+
+- Updated dependencies [[`af5dcd5`](https://github.com/TanStack/query/commit/af5dcd523398cc7dafa16a0fb3ca039fe2df41d3)]:
+  - @tanstack/query-devtools@5.108.10
+  - @tanstack/svelte-query@6.4.13
+
+## 6.4.12
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @tanstack/query-devtools@5.108.9
+  - @tanstack/svelte-query@6.4.12
+
+## 6.4.11
+
+### Patch Changes
+
+- [#12802](https://github.com/TanStack/query/pull/12802) [`52ac2e5`](https://github.com/TanStack/query/commit/52ac2e58b23ee4c81fbf1eb349770f6ce6805cd1) - Forward a changed `client` prop to the devtools after mount, as the React, Preact, Vue and Angular devtools do. When the prop is removed, the devtools fall back to the context `QueryClient`.
+
+- [#12815](https://github.com/TanStack/query/pull/12815) [`f77b5c2`](https://github.com/TanStack/query/commit/f77b5c25f989d9793b36a26090b87373feefd2bf) - Skip creating and mounting the devtools when `SvelteQueryDevtools` is destroyed before `@tanstack/query-devtools` finishes loading, instead of mounting them into the removed container.
+- Updated dependencies [[`95d6c5e`](https://github.com/TanStack/query/commit/95d6c5ed5ab0ba2971ab92848be6669d148cdd3e)]:
+  - @tanstack/query-devtools@5.108.8
+  - @tanstack/svelte-query@6.4.11
+
+## 6.4.10
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @tanstack/query-devtools@5.108.7
+  - @tanstack/svelte-query@6.4.10
+
+## 6.4.9
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @tanstack/query-devtools@5.108.6
+  - @tanstack/svelte-query@6.4.9
+
+## 6.4.8
+
+### Patch Changes
+
+- Updated dependencies [[`18b1ade`](https://github.com/TanStack/query/commit/18b1aded329058c074cda6b1c1a08aba73fdc914), [`72bd512`](https://github.com/TanStack/query/commit/72bd5125b12707d4d1061ec06c66fb4576f2e08e)]:
+  - @tanstack/query-devtools@5.108.5
+  - @tanstack/svelte-query@6.4.8
+
 ## 6.4.7
 
 ### Patch Changes

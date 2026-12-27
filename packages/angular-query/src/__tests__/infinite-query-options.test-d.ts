@@ -74,7 +74,7 @@ describe('infiniteQueryOptions', () => {
       initialPageParam: 1,
     })
 
-    // oxlint-disable-next-line tanstack-query/no-restricted-syntax -- grandfathered direct test
+    // oxlint-disable-next-line eslint-js/no-restricted-syntax -- grandfathered direct test
     const data = await new QueryClient().fetchInfiniteQuery(options)
 
     expectTypeOf(data).toEqualTypeOf<InfiniteData<string, number>>()
@@ -231,17 +231,17 @@ describe('infiniteQueryOptions', () => {
     // deprecated methods below to be removed next major version
     assertType(
       // @ts-expect-error cannot pass infinite options to non-infinite query functions
-      // oxlint-disable-next-line tanstack-query/no-restricted-syntax -- grandfathered direct test
+      // oxlint-disable-next-line eslint-js/no-restricted-syntax -- grandfathered direct test
       queryClient.ensureQueryData(options),
     )
     assertType(
       // @ts-expect-error cannot pass infinite options to non-infinite query functions
-      // oxlint-disable-next-line tanstack-query/no-restricted-syntax -- grandfathered direct test
+      // oxlint-disable-next-line eslint-js/no-restricted-syntax -- grandfathered direct test
       queryClient.fetchQuery(options),
     )
     assertType(
       // @ts-expect-error cannot pass infinite options to non-infinite query functions
-      // oxlint-disable-next-line tanstack-query/no-restricted-syntax -- grandfathered direct test
+      // oxlint-disable-next-line eslint-js/no-restricted-syntax -- grandfathered direct test
       queryClient.prefetchQuery(options),
     )
   })
@@ -258,7 +258,7 @@ describe('infiniteQueryOptions', () => {
       getNextPageParam: () => 1,
       initialPageParam: 1,
     })
-    expectTypeOf(queryOptions.initialData).toExtend<
+    expectTypeOf(queryOptions.initialData).toEqualTypeOf<
       | InitialDataFunction<InfiniteData<{ example: boolean }, number>>
       | InfiniteData<{ example: boolean }, number>
       | undefined
@@ -277,7 +277,7 @@ describe('infiniteQueryOptions', () => {
       getNextPageParam: () => 1,
       initialPageParam: 1,
     })
-    expectTypeOf(queryOptions.initialData).toExtend<
+    expectTypeOf(queryOptions.initialData).toEqualTypeOf<
       | InitialDataFunction<InfiniteData<{ example: boolean }, number>>
       | InfiniteData<{ example: boolean }, number>
       | undefined

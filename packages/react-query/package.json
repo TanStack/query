@@ -1,6 +1,6 @@
 {
   "name": "@tanstack/react-query",
-  "version": "5.108.4",
+  "version": "5.108.11",
   "description": "Hooks for managing, caching and syncing asynchronous and remote data in React",
   "author": "tannerlinsley",
   "license": "MIT",
@@ -65,7 +65,6 @@
     "@tanstack/query-core": "workspace:*"
   },
   "devDependencies": {
-    "@eslint-react/eslint-plugin": "catalog:",
     "@tanstack/query-persist-client-core": "workspace:*",
     "@tanstack/query-test-utils": "workspace:*",
     "@testing-library/react": "catalog:",

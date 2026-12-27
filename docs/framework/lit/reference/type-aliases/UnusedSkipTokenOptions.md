@@ -11,9 +11,12 @@ type UnusedSkipTokenOptions<TQueryFnData = unknown, TError = DefaultError, TData
 };
 ```
 
-Defined in: [packages/lit-query/src/queryOptions.ts:34](https://github.com/TanStack/query/blob/main/packages/lit-query/src/queryOptions.ts#L34)
+Defined in: [packages/lit-query/src/queryOptions.ts:48](https://github.com/TanStack/query/blob/main/packages/lit-query/src/queryOptions.ts#L48)
 
-Query options where `queryFn` is present and not a `skipToken`.
+The options accepted by the `queryOptions` overload selected when `queryFn`
+is not `skipToken` and `initialData` is omitted, may be `undefined`, or is a
+function that may return `undefined` — same as
+[UndefinedInitialDataOptions](UndefinedInitialDataOptions.md), but `queryFn` may not be `skipToken`.
 
 ## Type Parameters
 
@@ -21,17 +24,25 @@ Query options where `queryFn` is present and not a `skipToken`.
 
 `TQueryFnData` = `unknown`
 
+The type your `queryFn` resolves to.
+
 ### TError
 
 `TError` = [`DefaultError`](DefaultError.md)
+
+The type of errors your `queryFn` may throw.
 
 ### TData
 
 `TData` = `TQueryFnData`
 
+The type `data` ends up as after `select` runs.
+
 ### TQueryKey
 
 `TQueryKey` *extends* [`QueryKey`](QueryKey.md) = [`QueryKey`](QueryKey.md)
+
+The type of your `queryKey`.
 
 ## Type Declaration
 

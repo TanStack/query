@@ -126,19 +126,22 @@ describe('asyncThrottle', () => {
     expect(mockFunc.mock.calls[1]?.[0]).toBe(2)
   })
 
-  it('should call "onError" when "func" throws error', () => {
+  it('should call "onError" when "func" throws error', async () => {
     const err = new Error('error')
-    const handleError = (e: unknown) => {
-      expect(e).toBe(err)
-    }
+    const onError = vi.fn<(error: unknown) => void>()
 
     const testFunc = asyncThrottle(
       () => {
         throw err
       },
-      { onError: handleError },
+      { onError },
     )
     testFunc()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(onError).toHaveBeenCalledTimes(1)
+    expect(onError).toHaveBeenCalledWith(
+      expect.toSatisfy((error) => error === err),
+    )
   })
 
   it('should throw error when "func" is not a function', () => {

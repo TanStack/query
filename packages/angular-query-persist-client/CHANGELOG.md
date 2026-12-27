@@ -1,5 +1,61 @@
 # @tanstack/angular-query-persist-client
 
+## 5.108.11
+
+### Patch Changes
+
+- Updated dependencies [[`0de1673`](https://github.com/TanStack/query/commit/0de1673499a2cfa7e58b3c18a426cb768432dce0), [`93928f3`](https://github.com/TanStack/query/commit/93928f33f3047c897f295c2e27b0354ed6aeec9f)]:
+  - @tanstack/query-persist-client-core@5.108.11
+  - @tanstack/angular-query@5.108.11
+
+## 5.108.10
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @tanstack/angular-query@5.108.10
+  - @tanstack/query-persist-client-core@5.108.10
+
+## 5.108.9
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @tanstack/angular-query@5.108.9
+  - @tanstack/query-persist-client-core@5.108.9
+
+## 5.108.8
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @tanstack/angular-query@5.108.8
+  - @tanstack/query-persist-client-core@5.108.8
+
+## 5.108.7
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @tanstack/angular-query@5.108.7
+  - @tanstack/query-persist-client-core@5.108.7
+
+## 5.108.6
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @tanstack/angular-query@5.108.6
+  - @tanstack/query-persist-client-core@5.108.6
+
+## 5.108.5
+
+### Patch Changes
+
+- Updated dependencies [[`d36ae98`](https://github.com/TanStack/query/commit/d36ae98f2081f38540f7dcb2e8782ae4bcee5623)]:
+  - @tanstack/query-persist-client-core@5.108.5
+  - @tanstack/angular-query@5.108.5
+
 ## 5.108.4
 
 ### Patch Changes

@@ -2,7 +2,13 @@ import { createKey, sleep } from '@tanstack/query-test-utils'
 import { fireEvent, render } from '@testing-library/react'
 import * as React from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { QueryClient, useIsMutating, useMutation, useMutationState } from '..'
+import {
+  QueryClient,
+  useIsMutating,
+  useMutation,
+  useMutationState,
+  useQuery,
+} from '..'
 import { renderWithClient } from './utils'
 import type { Mutation, MutationCacheNotifyEvent } from '..'
 
@@ -595,5 +601,85 @@ describe('useMutationState', () => {
     await vi.advanceTimersByTimeAsync(150)
     expect(rendered.getByText('data: data1')).toBeInTheDocument()
     expect(rendered.getByText('variables: []')).toBeInTheDocument()
+  })
+
+  it('should not remove pending variables before the query data written in onSuccess renders', async () => {
+    const queryClient = new QueryClient()
+    const queryKey = createKey()
+    const mutationKey = createKey()
+    const commits: Array<string> = []
+
+    function Todos() {
+      const { data } = useQuery({
+        queryKey,
+        queryFn: () => sleep(10).then(() => ['a']),
+      })
+      return (
+        <ul>
+          {data?.map((todo) => (
+            <li key={todo}>todo: {todo}</li>
+          ))}
+        </ul>
+      )
+    }
+
+    function PendingTodos() {
+      const pending = useMutationState({
+        filters: { mutationKey, status: 'pending' },
+        select: (mutation) => mutation.state.variables as string,
+      })
+      return (
+        <ul>
+          {pending.map((todo) => (
+            <li key={todo}>saving: {todo}</li>
+          ))}
+        </ul>
+      )
+    }
+
+    function AddTodo() {
+      const { mutate } = useMutation({
+        mutationKey,
+        mutationFn: (todo: string) => sleep(10).then(() => todo),
+        onSuccess: (todo) => {
+          queryClient.setQueryData<Array<string>>(queryKey, (old = []) => [
+            ...old,
+            todo,
+          ])
+        },
+      })
+      return <button onClick={() => mutate('b')}>add</button>
+    }
+
+    const rendered = renderWithClient(
+      queryClient,
+      <React.Profiler
+        id="todos"
+        onRender={() => commits.push(document.body.textContent)}
+      >
+        <Todos />
+        <PendingTodos />
+        <AddTodo />
+      </React.Profiler>,
+    )
+    await vi.advanceTimersByTimeAsync(11)
+    expect(rendered.getByText('todo: a')).toBeInTheDocument()
+
+    fireEvent.click(rendered.getByRole('button', { name: /add/i }))
+    await vi.advanceTimersByTimeAsync(0)
+    expect(rendered.getByText('saving: b')).toBeInTheDocument()
+
+    commits.length = 0
+    await vi.advanceTimersByTimeAsync(11)
+
+    expect(rendered.getByText('todo: b')).toBeInTheDocument()
+    expect(rendered.queryByText('saving: b')).not.toBeInTheDocument()
+    expect(commits.length).toBeGreaterThan(0)
+    // Each commit shows "b" as pending or as query data, never neither.
+    expect(
+      commits.filter(
+        (text) => !text.includes('saving: b') && !text.includes('todo: b'),
+      ),
+    ).toStrictEqual([])
   })
 })

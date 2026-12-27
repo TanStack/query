@@ -12,9 +12,11 @@ type UndefinedInitialDataOptions<TQueryFnData = unknown, TError = DefaultError, 
 };
 ```
 
-Defined in: [packages/lit-query/src/queryOptions.ts:58](https://github.com/TanStack/query/blob/main/packages/lit-query/src/queryOptions.ts#L58)
+Defined in: [packages/lit-query/src/queryOptions.ts:78](https://github.com/TanStack/query/blob/main/packages/lit-query/src/queryOptions.ts#L78)
 
-Query options where `initialData` can be omitted or undefined.
+The options accepted by the `queryOptions` overload selected when
+`initialData` is omitted, may be `undefined`, or is a function that may
+return `undefined` — `data` may be `undefined` while the query is `pending`.
 
 ## Type Parameters
 
@@ -22,17 +24,25 @@ Query options where `initialData` can be omitted or undefined.
 
 `TQueryFnData` = `unknown`
 
+The type your `queryFn` resolves to.
+
 ### TError
 
 `TError` = [`DefaultError`](DefaultError.md)
+
+The type of errors your `queryFn` may throw.
 
 ### TData
 
 `TData` = `TQueryFnData`
 
+The type `data` ends up as after `select` runs.
+
 ### TQueryKey
 
 `TQueryKey` *extends* [`QueryKey`](QueryKey.md) = [`QueryKey`](QueryKey.md)
+
+The type of your `queryKey`.
 
 ## Type Declaration
 

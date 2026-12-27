@@ -10,7 +10,7 @@ import type * as PublicApi from '..'
 import type * as InternalApi from '../internal'
 
 describe('provideTanStackQuery', () => {
-  it('keeps integration helpers out of the public entry point', () => {
+  it('should keep integration helpers out of the public entry point', () => {
     type InternalHelpers =
       | 'queryFeature'
       | 'getQueryFeatureProviders'
@@ -21,7 +21,7 @@ describe('provideTanStackQuery', () => {
     >().toEqualTypeOf<InternalHelpers>()
   })
 
-  it('accepts built-in opaque query features', () => {
+  it('should accept built-in opaque query features', () => {
     expectTypeOf(withHydrationKey('cache')).toEqualTypeOf<QueryFeature>()
     expectTypeOf(withNoQueryHydration()).toEqualTypeOf<QueryFeature>()
 
@@ -32,7 +32,7 @@ describe('provideTanStackQuery', () => {
     )
   })
 
-  it('rejects structurally fabricated features', () => {
+  it('should reject structurally fabricated features', () => {
     expectTypeOf(withHydrationKey('cache')).toEqualTypeOf<QueryFeature>()
 
     provideTanStackQuery(
