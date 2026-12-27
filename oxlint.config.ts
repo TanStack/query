@@ -4,6 +4,7 @@ import pluginVitest from '@vitest/eslint-plugin'
 import pluginJestDom from 'eslint-plugin-jest-dom'
 import pluginTestingLibrary from 'eslint-plugin-testing-library'
 import { defineConfig } from 'oxlint'
+import type { OxlintOverride } from 'oxlint'
 
 export default defineConfig({
   extends: [tanstackConfig],
@@ -148,7 +149,7 @@ export default defineConfig({
         'jsdoc-js/require-param': ['error', { checkDestructured: false }],
         'jsdoc/check-access': 'error',
         'jsdoc-js/check-alignment': 'error',
-        'jsdoc-js/check-property-names': 'error',
+        'jsdoc/check-property-names': 'error',
         'jsdoc-js/check-template-names': 'error',
         'jsdoc-js/check-types': 'error',
         'jsdoc-js/check-values': 'error',
@@ -275,20 +276,6 @@ export default defineConfig({
       rules: {
         // Type tests narrow results with `if` to check the type of each state
         'vitest-js/no-conditional-in-test': 'off',
-        // Native rules can skip import-free .test-d files outside __tests__,
-        // so the JS rules replace them here instead of running alongside them
-        'vitest/padding-around-after-all-blocks': 'off',
-        'vitest/padding-around-after-each-blocks': 'off',
-        'vitest/padding-around-before-all-blocks': 'off',
-        'vitest/padding-around-before-each-blocks': 'off',
-        'vitest/padding-around-describe-blocks': 'off',
-        'vitest/padding-around-test-blocks': 'off',
-        'vitest-js/padding-around-after-all-blocks': 'error',
-        'vitest-js/padding-around-after-each-blocks': 'error',
-        'vitest-js/padding-around-before-all-blocks': 'error',
-        'vitest-js/padding-around-before-each-blocks': 'error',
-        'vitest-js/padding-around-describe-blocks': 'error',
-        'vitest-js/padding-around-test-blocks': 'error',
       },
     },
   ],
@@ -379,6 +366,18 @@ export const preactConfig = defineConfig({
     'unicode-bom': 'error',
   },
 })
+
+// These native rules skip plain TS files. Files other than JSX and TSX keep the @eslint-react rules.
+export const reactJsxOverride = {
+  files: ['**/*.{jsx,tsx}'],
+  rules: {
+    'react/no-direct-mutation-state': 'error',
+    'react/no-render-return-value': 'error',
+    '@eslint-react/no-direct-mutation-state': 'off',
+    // @eslint-react/dom-no-render still catches named and aliased imports.
+    '@eslint-react/dom-no-render-return-value': 'off',
+  },
+} satisfies OxlintOverride
 
 /**
  * Native Oxlint equivalent of 'eslint-plugin-vue' 'flat/recommended', applied on top of the root config.

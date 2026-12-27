@@ -87,3 +87,56 @@ if (query.hasNextPage && !query.isFetching) {
 ## Paginated Alternative
 
 If your UI shows one page at a time, a normal query with a page in the key can be a better fit. The [Pagination example](../examples/pagination) uses `createQueryController`, `placeholderData: keepPreviousData`, prefetching, and mutations to demonstrate that pattern.
+
+## Rendering
+
+For convenience, the controller includes a `render` method that accepts a renderer object with handlers, based on the [Task API](https://lit.dev/docs/data/task/#rendering-tasks). It returns the output of the matching handler:
+
+```ts
+import { createInfiniteQueryController } from '@tanstack/lit-query'
+import { LitElement, html } from 'lit'
+
+class ProjectsList extends LitElement {
+  private readonly projects = createInfiniteQueryController(this, {
+    queryKey: ['projects'],
+    queryFn: ({ pageParam }) => fetchProjectsPage(pageParam),
+    initialPageParam: 1,
+    getNextPageParam: (lastPage) =>
+      lastPage.hasMore ? lastPage.page + 1 : undefined,
+  })
+
+  render() {
+    return html`
+      ${this.projects.render({
+        pending: () => html`<p>Loading...</p>`,
+        error: ({ error }) => html`<p>Error: ${error.message}</p>`,
+        success: ({
+          data,
+          hasNextPage,
+          isFetching,
+          isFetchingNextPage,
+        }) => html`
+          ${data.pages.map(
+            (page) => html`
+              ${page.projects.map((project) => html`<p>${project.name}</p>`)}
+            `,
+          )}
+
+          <button
+            ?disabled=${!hasNextPage || isFetching}
+            @click=${() => this.projects.fetchNextPage()}
+          >
+            ${
+              isFetchingNextPage
+                ? 'Loading more...'
+                : hasNextPage
+                  ? 'Load More'
+                  : 'Nothing more to load'
+            }
+          </button>
+        `,
+      })}
+    `
+  }
+}
+```
