@@ -1,5 +1,13 @@
 # @tanstack/query-devtools
 
+## 5.108.10
+
+### Patch Changes
+
+- [#12885](https://github.com/TanStack/query/pull/12885) [`af5dcd5`](https://github.com/TanStack/query/commit/af5dcd523398cc7dafa16a0fb3ca039fe2df41d3) - Raise the `solid-js` range to `^1.9.21`, which is published with npm provenance, so installs that use pnpm's `trustPolicy: no-downgrade` no longer resolve the rejected `1.9.20`.
+- Updated dependencies [[`9e333de`](https://github.com/TanStack/query/commit/9e333de0cdb0847c0ae731dfa15a759dea2eb3d2), [`0caf457`](https://github.com/TanStack/query/commit/0caf457f1009165a959c63e1aa92bc7f80fb2c00)]:
+  - @tanstack/query-core@5.108.10
+
 ## 5.108.9
 
 ### Patch Changes

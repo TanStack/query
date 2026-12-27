@@ -1,6 +1,6 @@
 {
   "name": "@tanstack/react-query-next-experimental",
-  "version": "5.108.9",
+  "version": "5.108.10",
   "description": "Hydration utils for React Query in the NextJs app directory",
   "author": "tannerlinsley",
   "license": "MIT",
@@ -57,7 +57,7 @@
     "@tanstack/react-query": "workspace:*",
     "@types/react": "catalog:",
     "@vitejs/plugin-react": "catalog:",
-    "next": "^16.4.4",
+    "next": "^16.4.5",
     "react": "catalog:",
     "typescript": "catalog:"
   },

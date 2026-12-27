@@ -1,5 +1,13 @@
 # @tanstack/preact-query-devtools
 
+## 5.108.10
+
+### Patch Changes
+
+- Updated dependencies [[`af5dcd5`](https://github.com/TanStack/query/commit/af5dcd523398cc7dafa16a0fb3ca039fe2df41d3)]:
+  - @tanstack/query-devtools@5.108.10
+  - @tanstack/preact-query@5.108.10
+
 ## 5.108.9
 
 ### Patch Changes

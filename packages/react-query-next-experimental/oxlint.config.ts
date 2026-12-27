@@ -1,6 +1,6 @@
 import pluginReact from '@eslint-react/eslint-plugin'
 import { defineConfig } from 'oxlint'
-import rootConfig from './root.oxlint.config.ts'
+import rootConfig, { reactJsxOverride } from './root.oxlint.config.ts'
 
 export default defineConfig({
   extends: [rootConfig],
@@ -13,6 +13,10 @@ export default defineConfig({
     'react/globals': 'error',
     'react/immutability': 'error',
     'react/incompatible-library': 'error',
+    'react/jsx-no-comment-textnodes': 'warn',
+    'react/no-clone-element': 'warn',
+    'react/no-namespace': 'error',
+    'react/no-react-children': 'warn',
     'react/preserve-manual-memoization': 'error',
     'react/purity': 'error',
     'react/refs': 'error',
@@ -31,6 +35,9 @@ export default defineConfig({
     '@eslint-react/exhaustive-deps': 'off',
     '@eslint-react/globals': 'off',
     '@eslint-react/immutability': 'off',
+    '@eslint-react/jsx-no-comment-textnodes': 'off',
+    '@eslint-react/jsx-no-namespace': 'off',
+    '@eslint-react/no-clone-element': 'off',
     '@eslint-react/purity': 'off',
     '@eslint-react/refs': 'off',
     '@eslint-react/rules-of-hooks': 'off',
@@ -39,5 +46,12 @@ export default defineConfig({
     '@eslint-react/static-components': 'off',
     '@eslint-react/unsupported-syntax': 'off',
     '@eslint-react/use-memo': 'off',
+    // Covered by react/no-react-children
+    '@eslint-react/no-children-count': 'off',
+    '@eslint-react/no-children-for-each': 'off',
+    '@eslint-react/no-children-map': 'off',
+    '@eslint-react/no-children-only': 'off',
+    '@eslint-react/no-children-to-array': 'off',
   },
+  overrides: [reactJsxOverride],
 })
