@@ -110,7 +110,7 @@ This function can be used to sporadically clean up storage from `expired`, `bust
 For this function to work, your storage must expose `entries` method that would return a `key-value tuple array`.  
 For example `Object.entries(localStorage)` for `localStorage` or `entries` from `idb-keyval`.
 
-### `restoreQueries(queryClient: QueryClient, filters): Promise<void>`
+### `restoreQueries(queryClient: QueryClient, filters?): Promise<void>`
 
 This function can be used to restore queries that are currently stored by persister.  
 For example when your app is starting up in offline mode, or you want all or only specific data from previous session to be immediately available without intermediate `loading` state.
@@ -120,23 +120,34 @@ The filter object supports the following properties:
 - `queryKey?: QueryKey`
   - Set this property to define a query key to match on.
 - `exact?: boolean`
-  - If you don't want to search queries inclusively by query key, you can pass the `exact: true` option to return only the query with the exact query key you have passed.
+  - Set `exact: true` to match the stored hash. By default, the filter matches partial keys.
+
+The persister uses the client's `QueryCache` settings for all key filters, including the `filters` option on `experimental_createQueryPersister`. Configure `queryKey.hashFn` for exact matches and `queryKey.equalityFn` for partial matches. Use the same hash function when saving and restoring queries.
 
 For this function to work, your storage must expose `entries` method that would return a `key-value tuple array`.  
 For example `Object.entries(localStorage)` for `localStorage` or `entries` from `idb-keyval`.
 
-### `removeQueries(filters): Promise<void>`
+### `removeQueries(queryClient: QueryClient, filters?): Promise<void>`
 
 `queryClient.removeQueries()` removes queries from memory and leaves the stored data in place. If you remove a query or update its data just after a restore, the persister skips the scheduled timestamp update and refetch.
 
-`persister.removeQueries()` removes matching records from storage. It also cancels matching saves that this persister has scheduled but has not started. It cannot stop a write that is already in progress.
+`persister.removeQueries(queryClient, filters)` removes matching records from storage and leaves the in-memory cache unchanged. It also cancels matching saves that this persister has scheduled but has not started. It cannot stop a write that is already in progress.
+
+In v6, pass the client as the first argument so removal uses the same key matching rules as restoration. Omit the filters to remove all records with the persister's prefix.
+
+```ts
+await persister.removeQueries(queryClient, {
+  queryKey: ['todos', 1],
+  exact: true,
+})
+```
 
 The filter object supports the following properties:
 
 - `queryKey?: QueryKey`
   - Set this property to define a query key to match on.
 - `exact?: boolean`
-  - If you don't want to search queries inclusively by query key, you can pass the `exact: true` option to return only the query with the exact query key you have passed.
+  - Set `exact: true` to match the stored hash. By default, the filter matches partial keys.
 
 For this function to work, your storage must expose `entries` method that would return a `key-value tuple array`.  
 For example `Object.entries(localStorage)` for `localStorage` or `entries` from `idb-keyval`.

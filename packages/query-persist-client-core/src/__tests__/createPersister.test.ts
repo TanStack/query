@@ -1,5 +1,6 @@
 import {
   Query,
+  QueryCache,
   QueryClient,
   QueryObserver,
   hashKey,
@@ -80,6 +81,27 @@ function setupPersister(
     storageKey,
     fetchQuery: () => client.query({ queryKey, queryFn }),
   }
+}
+
+async function persistWithBothHashes() {
+  const storage = getFreshStorage()
+  const persister = experimental_createQueryPersister({ storage })
+  const queryKey = ['todos', 1]
+  const client = new QueryClient({
+    defaultOptions: { queries: { persister: persister.persisterFn } },
+    queryCache: new QueryCache({
+      queryKey: { hashFn: (key) => `offline:${hashKey(key)}` },
+    }),
+  })
+  client.setQueryData(queryKey, 'offline')
+  await persister.persistQueryByKey(queryKey, client)
+
+  const otherClient = new QueryClient()
+  otherClient.setQueryData(queryKey, 'default')
+  await persister.persistQueryByKey(queryKey, otherClient)
+  await expect(storage.entries()).resolves.toHaveLength(2)
+
+  return { client, persister, queryKey, storage }
 }
 
 function createPersistedQuery(state: Partial<QueryState> = {}): PersistedQuery {
@@ -541,6 +563,23 @@ describe('createPersister', () => {
     await vi.advanceTimersByTimeAsync(0)
 
     await expect(persister.retrieveQuery(queryHash)).resolves.toBe(43)
+  })
+
+  it('should use the cache hash function for exact persister filters', async () => {
+    const storage = getFreshStorage()
+    const queryKey = ['todos']
+    const persister = experimental_createQueryPersister({
+      storage,
+      filters: { queryKey, exact: true },
+    })
+    const client = new QueryClient({
+      defaultOptions: { queries: { persister: persister.persisterFn } },
+      queryCache: new QueryCache({ queryKey: { hashFn: () => 'custom' } }),
+    })
+
+    await client.query({ queryKey, queryFn: () => 'fetched' })
+    await vi.advanceTimersByTimeAsync(0)
+    await expect(persister.retrieveQuery('custom')).resolves.toBe('fetched')
   })
 
   it('should skip stored item if not matched by filters', async () => {
@@ -1112,6 +1151,14 @@ describe('createPersister', () => {
       expect(client.getQueryCache().getAll()).toHaveLength(1)
     })
 
+    it('should use the cache hash function for an exact restore', async () => {
+      const { client, persister, queryKey } = await persistWithBothHashes()
+
+      client.clear()
+      await persister.restoreQueries(client, { queryKey, exact: true })
+      expect(client.getQueryData(queryKey)).toBe('offline')
+    })
+
     it('should remove entries that cannot be deserialized', async () => {
       const storage = getFreshStorage()
       const { persister, client } = setupPersister(['foo'], { storage })
@@ -1152,6 +1199,47 @@ describe('createPersister', () => {
   })
 
   describe('removeQueries', () => {
+    it('should use the cache hash function to remove stored and scheduled saves', async () => {
+      const { client, persister, queryKey, storage } =
+        await persistWithBothHashes()
+      await client.query({ queryKey, queryFn: () => 'updated' })
+
+      await persister.removeQueries(client, { queryKey, exact: true })
+      await vi.advanceTimersByTimeAsync(0)
+
+      await expect(storage.entries()).resolves.toHaveLength(1)
+      await expect(persister.retrieveQuery(hashKey(queryKey))).resolves.toBe(
+        'default',
+      )
+      expect(client.getQueryData(queryKey)).toBe('updated')
+    })
+
+    it('should use the cache equality function for partial restores and removals', async () => {
+      const storage = getFreshStorage()
+      const persister = experimental_createQueryPersister({ storage })
+      const client = new QueryClient({
+        queryCache: new QueryCache({
+          queryKey: {
+            equalityFn: (a, b) =>
+              typeof a === 'string' && typeof b === 'string'
+                ? a.toLowerCase() === b.toLowerCase()
+                : a === b,
+          },
+        }),
+      })
+      const queryKey = ['Todos', 1]
+      const filters = { queryKey: ['todos'] }
+      client.setQueryData(queryKey, 'saved')
+      await persister.persistQueryByKey(queryKey, client)
+      client.clear()
+
+      await persister.restoreQueries(client, filters)
+      expect(client.getQueryData(queryKey)).toBe('saved')
+
+      await persister.removeQueries(client, filters)
+      await expect(storage.entries()).resolves.toHaveLength(0)
+    })
+
     it('should keep a removed query out of storage when a save is scheduled', async () => {
       const storage = getFreshStorage()
       const { persister, client, queryKey } = setupPersister(['posts'], {
@@ -1161,7 +1249,7 @@ describe('createPersister', () => {
       await persister.persistQueryByKey(queryKey, client)
 
       await client.query({ queryKey, queryFn: () => 'updated' })
-      await persister.removeQueries({ queryKey, exact: true })
+      await persister.removeQueries(client, { queryKey, exact: true })
       await expect(storage.entries()).resolves.toHaveLength(0)
 
       await vi.advanceTimersByTimeAsync(0)
@@ -1196,7 +1284,7 @@ describe('createPersister', () => {
         await fetchQuery(['posts'], 'second')
         await fetchQuery(['posts', 1], 'post')
         await fetchQuery(['users', 1], 'user')
-        await persister.removeQueries(filters)
+        await persister.removeQueries(client, filters)
         await vi.advanceTimersByTimeAsync(0)
 
         const entries = await storage.entries()
@@ -1225,7 +1313,7 @@ describe('createPersister', () => {
           await persister.persistQueryByKey(['bar'], client)
           const unrelatedData = await storage.getItem(unrelatedKey)
 
-          await persister.removeQueries({ queryKey, exact })
+          await persister.removeQueries(client, { queryKey, exact })
 
           await expect(storage.getItem(malformedKey)).resolves.toBeUndefined()
           await expect(storage.getItem(storageKey)).resolves.toBeUndefined()
@@ -1246,7 +1334,7 @@ describe('createPersister', () => {
       await persister.persistQueryByKey(queryKey, client)
       await expect(storage.entries()).resolves.toHaveLength(1)
 
-      await persister.removeQueries()
+      await persister.removeQueries(client)
       await expect(storage.entries()).resolves.toHaveLength(0)
     })
 
@@ -1260,7 +1348,7 @@ describe('createPersister', () => {
       await persister.persistQueryByKey(queryKey, client)
       await expect(storage.entries()).resolves.toHaveLength(1)
 
-      await persister.removeQueries({ queryKey })
+      await persister.removeQueries(client, { queryKey })
       await expect(storage.entries()).resolves.toHaveLength(0)
     })
 
@@ -1274,7 +1362,7 @@ describe('createPersister', () => {
       await persister.persistQueryByKey(queryKey, client)
       await expect(storage.entries()).resolves.toHaveLength(1)
 
-      await persister.removeQueries({ queryKey: ['bar'] })
+      await persister.removeQueries(client, { queryKey: ['bar'] })
       await expect(storage.entries()).resolves.toHaveLength(1)
     })
 
@@ -1288,7 +1376,7 @@ describe('createPersister', () => {
       await persister.persistQueryByKey(queryKey, client)
       await expect(storage.entries()).resolves.toHaveLength(1)
 
-      await persister.removeQueries({ queryKey: ['foo'] })
+      await persister.removeQueries(client, { queryKey: ['foo'] })
       await expect(storage.entries()).resolves.toHaveLength(0)
     })
 
@@ -1302,7 +1390,7 @@ describe('createPersister', () => {
       await persister.persistQueryByKey(queryKey, client)
       await expect(storage.entries()).resolves.toHaveLength(1)
 
-      await persister.removeQueries({ queryKey: ['foo'], exact: true })
+      await persister.removeQueries(client, { queryKey: ['foo'], exact: true })
       await expect(storage.entries()).resolves.toHaveLength(1)
     })
 
@@ -1316,7 +1404,7 @@ describe('createPersister', () => {
       await persister.persistQueryByKey(queryKey, client)
       await expect(storage.entries()).resolves.toHaveLength(1)
 
-      await persister.removeQueries({
+      await persister.removeQueries(client, {
         queryKey: queryKey,
         exact: true,
       })
@@ -1325,12 +1413,12 @@ describe('createPersister', () => {
 
     it('should remove entries that cannot be deserialized', async () => {
       const storage = getFreshStorage()
-      const { persister } = setupPersister(['foo'], { storage })
+      const { persister, client } = setupPersister(['foo'], { storage })
 
       await storage.setItem(`${PERSISTER_KEY_PREFIX}-["foo"]`, 'not-json{')
       await expect(storage.entries()).resolves.toHaveLength(1)
 
-      await persister.removeQueries({ queryKey: ['foo'] })
+      await persister.removeQueries(client, { queryKey: ['foo'] })
       await expect(storage.entries()).resolves.toHaveLength(0)
     })
   })
