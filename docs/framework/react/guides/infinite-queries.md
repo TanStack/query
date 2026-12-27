@@ -147,6 +147,8 @@ Sometimes you may want to show the pages in reversed order. If this is case, you
 useInfiniteQuery({
   queryKey: ['projects'],
   queryFn: fetchProjects,
+  initialPageParam: 0,
+  getNextPageParam: (lastPage) => lastPage.nextCursor,
   select: (data) => ({
     pages: [...data.pages].reverse(),
     pageParams: [...data.pageParams].reverse(),
