@@ -109,7 +109,7 @@ export interface StoragePersisterOptions<TStorageValue = string> {
    */
   refetchOnRestore?: boolean | 'always'
   /**
-   * Filters to narrow down which Queries should be persisted.
+   * Filters the queries to persist using the query cache's key comparison and hashing.
    */
   filters?: QueryFilters
 }
@@ -117,22 +117,24 @@ export interface StoragePersisterOptions<TStorageValue = string> {
 export const PERSISTER_KEY_PREFIX = 'tanstack-query'
 
 /**
- * Checks scheduled saves and stored records against the same filters.
- * @param query - The query key and hash used for persistence.
+ * Matches scheduled saves and stored records using the client's cache configuration.
+ * @param queryClient - The client whose cache defines key matching.
  * @param filters - An exact or partial key filter. An omitted key matches every query.
- * @returns Whether the query matches the filter.
+ * @returns A predicate that computes the exact filter hash only once per operation.
  */
-function matchesPersistedQuery(
-  query: Pick<PersistedQuery, 'queryKey' | 'queryHash'>,
-  filters: Pick<QueryFilters, 'queryKey' | 'exact'>,
+function createPersistedQueryMatcher(
+  queryClient: QueryClient,
+  { queryKey, exact }: Pick<QueryFilters, 'queryKey' | 'exact'>,
 ) {
-  const { queryKey, exact } = filters
-  return (
+  const keyConfig = queryClient.getQueryCache().config.queryKey
+  const queryHash =
+    exact && queryKey ? (keyConfig?.hashFn ?? hashKey)(queryKey) : undefined
+
+  return (query: Pick<PersistedQuery, 'queryKey' | 'queryHash'>) =>
     !queryKey ||
-    (exact
-      ? query.queryHash === hashKey(queryKey)
-      : partialMatchKey(query.queryKey, queryKey))
-  )
+    (queryHash !== undefined
+      ? query.queryHash === queryHash
+      : partialMatchKey(query.queryKey, queryKey, keyConfig?.equalityFn))
 }
 
 /**
@@ -356,7 +358,11 @@ export function experimental_createQueryPersister<TStorageValue = string>({
     const fetchPromise = query.promise
     const snapshot = query.fetchSnapshot
     const matchesFilter = persistFilters
-      ? matchQuery(persistFilters, query)
+      ? matchQuery(
+          persistFilters,
+          query,
+          ctx.client.getQueryCache().config.queryKey,
+        )
       : true
 
     // Try to restore only if we do not have any data in the cache and we have persister defined
@@ -455,7 +461,8 @@ export function experimental_createQueryPersister<TStorageValue = string>({
   /**
    * Restores every persisted query matching `filters` into the client's cache with
    * `queryClient.setQueryData`. Requires the storage to implement `entries`.
-   * @param queryClient - The client to restore the queries into.
+   * @param queryClient - The client to restore into. Its query cache supplies `hashFn` for exact
+   * matches and `equalityFn` for partial matches.
    * @param filters - The `queryKey` and `exact` filters to match. Without them, every query is
    * restored.
    * @returns A promise that resolves once every entry is checked.
@@ -465,6 +472,7 @@ export function experimental_createQueryPersister<TStorageValue = string>({
     filters: Pick<QueryFilters, 'queryKey' | 'exact'> = {},
   ): Promise<void> {
     if (storage?.entries) {
+      const matches = createPersistedQueryMatcher(queryClient, filters)
       const storageKeyPrefix = `${prefix}-`
       const entries = await storage.entries()
       for (const [key, value] of entries) {
@@ -484,7 +492,7 @@ export function experimental_createQueryPersister<TStorageValue = string>({
             continue
           }
 
-          if (!matchesPersistedQuery(persistedQuery, filters)) {
+          if (!matches(persistedQuery)) {
             continue
           }
 
@@ -508,16 +516,20 @@ export function experimental_createQueryPersister<TStorageValue = string>({
    * Removes every persisted query matching `filters` from storage and cancels matching saves
    * scheduled by this persister. Saves that have already started are unaffected.
    * Requires the storage to implement `entries`.
+   * @param queryClient - The client whose query cache supplies `hashFn` for exact matches and
+   * `equalityFn` for partial matches. Queries in memory are unchanged.
    * @param filters - The `queryKey` and `exact` filters to match. Without them, every query is
    * removed.
    * @returns A promise that resolves once every entry is checked.
    */
   async function removeQueries(
+    queryClient: QueryClient,
     filters: Pick<QueryFilters, 'queryKey' | 'exact'> = {},
   ): Promise<void> {
     if (storage?.entries) {
+      const matches = createPersistedQueryMatcher(queryClient, filters)
       for (const [queryHash, query] of scheduledSaves) {
-        if (matchesPersistedQuery(query, filters)) {
+        if (matches(query)) {
           scheduledSaves.delete(queryHash)
         }
       }
@@ -542,7 +554,7 @@ export function experimental_createQueryPersister<TStorageValue = string>({
             continue
           }
 
-          if (matchesPersistedQuery(persistedQuery, filters)) {
+          if (matches(persistedQuery)) {
             await storage.removeItem(key)
           }
         }
