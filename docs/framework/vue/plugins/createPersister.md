@@ -98,10 +98,9 @@ useMutation({
 
 ### `retrieveQuery<T>(queryHash: string): Promise<T | undefined>`
 
-This function would attempt to retrieve persisted query by `queryHash`.  
-If `query` is `expired`, `busted` or `malformed` it would be removed from the storage instead, and `undefined` would be returned.
+This function reads the stored query by `queryHash`. If the entry has expired, has a different `buster`, or cannot be read, the persister tries to remove it. It returns `undefined` even if removal fails, so the query can fetch fresh data.
 
-Persisted entries must have a string `queryHash`, an array `queryKey`, and a `state` object with a finite numeric `dataUpdatedAt`. Entries that do not meet these requirements are removed during retrieval, garbage collection, restoration, and filtered removal, without interrupting processing of other entries. `null` remains valid query data.
+Persisted entries must have a string `queryHash`, an array `queryKey`, and a `state` object with a finite numeric `dataUpdatedAt`. The persister tries to remove malformed entries during retrieval, garbage collection, restoration, and filtered removal. `null` remains valid query data.
 
 ### `persisterGc(): Promise<void>`
 
@@ -112,8 +111,9 @@ For example `Object.entries(localStorage)` for `localStorage` or `entries` from 
 
 ### `restoreQueries(queryClient: QueryClient, filters): Promise<void>`
 
-This function can be used to restore queries that are currently stored by persister.  
-For example when your app is starting up in offline mode, or you want all or only specific data from previous session to be immediately available without intermediate `loading` state.
+This function restores queries from storage. For example, an app that starts offline can show data from the previous session without an intermediate `loading` state.
+
+If the persister cannot remove an expired or unreadable entry, or one with a different `buster`, it continues with the remaining entries.
 
 The filter object supports the following properties:
 
