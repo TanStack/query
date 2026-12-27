@@ -1,5 +1,15 @@
 # @tanstack/query-persist-client-core
 
+## 5.108.11
+
+### Patch Changes
+
+- [#12907](https://github.com/TanStack/query/pull/12907) [`0de1673`](https://github.com/TanStack/query/commit/0de1673499a2cfa7e58b3c18a426cb768432dce0) - Keep the fetched data and its timestamp in storage when `setQueryData()` updates the cache before a scheduled save. Call `persistQueryByKey()` to save the manual update instead.
+
+- [#12906](https://github.com/TanStack/query/pull/12906) [`93928f3`](https://github.com/TanStack/query/commit/93928f33f3047c897f295c2e27b0354ed6aeec9f) - Cancel scheduled saves when `persister.removeQueries()` removes matching queries. Skip the timestamp update and refetch after a restore if the application has removed the query from memory or updated its data.
+- Updated dependencies [[`0e6b624`](https://github.com/TanStack/query/commit/0e6b6246e72db1f9e5dad11f49234c5c85bb103a), [`afb2305`](https://github.com/TanStack/query/commit/afb2305b6c06855f89e4affd9fc30579e4d2369a), [`0de1673`](https://github.com/TanStack/query/commit/0de1673499a2cfa7e58b3c18a426cb768432dce0)]:
+  - @tanstack/query-core@5.108.11
+
 ## 5.108.10
 
 ### Patch Changes
