@@ -28,26 +28,13 @@ describe('useInfiniteQuery', () => {
       }))
     })
 
-    it('should define type of param passed to queryFunctionContext with initialPageParam for fetchInfiniteQuery', () => {
+    it('should define type of param passed to queryFunctionContext with initialPageParam for infiniteQuery', () => {
       const queryClient = new QueryClient()
-      // oxlint-disable-next-line tanstack-query/no-restricted-syntax -- grandfathered direct test
-      queryClient.fetchInfiniteQuery({
+      queryClient.infiniteQuery({
         queryKey: createKey(),
         queryFn: ({ pageParam }) => {
           expectTypeOf(pageParam).toEqualTypeOf<number>()
-        },
-        getNextPageParam: () => undefined,
-        initialPageParam: 1,
-      })
-    })
-
-    it('should define type of param passed to queryFunctionContext with initialPageParam for prefetchInfiniteQuery', () => {
-      const queryClient = new QueryClient()
-      // oxlint-disable-next-line tanstack-query/no-restricted-syntax -- grandfathered direct test
-      queryClient.prefetchInfiniteQuery({
-        queryKey: createKey(),
-        queryFn: ({ pageParam }) => {
-          expectTypeOf(pageParam).toEqualTypeOf<number>()
+          return pageParam
         },
         getNextPageParam: () => undefined,
         initialPageParam: 1,

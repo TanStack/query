@@ -1,5 +1,13 @@
 # @tanstack/preact-query
 
+## 5.108.11
+
+### Patch Changes
+
+- [#12833](https://github.com/TanStack/query/pull/12833) [`1265af9`](https://github.com/TanStack/query/commit/1265af9d9d14de2b93be35893e84ebfb57259e7a) - Throw `select` errors on initial render to the error boundary when `initialData` or `placeholderData` is provided and no fetch is in flight.
+- Updated dependencies [[`0e6b624`](https://github.com/TanStack/query/commit/0e6b6246e72db1f9e5dad11f49234c5c85bb103a), [`afb2305`](https://github.com/TanStack/query/commit/afb2305b6c06855f89e4affd9fc30579e4d2369a), [`0de1673`](https://github.com/TanStack/query/commit/0de1673499a2cfa7e58b3c18a426cb768432dce0)]:
+  - @tanstack/query-core@5.108.11
+
 ## 5.108.10
 
 ### Patch Changes
