@@ -70,6 +70,45 @@ describe('query', () => {
     }
   })
 
+  it.each([undefined, 'manual'])(
+    'should revert a replacement refetch after the first fetch writes to the cache (manual update: %s)',
+    async (manualUpdate) => {
+      const queryKey = createKey()
+      const firstResult = Promise.resolve('first')
+      const secondResult = Promise.withResolvers<string>()
+      const observer = new QueryObserver(queryClient, {
+        queryKey,
+        initialData: 'initial',
+        queryFn: vi
+          .fn<() => Promise<string>>()
+          .mockReturnValueOnce(firstResult)
+          .mockReturnValueOnce(secondResult.promise),
+        retry: 1,
+        retryDelay: 100,
+      })
+
+      const first = observer.refetch()
+      // Start the replacement after the first request resolves but before it writes to the cache.
+      await firstResult
+      const replacement = observer.refetch()
+      await first
+
+      // An undefined update leaves the cache untouched.
+      queryClient.setQueryData(queryKey, manualUpdate)
+      secondResult.reject(new Error('transient'))
+      await vi.advanceTimersByTimeAsync(0)
+      expect(queryClient.getQueryState(queryKey)?.fetchFailureCount).toBe(1)
+
+      await queryClient.cancelQueries({ queryKey })
+      await expect(replacement).resolves.toMatchObject({
+        data: manualUpdate ?? 'initial',
+        failureCount: 0,
+        failureReason: null,
+        fetchStatus: 'idle',
+      })
+    },
+  )
+
   it('should collect a cancelled query after its retry delay expires', async () => {
     const key = createKey()
     const initial = queryClient.query({
