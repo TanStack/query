@@ -405,7 +405,9 @@ export class Query<
       }),
     }
     // Cancelling an in-flight fetch must preserve manual cache updates.
-    this.#revertState = options.manual ? state : undefined
+    if (options.manual && this.#revertState) {
+      this.#revertState = state
+    }
     if (!options.manual && this.fetchSnapshot) {
       this.fetchSnapshot.state = state
     }
@@ -428,8 +430,9 @@ export class Query<
    * Cancels the query's currently in-flight fetch, if any.
    * - Returns a promise that resolves once the cancellation has settled.
    * - If no fetch is in progress, resolves immediately.
-   * @param options - Set `revert` to restore the state from before the fetch started, and `silent`
-   * to suppress the cancellation error when a new fetch replaces the cancelled one.
+   * @param options - Set `revert` to restore the state from before the fetch started or the last
+   * manual cache update during that fetch. Set `silent` to suppress the cancellation error when
+   * a new fetch replaces the cancelled one.
    * @returns A promise that resolves once the cancellation has settled.
    * @example
    * ```ts
@@ -943,6 +946,7 @@ export class Query<
         if (this.#retryer === retryer) {
           this.#retryer = undefined
           this.#fetchPromise = undefined
+          this.#revertState = undefined
           this.fetchSnapshot = undefined
         }
         this.#scheduleGcIfCached()

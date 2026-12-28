@@ -1,3 +1,5 @@
+import { setFlagsFromString } from 'node:v8'
+import { runInNewContext } from 'node:vm'
 import {
   createKey,
   mockVisibilityState,
@@ -67,6 +69,45 @@ describe('query', () => {
       focusManager.setFocused(undefined)
     }
   })
+
+  it.each([undefined, 'manual'])(
+    'should revert a replacement refetch after the first fetch writes to the cache (manual update: %s)',
+    async (manualUpdate) => {
+      const queryKey = createKey()
+      const firstResult = Promise.resolve('first')
+      const secondResult = Promise.withResolvers<string>()
+      const observer = new QueryObserver(queryClient, {
+        queryKey,
+        initialData: 'initial',
+        queryFn: vi
+          .fn<() => Promise<string>>()
+          .mockReturnValueOnce(firstResult)
+          .mockReturnValueOnce(secondResult.promise),
+        retry: 1,
+        retryDelay: 100,
+      })
+
+      const first = observer.refetch()
+      // Start the replacement after the first request resolves but before it writes to the cache.
+      await firstResult
+      const replacement = observer.refetch()
+      await first
+
+      // An undefined update leaves the cache untouched.
+      queryClient.setQueryData(queryKey, manualUpdate)
+      secondResult.reject(new Error('transient'))
+      await vi.advanceTimersByTimeAsync(0)
+      expect(queryClient.getQueryState(queryKey)?.fetchFailureCount).toBe(1)
+
+      await queryClient.cancelQueries({ queryKey })
+      await expect(replacement).resolves.toMatchObject({
+        data: manualUpdate ?? 'initial',
+        failureCount: 0,
+        failureReason: null,
+        fetchStatus: 'idle',
+      })
+    },
+  )
 
   it('should collect a cancelled query after its retry delay expires', async () => {
     const key = createKey()
@@ -1591,5 +1632,104 @@ describe('query', () => {
     // And isFetchedAfterMount should now be true
     const updatedResult = observer.getCurrentResult()
     expect(updatedResult.isFetchedAfterMount).toBe(true)
+  })
+
+  it('should not retain reverted state data after a failed refetch is reset', async () => {
+    setFlagsFromString('--expose-gc')
+    const gc = runInNewContext('gc') as () => void
+    const key = createKey()
+
+    let weakData: WeakRef<{ payload: Array<string> }>
+    {
+      let bigData: { payload: Array<string> } | null = {
+        payload: Array.from({ length: 1024 }, () => 'x'),
+      }
+      weakData = new WeakRef(bigData)
+      queryClient.setQueryData(key, bigData)
+      bigData = null
+    }
+
+    const query = queryCache.find({ queryKey: key })!
+    await query
+      .fetch({
+        queryKey: key,
+        queryFn: () => Promise.reject(new Error('network-fail')),
+        retry: 0,
+      })
+      .catch(noop)
+
+    await queryClient.resetQueries({ queryKey: key })
+    await vi.advanceTimersByTimeAsync(0)
+    gc()
+    await vi.advanceTimersByTimeAsync(0)
+    gc()
+
+    expect(weakData.deref()).toBeUndefined()
+  })
+
+  it('should not retain manually set data on an idle query after reset', async () => {
+    setFlagsFromString('--expose-gc')
+    const gc = runInNewContext('gc') as () => void
+    const key = createKey()
+
+    let weakData: WeakRef<{ payload: Array<string> }>
+    {
+      let bigData: { payload: Array<string> } | null = {
+        payload: Array.from({ length: 1024 }, () => 'x'),
+      }
+      weakData = new WeakRef(bigData)
+      queryClient.setQueryData(key, bigData)
+      bigData = null
+    }
+
+    await queryClient.resetQueries({ queryKey: key })
+    await vi.advanceTimersByTimeAsync(0)
+    gc()
+    await vi.advanceTimersByTimeAsync(0)
+    gc()
+
+    expect(weakData.deref()).toBeUndefined()
+  })
+
+  it('should preserve manual setQueryData made during a fetch event when a failed retry is reverted', async () => {
+    const key = createKey()
+    queryClient.setQueryData(key, 'initial')
+
+    let updatedOnce = false
+    const unsubscribe = queryCache.subscribe((event) => {
+      if (
+        !updatedOnce &&
+        event.type === 'updated' &&
+        event.action.type === 'fetch' &&
+        event.query.queryHash === hashKeyByOptions(key, {})
+      ) {
+        updatedOnce = true
+        queryClient.setQueryData(key, 'from-listener')
+      }
+    })
+
+    const fetchPromise = queryClient.query({
+      queryKey: key,
+      queryFn: () => Promise.reject(new Error('transient')),
+      retry: 1,
+      retryDelay: 100,
+    })
+    fetchPromise.catch(noop)
+
+    await vi.advanceTimersByTimeAsync(0)
+    expect(updatedOnce).toBe(true)
+
+    const query = queryCache.find({ queryKey: key })!
+    expect(query.state.fetchFailureCount).toBe(1)
+
+    await queryClient.cancelQueries({ queryKey: key }, { revert: true })
+    unsubscribe()
+
+    expect(query.state).toMatchObject({
+      data: 'from-listener',
+      fetchFailureCount: 0,
+      fetchFailureReason: null,
+      fetchStatus: 'idle',
+    })
   })
 })
