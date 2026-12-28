@@ -2,7 +2,7 @@ import { configDefaults, defineConfig } from 'vitest/config'
 import packageJson from './package.json'
 
 // These delete or redefine `window`/`document`, which a VM context does not allow.
-const processTests = ['**/{focusManager,onlineManager}.test.tsx']
+const processTests = ['**/{focusManager,onlineManager}.internal.test.tsx']
 
 export default defineConfig({
   // fix from https://github.com/vitest-dev/vitest/issues/6992#issuecomment-2509408660

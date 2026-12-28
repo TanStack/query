@@ -22,24 +22,38 @@ const root = '../../../'
 const { name, dependencies } = JSON.parse(readFileSync('package.json', 'utf8'))
 
 /**
- * Copies the type tests and the tsconfigs of their packages into `tests/`, which
- * `pnpm deploy` takes along. Tests of things a package does not export are named
- * `*.internal.test-d.*` and stay out. The Angular packages support fewer
- * TypeScript versions, and `integrations/angular/types-*` check them.
+ * Copies the tests, their helpers, and the tsconfigs of their packages into
+ * `tests/`, which `pnpm deploy` takes along. Tests of things a package does not
+ * export are named `*.internal.test.*` or `*.internal.test-d.*` and stay out. The
+ * tests of the ESLint plugin and the devtools import their sources. The Angular
+ * packages support fewer TypeScript versions, and `integrations/angular/types-*`
+ * check them.
  */
 function collectTests() {
   rmSync('tests', { recursive: true, force: true })
-  for (const file of globSync('packages/*/{src,tests}/**/*.test-d.{ts,tsx}', {
-    cwd: root,
-    exclude: ['packages/angular-*', '**/*.internal.test-d.*'],
-  })) {
+  const directories = new Set()
+  for (const file of globSync(
+    'packages/*/{test-setup.ts,{src/**/__tests__,tests}/**/*.{ts,tsx}}',
+    {
+      cwd: root,
+      exclude: [
+        'packages/{angular-*,eslint-plugin-query,*-devtools}',
+        '**/*.internal.{test,test-d}.*',
+      ],
+    },
+  )) {
     cpSync(root + file, `tests/${file}`)
-    const directory = `packages/${file.split(path.sep)[1]}`
-    for (const tsconfig of globSync(`${directory}/tsconfig*.json`, {
+    directories.add(`packages/${file.split(path.sep)[1]}`)
+  }
+  for (const directory of directories) {
+    for (const file of globSync(`${directory}/tsconfig*.json`, {
       cwd: root,
       exclude: ['**/tsconfig.prod.json'],
     })) {
-      cpSync(root + tsconfig, `tests/${tsconfig}`)
+      const tsconfig = JSON.parse(readFileSync(root + file, 'utf8'))
+      // The older versions would check a referenced package again each time
+      delete tsconfig.references
+      writeFileSync(`tests/${file}`, JSON.stringify(tsconfig))
     }
   }
 

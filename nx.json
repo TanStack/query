@@ -14,8 +14,10 @@
       "{workspaceRoot}/oxlint.config.ts",
       "{workspaceRoot}/pnpm-workspace.yaml"
     ],
-    "typeTests": [
-      "{workspaceRoot}/packages/*/{src,tests}/**/*.test-d.*",
+    "installedTests": [
+      "{workspaceRoot}/packages/*/src/**/__tests__/**/*",
+      "{workspaceRoot}/packages/*/tests/**/*",
+      "{workspaceRoot}/packages/*/test-setup.ts",
       "{workspaceRoot}/packages/*/tsconfig*.json",
       "{workspaceRoot}/pnpm-lock.yaml"
     ],
@@ -87,7 +89,7 @@
     "test:types--*": {
       "cache": true,
       "dependsOn": ["^build"],
-      "inputs": ["default", "^production", "typeTests"],
+      "inputs": ["default", "^production", "installedTests"],
       "parallelism": false
     },
     "build": {

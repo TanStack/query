@@ -1,6 +1,14 @@
 import { fireEvent, render } from '@solidjs/testing-library'
 import { createKey, sleep } from '@tanstack/query-test-utils'
 import {
+  QueryCache,
+  QueryClient,
+  infiniteQueryOptions,
+  keepPreviousData,
+  skipToken,
+  useInfiniteQuery,
+} from '@tanstack/solid-query'
+import {
   For,
   Index,
   Match,
@@ -11,21 +19,13 @@ import {
   on,
 } from 'solid-js'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import {
-  QueryCache,
-  QueryClient,
-  infiniteQueryOptions,
-  keepPreviousData,
-  skipToken,
-  useInfiniteQuery,
-} from '..'
 import { Blink, renderWithClient, setActTimeout } from './utils'
-import type { Mock } from 'vitest'
 import type {
   InfiniteData,
   QueryFunctionContext,
   UseInfiniteQueryResult,
-} from '..'
+} from '@tanstack/solid-query'
+import type { Mock } from 'vitest'
 
 interface Result {
   items: Array<number>

@@ -1,5 +1,5 @@
 /**
- * Runs the packages' type tests against their published declarations:
+ * Checks the packages' tests against their published declarations:
  * `node check.mjs <path of tsc.js> [--entry-points]`.
  */
 import { execFile } from 'node:child_process'
@@ -110,7 +110,7 @@ function writeProgram(name, files) {
 // strict pnpm installs, do not, so an undeclared dependency has to be an error.
 rmSync('node_modules/.pnpm/node_modules', { recursive: true, force: true })
 
-await check('type test projects', globSync('tests/packages/*/tsconfig*.json'))
+await check('test projects', globSync('tests/packages/*/tsconfig*.json'))
 
 // The latest version also checks every entry point on its own: next to others, a
 // declaration that one of them forgets to import can come from another.
@@ -126,7 +126,7 @@ if (entryPointsFlag) {
   }
   await check('entry points', programs)
 } else {
-  // Most packages have no type tests, so nothing else loads their declarations
+  // Not every package has tests here that load its declarations
   await check('program with all entry points', [
     writeProgram('all', entryPoints()),
   ])

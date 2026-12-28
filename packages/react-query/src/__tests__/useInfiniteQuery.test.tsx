@@ -1,11 +1,4 @@
 import { createKey, sleep } from '@tanstack/query-test-utils'
-import { fireEvent, render } from '@testing-library/react'
-import {
-  cleanup as cleanupRenderStream,
-  createRenderStream,
-} from '@testing-library/react-render-stream'
-import * as React from 'react'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   QueryCache,
   QueryClient,
@@ -13,14 +6,21 @@ import {
   keepPreviousData,
   skipToken,
   useInfiniteQuery,
-} from '..'
+} from '@tanstack/react-query'
+import { fireEvent, render } from '@testing-library/react'
+import {
+  cleanup as cleanupRenderStream,
+  createRenderStream,
+} from '@testing-library/react-render-stream'
+import * as React from 'react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { renderWithClient, setActTimeout } from './utils'
-import type { Mock } from 'vitest'
 import type {
   InfiniteData,
   QueryFunctionContext,
   UseInfiniteQueryResult,
-} from '..'
+} from '@tanstack/react-query'
+import type { Mock } from 'vitest'
 
 interface Result {
   items: Array<number>

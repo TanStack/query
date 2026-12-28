@@ -1,10 +1,14 @@
 import { createKey, sleep } from '@tanstack/query-test-utils'
+import {
+  QueryClient,
+  QueryClientProvider,
+  useSuspenseQuery,
+} from '@tanstack/react-query'
 import { act, render } from '@testing-library/react'
 import { Suspense } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { QueryClient, QueryClientProvider, useSuspenseQuery } from '..'
 import type { StaleTime } from '@tanstack/query-core'
-import type { QueryKey } from '..'
+import type { QueryKey } from '@tanstack/react-query'
 
 function renderWithSuspense(client: QueryClient, ui: React.ReactNode) {
   return render(

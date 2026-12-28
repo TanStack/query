@@ -3,13 +3,15 @@ import {
   QueryClient as QueryClientOrigin,
   QueryObserver,
 } from '@tanstack/query-core'
+import {
+  MutationCache,
+  QueryCache,
+  QueryClient,
+  infiniteQueryOptions,
+  queryOptions,
+} from '@tanstack/vue-query'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ref, unref } from 'vue-demi'
-import { infiniteQueryOptions } from '../infiniteQueryOptions'
-import { MutationCache } from '../mutationCache'
-import { QueryCache } from '../queryCache'
-import { QueryClient } from '../queryClient'
-import { queryOptions } from '../queryOptions'
 import type { InvalidateQueryFilters } from '@tanstack/query-core'
 
 // Get the prototype methods dynamically

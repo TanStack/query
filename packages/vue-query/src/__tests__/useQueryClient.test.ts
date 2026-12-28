@@ -1,7 +1,6 @@
+import { VUE_QUERY_CLIENT, useQueryClient } from '@tanstack/vue-query'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { hasInjectionContext, inject } from 'vue-demi'
-import { useQueryClient } from '../useQueryClient'
-import { VUE_QUERY_CLIENT } from '../utils'
 
 vi.mock(import('vue-demi'), async (importOriginal) => {
   const actual = await importOriginal()

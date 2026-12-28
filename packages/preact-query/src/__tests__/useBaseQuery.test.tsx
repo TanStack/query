@@ -1,7 +1,12 @@
+import {
+  QueryCache,
+  QueryClient,
+  useQuery,
+  useSuspenseQuery,
+} from '@tanstack/preact-query'
 import { createKey } from '@tanstack/query-test-utils'
 import { Suspense } from 'preact/compat'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { QueryCache, QueryClient, useQuery, useSuspenseQuery } from '..'
 import { ErrorBoundary } from './ErrorBoundary'
 import { renderWithClient } from './utils'
 

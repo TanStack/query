@@ -1,7 +1,7 @@
 import { QueryClient } from '@tanstack/query-core'
 import { persistQueryClientSubscribe } from '@tanstack/query-persist-client-core'
+import { createSyncStoragePersister } from '@tanstack/query-sync-storage-persister'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { createSyncStoragePersister } from '../index'
 import type { PersistedClient } from '@tanstack/query-persist-client-core'
 
 function getMockStorage() {
