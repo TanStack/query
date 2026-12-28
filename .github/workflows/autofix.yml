@@ -33,6 +33,12 @@ jobs:
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
           persist-credentials: false
+      # pnpm checks the lockfile again only if it or the supply-chain policy changed.
+      - name: Cache Lockfile Check
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/pnpm/lockfile-verified.jsonl
+          key: pnpm-lockfile-check-${{ hashFiles('pnpm-lock.yaml', 'pnpm-workspace.yaml', 'package.json') }}
       # Pull requests only run the formatter, which the root package installs.
       - name: Setup Formatter
         if: ${{ github.event_name == 'pull_request' }}

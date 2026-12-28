@@ -1,6 +1,6 @@
+import { queryOptions } from '@tanstack/preact-query'
 import { describe, expect, it } from 'vitest'
-import { queryOptions } from '../queryOptions'
-import type { UseQueryOptions } from '../types'
+import type { UseQueryOptions } from '@tanstack/preact-query'
 
 describe('queryOptions', () => {
   it('should return the object received as a parameter without any modification.', () => {

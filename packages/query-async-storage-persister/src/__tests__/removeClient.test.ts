@@ -1,8 +1,8 @@
+import { createAsyncStoragePersister } from '@tanstack/query-async-storage-persister'
 import { QueryClient } from '@tanstack/query-core'
 import { persistQueryClientSubscribe } from '@tanstack/query-persist-client-core'
 import { sleep } from '@tanstack/query-test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { createAsyncStoragePersister } from '../index'
 import type { PersistedClient } from '@tanstack/query-persist-client-core'
 
 function getMockStorage() {

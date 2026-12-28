@@ -5,6 +5,16 @@ import pluginJestDom from 'eslint-plugin-jest-dom'
 import pluginTestingLibrary from 'eslint-plugin-testing-library'
 import { defineConfig } from 'oxlint'
 
+const restrictSourceImports = (regex: string) => ({
+  patterns: [
+    {
+      regex,
+      message:
+        'integrations/typescript/compat checks this test against the built packages. Import the package by its name, or name the file `*.internal.test.*` or `*.internal.test-d.*`.',
+    },
+  ],
+})
+
 export default defineConfig({
   extends: [tanstackConfig],
   plugins: ['import', 'typescript', 'unicorn', 'vitest'],
@@ -277,21 +287,36 @@ export default defineConfig({
       },
     },
     {
-      files: ['**/*.test-d.ts*'],
-      excludeFiles: ['**/*.internal.test-d.ts*'],
+      files: ['**/__tests__/**/*.test.ts*', '**/__tests__/**/*.test-d.ts*'],
+      excludeFiles: ['**/*.internal.*'],
       rules: {
         'no-restricted-imports': [
           'error',
-          {
-            patterns: [
-              {
-                regex: '^\\.\\.(/|$)',
-                message:
-                  'integrations/typescript/compat runs this test against the built packages. Import the package by its name, or name the file `*.internal.test-d.*`.',
-              },
-            ],
-          },
+          restrictSourceImports('^\\.\\.(/|$)'),
         ],
+      },
+    },
+    {
+      // Next to `src`, where a parent directory can also have test helpers
+      files: ['**/tests/**/*.test.ts*', '**/tests/**/*.test-d.ts*'],
+      excludeFiles: ['**/*.internal.*'],
+      rules: {
+        'no-restricted-imports': [
+          'error',
+          restrictSourceImports('^(\\.\\./)+src(/|$)'),
+        ],
+      },
+    },
+  ],
+})
+
+/** For packages whose tests `integrations/typescript/compat` does not check. */
+export const sourceTestsConfig = defineConfig({
+  overrides: [
+    {
+      files: ['**/*.test.ts*', '**/*.test-d.ts*'],
+      rules: {
+        'no-restricted-imports': 'off',
       },
     },
   ],

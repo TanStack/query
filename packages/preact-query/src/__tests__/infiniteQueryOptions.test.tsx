@@ -1,7 +1,7 @@
+import { infiniteQueryOptions } from '@tanstack/preact-query'
 import { createKey } from '@tanstack/query-test-utils'
 import { describe, expect, it } from 'vitest'
-import { infiniteQueryOptions } from '../infiniteQueryOptions'
-import type { UseInfiniteQueryOptions } from '../types'
+import type { UseInfiniteQueryOptions } from '@tanstack/preact-query'
 
 describe('infiniteQueryOptions', () => {
   it('should return the object received as a parameter without any modification.', () => {

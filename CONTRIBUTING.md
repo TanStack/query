@@ -218,7 +218,7 @@ A package's `test:types` target checks its source and type tests with one TypeSc
 pnpm nx run @tanstack/react-query:test:types
 ```
 
-The `integrations/typescript/compat` project installs the built packages and runs their type tests on every supported TypeScript version. The Angular packages are covered by the `integrations/angular/types-*` projects instead.
+The `integrations/typescript/compat` project installs the built packages and type-checks their tests, including the regular `*.test.ts` files, on every supported TypeScript version. The Angular packages are covered by the `integrations/angular/types-*` projects instead.
 
 ```bash
 # All supported versions
@@ -228,13 +228,15 @@ pnpm nx run @tanstack/query-integration-typescript-compat:test:types
 pnpm nx run @tanstack/query-integration-typescript-compat:test:types--58
 ```
 
-Name type tests `*.test-d.ts` or `*.test-d.tsx`. Outside the Angular packages, import the package by name so that they also run against the built package:
+Name type tests `*.test-d.ts` or `*.test-d.tsx`. In type tests and regular tests, import the package by name so that they are also checked against the built package:
 
 ```ts
 import { useQuery } from '@tanstack/react-query'
 ```
 
-If a type test needs something the package does not export, name it `*.internal.test-d.ts` or `*.internal.test-d.tsx`. The compatibility project skips these files.
+If a test needs something the package does not export, add `.internal` to its name, for example `utils.internal.test.ts` or `utils.internal.test-d.ts`. The compatibility project skips these files.
+
+The Angular packages, the ESLint plugin, and the devtools packages are exceptions: their tests can import from source.
 
 ### ⚠️ Caution
 

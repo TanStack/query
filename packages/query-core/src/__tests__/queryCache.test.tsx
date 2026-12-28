@@ -1,7 +1,17 @@
+import {
+  QueryCache,
+  QueryClient,
+  QueryObserver,
+  hashKey,
+  noop,
+} from '@tanstack/query-core'
 import { createKey, sleep } from '@tanstack/query-test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { QueryCache, QueryClient, QueryObserver, hashKey, noop } from '..'
-import type { DefaultError, Query, QueryCacheNotifyEvent } from '..'
+import type {
+  DefaultError,
+  Query,
+  QueryCacheNotifyEvent,
+} from '@tanstack/query-core'
 
 describe('queryCache', () => {
   let queryClient: QueryClient
