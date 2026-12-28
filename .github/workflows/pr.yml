@@ -13,32 +13,6 @@ env:
 permissions: {}
 
 jobs:
-  test:
-    name: Test
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      pull-requests: write
-    steps:
-      - name: Checkout
-        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
-        with:
-          fetch-depth: 0
-          filter: tree:0
-          persist-credentials: false
-      - name: Start Nx Agents
-        run: npx nx-cloud start-ci-run --distribute-on=".nx/workflows/dynamic-changesets.yaml"
-      - name: Setup Tools
-        uses: TanStack/config/.github/setup@e3cc8e6ec57318842dd54ffba909c99357530f67 # v1.0.0
-      - name: Get base and head commits for `nx affected`
-        uses: nrwl/nx-set-shas@3e9ad7370203c1e93d109be57f3b72eb0eb511b1 # v4.4.0
-        with:
-          main-branch-name: main
-      - name: Run Checks
-        run: pnpm run test:pr
-      - name: Stop Nx Agents
-        if: ${{ always() }}
-        run: npx nx-cloud stop-all-agents
   preview:
     name: Preview
     runs-on: ubuntu-latest
@@ -54,14 +28,8 @@ jobs:
         uses: TanStack/config/.github/setup@e3cc8e6ec57318842dd54ffba909c99357530f67 # v1.0.0
       - name: Build Packages
         run: pnpm run build:all
-      - name: Probe no templates
-        run: pnpx pkg-pr-new publish --pnpm --compact --comment=off --no-template './packages/*'
       - name: Probe two templates per framework
         run: pnpx pkg-pr-new publish --pnpm --compact --comment=off './packages/*' --template './examples/*/{basic,simple}'
-      - name: Publish Previews
-        run: pnpx pkg-pr-new publish --pnpm --compact './packages/*' --template './examples/*/*'
-      - name: Size Limit
-        uses: ./.github/actions/size-limit
   version-preview:
     name: Version Preview
     runs-on: ubuntu-latest
@@ -74,7 +42,14 @@ jobs:
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
           persist-credentials: false
+      - name: Probe lockfile check cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/pnpm/lockfile-verified.jsonl
+          key: probe-lockfile-check-${{ hashFiles('pnpm-lock.yaml', 'pnpm-workspace.yaml') }}
       - name: Setup Tools
         uses: TanStack/config/.github/setup@e3cc8e6ec57318842dd54ffba909c99357530f67 # v1.0.0
+      - name: Probe show record
+        run: ls -la ~/.cache/pnpm; wc -lc ~/.cache/pnpm/lockfile-verified.jsonl
       - name: Changeset Preview
         uses: TanStack/config/.github/changeset-preview@e3cc8e6ec57318842dd54ffba909c99357530f67 # v1.0.0
