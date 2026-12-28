@@ -6,6 +6,13 @@ export default defineConfig({
   settings: rootConfig.settings,
   overrides: [
     {
+      files: ['**/*.test-d.ts*'],
+      rules: {
+        // `integrations/angular/types-*` checks these tests from source
+        'no-restricted-imports': 'off',
+      },
+    },
+    {
       files: ['**/*.spec.ts*', '**/*.test.ts*', '**/*.test-d.ts*'],
       rules: {
         'vitest/expect-expect': [

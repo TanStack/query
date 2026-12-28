@@ -70,7 +70,6 @@
     "jsdom": "^27.0.0",
     "knip": "6.38.0",
     "markdown-link-extractor": "^4.0.4",
-    "npm-run-all2": "^9.0.3",
     "nx": "23.2.1",
     "oxfmt": "0.83.0",
     "oxlint": "^1.98.0",
@@ -84,11 +83,8 @@
     "tinyglobby": "^0.2.15",
     "tsdown": "^0.23.0",
     "typescript": "catalog:",
-    "typescript57": "npm:typescript@5.7",
-    "typescript58": "npm:typescript@5.8",
-    "typescript59": "npm:typescript@5.9",
     "typescript70": "npm:typescript@7.0",
-    "typescript71": "npm:typescript@7.1.0-dev.20261009.1",
+    "typescript71": "npm:typescript@7.1",
     "vite": "^8.3.8",
     "vitest": "^5.0.5"
   }

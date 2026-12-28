@@ -1,16 +1,19 @@
 import { QueryClient } from '@tanstack/query-core'
+import {
+  mutationOptions,
+  useIsMutating,
+  useMutation,
+  useMutationState,
+} from '@tanstack/vue-query'
 import { assertType, describe, expectTypeOf, it } from 'vitest'
-import { mutationOptions } from '../mutationOptions'
-import { useMutation } from '../useMutation'
-import { useIsMutating, useMutationState } from '../useMutationState'
 import type {
   DefaultError,
   MutationFunctionContext,
   MutationState,
   WithRequired,
 } from '@tanstack/query-core'
+import type { MutationOptions } from '@tanstack/vue-query'
 import type { Ref } from 'vue-demi'
-import type { MutationOptions } from '../types'
 
 describe('mutationOptions', () => {
   it('should not allow excess properties', () => {

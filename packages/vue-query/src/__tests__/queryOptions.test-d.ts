@@ -1,11 +1,13 @@
 import { dataTagSymbol, skipToken } from '@tanstack/query-core'
 import { createKey } from '@tanstack/query-test-utils'
+import {
+  QueryClient,
+  queryOptions,
+  useQueries,
+  useQuery,
+} from '@tanstack/vue-query'
 import { assertType, describe, expectTypeOf, it } from 'vitest'
 import { computed, reactive, ref } from 'vue-demi'
-import { QueryClient } from '../queryClient'
-import { queryOptions } from '../queryOptions'
-import { useQueries } from '../useQueries'
-import { useQuery } from '../useQuery'
 import type { InitialDataFunction } from '@tanstack/query-core'
 
 // Regression test for exported queryOptions inference under declaration emit.

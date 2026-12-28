@@ -1,5 +1,5 @@
+import { useMutationState } from '@tanstack/solid-query'
 import { describe, expectTypeOf, it } from 'vitest'
-import { useMutationState } from '../useMutationState'
 import type {
   Mutation,
   MutationState,

@@ -440,7 +440,7 @@ QC.ensureQueryData
 fetchInfiniteQuery<TQueryFnData = unknown, TError = Error, TData = TQueryFnData, TQueryKey extends readonly unknown[] = readonly unknown[], TPageParam = unknown>(options: FetchInfiniteQueryOptions<TQueryFnData, TError, TData, TQueryKey, TPageParam>): Promise<InfiniteData<TData, TPageParam>>;
 ```
 
-Defined in: [packages/vue-query/src/queryClient.ts:594](https://github.com/TanStack/query/blob/main/packages/vue-query/src/queryClient.ts#L594)
+Defined in: [packages/vue-query/src/queryClient.ts:593](https://github.com/TanStack/query/blob/main/packages/vue-query/src/queryClient.ts#L593)
 
 Fetches and caches an infinite query, or returns its cached data if it isn't stale.
 
@@ -497,7 +497,7 @@ QC.fetchInfiniteQuery
 fetchInfiniteQuery<TQueryFnData, TError = Error, TData = TQueryFnData, TQueryKey extends readonly unknown[] = readonly unknown[], TPageParam = unknown>(options: MaybeRefDeep<FetchInfiniteQueryOptions<TQueryFnData, TError, TData, TQueryKey, TPageParam>>): Promise<InfiniteData<TData, TPageParam>>;
 ```
 
-Defined in: [packages/vue-query/src/queryClient.ts:613](https://github.com/TanStack/query/blob/main/packages/vue-query/src/queryClient.ts#L613)
+Defined in: [packages/vue-query/src/queryClient.ts:612](https://github.com/TanStack/query/blob/main/packages/vue-query/src/queryClient.ts#L612)
 
 Fetches and caches an infinite query, or returns its cached data if it isn't stale.
 
@@ -558,7 +558,7 @@ QC.fetchInfiniteQuery
 fetchQuery<TQueryFnData, TError = Error, TData = TQueryFnData, TQueryKey extends readonly unknown[] = readonly unknown[], TPageParam = never>(options: FetchQueryOptions<TQueryFnData, TError, TData, TQueryKey, TPageParam>): Promise<TData>;
 ```
 
-Defined in: [packages/vue-query/src/queryClient.ts:411](https://github.com/TanStack/query/blob/main/packages/vue-query/src/queryClient.ts#L411)
+Defined in: [packages/vue-query/src/queryClient.ts:410](https://github.com/TanStack/query/blob/main/packages/vue-query/src/queryClient.ts#L410)
 
 Fetches and caches a query, or returns its cached data if it isn't stale. Unlike in observers,
 the fetch isn't retried unless `retry` is set.
@@ -619,7 +619,7 @@ fetchQuery<TQueryFnData, TError = Error, TData = TQueryFnData, TQueryKey extends
 | (() => FetchQueryOptions<TQueryFnData, TError, TData, TQueryKey, TPageParam>)): Promise<TData>;
 ```
 
-Defined in: [packages/vue-query/src/queryClient.ts:430](https://github.com/TanStack/query/blob/main/packages/vue-query/src/queryClient.ts#L430)
+Defined in: [packages/vue-query/src/queryClient.ts:429](https://github.com/TanStack/query/blob/main/packages/vue-query/src/queryClient.ts#L429)
 
 Fetches and caches a query, or returns its cached data if it isn't stale. Unlike in observers,
 the fetch isn't retried unless `retry` is set.
@@ -749,7 +749,7 @@ QC.getMutationCache
 getMutationDefaults(mutationKey: MaybeRefDeep<readonly unknown[]>): MutationObserverOptions<any, any, any, any>;
 ```
 
-Defined in: [packages/vue-query/src/queryClient.ts:756](https://github.com/TanStack/query/blob/main/packages/vue-query/src/queryClient.ts#L756)
+Defined in: [packages/vue-query/src/queryClient.ts:755](https://github.com/TanStack/query/blob/main/packages/vue-query/src/queryClient.ts#L755)
 
 Returns the default options registered for mutations whose mutation key partially matches
 the given `mutationKey`, via [QueryClient#setMutationDefaults](#setmutationdefaults). If multiple registered
@@ -975,7 +975,7 @@ QC.getQueryData
 getQueryDefaults(queryKey: MaybeRefDeep<readonly unknown[]>): OmitKeyof<QueryObserverOptions<any, any, any, any, any>, "queryKey">;
 ```
 
-Defined in: [packages/vue-query/src/queryClient.ts:733](https://github.com/TanStack/query/blob/main/packages/vue-query/src/queryClient.ts#L733)
+Defined in: [packages/vue-query/src/queryClient.ts:732](https://github.com/TanStack/query/blob/main/packages/vue-query/src/queryClient.ts#L732)
 
 Returns the default options registered for queries whose query key partially matches the
 given `queryKey`, via [QueryClient#setQueryDefaults](#setquerydefaults). If multiple registered defaults
@@ -1122,7 +1122,7 @@ QC.getQueryState
 infiniteQuery<TQueryFnData = unknown, TError = Error, TData = InfiniteData<TQueryFnData, unknown>, TQueryKey extends readonly unknown[] = readonly unknown[], TPageParam = unknown>(options: InfiniteQueryExecuteOptions<TQueryFnData, TError, TData, TQueryKey, TPageParam>): Promise<TData[] extends InfiniteData<TQueryFnData, unknown>[] ? InfiniteData<TQueryFnData, TPageParam> : TData>;
 ```
 
-Defined in: [packages/vue-query/src/queryClient.ts:522](https://github.com/TanStack/query/blob/main/packages/vue-query/src/queryClient.ts#L522)
+Defined in: [packages/vue-query/src/queryClient.ts:521](https://github.com/TanStack/query/blob/main/packages/vue-query/src/queryClient.ts#L521)
 
 Asynchronous method to fetch and cache an infinite query, resolving with an
 [InfiniteData](../interfaces/InfiniteData.md) object or throwing with the error.
@@ -1199,7 +1199,7 @@ QC.infiniteQuery
 infiniteQuery<TQueryFnData = unknown, TError = Error, TData = InfiniteData<TQueryFnData, unknown>, TQueryKey extends readonly unknown[] = readonly unknown[], TPageParam = unknown>(options: MaybeRefDeep<InfiniteQueryExecuteOptions<TQueryFnData, TError, TData, TQueryKey, TPageParam>>): Promise<TData[] extends InfiniteData<TQueryFnData, unknown>[] ? InfiniteData<TQueryFnData, TPageParam> : TData>;
 ```
 
-Defined in: [packages/vue-query/src/queryClient.ts:542](https://github.com/TanStack/query/blob/main/packages/vue-query/src/queryClient.ts#L542)
+Defined in: [packages/vue-query/src/queryClient.ts:541](https://github.com/TanStack/query/blob/main/packages/vue-query/src/queryClient.ts#L541)
 
 Asynchronous method to fetch and cache an infinite query, resolving with an
 [InfiniteData](../interfaces/InfiniteData.md) object or throwing with the error.
@@ -1264,14 +1264,9 @@ invalidateQueries<TTaggedQueryKey extends readonly unknown[] = readonly unknown[
 | (() => InvalidateQueryFilters<TTaggedQueryKey>), options?: MaybeRefDeep<InvalidateOptions>): Promise<void>;
 ```
 
-Defined in: [packages/vue-query/src/queryClient.ts:274](https://github.com/TanStack/query/blob/main/packages/vue-query/src/queryClient.ts#L274)
+Defined in: [packages/vue-query/src/queryClient.ts:281](https://github.com/TanStack/query/blob/main/packages/vue-query/src/queryClient.ts#L281)
 
-Marks queries matching the given filters as invalidated. Unlike
-[QueryClient#removeQueries](#removequeries), invalidated queries stay in the cache.
-
-Unless `filters.refetchType` is `'none'`, matching queries are then refetched via
-[QueryClient#refetchQueries](#refetchqueries), using `filters.refetchType` if set, otherwise
-`filters.type`, otherwise `'active'`.
+Invalidates matching queries immediately and refetches active matches on the next Vue tick.
 
 #### Type Parameters
 
@@ -1284,30 +1279,22 @@ Unless `filters.refetchType` is `'none'`, matching queries are then refetched vi
 ##### filters?
 
   \| [`InvalidateQueryFilters`](../interfaces/InvalidateQueryFilters.md)\<`TTaggedQueryKey`\>
-  \| (() => [`InvalidateQueryFilters`](../interfaces/InvalidateQueryFilters.md)\<`TTaggedQueryKey`\>)
+  \| (() => [`InvalidateQueryFilters`](../interfaces/InvalidateQueryFilters.md)\<`TTaggedQueryKey`\>) = `{}`
 
-The filters that select which queries to invalidate, plus `refetchType` to
-control which of them to refetch afterwards. Without filters, every query is invalidated.
+Selects which queries to invalidate and refetch. A getter is called once
+and refs in its result are unwrapped before matching. Omit to invalidate all queries.
 
 ##### options?
 
-`MaybeRefDeep`\<[`InvalidateOptions`](../interfaces/InvalidateOptions.md)\>
+`MaybeRefDeep`\<[`InvalidateOptions`](../interfaces/InvalidateOptions.md)\> = `{}`
 
-Passed to [QueryClient#refetchQueries](#refetchqueries), e.g. `cancelRefetch` and
-`throwOnError`.
+Options for the refetch, such as `cancelRefetch` and `throwOnError`.
 
 #### Returns
 
 `Promise`\<`void`\>
 
-A promise that resolves once the refetch settles, or immediately if `refetchType` is
-`'none'`.
-
-#### Example
-
-```ts
-await queryClient.invalidateQueries({ queryKey: ['posts'], refetchType: 'active' })
-```
+A promise that resolves after refetching, or immediately for `refetchType: 'none'`.
 
 #### Overrides
 
@@ -1456,7 +1443,7 @@ QC.mount
 prefetchInfiniteQuery<TQueryFnData, TError = Error, TData = TQueryFnData, TQueryKey extends readonly unknown[] = readonly unknown[], TPageParam = unknown>(options: FetchInfiniteQueryOptions<TQueryFnData, TError, TData, TQueryKey, TPageParam>): Promise<void>;
 ```
 
-Defined in: [packages/vue-query/src/queryClient.ts:658](https://github.com/TanStack/query/blob/main/packages/vue-query/src/queryClient.ts#L658)
+Defined in: [packages/vue-query/src/queryClient.ts:657](https://github.com/TanStack/query/blob/main/packages/vue-query/src/queryClient.ts#L657)
 
 Fetches and caches an infinite query like [QueryClient#fetchInfiniteQuery](#fetchinfinitequery), but ignores
 the result and any error.
@@ -1513,7 +1500,7 @@ QC.prefetchInfiniteQuery
 prefetchInfiniteQuery<TQueryFnData, TError = Error, TData = TQueryFnData, TQueryKey extends readonly unknown[] = readonly unknown[], TPageParam = unknown>(options: MaybeRefDeep<FetchInfiniteQueryOptions<TQueryFnData, TError, TData, TQueryKey, TPageParam>>): Promise<void>;
 ```
 
-Defined in: [packages/vue-query/src/queryClient.ts:677](https://github.com/TanStack/query/blob/main/packages/vue-query/src/queryClient.ts#L677)
+Defined in: [packages/vue-query/src/queryClient.ts:676](https://github.com/TanStack/query/blob/main/packages/vue-query/src/queryClient.ts#L676)
 
 Fetches and caches an infinite query like [QueryClient#fetchInfiniteQuery](#fetchinfinitequery), but ignores
 the result and any error.
@@ -1574,7 +1561,7 @@ QC.prefetchInfiniteQuery
 prefetchQuery<TQueryFnData = unknown, TError = Error, TData = TQueryFnData, TQueryKey extends readonly unknown[] = readonly unknown[]>(options: FetchQueryOptions<TQueryFnData, TError, TData, TQueryKey>): Promise<void>;
 ```
 
-Defined in: [packages/vue-query/src/queryClient.ts:478](https://github.com/TanStack/query/blob/main/packages/vue-query/src/queryClient.ts#L478)
+Defined in: [packages/vue-query/src/queryClient.ts:477](https://github.com/TanStack/query/blob/main/packages/vue-query/src/queryClient.ts#L477)
 
 Fetches and caches a query like [QueryClient#fetchQuery](#fetchquery), but ignores the result and any
 error.
@@ -1628,7 +1615,7 @@ QC.prefetchQuery
 prefetchQuery<TQueryFnData = unknown, TError = Error, TData = TQueryFnData, TQueryKey extends readonly unknown[] = readonly unknown[]>(options: VueQueryExecutionOptions<FetchQueryOptions<TQueryFnData, TError, TData, TQueryKey, never>>): Promise<void>;
 ```
 
-Defined in: [packages/vue-query/src/queryClient.ts:490](https://github.com/TanStack/query/blob/main/packages/vue-query/src/queryClient.ts#L490)
+Defined in: [packages/vue-query/src/queryClient.ts:489](https://github.com/TanStack/query/blob/main/packages/vue-query/src/queryClient.ts#L489)
 
 Fetches and caches a query like [QueryClient#fetchQuery](#fetchquery), but ignores the result and any
 error.
@@ -1686,7 +1673,7 @@ QC.prefetchQuery
 query<TQueryFnData, TError = Error, TData = TQueryFnData, TQueryData = TQueryFnData, TQueryKey extends readonly unknown[] = readonly unknown[], TPageParam = never>(options: QueryExecuteOptions<TQueryFnData, TError, TData, TQueryData, TQueryKey, TPageParam>): Promise<TData>;
 ```
 
-Defined in: [packages/vue-query/src/queryClient.ts:330](https://github.com/TanStack/query/blob/main/packages/vue-query/src/queryClient.ts#L330)
+Defined in: [packages/vue-query/src/queryClient.ts:329](https://github.com/TanStack/query/blob/main/packages/vue-query/src/queryClient.ts#L329)
 
 Asynchronous method to fetch and cache a query, resolving with the data or throwing with
 the error.
@@ -1773,7 +1760,7 @@ QC.query
 query<TQueryFnData, TError = Error, TData = TQueryFnData, TQueryData = TQueryFnData, TQueryKey extends readonly unknown[] = readonly unknown[], TPageParam = never>(options: VueQueryExecutionOptions<QueryExecuteOptions<TQueryFnData, TError, TData, TQueryData, TQueryKey, TPageParam>>): Promise<TData>;
 ```
 
-Defined in: [packages/vue-query/src/queryClient.ts:348](https://github.com/TanStack/query/blob/main/packages/vue-query/src/queryClient.ts#L348)
+Defined in: [packages/vue-query/src/queryClient.ts:347](https://github.com/TanStack/query/blob/main/packages/vue-query/src/queryClient.ts#L347)
 
 Asynchronous method to fetch and cache a query, resolving with the data or throwing with
 the error.
@@ -1852,7 +1839,7 @@ QC.query
 refetchQueries<TTaggedQueryKey extends readonly unknown[] = readonly unknown[]>(filters?: RefetchQueryFilters<TTaggedQueryKey>, options?: MaybeRefDeep<RefetchOptions>): Promise<void>;
 ```
 
-Defined in: [packages/vue-query/src/queryClient.ts:314](https://github.com/TanStack/query/blob/main/packages/vue-query/src/queryClient.ts#L314)
+Defined in: [packages/vue-query/src/queryClient.ts:313](https://github.com/TanStack/query/blob/main/packages/vue-query/src/queryClient.ts#L313)
 
 Refetches queries matching the given filters, regardless of whether they are stale. Without
 filters, every query in the cache is refetched. Queries that are disabled, or static (only
@@ -2049,7 +2036,7 @@ QC.resumePausedMutations
 setDefaultOptions(options: MaybeRefDeep<DefaultOptions<Error>>): void;
 ```
 
-Defined in: [packages/vue-query/src/queryClient.ts:715](https://github.com/TanStack/query/blob/main/packages/vue-query/src/queryClient.ts#L715)
+Defined in: [packages/vue-query/src/queryClient.ts:714](https://github.com/TanStack/query/blob/main/packages/vue-query/src/queryClient.ts#L714)
 
 Dynamically sets the default options for this client, overwriting any previously defined
 default options.
@@ -2097,7 +2084,7 @@ QC.setDefaultOptions
 setMutationDefaults<TData = unknown, TError = Error, TVariables = void, TOnMutateResult = unknown>(mutationKey: MaybeRefDeep<readonly unknown[]>, options: MaybeRefDeep<MutationObserverOptions<TData, TError, TVariables, TOnMutateResult>>): void;
 ```
 
-Defined in: [packages/vue-query/src/queryClient.ts:739](https://github.com/TanStack/query/blob/main/packages/vue-query/src/queryClient.ts#L739)
+Defined in: [packages/vue-query/src/queryClient.ts:738](https://github.com/TanStack/query/blob/main/packages/vue-query/src/queryClient.ts#L738)
 
 Sets default options for mutations whose mutation key partially matches the given
 `mutationKey`. As with [QueryClient#setQueryDefaults](#setquerydefaults), the order of registration
@@ -2381,7 +2368,7 @@ QC.setQueryData
 setQueryDefaults<TQueryFnData = unknown, TError = Error, TData = TQueryFnData, TQueryData = TQueryFnData>(queryKey: MaybeRefDeep<readonly unknown[]>, options: MaybeRefDeep<Omit<UseQueryOptions<TQueryFnData, TError, TData, TQueryData>, "queryKey">>): void;
 ```
 
-Defined in: [packages/vue-query/src/queryClient.ts:719](https://github.com/TanStack/query/blob/main/packages/vue-query/src/queryClient.ts#L719)
+Defined in: [packages/vue-query/src/queryClient.ts:718](https://github.com/TanStack/query/blob/main/packages/vue-query/src/queryClient.ts#L718)
 
 Sets default options for queries whose query key partially matches the given `queryKey`.
 

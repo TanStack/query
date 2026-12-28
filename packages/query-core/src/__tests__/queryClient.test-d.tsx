@@ -1,11 +1,6 @@
+import { QueryClient, skipToken } from '@tanstack/query-core'
 import { createKey } from '@tanstack/query-test-utils'
 import { assertType, describe, expectTypeOf, it } from 'vitest'
-import { QueryClient } from '../queryClient'
-import { skipToken } from '../utils'
-import type { Mutation } from '../mutation'
-import type { MutationCache } from '../mutationCache'
-import type { Query, QueryState } from '../query'
-import type { QueryCache } from '../queryCache'
 import type {
   DataTag,
   DefaultError,
@@ -15,18 +10,25 @@ import type {
   FetchInfiniteQueryOptions,
   InfiniteData,
   InfiniteQueryExecuteOptions,
+  Mutation,
+  MutationCache,
+  MutationFilters,
   MutationFunctionContext,
   MutationKey,
   MutationObserverOptions,
   MutationOptions,
   OmitKeyof,
+  Query,
+  QueryCache,
   QueryClientConfig,
+  QueryFilters,
   QueryKey,
   QueryObserverOptions,
+  QueryState,
   SetDataOptions,
   UnsetMarker,
-} from '../types'
-import type { MutationFilters, QueryFilters, Updater } from '../utils'
+  Updater,
+} from '@tanstack/query-core'
 
 type TypedData = { foo: string }
 type TypedError = DefaultError & { bar: string }
