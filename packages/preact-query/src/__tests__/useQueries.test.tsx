@@ -1,17 +1,20 @@
-import { createKey, sleep } from '@tanstack/query-test-utils'
-import { fireEvent, render } from '@testing-library/preact'
-import { useCallback, useEffect, useLayoutEffect, useState } from 'preact/hooks'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   IsRestoringProvider,
   QueryCache,
   QueryClient,
   defaultQueryFn,
   useQueries,
-} from '..'
+} from '@tanstack/preact-query'
+import { createKey, sleep } from '@tanstack/query-test-utils'
+import { fireEvent, render } from '@testing-library/preact'
+import { useCallback, useEffect, useLayoutEffect, useState } from 'preact/hooks'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ErrorBoundary } from './ErrorBoundary'
 import { renderWithClient } from './utils'
-import type { QueryObserverResult, UseQueryResult } from '..'
+import type {
+  QueryObserverResult,
+  UseQueryResult,
+} from '@tanstack/preact-query'
 
 describe('useQueries', () => {
   let queryCache: QueryCache

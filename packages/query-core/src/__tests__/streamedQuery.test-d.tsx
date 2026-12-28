@@ -1,6 +1,11 @@
+import { streamedQuery } from '@tanstack/query-core'
 import { describe, expectTypeOf, it } from 'vitest'
-import { streamedQuery } from '..'
-import type { QueryClient, QueryFunction, QueryKey, QueryMeta } from '..'
+import type {
+  QueryClient,
+  QueryFunction,
+  QueryKey,
+  QueryMeta,
+} from '@tanstack/query-core'
 
 function numberStream(): AsyncIterable<number> {
   return {} as AsyncIterable<number>

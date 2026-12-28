@@ -1,3 +1,9 @@
+import {
+  QueryClient,
+  skipToken,
+  useSuspenseQueries,
+  useSuspenseQuery,
+} from '@tanstack/preact-query'
 import { createKey, sleep } from '@tanstack/query-test-utils'
 import { act, fireEvent, render } from '@testing-library/preact'
 import { Suspense, startTransition, useTransition } from 'preact/compat'
@@ -12,15 +18,12 @@ import {
   it,
   vi,
 } from 'vitest'
-import {
-  QueryClient,
-  skipToken,
-  useSuspenseQueries,
-  useSuspenseQuery,
-} from '..'
 import { ErrorBoundary } from './ErrorBoundary'
 import { renderWithClient } from './utils'
-import type { UseSuspenseQueryOptions, UseSuspenseQueryResult } from '..'
+import type {
+  UseSuspenseQueryOptions,
+  UseSuspenseQueryResult,
+} from '@tanstack/preact-query'
 
 describe('useSuspenseQueries', () => {
   let queryClient: QueryClient

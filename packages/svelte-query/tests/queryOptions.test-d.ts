@@ -1,7 +1,11 @@
 import { QueryClient, dataTagSymbol, skipToken } from '@tanstack/query-core'
 import { createKey } from '@tanstack/query-test-utils'
+import {
+  createQueries,
+  defaultQueryFn,
+  queryOptions,
+} from '@tanstack/svelte-query'
 import { assertType, describe, expectTypeOf, it } from 'vitest'
-import { createQueries, defaultQueryFn, queryOptions } from '../src/index.js'
 import type { InitialDataFunction } from '@tanstack/query-core'
 
 // Regression test for exported queryOptions inference under declaration emit.

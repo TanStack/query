@@ -1,5 +1,3 @@
-import { createKey, sleep } from '@tanstack/query-test-utils'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   CancelledError,
   MutationCache,
@@ -14,7 +12,9 @@ import {
   noop,
   onlineManager,
   skipToken,
-} from '..'
+} from '@tanstack/query-core'
+import { createKey, sleep } from '@tanstack/query-test-utils'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { mockOnlineManagerIsOnline } from './utils'
 import type {
   InfiniteData,
@@ -22,7 +22,7 @@ import type {
   QueryCacheNotifyEvent,
   QueryFunction,
   QueryObserverOptions,
-} from '..'
+} from '@tanstack/query-core'
 
 describe('queryClient', () => {
   let queryClient: QueryClient
@@ -1536,7 +1536,7 @@ describe('queryClient', () => {
           gcTime: 10,
         })
         .catch(noop)
-      expect(queryCache.find({ queryKey: key })).toBeDefined()
+      expect(queryCache.find({ queryKey: key })?.state.data).toBe('data')
       await vi.advanceTimersByTimeAsync(15)
       expect(queryCache.find({ queryKey: key })).toBeUndefined()
     })

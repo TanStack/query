@@ -184,10 +184,9 @@ To run tests in a local environment, you should use `nx` commands from the root 
 
 The `compile` target writes only its own package's `dist-ts` output. Nx compiles
 its dependencies first. TypeScript tests use `--project` to read these dependency
-declarations without rebuilding them. Each compiler version writes its own
-declarations and build metadata to `.cache/test-types` inside the package.
-This lets type tests run in parallel without overwriting each other's output or
-the `compile` output. The package's `clean` script removes these test outputs.
+declarations without rebuilding them. They write their own declarations and build
+metadata to `.cache/test-types` inside the package, so they do not overwrite the
+`compile` output. The package's `clean` script removes these test outputs.
 
 ### ✅ Run all tests
 
@@ -210,6 +209,34 @@ For example:
 ```bash
 pnpm nx run @tanstack/react-query:test:lib
 ```
+
+### ✅ Run type tests
+
+A package's `test:types` target checks its source and type tests with one TypeScript version:
+
+```bash
+pnpm nx run @tanstack/react-query:test:types
+```
+
+The `integrations/typescript/compat` project installs the built packages and type-checks their tests, including the regular `*.test.ts` files, on every supported TypeScript version. The Angular packages are covered by the `integrations/angular/types-*` projects instead.
+
+```bash
+# All supported versions
+pnpm nx run @tanstack/query-integration-typescript-compat:test:types
+
+# Only TypeScript 5.8
+pnpm nx run @tanstack/query-integration-typescript-compat:test:types--58
+```
+
+Name type tests `*.test-d.ts` or `*.test-d.tsx`. In type tests and regular tests, import the package by name so that they are also checked against the built package:
+
+```ts
+import { useQuery } from '@tanstack/react-query'
+```
+
+If a test needs something the package does not export, add `.internal` to its name, for example `utils.internal.test.ts` or `utils.internal.test-d.ts`. The compatibility project skips these files.
+
+The Angular packages, the ESLint plugin, and the devtools packages are exceptions: their tests can import from source.
 
 ### ⚠️ Caution
 

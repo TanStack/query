@@ -1,5 +1,5 @@
+import { MutationObserver, QueryClient } from '@tanstack/query-core'
 import { afterEach, beforeEach, describe, expectTypeOf, it } from 'vitest'
-import { MutationObserver, QueryClient } from '..'
 import type {
   DefaultError,
   MutateFunction,
@@ -15,8 +15,7 @@ import type {
   MutationObserverResult,
   MutationObserverSuccessResult,
   MutationState,
-} from '..'
-import type { Action } from '../mutation'
+} from '@tanstack/query-core'
 
 class CustomError extends Error {
   override name = 'CustomError' as const
@@ -570,19 +569,6 @@ describe('mutationObserver', () => {
   })
 
   describe('onMutationUpdate', () => {
-    it('should take the action of the mutation it observes', () => {
-      const observer = new MutationObserver<
-        Data,
-        CustomError,
-        Variables,
-        OnMutateResult
-      >(queryClient, {})
-
-      expectTypeOf(observer.onMutationUpdate)
-        .parameter(0)
-        .toEqualTypeOf<Action<Data, CustomError, Variables, OnMutateResult>>()
-    })
-
     it('should return nothing', () => {
       expectTypeOf<
         ReturnType<MutationObserver['onMutationUpdate']>

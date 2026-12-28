@@ -1,14 +1,14 @@
+import { createInfiniteQueryController } from '@tanstack/lit-query'
 import { QueryClient } from '@tanstack/query-core'
 import { createKey } from '@tanstack/query-test-utils'
 import { LitElement } from 'lit'
 import { describe, expectTypeOf, it } from 'vitest'
-import { createInfiniteQueryController } from '../createInfiniteQueryController.js'
+import type { CreateInfiniteQueryOptions } from '@tanstack/lit-query'
 import type {
   InfiniteData,
   InfiniteQueryObserverResult,
   QueryObserverResult,
 } from '@tanstack/query-core'
-import type { CreateInfiniteQueryOptions } from '../createInfiniteQueryController.js'
 
 class Host extends LitElement {}
 

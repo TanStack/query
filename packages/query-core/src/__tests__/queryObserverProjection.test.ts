@@ -1,6 +1,11 @@
+import {
+  QueryClient,
+  QueryObserver,
+  defaultQueryFn,
+  noop,
+} from '@tanstack/query-core'
 import { createKey } from '@tanstack/query-test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { QueryClient, QueryObserver, defaultQueryFn, noop } from '..'
 
 describe('observer data outcome after reset', () => {
   let queryClient: QueryClient

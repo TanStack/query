@@ -1,13 +1,13 @@
 import { sleep } from '@tanstack/query-test-utils'
+import { useMutation } from '@tanstack/vue-query'
 import { describe, expectTypeOf, it } from 'vitest'
 import { reactive } from 'vue'
-import { useMutation } from '../useMutation'
 import type {
   MutationFunctionContext,
   MutationKey,
   QueryClient,
 } from '@tanstack/query-core'
-import type { MutationResult, UseMutationReturnType } from '..'
+import type { MutationResult, UseMutationReturnType } from '@tanstack/vue-query'
 
 describe('Discriminated union return type', () => {
   it('should have possibly undefined data by default', () => {

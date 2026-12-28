@@ -1,6 +1,6 @@
+import { QueryClient, QueryObserver, streamedQuery } from '@tanstack/query-core'
 import { createKey, sleep } from '@tanstack/query-test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { QueryClient, QueryObserver, streamedQuery } from '..'
 
 describe('streamedQuery', () => {
   let queryClient: QueryClient

@@ -1,10 +1,8 @@
 import { skipToken } from '@tanstack/query-core'
+import { QueryClient, queryOptions, useQuery } from '@tanstack/vue-query'
 import { describe, expectTypeOf, it } from 'vitest'
 import { computed, ref } from 'vue'
-import { QueryClient } from '../queryClient'
-import { queryOptions } from '../queryOptions'
-import { useQuery } from '../useQuery'
-import type { UseQueryOptions } from '../queryOptions'
+import type { UseQueryOptions } from '@tanstack/vue-query'
 
 describe('shared query options', () => {
   it('should accept annotated reactive options and preserve selected and cached types', () => {

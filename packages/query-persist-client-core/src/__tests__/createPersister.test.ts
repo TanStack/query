@@ -7,12 +7,12 @@ import {
   noop,
   notifyManager,
 } from '@tanstack/query-core'
-import { sleep } from '@tanstack/query-test-utils'
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import {
   PERSISTER_KEY_PREFIX,
   experimental_createQueryPersister,
-} from '../createPersister'
+} from '@tanstack/query-persist-client-core'
+import { sleep } from '@tanstack/query-test-utils'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import type {
   QueryFunction,
   QueryFunctionContext,
@@ -24,7 +24,7 @@ import type {
   MaybePromise,
   PersistedQuery,
   StoragePersisterOptions,
-} from '../createPersister'
+} from '@tanstack/query-persist-client-core'
 
 function getFreshStorage() {
   const storage = new Map()
@@ -470,6 +470,156 @@ describe('createPersister', () => {
     await vi.advanceTimersByTimeAsync(0)
     expect(queryFn).toHaveBeenCalledTimes(0)
     unsubscribe()
+  })
+
+  it('should not cause an unhandled rejection when restore refetch fails', async () => {
+    const storage = getFreshStorage()
+    const { persister, storageKey } = setupPersister(['foo'], {
+      storage,
+    })
+
+    await storage.setItem(
+      storageKey,
+      JSON.stringify(
+        createPersistedQuery({
+          data: 'old',
+          dataUpdatedAt: Date.now() - 1000,
+        }),
+      ),
+    )
+
+    const unhandled: Array<unknown> = []
+    const onUnhandled = (err: unknown) => {
+      unhandled.push(err)
+    }
+    process.on('unhandledRejection', onUnhandled)
+
+    const client = new QueryClient({
+      defaultOptions: {
+        queries: { retry: false, persister: persister.persisterFn },
+      },
+    })
+    const observer = new QueryObserver(client, {
+      queryKey: ['foo'],
+      queryFn: () => Promise.reject(new Error('fetch failed')),
+    })
+    const unsubscribe = observer.subscribe(() => {})
+
+    try {
+      await vi.advanceTimersByTimeAsync(0)
+      expect(observer.getCurrentResult().status).toBe('error')
+      expect(unhandled).toStrictEqual([])
+    } finally {
+      unsubscribe()
+      client.clear()
+      process.off('unhandledRejection', onUnhandled)
+    }
+  })
+
+  it('should not cause an unhandled rejection when persisting after fetch fails', async () => {
+    const consoleErrorMock = vi
+      .spyOn(console, 'error')
+      .mockReturnValue(undefined)
+    const consoleWarnMock = vi.spyOn(console, 'warn').mockReturnValue(undefined)
+    const persistError = new Error('QuotaExceededError')
+    const storage = {
+      ...getFreshStorage(),
+      setItem: () => Promise.reject(persistError),
+    }
+    const { fetchQuery, queryFn } = setupPersister(['foo'], {
+      storage,
+    })
+    queryFn.mockResolvedValue('baz')
+
+    const unhandled: Array<unknown> = []
+    const onUnhandled = (err: unknown) => {
+      unhandled.push(err)
+    }
+    process.on('unhandledRejection', onUnhandled)
+
+    try {
+      const result = await fetchQuery()
+      await vi.advanceTimersByTimeAsync(0)
+      expect(result).toBe('baz')
+      expect(unhandled).toStrictEqual([])
+      expect(consoleErrorMock).toHaveBeenCalledExactlyOnceWith(persistError)
+      expect(consoleWarnMock).toHaveBeenCalledTimes(1)
+    } finally {
+      process.off('unhandledRejection', onUnhandled)
+      consoleErrorMock.mockRestore()
+      consoleWarnMock.mockRestore()
+    }
+  })
+
+  it('should not cause an unhandled rejection when serialize throws after fetch', async () => {
+    const consoleErrorMock = vi
+      .spyOn(console, 'error')
+      .mockReturnValue(undefined)
+    const consoleWarnMock = vi.spyOn(console, 'warn').mockReturnValue(undefined)
+    const serializeError = new Error('DataCloneError')
+    const storage = getFreshStorage()
+    const { fetchQuery, queryFn } = setupPersister(['foo'], {
+      storage,
+      serialize: () => {
+        throw serializeError
+      },
+    })
+    queryFn.mockResolvedValue('baz')
+
+    const unhandled: Array<unknown> = []
+    const onUnhandled = (err: unknown) => {
+      unhandled.push(err)
+    }
+    process.on('unhandledRejection', onUnhandled)
+
+    try {
+      const result = await fetchQuery()
+      await vi.advanceTimersByTimeAsync(0)
+      expect(result).toBe('baz')
+      expect(unhandled).toStrictEqual([])
+      expect(consoleErrorMock).toHaveBeenCalledExactlyOnceWith(serializeError)
+      expect(consoleWarnMock).toHaveBeenCalledTimes(1)
+    } finally {
+      process.off('unhandledRejection', onUnhandled)
+      consoleErrorMock.mockRestore()
+      consoleWarnMock.mockRestore()
+    }
+  })
+
+  it('should fall back to queryFn when storage read and removeItem both reject', async () => {
+    const storage = {
+      ...getFreshStorage(),
+      getItem: () => Promise.reject(new Error('read failed')),
+      removeItem: () => Promise.reject(new Error('remove failed')),
+    }
+    const { context, persister, query, queryFn } = setupPersister(['foo'], {
+      storage,
+    })
+    queryFn.mockResolvedValue('baz')
+
+    const result = await persister.persisterFn(queryFn, context, query, noop)
+    expect(result).toBe('baz')
+    expect(queryFn).toHaveBeenCalledExactlyOnceWith(context)
+  })
+
+  it('should fall back to queryFn when stored item is invalid and removeItem rejects', async () => {
+    const baseStorage = getFreshStorage()
+    const storage = {
+      ...baseStorage,
+      removeItem: () => Promise.reject(new Error('remove failed')),
+    }
+    const { context, persister, query, queryFn, storageKey } = setupPersister(
+      ['foo'],
+      {
+        storage,
+      },
+    )
+    await baseStorage.setItem(storageKey, '{invalid')
+    queryFn.mockResolvedValue('baz')
+
+    const result = await persister.persisterFn(queryFn, context, query, noop)
+    expect(result).toBe('baz')
+    expect(queryFn).toHaveBeenCalledExactlyOnceWith(context)
   })
 
   it('should store item after successful fetch', async () => {
@@ -1028,6 +1178,44 @@ describe('createPersister', () => {
   })
 
   describe('restoreQueries', () => {
+    it.each([
+      ['an older timestamp', 1000],
+      ['the same timestamp', 0],
+    ])(
+      'should keep live data received during restore when saved data has %s',
+      async (_, age) => {
+        const { persister, client, queryKey } = setupPersister(['foo'], {
+          storage: getFreshStorage(),
+        })
+        const now = Date.now()
+        client.setQueryData(queryKey, 'saved', { updatedAt: now - age })
+        await persister.persistQueryByKey(queryKey, client)
+        client.clear()
+
+        const restoring = persister.restoreQueries(client)
+        client.setQueryData(queryKey, 'live', { updatedAt: now })
+        await restoring
+
+        expect(client.getQueryData(queryKey)).toBe('live')
+        expect(client.getQueryState(queryKey)?.dataUpdatedAt).toBe(now)
+      },
+    )
+
+    it('should restore saved data when it is newer than the cache', async () => {
+      const { persister, client, queryKey } = setupPersister(['foo'], {
+        storage: getFreshStorage(),
+      })
+      const now = Date.now()
+      client.setQueryData(queryKey, 'saved', { updatedAt: now })
+      await persister.persistQueryByKey(queryKey, client)
+      client.setQueryData(queryKey, 'older', { updatedAt: now - 1000 })
+
+      await persister.restoreQueries(client)
+
+      expect(client.getQueryData(queryKey)).toBe('saved')
+      expect(client.getQueryState(queryKey)?.dataUpdatedAt).toBe(now)
+    })
+
     it('should properly clean storage from busted entries', async () => {
       const storage = getFreshStorage()
       const { persister, client, query, queryKey } = setupPersister(['foo'], {
@@ -1169,6 +1357,25 @@ describe('createPersister', () => {
       await persister.restoreQueries(client)
       await expect(storage.entries()).resolves.toHaveLength(0)
       expect(client.getQueryCache().getAll()).toHaveLength(0)
+    })
+
+    it('should continue restoring valid entries when removeItem rejects on an invalid entry', async () => {
+      const baseStorage = getFreshStorage()
+      const storage = {
+        ...baseStorage,
+        removeItem: () => Promise.reject(new Error('remove failed')),
+      }
+      const { persister, client, queryKey } = setupPersister(['foo'], {
+        storage,
+      })
+
+      await baseStorage.setItem(`${PERSISTER_KEY_PREFIX}-["bad"]`, 'not-json{')
+      client.setQueryData(queryKey, 'ok')
+      await persister.persistQueryByKey(queryKey, client)
+      client.clear()
+
+      await persister.restoreQueries(client)
+      expect(client.getQueryData(queryKey)).toBe('ok')
     })
 
     it.each(getMalformedEntries())(

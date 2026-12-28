@@ -1,9 +1,11 @@
+import { defaultQueryFn, queryOptions, useQuery } from '@tanstack/preact-query'
 import { createKey } from '@tanstack/query-test-utils'
 import { assertType, describe, expectTypeOf, it } from 'vitest'
-import { defaultQueryFn } from '..'
-import { queryOptions } from '../queryOptions'
-import { useQuery } from '../useQuery'
-import type { OmitKeyof, QueryFunction, UseQueryOptions } from '..'
+import type {
+  OmitKeyof,
+  QueryFunction,
+  UseQueryOptions,
+} from '@tanstack/preact-query'
 
 describe('useQuery', () => {
   const key = createKey()

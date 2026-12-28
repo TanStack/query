@@ -1,12 +1,15 @@
-import { createKey, sleep } from '@tanstack/query-test-utils'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   InfiniteQueryObserver,
   QueryClient,
   QueryObserver,
   onlineManager,
-} from '..'
-import type { DefaultedInfiniteQueryObserverOptions, InfiniteData } from '..'
+} from '@tanstack/query-core'
+import { createKey, sleep } from '@tanstack/query-test-utils'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type {
+  DefaultedInfiniteQueryObserverOptions,
+  InfiniteData,
+} from '@tanstack/query-core'
 
 describe('query observer result readers', () => {
   let client: QueryClient

@@ -1,11 +1,13 @@
 import { dataTagSymbol } from '@tanstack/query-core'
 import { createKey } from '@tanstack/query-test-utils'
+import {
+  QueryClient,
+  defaultQueryFn,
+  infiniteQueryOptions,
+  useInfiniteQuery,
+} from '@tanstack/vue-query'
 import { assertType, describe, expectTypeOf, it } from 'vitest'
 import { reactive } from 'vue'
-import { defaultQueryFn } from '..'
-import { infiniteQueryOptions } from '../infiniteQueryOptions'
-import { QueryClient } from '../queryClient'
-import { useInfiniteQuery } from '../useInfiniteQuery'
 import type { InfiniteData } from '@tanstack/query-core'
 
 // Regression test for exported infiniteQueryOptions inference under declaration emit.

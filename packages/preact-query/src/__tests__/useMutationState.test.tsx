@@ -1,11 +1,16 @@
+import {
+  QueryClient,
+  useIsMutating,
+  useMutation,
+  useMutationState,
+} from '@tanstack/preact-query'
 import { Mutation } from '@tanstack/query-core'
 import { createKey, sleep } from '@tanstack/query-test-utils'
 import { fireEvent, render } from '@testing-library/preact'
 import { useEffect } from 'preact/hooks'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { QueryClient, useIsMutating, useMutation, useMutationState } from '..'
 import { renderWithClient } from './utils'
-import type { MutationCacheNotifyEvent } from '..'
+import type { MutationCacheNotifyEvent } from '@tanstack/preact-query'
 
 describe('useIsMutating', () => {
   beforeEach(() => {

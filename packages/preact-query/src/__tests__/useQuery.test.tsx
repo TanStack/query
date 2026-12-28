@@ -1,4 +1,16 @@
 import {
+  IsRestoringProvider,
+  QueryCache,
+  QueryClient,
+  defaultQueryFn,
+  dehydrate,
+  hydrate,
+  keepPreviousData,
+  noop,
+  skipToken,
+  useQuery,
+} from '@tanstack/preact-query'
+import {
   createKey,
   mockVisibilityState,
   sleep,
@@ -13,18 +25,6 @@ import {
   useState,
 } from 'preact/hooks'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import {
-  IsRestoringProvider,
-  QueryCache,
-  QueryClient,
-  defaultQueryFn,
-  dehydrate,
-  hydrate,
-  keepPreviousData,
-  noop,
-  skipToken,
-  useQuery,
-} from '..'
 import { ErrorBoundary } from './ErrorBoundary'
 import {
   Blink,
@@ -32,8 +32,12 @@ import {
   renderWithClient,
   setActTimeout,
 } from './utils'
+import type {
+  DefinedUseQueryResult,
+  QueryFunction,
+  UseQueryResult,
+} from '@tanstack/preact-query'
 import type { Mock } from 'vitest'
-import type { DefinedUseQueryResult, QueryFunction, UseQueryResult } from '..'
 
 describe('useQuery', () => {
   let queryCache: QueryCache

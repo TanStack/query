@@ -1,21 +1,21 @@
 import { createKey, sleep } from '@tanstack/query-test-utils'
-import { fireEvent, render } from '@testing-library/svelte'
-import { flushSync } from 'svelte'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   QueryClient,
   createQuery,
   defaultQueryFn,
   keepPreviousData,
   noop,
-} from '../../src/index.js'
+} from '@tanstack/svelte-query'
+import { fireEvent, render } from '@testing-library/svelte'
+import { flushSync } from 'svelte'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { promiseWithResolvers, withEffectRoot } from '../utils.svelte.js'
 import Base from './Base.svelte'
 import Counter from './Counter.svelte'
 import IsRestoring from './IsRestoring.svelte'
 import Select from './Select.svelte'
 import TwoQueries from './TwoQueries.svelte'
-import type { CreateQueryResult, QueryCache } from '../../src/index.js'
+import type { CreateQueryResult, QueryCache } from '@tanstack/svelte-query'
 
 describe('createQuery', () => {
   let queryClient: QueryClient

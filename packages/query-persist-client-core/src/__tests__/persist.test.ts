@@ -5,13 +5,13 @@ import {
   QueryClient,
   dehydrate,
 } from '@tanstack/query-core'
-import { sleep } from '@tanstack/query-test-utils'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   persistQueryClient,
   persistQueryClientRestore,
   persistQueryClientSubscribe,
-} from '../persist'
+} from '@tanstack/query-persist-client-core'
+import { sleep } from '@tanstack/query-test-utils'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createMockPersister, createSpyPersister } from './utils'
 
 describe('persist', () => {
@@ -386,6 +386,33 @@ describe('persist', () => {
         persister,
       })
       await restorePromise
+
+      queryClient.setQueryData(['key'], 'data')
+      await sleep(0)
+      expect(persister.persistClient).toHaveBeenCalledWith(
+        expect.objectContaining({
+          clientState: expect.objectContaining({
+            queries: [expect.objectContaining({ queryKey: ['key'] })],
+          }),
+        }),
+      )
+
+      unsubscribe()
+    })
+
+    it('should subscribe to the query cache after a failed restore', async () => {
+      vi.spyOn(console, 'error').mockReturnValue(undefined)
+      vi.spyOn(console, 'warn').mockReturnValue(undefined)
+
+      const restoreError = new Error('Error restoring client')
+      const persister = createSpyPersister()
+      persister.restoreClient = () => Promise.reject(restoreError)
+
+      const [unsubscribe, restorePromise] = persistQueryClient({
+        queryClient,
+        persister,
+      })
+      await expect(restorePromise).rejects.toBe(restoreError)
 
       queryClient.setQueryData(['key'], 'data')
       await sleep(0)

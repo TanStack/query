@@ -1,17 +1,17 @@
 import { Mutation } from '@tanstack/query-core'
 import { createKey, sleep } from '@tanstack/query-test-utils'
-import { fireEvent, render } from '@testing-library/react'
-import * as React from 'react'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   QueryClient,
   useIsMutating,
   useMutation,
   useMutationState,
   useQuery,
-} from '..'
+} from '@tanstack/react-query'
+import { fireEvent, render } from '@testing-library/react'
+import * as React from 'react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { renderWithClient } from './utils'
-import type { MutationCacheNotifyEvent } from '..'
+import type { MutationCacheNotifyEvent } from '@tanstack/react-query'
 
 describe('useIsMutating', () => {
   beforeEach(() => {
@@ -608,7 +608,7 @@ describe('useMutationState', () => {
     const queryClient = new QueryClient()
     const queryKey = createKey()
     const mutationKey = createKey()
-    const commits: Array<string> = []
+    const commits: Array<string | null> = []
 
     function Todos() {
       const { data } = useQuery({
@@ -679,7 +679,7 @@ describe('useMutationState', () => {
     // Each commit shows "b" as pending or as query data, never neither.
     expect(
       commits.filter(
-        (text) => !text.includes('saving: b') && !text.includes('todo: b'),
+        (text) => !text?.includes('saving: b') && !text?.includes('todo: b'),
       ),
     ).toStrictEqual([])
   })

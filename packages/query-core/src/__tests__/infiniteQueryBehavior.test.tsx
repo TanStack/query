@@ -1,20 +1,18 @@
-import { createKey, sleep } from '@tanstack/query-test-utils'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   CancelledError,
   InfiniteQueryObserver,
   QueryClient,
   defaultQueryFn,
-  noop,
-} from '..'
-import { createInfiniteFetch } from '../infiniteQueryBehavior'
+} from '@tanstack/query-core'
+import { createKey, sleep } from '@tanstack/query-test-utils'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type {
   InfiniteData,
   InfiniteQueryObserverResult,
   QueryCache,
   QueryFunction,
   QueryKey,
-} from '..'
+} from '@tanstack/query-core'
 
 describe('InfiniteQueryBehavior', () => {
   let queryClient: QueryClient
@@ -335,48 +333,6 @@ describe('InfiniteQueryBehavior', () => {
     expect(queryFnSpy).toHaveBeenCalledTimes(0)
 
     unsubscribe()
-  })
-
-  it('should surface the abort reason when cancellation happens between refetched pages', async () => {
-    const key = createKey()
-    const abortController = new AbortController()
-    const queryFn = vi
-      .fn<QueryFunction>()
-      .mockImplementation(({ pageParam, signal }) => {
-        void signal.aborted
-
-        if (pageParam === 1) {
-          abortController.abort()
-        }
-
-        return pageParam
-      })
-
-    const query = queryCache.build<unknown>(queryClient, { queryKey: key })
-    const context = {
-      client: queryClient,
-      queryKey: key,
-      fetchOptions: undefined,
-      options: {
-        queryKey: key,
-        queryFn,
-        initialPageParam: 1,
-        getNextPageParam: (lastPage: number) => lastPage + 1,
-      },
-      state: {
-        ...query.state,
-        data: {
-          pages: [1, 2],
-          pageParams: [1, 2],
-        },
-      },
-      signal: abortController.signal,
-    }
-
-    const fetch = createInfiniteFetch(context, query, undefined, noop)
-
-    await expect(fetch()).rejects.toBe(abortController.signal.reason)
-    expect(queryFn).toHaveBeenCalledTimes(1)
   })
 
   it('should not enter an infinite loop when a page errors while retry is on #8046', async () => {

@@ -1,5 +1,5 @@
+import { environmentManager } from '@tanstack/query-core'
 import { afterEach, describe, expect, it } from 'vitest'
-import { environmentManager } from '..'
 
 const defaultIsServer = environmentManager.isServer()
 

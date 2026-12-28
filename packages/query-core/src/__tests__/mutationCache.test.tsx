@@ -1,13 +1,17 @@
+import {
+  Mutation,
+  MutationCache,
+  MutationObserver,
+  QueryClient,
+} from '@tanstack/query-core'
 import { createKey, sleep } from '@tanstack/query-test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { MutationCache, MutationObserver, QueryClient } from '..'
-import { Mutation } from '../mutation'
 import { executeMutation } from './utils'
 import type {
   DefaultError,
   MutationCacheNotifyEvent,
   MutationFunctionContext,
-} from '..'
+} from '@tanstack/query-core'
 
 describe('mutationCache', () => {
   beforeEach(() => {

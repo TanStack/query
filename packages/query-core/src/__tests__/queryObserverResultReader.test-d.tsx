@@ -1,11 +1,15 @@
+import {
+  InfiniteQueryObserver,
+  QueryClient,
+  QueryObserver,
+} from '@tanstack/query-core'
 import { describe, expectTypeOf, it } from 'vitest'
-import { InfiniteQueryObserver, QueryClient, QueryObserver } from '..'
 import type {
   DefaultedInfiniteQueryObserverOptions,
   InfiniteQueryObserverResult,
   QueryObserverResult,
   QueryObserverResultReader,
-} from '..'
+} from '@tanstack/query-core'
 
 class CustomError extends Error {
   override name = 'CustomError' as const

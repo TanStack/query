@@ -1,6 +1,6 @@
+import { useIsFetching } from '@tanstack/vue-query'
 import { describe, expectTypeOf, it } from 'vitest'
 import { ref } from 'vue'
-import { useIsFetching } from '../useIsFetching'
 
 describe('useIsFetching', () => {
   it('should accept filters without fetchStatus', () => {

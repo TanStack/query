@@ -1,3 +1,9 @@
+import {
+  QueryClient,
+  QueryObserver,
+  defaultQueryFn,
+  fetchOptimistic,
+} from '@tanstack/query-core'
 import { createKey } from '@tanstack/query-test-utils'
 import {
   afterEach,
@@ -7,7 +13,6 @@ import {
   expectTypeOf,
   it,
 } from 'vitest'
-import { QueryClient, QueryObserver, defaultQueryFn, fetchOptimistic } from '..'
 import type {
   DefaultError,
   DefinedQueryObserverResult,
@@ -27,7 +32,7 @@ import type {
   QueryPersister,
   QueryStatus,
   RefetchOptions,
-} from '..'
+} from '@tanstack/query-core'
 
 class CustomError extends Error {
   override name = 'CustomError' as const

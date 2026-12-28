@@ -8,9 +8,9 @@ import {
   useQueries,
   useQuery,
 } from '@tanstack/solid-query'
+import { PersistQueryClientProvider } from '@tanstack/solid-query-persist-client'
 import { createEffect, createSignal, onMount } from 'solid-js'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { PersistQueryClientProvider } from '../PersistQueryClientProvider'
 import type {
   PersistedClient,
   Persister,

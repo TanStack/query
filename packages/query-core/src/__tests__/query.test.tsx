@@ -1,12 +1,6 @@
 import { setFlagsFromString } from 'node:v8'
 import { runInNewContext } from 'node:vm'
 import {
-  createKey,
-  mockVisibilityState,
-  sleep,
-} from '@tanstack/query-test-utils'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import {
   CancelledError,
   Query,
   QueryCache,
@@ -15,17 +9,23 @@ import {
   defaultQueryFn,
   dehydrate,
   focusManager,
+  hashKey,
   hydrate,
   noop,
-} from '..'
-import { hashKeyByOptions } from '../utils'
+} from '@tanstack/query-core'
+import {
+  createKey,
+  mockVisibilityState,
+  sleep,
+} from '@tanstack/query-test-utils'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { mockOnlineManagerIsOnline, setIsServer } from './utils'
 import type {
   QueryCacheNotifyEvent,
   QueryFunction,
   QueryFunctionContext,
   QueryObserverResult,
-} from '..'
+} from '@tanstack/query-core'
 
 describe('query', () => {
   let queryClient: QueryClient
@@ -1443,10 +1443,7 @@ describe('query', () => {
     const query = new Query({
       client: queryClient,
       queryKey: key,
-      queryHash: hashKeyByOptions(
-        key,
-        queryClient.getQueryCache().config.queryKey,
-      ),
+      queryHash: hashKey(key),
     })
 
     query.addObserver(observer)
@@ -1464,10 +1461,7 @@ describe('query', () => {
     const query = new Query({
       client: queryClient,
       queryKey: key,
-      queryHash: hashKeyByOptions(
-        key,
-        queryClient.getQueryCache().config.queryKey,
-      ),
+      queryHash: hashKey(key),
       options: {
         queryFn: () => 'data',
         initialData: initialDataFn,
@@ -1550,10 +1544,7 @@ describe('query', () => {
     const query = new Query({
       client: queryClient,
       queryKey: key,
-      queryHash: hashKeyByOptions(
-        key,
-        queryClient.getQueryCache().config.queryKey,
-      ),
+      queryHash: hashKey(key),
       options: { queryFn },
     })
 
@@ -1701,7 +1692,7 @@ describe('query', () => {
         !updatedOnce &&
         event.type === 'updated' &&
         event.action.type === 'fetch' &&
-        event.query.queryHash === hashKeyByOptions(key, {})
+        event.query.queryHash === hashKey(key)
       ) {
         updatedOnce = true
         queryClient.setQueryData(key, 'from-listener')

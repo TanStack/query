@@ -1,8 +1,3 @@
-import { createKey, sleep } from '@tanstack/query-test-utils'
-import { act, fireEvent } from '@testing-library/preact'
-import { Suspense } from 'preact/compat'
-import { useReducer, useState } from 'preact/hooks'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   QueryCache,
   QueryClient,
@@ -12,14 +7,19 @@ import {
   useQueryErrorResetBoundary,
   useSuspenseInfiniteQuery,
   useSuspenseQuery,
-} from '..'
+} from '@tanstack/preact-query'
+import { createKey, sleep } from '@tanstack/query-test-utils'
+import { act, fireEvent } from '@testing-library/preact'
+import { Suspense } from 'preact/compat'
+import { useReducer, useState } from 'preact/hooks'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ErrorBoundary } from './ErrorBoundary'
 import { renderWithClient } from './utils'
 import type {
   InfiniteData,
   UseSuspenseInfiniteQueryResult,
   UseSuspenseQueryResult,
-} from '..'
+} from '@tanstack/preact-query'
 
 describe('useSuspenseQuery', () => {
   let queryCache: QueryCache

@@ -1,6 +1,6 @@
+import { renderResult } from '@tanstack/lit-query'
 import { describe, expect, expectTypeOf, it } from 'vitest'
-import { renderResult } from '../render.js'
-import type { ResultRenderers } from '../render.js'
+import type { ResultRenderers } from '@tanstack/lit-query'
 
 type ExampleResult =
   | {

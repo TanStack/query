@@ -1,6 +1,6 @@
+import { infiniteQueryOptions } from '@tanstack/svelte-query'
 import { describe, expect, it } from 'vitest'
-import { infiniteQueryOptions } from '../src/index.js'
-import type { CreateInfiniteQueryOptions } from '../src/types.js'
+import type { CreateInfiniteQueryOptions } from '@tanstack/svelte-query'
 
 describe('infiniteQueryOptions', () => {
   it('should return the object received as a parameter without any modification.', () => {

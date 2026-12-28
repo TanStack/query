@@ -1,16 +1,19 @@
-import { createKey, sleep } from '@tanstack/query-test-utils'
-import { act, fireEvent } from '@testing-library/preact'
-import { Suspense } from 'preact/compat'
-import { useState } from 'preact/hooks'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   QueryCache,
   QueryClient,
   skipToken,
   useSuspenseInfiniteQuery,
-} from '..'
+} from '@tanstack/preact-query'
+import { createKey, sleep } from '@tanstack/query-test-utils'
+import { act, fireEvent } from '@testing-library/preact'
+import { Suspense } from 'preact/compat'
+import { useState } from 'preact/hooks'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { renderWithClient } from './utils'
-import type { InfiniteData, UseSuspenseInfiniteQueryResult } from '..'
+import type {
+  InfiniteData,
+  UseSuspenseInfiniteQueryResult,
+} from '@tanstack/preact-query'
 
 describe('useSuspenseInfiniteQuery', () => {
   let queryCache: QueryCache

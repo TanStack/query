@@ -1,6 +1,6 @@
+import { onlineManager } from '@tanstack/query-core'
 import { describe, expectTypeOf, it } from 'vitest'
-import { onlineManager } from '..'
-import type { OnlineManager } from '..'
+import type { OnlineManager } from '@tanstack/query-core'
 
 describe('onlineManager', () => {
   describe('OnlineManager', () => {

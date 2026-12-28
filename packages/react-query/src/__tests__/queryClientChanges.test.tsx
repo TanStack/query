@@ -1,7 +1,4 @@
 import { createKey, sleep } from '@tanstack/query-test-utils'
-import { act, render, renderHook } from '@testing-library/react'
-import * as React from 'react'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   QueryClient,
   QueryClientProvider,
@@ -9,8 +6,11 @@ import {
   useQueries,
   useQuery,
   useSuspenseQuery,
-} from '..'
-import type { QueryFunction } from '..'
+} from '@tanstack/react-query'
+import { act, render, renderHook } from '@testing-library/react'
+import * as React from 'react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { QueryFunction } from '@tanstack/react-query'
 
 describe('changing the QueryClient', () => {
   beforeEach(() => {

@@ -1,7 +1,7 @@
 import { Mutation, QueryClient, dehydrate } from '@tanstack/query-core'
+import { removeOldestQuery } from '@tanstack/query-persist-client-core'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { removeOldestQuery } from '../retryStrategies'
-import type { PersistedClient } from '../persist'
+import type { PersistedClient } from '@tanstack/query-persist-client-core'
 
 type PersistedQuery = PersistedClient['clientState']['queries'][number]
 

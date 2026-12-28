@@ -1,11 +1,13 @@
 import { createKey, sleep } from '@tanstack/query-test-utils'
+import {
+  useMutation,
+  useMutationState,
+  useQueryClient,
+} from '@tanstack/vue-query'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ref } from 'vue'
-import { useMutation } from '../useMutation'
-import { useMutationState } from '../useMutationState'
-import { useQueryClient } from '../useQueryClient'
 
-vi.mock(import('../useQueryClient'))
+vi.mock('../useQueryClient')
 
 describe('useMutationState', () => {
   beforeEach(() => {

@@ -1,6 +1,5 @@
+import { Mutation, MutationCache, QueryClient } from '@tanstack/query-core'
 import { afterEach, beforeEach, describe, expectTypeOf, it } from 'vitest'
-import { MutationCache, QueryClient } from '..'
-import { Mutation } from '../mutation'
 import type {
   DefaultError,
   MutationCacheConfig,
@@ -9,7 +8,7 @@ import type {
   MutationFunctionContext,
   MutationObserver,
   MutationState,
-} from '..'
+} from '@tanstack/query-core'
 
 class CustomError extends Error {
   override name = 'CustomError' as const

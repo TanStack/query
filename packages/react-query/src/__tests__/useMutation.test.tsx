@@ -1,16 +1,23 @@
 import { createKey, sleep } from '@tanstack/query-test-utils'
+import {
+  MutationCache,
+  QueryCache,
+  QueryClient,
+  useMutation,
+} from '@tanstack/react-query'
 import { act, fireEvent, render } from '@testing-library/react'
 import * as React from 'react'
 import { ErrorBoundary } from 'react-error-boundary'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { MutationCache, QueryCache, QueryClient, useMutation } from '..'
 import {
   mockOnlineManagerIsOnline,
   renderWithClient,
   setActTimeout,
 } from './utils'
-import type { MutationFunctionContext } from '..'
-import type { UseMutationResult } from '../types'
+import type {
+  MutationFunctionContext,
+  UseMutationResult,
+} from '@tanstack/react-query'
 
 describe('useMutation', () => {
   let queryCache: QueryCache

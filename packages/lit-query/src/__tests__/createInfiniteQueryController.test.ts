@@ -1,3 +1,7 @@
+import {
+  QueryClientProvider,
+  createInfiniteQueryController,
+} from '@tanstack/lit-query'
 import { QueryClient, skipToken } from '@tanstack/query-core'
 import { createKey, sleep } from '@tanstack/query-test-utils'
 import { LitElement, html } from 'lit'
@@ -10,12 +14,10 @@ import {
   it,
   vi,
 } from 'vitest'
-import { QueryClientProvider } from '../QueryClientProvider.js'
-import { createInfiniteQueryController } from '../createInfiniteQueryController.js'
 import { generateElementName } from './utils.js'
+import type { InfiniteQueryResultAccessor } from '@tanstack/lit-query'
 import type { InfiniteData, QueryFunctionContext } from '@tanstack/query-core'
 import type { Mock } from 'vitest'
-import type { InfiniteQueryResultAccessor } from '../createInfiniteQueryController.js'
 
 const providerTagName = generateElementName()
 

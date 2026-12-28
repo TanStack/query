@@ -1,12 +1,10 @@
 import { skipToken } from '@tanstack/query-core'
 import { createKey, sleep } from '@tanstack/query-test-utils'
+import { QueryClient, useQueries, useQueryClient } from '@tanstack/vue-query'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { computed, isReadonly, onScopeDispose, ref } from 'vue'
-import { QueryClient } from '../queryClient'
-import { useQueries } from '../useQueries'
-import { useQueryClient } from '../useQueryClient'
 
-vi.mock(import('../useQueryClient'))
+vi.mock('../useQueryClient')
 
 describe('useQueries', () => {
   beforeEach(() => {

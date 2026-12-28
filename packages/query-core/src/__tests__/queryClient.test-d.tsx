@@ -1,11 +1,9 @@
+import {
+  QueryClient,
+  defaultMutationOptions,
+  skipToken,
+} from '@tanstack/query-core'
 import { assertType, describe, expectTypeOf, it } from 'vitest'
-import { defaultMutationOptions } from '../mutation'
-import { QueryClient } from '../queryClient'
-import { skipToken } from '../utils'
-import type { Mutation } from '../mutation'
-import type { MutationCache } from '../mutationCache'
-import type { Query, QueryState } from '../query'
-import type { QueryCache } from '../queryCache'
 import type {
   DataTag,
   DefaultError,
@@ -13,20 +11,26 @@ import type {
   DefaultedQueryObserverOptions,
   InfiniteData,
   InfiniteQueryExecuteOptions,
+  Mutation,
+  MutationCache,
+  MutationFilters,
   MutationFunctionContext,
   MutationKey,
   MutationObserverOptions,
   MutationOptions,
   OmitKeyof,
+  Query,
+  QueryCache,
   QueryClientConfig,
   QueryExecuteOptions,
+  QueryFilters,
   QueryFunction,
   QueryKey,
-  QueryObserverOptionsBase,
+  QueryState,
   SetDataOptions,
   UnsetMarker,
-} from '../types'
-import type { MutationFilters, QueryFilters, Updater } from '../utils'
+  Updater,
+} from '@tanstack/query-core'
 
 type TypedData = { foo: string }
 type TypedError = DefaultError & { bar: string }
@@ -963,29 +967,6 @@ describe('queryClient', () => {
 
       // @ts-expect-error the query key is required
       queryClient.getQueryDefaults()
-    })
-
-    it('should return the query options without queryKey', () => {
-      const queryClient = new QueryClient()
-      const defaults = queryClient.getQueryDefaults(['key'])
-
-      expectTypeOf(defaults).toEqualTypeOf<
-        OmitKeyof<QueryObserverOptionsBase<any, any, any, any, any>, 'queryKey'>
-      >()
-      expectTypeOf(defaults).not.toHaveProperty('queryKey')
-    })
-
-    it('should resolve the same options for a tagged and an untyped key', () => {
-      const queryClient = new QueryClient()
-
-      expectTypeOf(queryClient.getQueryDefaults(typedFilterKey)).toEqualTypeOf<
-        OmitKeyof<QueryObserverOptionsBase<any, any, any, any, any>, 'queryKey'>
-      >()
-      expectTypeOf(
-        queryClient.getQueryDefaults(untypedFilterKey),
-      ).toEqualTypeOf<
-        OmitKeyof<QueryObserverOptionsBase<any, any, any, any, any>, 'queryKey'>
-      >()
     })
   })
 

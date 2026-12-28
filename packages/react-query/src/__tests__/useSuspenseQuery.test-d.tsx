@@ -1,7 +1,7 @@
 import { keepPreviousData, skipToken } from '@tanstack/query-core'
 import { createKey } from '@tanstack/query-test-utils'
+import { useSuspenseQuery } from '@tanstack/react-query'
 import { assertType, describe, expectTypeOf, it } from 'vitest'
-import { useSuspenseQuery } from '../useSuspenseQuery'
 
 describe('useSuspenseQuery', () => {
   it('should always have data defined', () => {

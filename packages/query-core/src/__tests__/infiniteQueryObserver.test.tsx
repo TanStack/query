@@ -1,12 +1,16 @@
+import {
+  InfiniteQueryObserver,
+  QueryClient,
+  fetchOptimistic,
+} from '@tanstack/query-core'
 import { createKey, sleep } from '@tanstack/query-test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { InfiniteQueryObserver, QueryClient, fetchOptimistic } from '..'
 import type {
   DefaultedInfiniteQueryObserverOptions,
   GetNextPageParamFunction,
   GetPreviousPageParamFunction,
   InfiniteData,
-} from '../types'
+} from '@tanstack/query-core'
 
 describe('InfiniteQueryObserver', () => {
   let queryClient: QueryClient

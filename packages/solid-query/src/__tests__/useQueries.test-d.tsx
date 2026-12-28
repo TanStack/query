@@ -1,17 +1,16 @@
 import { skipToken } from '@tanstack/query-core'
 import { createKey } from '@tanstack/query-test-utils'
+import { QueryClient, queryOptions, useQueries } from '@tanstack/solid-query'
 import { describe, expectTypeOf, it } from 'vitest'
-import { queryOptions, useQueries } from '..'
-import { QueryClient } from '../QueryClient'
 import type * as QueryCore from '@tanstack/query-core'
 import type { OmitKeyof } from '@tanstack/query-core'
 import type {
   QueryFunction,
   QueryFunctionContext,
   QueryKey,
+  QueryOptions,
   UseQueryResult,
-} from '..'
-import type { QueryOptions } from '../types'
+} from '@tanstack/solid-query'
 
 describe('useQueries', () => {
   it('should have undefined in the TData union even when initialData is provided as an object', () => {
@@ -832,7 +831,7 @@ describe('useQueries', () => {
                         return fn.call({}, ctx)
                       }
                     : fn,
-              }
+              } as const
             },
           ),
         }))

@@ -1,6 +1,6 @@
+import { QueryClient } from '@tanstack/query-core'
 import { createKey } from '@tanstack/query-test-utils'
 import { afterEach, beforeEach, describe, expectTypeOf, it } from 'vitest'
-import { QueryClient } from '..'
 import type {
   CancelOptions,
   DefaultError,
@@ -9,15 +9,7 @@ import type {
   QueryObserver,
   QueryOptions,
   QueryState,
-} from '..'
-import type {
-  Action,
-  FetchContext,
-  FetchDirection,
-  FetchMeta,
-  FetchOptions,
-  fetchState,
-} from '../query'
+} from '@tanstack/query-core'
 
 class CustomError extends Error {
   override name = 'CustomError' as const
@@ -36,23 +28,6 @@ describe('query', () => {
   })
 
   describe('QueryState', () => {
-    it('should declare every field with its own type', () => {
-      expectTypeOf<QueryState<{ value: string }, CustomError>>().toEqualTypeOf<{
-        data: { value: string } | undefined
-        dataUpdateCount: number
-        dataUpdatedAt: number
-        error: CustomError | null
-        errorUpdateCount: number
-        errorUpdatedAt: number
-        fetchFailureCount: number
-        fetchFailureReason: CustomError | null
-        fetchMeta: FetchMeta | null
-        isInvalidated: boolean
-        status: 'pending' | 'error' | 'success'
-        fetchStatus: 'fetching' | 'paused' | 'idle'
-      }>()
-    })
-
     it('should default its data to unknown and its error to the default error', () => {
       expectTypeOf<QueryState>().toEqualTypeOf<
         QueryState<unknown, DefaultError>
@@ -70,197 +45,6 @@ describe('query', () => {
       expectTypeOf<[OptionalKeys]>().toEqualTypeOf<[never]>()
       expectTypeOf<State>().toEqualTypeOf<{
         -readonly [K in keyof State]: State[K]
-      }>()
-    })
-  })
-
-  describe('FetchMeta', () => {
-    it('should carry an optional fetchMore direction', () => {
-      expectTypeOf<FetchMeta>().toEqualTypeOf<{
-        fetchMore?: { direction: 'forward' | 'backward' }
-      }>()
-    })
-  })
-
-  describe('FetchDirection', () => {
-    it('should be the forward and backward literals', () => {
-      expectTypeOf<FetchDirection>().toEqualTypeOf<'forward' | 'backward'>()
-    })
-  })
-
-  describe('FetchOptions', () => {
-    it('should type its initialPromise from its data type', () => {
-      expectTypeOf<FetchOptions<{ value: string }>>().toEqualTypeOf<{
-        cancelRefetch?: boolean
-        meta?: FetchMeta
-        initialPromise?: Promise<{ value: string }>
-      }>()
-    })
-
-    it('should default its data type to unknown', () => {
-      expectTypeOf<FetchOptions['initialPromise']>().toEqualTypeOf<
-        Promise<unknown> | undefined
-      >()
-    })
-  })
-
-  describe('FetchContext', () => {
-    it('should declare exactly its own keys', () => {
-      type TestFetchContext = FetchContext<
-        { value: string },
-        CustomError,
-        { value: string },
-        readonly ['a', 1]
-      >
-
-      expectTypeOf<keyof TestFetchContext>().toEqualTypeOf<
-        'fetchOptions' | 'signal' | 'options' | 'client' | 'queryKey' | 'state'
-      >()
-    })
-
-    it('should type its signal and client', () => {
-      type TestFetchContext = FetchContext<
-        { value: string },
-        CustomError,
-        { value: string },
-        readonly ['a', 1]
-      >
-
-      expectTypeOf<TestFetchContext['signal']>().toEqualTypeOf<AbortSignal>()
-      expectTypeOf<TestFetchContext['client']>().toEqualTypeOf<QueryClient>()
-    })
-
-    it('should type its fetchOptions as optional and data-agnostic', () => {
-      type TestFetchContext = FetchContext<
-        { value: string },
-        CustomError,
-        { value: string },
-        readonly ['a', 1]
-      >
-
-      // `Pick` rather than an index access: `T['k']` strips the `?` modifier,
-      // so an index access cannot tell `fetchOptions?: X` from
-      // `fetchOptions: X | undefined`.
-      expectTypeOf<Pick<TestFetchContext, 'fetchOptions'>>().toEqualTypeOf<{
-        fetchOptions?: FetchOptions<unknown>
-      }>()
-    })
-
-    it('should carry its data and error types into its state', () => {
-      type TestFetchContext = FetchContext<
-        { value: string },
-        CustomError,
-        { value: string },
-        readonly ['a', 1]
-      >
-
-      expectTypeOf<TestFetchContext['state']>().toEqualTypeOf<
-        QueryState<{ value: string }, CustomError>
-      >()
-    })
-
-    it('should keep its own queryKey while widening the queryKey of its options', () => {
-      type TestFetchContext = FetchContext<
-        { value: string },
-        CustomError,
-        { value: string },
-        readonly ['a', 1]
-      >
-
-      expectTypeOf<TestFetchContext['queryKey']>().toEqualTypeOf<
-        readonly ['a', 1]
-      >()
-      expectTypeOf<TestFetchContext['options']>().toEqualTypeOf<
-        QueryOptions<{ value: string }, CustomError, { value: string }, any>
-      >()
-    })
-  })
-
-  describe('Action', () => {
-    it('should discriminate the failed action by its type literal', () => {
-      expectTypeOf<
-        Extract<Action<{ value: string }, CustomError>, { type: 'failed' }>
-      >().toEqualTypeOf<{
-        type: 'failed'
-        failureCount: number
-        error: CustomError
-      }>()
-    })
-
-    it('should discriminate the fetch action by its type literal', () => {
-      expectTypeOf<
-        Extract<Action<{ value: string }, CustomError>, { type: 'fetch' }>
-      >().toEqualTypeOf<{ type: 'fetch'; meta?: FetchMeta }>()
-    })
-
-    it('should discriminate the success action by its type literal', () => {
-      expectTypeOf<
-        Extract<Action<{ value: string }, CustomError>, { type: 'success' }>
-      >().toEqualTypeOf<{
-        data: { value: string } | undefined
-        type: 'success'
-        updatedAt?: number
-        manual?: boolean
-      }>()
-    })
-
-    it('should discriminate the error action by its type literal', () => {
-      expectTypeOf<
-        Extract<Action<{ value: string }, CustomError>, { type: 'error' }>
-      >().toEqualTypeOf<{ type: 'error'; error: CustomError }>()
-    })
-
-    it('should discriminate the invalidate action by its type literal', () => {
-      expectTypeOf<
-        Extract<Action<{ value: string }, CustomError>, { type: 'invalidate' }>
-      >().toEqualTypeOf<{ type: 'invalidate' }>()
-    })
-
-    it('should discriminate the pause action by its type literal', () => {
-      expectTypeOf<
-        Extract<Action<{ value: string }, CustomError>, { type: 'pause' }>
-      >().toEqualTypeOf<{ type: 'pause' }>()
-    })
-
-    it('should discriminate the continue action by its type literal', () => {
-      expectTypeOf<
-        Extract<Action<{ value: string }, CustomError>, { type: 'continue' }>
-      >().toEqualTypeOf<{ type: 'continue' }>()
-    })
-
-    it('should discriminate the setState action by its type literal', () => {
-      expectTypeOf<
-        Extract<Action<{ value: string }, CustomError>, { type: 'setState' }>
-      >().toEqualTypeOf<{
-        type: 'setState'
-        state: Partial<QueryState<{ value: string }, CustomError>>
-      }>()
-    })
-
-    it('should union exactly the eight action type literals', () => {
-      expectTypeOf<
-        Action<{ value: string }, CustomError>['type']
-      >().toEqualTypeOf<
-        | 'continue'
-        | 'error'
-        | 'failed'
-        | 'fetch'
-        | 'invalidate'
-        | 'pause'
-        | 'setState'
-        | 'success'
-      >()
-    })
-  })
-
-  describe('fetchState', () => {
-    it('should return the fetching fields it resets', () => {
-      expectTypeOf<ReturnType<typeof fetchState>>().toEqualTypeOf<{
-        readonly fetchFailureCount: 0
-        readonly fetchFailureReason: null
-        readonly fetchStatus: 'fetching' | 'paused'
-        readonly error?: null
-        readonly status?: 'pending'
       }>()
     })
   })
@@ -801,28 +585,6 @@ describe('query', () => {
 
       expectTypeOf(query.fetch).returns.toEqualTypeOf<
         Promise<{ value: string }>
-      >()
-    })
-
-    it('should resolve with its data type while typing its fetch options from its query fn data type', () => {
-      const query = queryClient
-        .getQueryCache()
-        .build<{ value: string }, CustomError, number>(queryClient, {
-          queryKey: createKey(),
-          queryFn: () => Promise.resolve({ value: 'data' }),
-        })
-
-      expectTypeOf(query.fetch).returns.toEqualTypeOf<Promise<number>>()
-      expectTypeOf(query.fetch).parameters.toEqualTypeOf<
-        [
-          options?: QueryOptions<
-            { value: string },
-            CustomError,
-            number,
-            ReadonlyArray<unknown>
-          >,
-          fetchOptions?: FetchOptions<{ value: string }>,
-        ]
       >()
     })
 

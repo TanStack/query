@@ -1,9 +1,16 @@
+import {
+  queryOptions,
+  skipToken,
+  useSuspenseQueries,
+} from '@tanstack/preact-query'
 import { createKey } from '@tanstack/query-test-utils'
 import { assertType, describe, expectTypeOf, it } from 'vitest'
-import { skipToken, useSuspenseQueries } from '..'
-import { queryOptions } from '../queryOptions'
-import type { OmitKeyof, SuspenseQueriesOptions } from '..'
-import type { UseQueryOptions, UseSuspenseQueryResult } from '../types'
+import type {
+  OmitKeyof,
+  SuspenseQueriesOptions,
+  UseQueryOptions,
+  UseSuspenseQueryResult,
+} from '@tanstack/preact-query'
 
 describe('UseSuspenseQueries config object overload', () => {
   it('should allow placeholderData without previous query information', () => {

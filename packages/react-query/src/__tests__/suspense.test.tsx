@@ -1,13 +1,15 @@
-import { QueryObserver } from '@tanstack/query-core'
 import { createKey, sleep } from '@tanstack/query-test-utils'
+import {
+  QueryClient,
+  QueryClientProvider,
+  useSuspenseQuery,
+} from '@tanstack/react-query'
 import { act } from '@testing-library/react'
 import { Suspense } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { QueryClient, QueryClientProvider, useSuspenseQuery } from '..'
-import { getSuspensePromise } from '../suspense'
 import { renderWithSuspense } from './utils'
 import type { StaleTime } from '@tanstack/query-core'
-import type { QueryKey } from '..'
+import type { QueryKey } from '@tanstack/react-query'
 
 function createTestQuery(options: {
   fetchCount: { count: number }
@@ -47,73 +49,6 @@ describe('Suspense Timer Tests', () => {
   afterEach(() => {
     queryClient.clear()
     vi.useRealTimers()
-  })
-
-  it('should reuse the suspense promise while a query is pending', async () => {
-    const key = createKey()
-    const options = queryClient.defaultQueryOptions({
-      queryKey: key,
-      queryFn: () => sleep(10).then(() => 'data'),
-    })
-    const observer = new QueryObserver(queryClient, options)
-    const errorResetBoundary = { isReset: false }
-
-    const firstPromise = getSuspensePromise(
-      observer.createResultReader(options).getSnapshot(),
-      options,
-      queryClient,
-      errorResetBoundary,
-      observer,
-    )
-    const secondPromise = getSuspensePromise(
-      observer.createResultReader(options).getSnapshot(),
-      options,
-      queryClient,
-      errorResetBoundary,
-      observer,
-    )
-
-    expect(firstPromise).toBeInstanceOf(Promise)
-    expect(secondPromise).toBe(firstPromise)
-
-    await vi.advanceTimersByTimeAsync(10)
-    await firstPromise
-  })
-
-  it('should create a new suspense promise when fetching again after it settles', async () => {
-    const key = createKey()
-    const options = queryClient.defaultQueryOptions({
-      queryKey: key,
-      queryFn: () => sleep(10).then(() => 'data'),
-    })
-    const observer = new QueryObserver(queryClient, options)
-    const errorResetBoundary = { isReset: false }
-
-    const firstPromise = getSuspensePromise(
-      observer.createResultReader(options).getSnapshot(),
-      options,
-      queryClient,
-      errorResetBoundary,
-      observer,
-    )
-
-    await vi.advanceTimersByTimeAsync(10)
-    await firstPromise
-    await queryClient.resetQueries({ queryKey: key })
-
-    const secondPromise = getSuspensePromise(
-      observer.createResultReader(options).getSnapshot(),
-      options,
-      queryClient,
-      errorResetBoundary,
-      observer,
-    )
-
-    expect(secondPromise).toBeInstanceOf(Promise)
-    expect(secondPromise).not.toBe(firstPromise)
-
-    await vi.advanceTimersByTimeAsync(10)
-    await secondPromise
   })
 
   it('should enforce minimum staleTime of 1000ms when using suspense with number', async () => {

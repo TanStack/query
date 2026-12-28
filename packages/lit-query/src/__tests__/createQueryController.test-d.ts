@@ -1,16 +1,18 @@
+import {
+  createQueryController,
+  defaultQueryFn,
+  queryOptions,
+} from '@tanstack/lit-query'
 import { QueryClient } from '@tanstack/query-core'
 import { createKey } from '@tanstack/query-test-utils'
 import { LitElement } from 'lit'
 import { assertType, describe, expectTypeOf, it } from 'vitest'
-import { defaultQueryFn } from '..'
-import { createQueryController } from '../createQueryController.js'
-import { queryOptions } from '../queryOptions.js'
+import type { CreateQueryOptions } from '@tanstack/lit-query'
 import type {
   OmitKeyof,
   QueryFunction,
   QueryObserverResult,
 } from '@tanstack/query-core'
-import type { CreateQueryOptions } from '../createQueryController.js'
 
 class Host extends LitElement {}
 

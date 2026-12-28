@@ -1,6 +1,10 @@
+import {
+  Mutation,
+  MutationObserver,
+  QueryClient,
+  QueryObserver,
+} from '@tanstack/query-core'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { MutationObserver, QueryClient, QueryObserver } from '..'
-import { Mutation } from '../mutation'
 
 describe('garbage collection after cache removal', () => {
   let client: QueryClient

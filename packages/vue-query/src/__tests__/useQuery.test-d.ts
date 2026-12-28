@@ -1,15 +1,20 @@
 import { createKey, sleep } from '@tanstack/query-test-utils'
+import {
+  defaultQueryFn,
+  queryOptions,
+  skipToken,
+  useQuery,
+} from '@tanstack/vue-query'
 import { assertType, describe, expectTypeOf, it } from 'vitest'
 import { computed, reactive, ref } from 'vue'
-import { defaultQueryFn, queryOptions, skipToken, useQuery } from '..'
-import type { Ref } from 'vue'
 import type {
   OmitKeyof,
   QueryObserverResult,
   RefetchOptions,
   UseQueryOptions,
   UseQueryReturnType,
-} from '..'
+} from '@tanstack/vue-query'
+import type { Ref } from 'vue'
 
 describe('useQuery', () => {
   describe('Config object overload', () => {

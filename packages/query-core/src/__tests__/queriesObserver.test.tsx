@@ -1,9 +1,14 @@
 import { setFlagsFromString } from 'node:v8'
 import { runInNewContext } from 'node:vm'
+import {
+  QueriesObserver,
+  QueryClient,
+  QueryObserver,
+  defaultQueryFn,
+} from '@tanstack/query-core'
 import { createKey, sleep } from '@tanstack/query-test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { QueriesObserver, QueryClient, QueryObserver, defaultQueryFn } from '..'
-import type { QueryObserverResult } from '..'
+import type { QueryObserverResult } from '@tanstack/query-core'
 
 describe('queriesObserver', () => {
   let queryClient: QueryClient

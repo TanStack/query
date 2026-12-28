@@ -1,5 +1,20 @@
 # @tanstack/vue-query
 
+## 5.109.0
+
+### Patch Changes
+
+- [#12849](https://github.com/TanStack/query/pull/12849) [`c2163f2`](https://github.com/TanStack/query/commit/c2163f24f4cb9b160aa4a6470297b68756e2bf7c) - Make the Vue `QueryClient` assignable to the core `QueryClient` when `exactOptionalPropertyTypes` is enabled. `isMutating` still accepts reactive filters.
+- Updated dependencies []:
+  - @tanstack/query-core@5.109.0
+
+## 5.108.11
+
+### Patch Changes
+
+- Updated dependencies [[`0e6b624`](https://github.com/TanStack/query/commit/0e6b6246e72db1f9e5dad11f49234c5c85bb103a), [`afb2305`](https://github.com/TanStack/query/commit/afb2305b6c06855f89e4affd9fc30579e4d2369a), [`0de1673`](https://github.com/TanStack/query/commit/0de1673499a2cfa7e58b3c18a426cb768432dce0)]:
+  - @tanstack/query-core@5.108.11
+
 ## 5.108.10
 
 ### Patch Changes

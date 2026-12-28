@@ -407,8 +407,8 @@ export function queryOptions<
  * // Pass the getter itself, not `postOptions()`, so the query keeps reacting to `postId` changes.
  * const { data } = useQuery(postOptions)
  * const queryClient = useQueryClient()
- * // Here, call `postOptions()` so `invalidateQueries` reads the current `queryKey` right away.
- * queryClient.invalidateQueries(postOptions())
+ * // `invalidateQueries` calls the getter once to read the current key.
+ * queryClient.invalidateQueries(postOptions)
  * </script>
  * ```
  * @example

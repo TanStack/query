@@ -1,7 +1,3 @@
-import { createKey, sleep } from '@tanstack/query-test-utils'
-import { fireEvent, render } from '@testing-library/preact'
-import { useCallback, useEffect, useRef, useState } from 'preact/hooks'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   QueryCache,
   QueryClient,
@@ -9,14 +5,18 @@ import {
   keepPreviousData,
   skipToken,
   useInfiniteQuery,
-} from '..'
+} from '@tanstack/preact-query'
+import { createKey, sleep } from '@tanstack/query-test-utils'
+import { fireEvent, render } from '@testing-library/preact'
+import { useCallback, useEffect, useRef, useState } from 'preact/hooks'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { renderWithClient, setActTimeout } from './utils'
-import type { Mock } from 'vitest'
 import type {
   InfiniteData,
   QueryFunctionContext,
   UseInfiniteQueryResult,
-} from '..'
+} from '@tanstack/preact-query'
+import type { Mock } from 'vitest'
 
 // import { Suspense } from 'preact/compat'
 

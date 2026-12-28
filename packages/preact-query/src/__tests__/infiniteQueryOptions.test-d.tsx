@@ -1,11 +1,13 @@
+import {
+  defaultQueryFn,
+  infiniteQueryOptions,
+  useInfiniteQuery,
+  useQuery,
+  useSuspenseInfiniteQuery,
+} from '@tanstack/preact-query'
 import { QueryClient, dataTagSymbol, skipToken } from '@tanstack/query-core'
 import { createKey } from '@tanstack/query-test-utils'
 import { assertType, describe, expectTypeOf, it } from 'vitest'
-import { defaultQueryFn } from '..'
-import { infiniteQueryOptions } from '../infiniteQueryOptions'
-import { useInfiniteQuery } from '../useInfiniteQuery'
-import { useQuery } from '../useQuery'
-import { useSuspenseInfiniteQuery } from '../useSuspenseInfiniteQuery'
 import type {
   DataTag,
   InfiniteData,
