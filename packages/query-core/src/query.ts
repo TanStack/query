@@ -760,7 +760,10 @@ export class Query<
         signal: {
           enumerable: true,
           get: () => {
-            this.#abortSignalConsumed = true
+            // Only runs after retryer.start(), so `retryer` is initialized before access.
+            if (this.#retryer === retryer) {
+              this.#abortSignalConsumed = true
+            }
             return abortController.signal
           },
         },
@@ -783,7 +786,9 @@ export class Query<
       }
       addSignalProperty(queryFnContext)
 
-      this.#abortSignalConsumed = false
+      if (this.#retryer === retryer) {
+        this.#abortSignalConsumed = false
+      }
       if (this.options.persister) {
         return this.options.persister(
           queryFn,
@@ -833,6 +838,7 @@ export class Query<
     }
 
     this.fetchSnapshot = {}
+    this.#abortSignalConsumed = false
 
     // Try to fetch the data
     const retryer = (this.#retryer = createRetryer({
@@ -947,6 +953,7 @@ export class Query<
           this.#retryer = undefined
           this.#fetchPromise = undefined
           this.#revertState = undefined
+          this.#abortSignalConsumed = false
           this.fetchSnapshot = undefined
         }
         this.#scheduleGcIfCached()

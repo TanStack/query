@@ -2,6 +2,7 @@ import { setFlagsFromString } from 'node:v8'
 import { runInNewContext } from 'node:vm'
 import {
   CancelledError,
+  InfiniteQueryObserver,
   Query,
   QueryCache,
   QueryClient,
@@ -1722,5 +1723,153 @@ describe('query', () => {
       fetchFailureReason: null,
       fetchStatus: 'idle',
     })
+  })
+
+  it('should not cancel a replacement fetch when the replaced fetch reads its signal later', async () => {
+    const key = createKey()
+    queryClient.setQueryData(key, 'initial')
+
+    let resolveFirst!: () => void
+    const firstGate = new Promise<void>((resolve) => {
+      resolveFirst = resolve
+    })
+    let resolveSecond!: () => void
+    const secondGate = new Promise<void>((resolve) => {
+      resolveSecond = resolve
+    })
+
+    let calls = 0
+    const queryFn = (ctx: QueryFunctionContext) => {
+      calls++
+      if (calls === 1) {
+        return firstGate.then(() => {
+          void ctx.signal.aborted
+          return 'first-data'
+        })
+      }
+      return secondGate.then(() => 'second-data')
+    }
+
+    const observer = new QueryObserver(queryClient, {
+      queryKey: key,
+      queryFn,
+      retry: 0,
+      staleTime: 0,
+      refetchOnMount: false,
+    })
+    const unsubscribe = observer.subscribe(noop)
+
+    const query = queryCache.find({ queryKey: key })!
+    const firstPromise = observer.refetch()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(calls).toBe(1)
+
+    const secondPromise = observer.refetch({ cancelRefetch: true })
+    await vi.advanceTimersByTimeAsync(0)
+    expect(calls).toBe(2)
+
+    resolveFirst()
+    await vi.advanceTimersByTimeAsync(0)
+
+    unsubscribe()
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(query.state.fetchStatus).toBe('fetching')
+
+    resolveSecond()
+    const secondResult = await secondPromise
+    expect(secondResult.data).toBe('second-data')
+    await firstPromise.catch(noop)
+    await vi.advanceTimersByTimeAsync(0)
+    expect(query.state.data).toBe('second-data')
+  })
+
+  it('should reset abortSignalConsumed between infinite query fetches', async () => {
+    const key = createKey()
+    let resolveSecond!: () => void
+    const secondGate = new Promise<void>((resolve) => {
+      resolveSecond = resolve
+    })
+
+    let calls = 0
+    const queryFn = (ctx: QueryFunctionContext) => {
+      calls++
+      if (calls === 1) {
+        void ctx.signal.aborted
+        return Promise.resolve('page-1')
+      }
+      return secondGate.then(() => 'page-1-refreshed')
+    }
+
+    const observer = new InfiniteQueryObserver(queryClient, {
+      queryKey: key,
+      queryFn,
+      initialPageParam: 1,
+      getNextPageParam: () => undefined,
+      staleTime: 0,
+    })
+    const unsubscribe = observer.subscribe(noop)
+    await vi.advanceTimersByTimeAsync(0)
+    expect(calls).toBe(1)
+
+    const query = queryCache.find({ queryKey: key })!
+    expect(query.state.fetchStatus).toBe('idle')
+
+    const refetchPromise = observer.refetch()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(calls).toBe(2)
+
+    unsubscribe()
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(query.state.fetchStatus).toBe('fetching')
+
+    resolveSecond()
+    await refetchPromise
+    await vi.advanceTimersByTimeAsync(0)
+    expect(query.state.data).toStrictEqual({
+      pages: ['page-1-refreshed'],
+      pageParams: [1],
+    })
+  })
+
+  it('should not cancel a paused refetch on unmount after an earlier fetch consumed signal', async () => {
+    const key = createKey()
+    let calls = 0
+    const queryFn = (ctx: QueryFunctionContext) => {
+      calls++
+      if (calls === 1) {
+        void ctx.signal.aborted
+        return Promise.resolve('v1')
+      }
+      return Promise.resolve('v2')
+    }
+
+    const observer = new QueryObserver(queryClient, {
+      queryKey: key,
+      queryFn,
+      retry: 0,
+      staleTime: 0,
+    })
+    const unsubscribe = observer.subscribe(noop)
+    await vi.advanceTimersByTimeAsync(0)
+    expect(calls).toBe(1)
+
+    const query = queryCache.find({ queryKey: key })!
+    expect(query.state.status).toBe('success')
+
+    const onlineMock = mockOnlineManagerIsOnline(false)
+    try {
+      const refetchPromise = observer.refetch()
+      refetchPromise.catch(noop)
+      await vi.advanceTimersByTimeAsync(0)
+      expect(query.state.fetchStatus).toBe('paused')
+
+      unsubscribe()
+      await vi.advanceTimersByTimeAsync(0)
+      expect(query.state.fetchStatus).toBe('paused')
+    } finally {
+      onlineMock.mockRestore()
+    }
   })
 })
