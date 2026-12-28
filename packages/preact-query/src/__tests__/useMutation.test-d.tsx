@@ -1,12 +1,12 @@
+import { useMutation } from '@tanstack/preact-query'
 import { QueryClient } from '@tanstack/query-core'
 import { describe, expectTypeOf, it } from 'vitest'
-import { useMutation } from '../useMutation'
+import type { UseMutationResult } from '@tanstack/preact-query'
 import type {
   DefaultError,
   MutationFunctionContext,
   MutationKey,
 } from '@tanstack/query-core'
-import type { UseMutationResult } from '../types'
 
 describe('useMutation', () => {
   it('should infer TData from mutationFn return type', () => {

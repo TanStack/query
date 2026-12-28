@@ -1,7 +1,6 @@
 import { createKey } from '@tanstack/query-test-utils'
+import { QueryClient, useInfiniteQuery } from '@tanstack/solid-query'
 import { describe, expectTypeOf, it } from 'vitest'
-import { QueryClient } from '../QueryClient'
-import { useInfiniteQuery } from '../useInfiniteQuery'
 import type { InfiniteData } from '@tanstack/query-core'
 
 describe('useInfiniteQuery', () => {

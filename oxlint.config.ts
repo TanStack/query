@@ -276,6 +276,24 @@ export default defineConfig({
         'vitest-js/no-conditional-in-test': 'off',
       },
     },
+    {
+      files: ['**/*.test-d.ts*'],
+      excludeFiles: ['**/*.internal.test-d.ts*'],
+      rules: {
+        'no-restricted-imports': [
+          'error',
+          {
+            patterns: [
+              {
+                regex: '^\\.\\.(/|$)',
+                message:
+                  'integrations/typescript/compat runs this test against the built packages. Import the package by its name, or name the file `*.internal.test-d.*`.',
+              },
+            ],
+          },
+        ],
+      },
+    },
   ],
 })
 

@@ -1,9 +1,9 @@
 import { QueryClient } from '@tanstack/query-core'
 import { createKey } from '@tanstack/query-test-utils'
+import { useInfiniteQuery } from '@tanstack/react-query'
 import { describe, expectTypeOf, it } from 'vitest'
-import { useInfiniteQuery } from '../useInfiniteQuery'
 import type { InfiniteData } from '@tanstack/query-core'
-import type { UseInfiniteQueryOptions } from '../types'
+import type { UseInfiniteQueryOptions } from '@tanstack/react-query'
 
 describe('pageParam', () => {
   it('should define type of param passed to queryFunctionContext with initialPageParam', () => {

@@ -1,6 +1,6 @@
+import { focusManager } from '@tanstack/query-core'
 import { describe, expectTypeOf, it } from 'vitest'
-import { focusManager } from '..'
-import type { FocusManager } from '..'
+import type { FocusManager } from '@tanstack/query-core'
 
 describe('focusManager', () => {
   describe('FocusManager', () => {
