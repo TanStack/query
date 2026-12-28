@@ -42,7 +42,13 @@ jobs:
       - name: Fix formatting
         run: pnpm run format
       - name: Apply fixes
+        id: autofix
         uses: autofix-ci/action@635ffb0c9798bd160680f18fd73371e355b85f27
+        # autofix.ci reports failure even when it accepts the fixes. On main, check its output below.
+        continue-on-error: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
         with:
           commit-message: 'ci: apply automated fixes'
           fail-fast: ${{ github.event_name == 'pull_request' }}
+      - name: Fail if autofix could not start
+        if: ${{ steps.autofix.outcome == 'failure' && steps.autofix.outputs.autofix_started != 'true' }}
+        run: exit 1
