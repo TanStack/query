@@ -271,24 +271,23 @@ export class QueryClient extends QC {
     return super.cancelQueries(cloneDeepUnref(filters), cloneDeepUnref(options))
   }
 
-  override invalidateQueries<TTaggedQueryKey extends QueryKey = QueryKey>(
-    filters?:
-      | InvalidateQueryFilters<TTaggedQueryKey>
-      | (() => InvalidateQueryFilters<TTaggedQueryKey>),
-    options?: MaybeRefDeep<InvalidateOptions>,
-  ): Promise<void>
+  /**
+   * Invalidates matching queries immediately and refetches active matches on the next Vue tick.
+   * @param filters - Selects which queries to invalidate and refetch. A getter is called once
+   * and refs in its result are unwrapped before matching. Omit to invalidate all queries.
+   * @param options - Options for the refetch, such as `cancelRefetch` and `throwOnError`.
+   * @returns A promise that resolves after refetching, or immediately for `refetchType: 'none'`.
+   */
   override invalidateQueries<TTaggedQueryKey extends QueryKey = QueryKey>(
     filters:
-      | MaybeRefDeep<InvalidateQueryFilters<TTaggedQueryKey>>
+      | InvalidateQueryFilters<TTaggedQueryKey>
       | (() => InvalidateQueryFilters<TTaggedQueryKey>) = {},
-    options: MaybeRefDeep<InvalidateOptions> | (() => InvalidateOptions) = {},
+    options: MaybeRefDeep<InvalidateOptions> = {},
   ): Promise<void> {
-    const filtersCloned = cloneDeepUnref(
-      filters as MaybeRefDeep<InvalidateQueryFilters<TTaggedQueryKey>>,
+    const filtersCloned = cloneDeepUnref<InvalidateQueryFilters>(
+      typeof filters === 'function' ? filters() : filters,
     )
-    const optionsCloned = cloneDeepUnref(
-      options as MaybeRefDeep<InvalidateOptions>,
-    )
+    const optionsCloned = cloneDeepUnref(options)
 
     super.invalidateQueries(
       { ...filtersCloned, refetchType: 'none' },
@@ -299,7 +298,7 @@ export class QueryClient extends QC {
       return Promise.resolve()
     }
 
-    const refetchFilters: RefetchQueryFilters<TTaggedQueryKey> = {
+    const refetchFilters: RefetchQueryFilters = {
       ...filtersCloned,
       type: filtersCloned.refetchType ?? filtersCloned.type ?? 'active',
     }
