@@ -455,12 +455,6 @@ export class Query<
    * @returns The state the query had when it was first created, used by {@link Query#reset}.
    */
   get resetState(): QueryState<TData, TError> {
-    // A function initialData (e.g. reading from a cached store) must be
-    // re-evaluated on reset, so resetQueries reflects what initialData()
-    // returns now instead of the frozen constructor-time snapshot.
-    if (typeof this.options.initialData === 'function') {
-      return getDefaultState(this.options)
-    }
     return this.#initialState
   }
 
@@ -471,7 +465,16 @@ export class Query<
    */
   reset(): void {
     this.cancel({ silent: true })
-    this.setState(this.resetState)
+    // A function initialData (e.g. reading from a cached store) must be
+    // re-evaluated here, so reset reflects what initialData() returns now
+    // instead of the frozen constructor-time snapshot. Scoped to reset only:
+    // the streamed refetch path reads resetState too and must keep using the
+    // stored snapshot.
+    const resetState =
+      typeof this.options.initialData === 'function'
+        ? getDefaultState(this.options)
+        : this.resetState
+    this.setState(resetState)
   }
 
   /**
