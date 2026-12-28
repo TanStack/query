@@ -1,8 +1,13 @@
 import { fireEvent, render } from '@solidjs/testing-library'
 import { createKey, sleep } from '@tanstack/query-test-utils'
+import {
+  QueryCache,
+  QueryClient,
+  useIsFetching,
+  useQuery,
+} from '@tanstack/solid-query'
 import { Show, createEffect, createRenderEffect, createSignal } from 'solid-js'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { QueryCache, QueryClient, useIsFetching, useQuery } from '..'
 import { renderWithClient, setActTimeout } from './utils'
 
 describe('useIsFetching', () => {

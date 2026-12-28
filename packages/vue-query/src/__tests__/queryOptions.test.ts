@@ -1,7 +1,7 @@
 import { createKey } from '@tanstack/query-test-utils'
+import { queryOptions } from '@tanstack/vue-query'
 import { describe, expect, it } from 'vitest'
-import { queryOptions } from '../queryOptions'
-import type { QueryOptions } from '../queryOptions'
+import type { QueryOptions } from '@tanstack/vue-query'
 
 describe('queryOptions', () => {
   it('should return the object received as a parameter without any modification.', () => {

@@ -1,7 +1,3 @@
-import { createKey, sleep } from '@tanstack/query-test-utils'
-import { act, fireEvent } from '@testing-library/preact'
-import { Suspense } from 'preact/compat'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   QueryCache,
   QueryClient,
@@ -9,7 +5,11 @@ import {
   usePrefetchQuery,
   useQueryErrorResetBoundary,
   useSuspenseQuery,
-} from '..'
+} from '@tanstack/preact-query'
+import { createKey, sleep } from '@tanstack/query-test-utils'
+import { act, fireEvent } from '@testing-library/preact'
+import { Suspense } from 'preact/compat'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ErrorBoundary } from './ErrorBoundary'
 import { renderWithClient } from './utils'
 import type { JSX, VNode } from 'preact'

@@ -4,11 +4,11 @@ import {
   QueryObserver,
   hashKey,
 } from '@tanstack/query-core'
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import {
   PERSISTER_KEY_PREFIX,
   experimental_createQueryPersister,
-} from '../createPersister'
+} from '@tanstack/query-persist-client-core'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import type {
   QueryFunction,
   QueryFunctionContext,
@@ -19,7 +19,7 @@ import type {
   MaybePromise,
   PersistedQuery,
   StoragePersisterOptions,
-} from '../createPersister'
+} from '@tanstack/query-persist-client-core'
 
 function getFreshStorage() {
   const storage = new Map()

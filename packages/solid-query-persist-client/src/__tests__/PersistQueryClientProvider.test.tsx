@@ -2,9 +2,9 @@ import { render, screen } from '@solidjs/testing-library'
 import { persistQueryClientSave } from '@tanstack/query-persist-client-core'
 import { createKey, sleep } from '@tanstack/query-test-utils'
 import { QueryClient, noop, useQueries, useQuery } from '@tanstack/solid-query'
+import { PersistQueryClientProvider } from '@tanstack/solid-query-persist-client'
 import { createEffect, createSignal, onMount } from 'solid-js'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { PersistQueryClientProvider } from '../PersistQueryClientProvider'
 import type {
   PersistedClient,
   Persister,
