@@ -18,7 +18,8 @@ export interface HydrationBoundaryProps {
    */
   state: DehydratedState | null | undefined
   /**
-   * Optional. Note: unlike `hydrate`, `mutations` cannot be set here.
+   * Options for this state, including `onQueryHydrated` which can run during render for new queries.
+   * Changing only the options does not replay hydration. Unlike `hydrate`, `mutations` cannot be set here.
    */
   options?: OmitKeyof<HydrateOptions, 'defaultOptions'> & {
     defaultOptions?: OmitKeyof<
@@ -83,87 +84,67 @@ export interface HydrationBoundaryProps {
  */
 export const HydrationBoundary = ({
   children,
-  options = {},
+  options,
   state,
   queryClient,
 }: HydrationBoundaryProps) => {
   const client = useQueryClient(queryClient)
 
-  const optionsRef = React.useRef(options)
-  React.useEffect(() => {
-    optionsRef.current = options
-  })
+  /**
+   * Hydrate new queries before rendering children. Defer existing queries
+   * until commit so an aborted transition doesn't change the current page.
+   * @returns The existing queries and the options for this state and client.
+   */
+  function prepareBatch() {
+    const existingQueries: DehydratedState['queries'] = []
+    if (state && typeof state === 'object') {
+      const queryCache = client.getQueryCache()
+      // State is supplied from the outside and we might as well fail
+      // gracefully if it has the wrong shape, so while we type `queries`
+      // as required, we still provide a fallback.
+      // oxlint-disable-next-line typescript/no-unnecessary-condition
+      const queries = state.queries || []
 
-  // This useMemo is for performance reasons only, everything inside it must
-  // be safe to run in every render and code here should be read as "in render".
-  //
-  // This code needs to happen during the render phase, because after initial
-  // SSR, hydration needs to happen _before_ children render. Also, if hydrating
-  // during a transition, we want to hydrate as much as is safe in render so
-  // we can prerender as much as possible.
-  //
-  // For any queries that already exist in the cache, we want to hold back on
-  // hydrating until _after_ the render phase. The reason for this is that during
-  // transitions, we don't want the existing queries and observers to update to
-  // the new data on the current page, only _after_ the transition is committed.
-  // If the transition is aborted, we will have hydrated any _new_ queries, but
-  // we throw away the fresh data for any existing ones to avoid unexpectedly
-  // updating the UI.
-  const hydrationQueue: DehydratedState['queries'] | undefined =
-    React.useMemo(() => {
-      if (state) {
-        if (typeof state !== 'object') {
-          return
-        }
+      const newQueries: DehydratedState['queries'] = []
+      for (const dehydratedQuery of queries) {
+        const existingQuery = queryCache.get(dehydratedQuery.queryHash)
 
-        const queryCache = client.getQueryCache()
-        // State is supplied from the outside and we might as well fail
-        // gracefully if it has the wrong shape, so while we type `queries`
-        // as required, we still provide a fallback.
-        // oxlint-disable-next-line typescript/no-unnecessary-condition
-        const queries = state.queries || []
+        if (!existingQuery) {
+          newQueries.push(dehydratedQuery)
+        } else {
+          const hydrationIsNewer =
+            dehydratedQuery.state.dataUpdatedAt >
+              existingQuery.state.dataUpdatedAt ||
+            (dehydratedQuery.promise &&
+              existingQuery.state.status !== 'pending' &&
+              existingQuery.state.fetchStatus !== 'fetching' &&
+              dehydratedQuery.dehydratedAt > existingQuery.state.dataUpdatedAt)
 
-        const newQueries: DehydratedState['queries'] = []
-        const existingQueries: DehydratedState['queries'] = []
-        for (const dehydratedQuery of queries) {
-          const existingQuery = queryCache.get(dehydratedQuery.queryHash)
-
-          if (!existingQuery) {
-            newQueries.push(dehydratedQuery)
-          } else {
-            const hydrationIsNewer =
-              dehydratedQuery.state.dataUpdatedAt >
-                existingQuery.state.dataUpdatedAt ||
-              (dehydratedQuery.promise &&
-                existingQuery.state.status !== 'pending' &&
-                existingQuery.state.fetchStatus !== 'fetching' &&
-                dehydratedQuery.dehydratedAt >
-                  existingQuery.state.dataUpdatedAt)
-
-            if (hydrationIsNewer) {
-              existingQueries.push(dehydratedQuery)
-            }
+          if (hydrationIsNewer) {
+            existingQueries.push(dehydratedQuery)
           }
         }
-
-        if (newQueries.length > 0) {
-          // It's actually fine to call this with queries/state that already exists
-          // in the cache, or is older. hydrate() is idempotent for queries.
-          // oxlint-disable-next-line react/refs -- new queries are hydrated during render on purpose, and 'options' is read through a ref so that a new 'options' object does not rerun this memo
-          hydrate(client, { queries: newQueries }, optionsRef.current)
-        }
-        if (existingQueries.length > 0) {
-          return existingQueries
-        }
       }
-      return undefined
-    }, [client, state])
+
+      if (newQueries.length > 0) {
+        // It's actually fine to call this with queries/state that already exists
+        // in the cache, or is older. hydrate() is idempotent for queries.
+        hydrate(client, { queries: newQueries }, options)
+      }
+    }
+    return { client, state, options, queries: existingQueries }
+  }
+
+  const [batch, setBatch] = React.useState(prepareBatch)
+  if (batch.client !== client || !Object.is(batch.state, state)) {
+    setBatch(prepareBatch())
+  }
 
   React.useEffect(() => {
-    if (hydrationQueue) {
-      hydrate(client, { queries: hydrationQueue }, optionsRef.current)
+    if (batch.queries.length) {
+      hydrate(batch.client, batch, batch.options)
     }
-  }, [client, hydrationQueue])
+  }, [batch])
 
   return children as React.ReactElement
 }

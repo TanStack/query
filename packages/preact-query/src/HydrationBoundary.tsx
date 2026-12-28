@@ -1,6 +1,6 @@
 import { hydrate } from '@tanstack/query-core'
 import { Fragment } from 'preact'
-import { useEffect, useMemo, useRef } from 'preact/hooks'
+import { useEffect, useState } from 'preact/hooks'
 import { useQueryClient } from './QueryClientProvider'
 import type {
   DehydratedState,
@@ -19,7 +19,8 @@ export interface HydrationBoundaryProps {
    */
   state: DehydratedState | null | undefined
   /**
-   * Optional. Note: unlike `hydrate`, `mutations` cannot be set here.
+   * Options for this state, including `onQueryHydrated` which can run during render for new queries.
+   * Changing only the options does not replay hydration. Unlike `hydrate`, `mutations` cannot be set here.
    */
   options?: OmitKeyof<HydrateOptions, 'defaultOptions'> & {
     defaultOptions?: OmitKeyof<
@@ -84,38 +85,20 @@ export interface HydrationBoundaryProps {
  */
 export const HydrationBoundary = ({
   children,
-  options = {},
+  options,
   state,
   queryClient,
 }: HydrationBoundaryProps) => {
   const client = useQueryClient(queryClient)
 
-  const optionsRef = useRef(options)
-  useEffect(() => {
-    optionsRef.current = options
-  })
-
-  // This useMemo is for performance reasons only, everything inside it must
-  // be safe to run in every render and code here should be read as "in render".
-  //
-  // This code needs to happen during the render phase, because after initial
-  // SSR, hydration needs to happen _before_ children render. Also, if hydrating
-  // during a transition, we want to hydrate as much as is safe in render so
-  // we can prerender as much as possible.
-  //
-  // For any queries that already exist in the cache, we want to hold back on
-  // hydrating until _after_ the render phase. The reason for this is that during
-  // transitions, we don't want the existing queries and observers to update to
-  // the new data on the current page, only _after_ the transition is committed.
-  // If the transition is aborted, we will have hydrated any _new_ queries, but
-  // we throw away the fresh data for any existing ones to avoid unexpectedly
-  // updating the UI.
-  const hydrationQueue: DehydratedState['queries'] | undefined = useMemo(() => {
-    if (state) {
-      if (typeof state !== 'object') {
-        return
-      }
-
+  /**
+   * Hydrate new queries before rendering children. Defer existing queries
+   * until commit so an aborted transition doesn't change the current page.
+   * @returns The existing queries and the options for this state and client.
+   */
+  function prepareBatch() {
+    const existingQueries: DehydratedState['queries'] = []
+    if (state && typeof state === 'object') {
       const queryCache = client.getQueryCache()
       // State is supplied from the outside and we might as well fail
       // gracefully if it has the wrong shape, so while we type `queries`
@@ -124,7 +107,6 @@ export const HydrationBoundary = ({
       const queries = state.queries || []
 
       const newQueries: DehydratedState['queries'] = []
-      const existingQueries: DehydratedState['queries'] = []
       for (const dehydratedQuery of queries) {
         const existingQuery = queryCache.get(dehydratedQuery.queryHash)
 
@@ -148,20 +130,22 @@ export const HydrationBoundary = ({
       if (newQueries.length > 0) {
         // It's actually fine to call this with queries/state that already exists
         // in the cache, or is older. hydrate() is idempotent for queries.
-        hydrate(client, { queries: newQueries }, optionsRef.current)
-      }
-      if (existingQueries.length > 0) {
-        return existingQueries
+        hydrate(client, { queries: newQueries }, options)
       }
     }
-    return undefined
-  }, [client, state])
+    return { client, state, options, queries: existingQueries }
+  }
+
+  const [batch, setBatch] = useState(prepareBatch)
+  if (batch.client !== client || !Object.is(batch.state, state)) {
+    setBatch(prepareBatch())
+  }
 
   useEffect(() => {
-    if (hydrationQueue) {
-      hydrate(client, { queries: hydrationQueue }, optionsRef.current)
+    if (batch.queries.length) {
+      hydrate(batch.client, batch, batch.options)
     }
-  }, [client, hydrationQueue])
+  }, [batch])
 
   return <Fragment>{children}</Fragment>
 }

@@ -151,9 +151,16 @@ describe('Preact hydration', () => {
       const dehydrated = dehydrate(intermediateClient)
       intermediateClient.clear()
 
+      const received: Array<unknown> = []
+      const onQueryHydrated = (query: coreModule.Query) => {
+        received.push(query.state.data)
+      }
       rendered.rerender(
         <QueryClientProvider client={queryClient}>
-          <HydrationBoundary state={dehydrated}>
+          <HydrationBoundary
+            state={dehydrated}
+            options={{ defaultOptions: { onQueryHydrated } }}
+          >
             <Page queryKey={stringKey} />
             <Page queryKey={addedKey} />
           </HydrationBoundary>
@@ -169,8 +176,15 @@ describe('Preact hydration', () => {
       // After effects phase has had time to run, the observer should have updated
       expect(rendered.queryByText(stringKey[0]!)).not.toBeInTheDocument()
       expect(rendered.getByText('should change')).toBeInTheDocument()
+      expect(received).toStrictEqual([[addedKey[0]], ['should change']])
 
       queryClient.clear()
+      rendered.rerender(
+        <QueryClientProvider client={queryClient}>
+          <HydrationBoundary state={dehydrated} options={{}} />
+        </QueryClientProvider>,
+      )
+      expect(queryClient.getQueryData(addedKey)).toBeUndefined()
     })
 
     // When we hydrate in transitions that are later aborted, it could be

@@ -95,6 +95,11 @@ describe('query', () => {
         cancelRefetch?: boolean
         meta?: FetchMeta
         initialPromise?: Promise<{ value: string }>
+        onHydrated?: (
+          query: Query,
+          data: unknown,
+          dataUpdateCount: number,
+        ) => void
       }>()
     })
 
