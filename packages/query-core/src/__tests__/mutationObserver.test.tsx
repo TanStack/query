@@ -1,11 +1,11 @@
+import { MutationObserver, QueryClient } from '@tanstack/query-core'
 import { createKey, sleep } from '@tanstack/query-test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { MutationObserver, QueryClient } from '..'
 import type {
   MutationCacheNotifyEvent,
   MutationFunctionContext,
   MutationObserverResult,
-} from '..'
+} from '@tanstack/query-core'
 
 describe('mutationObserver', () => {
   let queryClient: QueryClient

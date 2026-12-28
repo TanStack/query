@@ -4,12 +4,12 @@ import {
   QueryClient,
   dehydrate,
 } from '@tanstack/query-core'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   persistQueryClient,
   persistQueryClientRestore,
   persistQueryClientSubscribe,
-} from '../persist'
+} from '@tanstack/query-persist-client-core'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createMockPersister, createSpyPersister } from './utils'
 
 describe('persist', () => {

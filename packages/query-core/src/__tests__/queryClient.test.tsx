@@ -1,5 +1,3 @@
-import { createKey, sleep } from '@tanstack/query-test-utils'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   CancelledError,
   MutationObserver,
@@ -11,7 +9,9 @@ import {
   noop,
   onlineManager,
   skipToken,
-} from '..'
+} from '@tanstack/query-core'
+import { createKey, sleep } from '@tanstack/query-test-utils'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { mockOnlineManagerIsOnline } from './utils'
 import type {
   InfiniteData,
@@ -20,7 +20,7 @@ import type {
   QueryCacheNotifyEvent,
   QueryFunction,
   QueryObserverOptions,
-} from '..'
+} from '@tanstack/query-core'
 
 describe('queryClient', () => {
   let queryClient: QueryClient

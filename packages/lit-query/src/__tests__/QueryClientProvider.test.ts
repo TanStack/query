@@ -1,3 +1,10 @@
+import {
+  QueryClientProvider,
+  createQueryController,
+  getDefaultQueryClient,
+  resolveQueryClient,
+  useQueryClient,
+} from '@tanstack/lit-query'
 import { QueryClient } from '@tanstack/query-core'
 import { createKey, sleep } from '@tanstack/query-test-utils'
 import { LitElement } from 'lit'
@@ -10,13 +17,6 @@ import {
   it,
   vi,
 } from 'vitest'
-import { QueryClientProvider } from '../QueryClientProvider.js'
-import { createQueryController } from '../createQueryController.js'
-import {
-  getDefaultQueryClient,
-  resolveQueryClient,
-  useQueryClient,
-} from '../index.js'
 import { generateElementName } from './utils.js'
 
 const tagName = generateElementName()

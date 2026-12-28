@@ -1,4 +1,10 @@
 import { createKey, sleep } from '@tanstack/query-test-utils'
+import {
+  QueryClient,
+  skipToken,
+  useSuspenseQueries,
+  useSuspenseQuery,
+} from '@tanstack/react-query'
 import { act, fireEvent, render } from '@testing-library/react'
 import * as React from 'react'
 import { ErrorBoundary } from 'react-error-boundary'
@@ -12,14 +18,11 @@ import {
   it,
   vi,
 } from 'vitest'
-import {
-  QueryClient,
-  skipToken,
-  useSuspenseQueries,
-  useSuspenseQuery,
-} from '..'
 import { renderWithClient } from './utils'
-import type { UseSuspenseQueryOptions, UseSuspenseQueryResult } from '..'
+import type {
+  UseSuspenseQueryOptions,
+  UseSuspenseQueryResult,
+} from '@tanstack/react-query'
 
 describe('useSuspenseQueries', () => {
   let queryClient: QueryClient

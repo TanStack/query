@@ -1,5 +1,3 @@
-import { createKey, sleep } from '@tanstack/query-test-utils'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   QueryClient,
   QueryObserver,
@@ -7,13 +5,15 @@ import {
   keepPreviousData,
   noop,
   timeoutManager,
-} from '..'
+} from '@tanstack/query-core'
+import { createKey, sleep } from '@tanstack/query-test-utils'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { setIsServer } from './utils'
 import type {
   QueryCacheNotifyEvent,
   QueryFunction,
   QueryObserverResult,
-} from '..'
+} from '@tanstack/query-core'
 
 describe('queryObserver', () => {
   let queryClient: QueryClient

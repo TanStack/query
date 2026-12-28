@@ -1,10 +1,15 @@
 import { createKey, sleep } from '@tanstack/query-test-utils'
+import {
+  QueryCache,
+  QueryClient,
+  useIsFetching,
+  useQuery,
+} from '@tanstack/react-query'
 import { fireEvent, render } from '@testing-library/react'
 import * as React from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { QueryCache, QueryClient, useIsFetching, useQuery } from '..'
 import { renderWithClient, setActTimeout } from './utils'
-import type { Query } from '..'
+import type { Query } from '@tanstack/react-query'
 
 describe('useIsFetching', () => {
   beforeEach(() => {
