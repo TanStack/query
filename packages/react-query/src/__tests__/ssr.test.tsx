@@ -1,3 +1,4 @@
+import { PassThrough } from 'node:stream'
 import { createKey, sleep } from '@tanstack/query-test-utils'
 import {
   QueryCache,
@@ -10,9 +11,11 @@ import {
   useMutationState,
   useQueries,
   useQuery,
+  useSuspenseQueries,
+  useSuspenseQuery,
 } from '@tanstack/react-query'
 import * as React from 'react'
-import { renderToString } from 'react-dom/server'
+import { renderToPipeableStream, renderToString } from 'react-dom/server'
 import {
   afterAll,
   afterEach,
@@ -296,5 +299,58 @@ describe('Server Side Rendering', () => {
     )
 
     expect(markup).toContain('mutationState: 0')
+  })
+
+  it('should wait for the data of every suspense query in a component', async () => {
+    const key = createKey()
+
+    function Parallel() {
+      const [first, second] = useSuspenseQueries({
+        queries: [
+          {
+            queryKey: [key, 'fast'],
+            queryFn: () => sleep(10).then(() => 'fast'),
+          },
+          {
+            queryKey: [key, 'slow'],
+            queryFn: () => sleep(20).then(() => 'slow'),
+          },
+        ],
+      })
+      return <div>{`parallel: ${first.data},${second.data}`}</div>
+    }
+
+    function Dependent() {
+      const first = useSuspenseQuery({
+        queryKey: [key, 'first'],
+        queryFn: () => sleep(10).then(() => 'first'),
+      })
+      const second = useSuspenseQuery({
+        queryKey: [key, 'second', first.data],
+        queryFn: () => sleep(10).then(() => 'second'),
+      })
+      return <div>{`dependent: ${first.data},${second.data}`}</div>
+    }
+
+    let markup = ''
+    const output = new PassThrough()
+    output.on('data', (chunk) => {
+      markup += chunk
+    })
+    const stream = renderToPipeableStream(
+      <QueryClientProvider client={queryClient}>
+        <React.Suspense fallback="loading">
+          <Parallel />
+        </React.Suspense>
+        <React.Suspense fallback="loading">
+          <Dependent />
+        </React.Suspense>
+      </QueryClientProvider>,
+      { onAllReady: () => stream.pipe(output) },
+    )
+    await vi.advanceTimersByTimeAsync(30)
+
+    expect(markup).toContain('parallel: fast,slow')
+    expect(markup).toContain('dependent: first,second')
   })
 })

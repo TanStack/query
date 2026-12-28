@@ -12,11 +12,36 @@ import type { QueryErrorResetBoundaryState } from './QueryErrorResetBoundary'
 
 type SuspenseOptions = DefaultedQueryObserverOptions<any, any, any, any, any>
 type SuspenseResult = QueryObserverResult<any, any>
-type SnapshotReader<T> = { getSnapshot: () => T }
+type SuspenseEntry = {
+  fetchPromise: Promise<unknown>
+  promise: Promise<void>
+  hasSuspended?: boolean
+}
 
 const suspensePromiseCache = new WeakMap<
   Query<any, any, any, any>,
-  { fetchPromise: Promise<unknown>; promise: Promise<void> }
+  SuspenseEntry
+>()
+
+/**
+ * Marks a promise as fulfilled the way React does, so that `use()` doesn't suspend on it, even if
+ * React hasn't seen it before.
+ * @param promise - The promise to mark.
+ * @returns The same promise.
+ */
+const markFulfilled = (promise: Promise<void>) =>
+  Object.assign(promise, { status: 'fulfilled', value: undefined })
+
+const fulfilledPromise = markFulfilled(Promise.resolve())
+
+/**
+ * The last promise returned for a pending query, once it has settled. React may not have seen it if
+ * an earlier query suspended first. When React continues a suspended render, it warns in
+ * development if `use()` gets another promise than before.
+ */
+const settledPromiseCache = new WeakMap<
+  Query<any, any, any, any>,
+  Promise<void>
 >()
 
 /**
@@ -66,7 +91,7 @@ export const prepareSuspenseOptions = (defaultedOptions: SuspenseOptions) => {
  * @param client - The client that owns the query.
  * @param errorResetBoundary - The state of the nearest `QueryErrorResetBoundary`.
  * @param observer - The observer that starts the fetch. By default, a new one is created.
- * @returns A promise to suspend on until the fetch settles, or `undefined` if there is data to show.
+ * @returns A promise for `use()`. It's already fulfilled if there is nothing to wait for.
  */
 export function getSuspensePromise(
   result: SuspenseResult,
@@ -74,14 +99,14 @@ export function getSuspensePromise(
   client: QueryClient,
   errorResetBoundary: QueryErrorResetBoundaryState,
   observer?: QueryObserver<any, any, any, any, any>,
-): Promise<void> | undefined {
+): Promise<void> {
   const query = client.getQueryCache().build(client, defaultedOptions)
   const suspend =
     result.isPending ||
     (query.state.status === 'error' && errorResetBoundary.isReset)
 
   if (!suspend && !(result.isFetching && result.isPlaceholderData)) {
-    return undefined
+    return settledPromiseCache.get(query) ?? fulfilledPromise
   }
 
   let entry = suspensePromiseCache.get(query)
@@ -93,6 +118,9 @@ export function getSuspensePromise(
     )
     const settle = () => {
       suspensePromiseCache.delete(query)
+      if (entry?.hasSuspended) {
+        settledPromiseCache.set(query, markFulfilled(entry.promise))
+      }
     }
     // Retry the render when the fetch settles, even on failure.
     entry = { fetchPromise, promise: fetchPromise.then(settle, settle) }
@@ -102,50 +130,54 @@ export function getSuspensePromise(
   entry.fetchPromise.catch(() => {
     errorResetBoundary.isReset = false
   })
-  return suspend ? entry.promise : undefined
+
+  if (!suspend) {
+    return fulfilledPromise
+  }
+  entry.hasSuspended = true
+  return entry.promise
 }
 
 const useReadSuspenseQuery = (
-  reader: SnapshotReader<SuspenseResult>,
+  result: SuspenseResult,
   defaultedOptions: SuspenseOptions,
   client: QueryClient,
   errorResetBoundary: QueryErrorResetBoundaryState,
   observer: QueryObserver<any, any, any, any, any>,
 ) => {
-  const promise = getSuspensePromise(
-    reader.getSnapshot(),
-    defaultedOptions,
-    client,
-    errorResetBoundary,
-    observer,
+  // Don't skip use() when there is data. The cache can fill while React waits, and if the
+  // resumed render then skips use(), the hooks after it throw (React error #467).
+  use(
+    getSuspensePromise(
+      result,
+      defaultedOptions,
+      client,
+      errorResetBoundary,
+      observer,
+    ),
   )
-  if (promise) {
-    use(promise)
-  }
 }
 
 const useReadSuspenseQueries = (
-  reader: SnapshotReader<Array<SuspenseResult>>,
+  results: Array<SuspenseResult>,
   defaultedQueries: Array<SuspenseOptions>,
   client: QueryClient,
   errorResetBoundary: QueryErrorResetBoundaryState,
 ) => {
-  const promises = reader
-    .getSnapshot()
-    .map((result, index) =>
-      getSuspensePromise(
-        result,
-        defaultedQueries[index]!,
-        client,
-        errorResetBoundary,
-      ),
-    )
-
   // Start every fetch before calling use(), because use() suspends immediately.
+  const promises = results.map((result, index) =>
+    getSuspensePromise(
+      result,
+      defaultedQueries[index]!,
+      client,
+      errorResetBoundary,
+    ),
+  )
+
+  // Don't skip use() when there is data. The cache can fill while React waits, and if the
+  // resumed render then skips use(), the hooks after it throw (React error #467).
   for (const promise of promises) {
-    if (promise) {
-      use(promise)
-    }
+    use(promise)
   }
 }
 

@@ -1,11 +1,14 @@
 import { createKey, sleep } from '@tanstack/query-test-utils'
 import {
   QueryClient,
+  QueryClientProvider,
   keepPreviousData,
   useQuery,
+  useSuspenseInfiniteQuery,
+  useSuspenseQueries,
   useSuspenseQuery,
 } from '@tanstack/react-query'
-import { act, fireEvent } from '@testing-library/react'
+import { act, fireEvent, render } from '@testing-library/react'
 import { startTransition, useDeferredValue } from 'react'
 import * as React from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -375,5 +378,226 @@ describe('react transitions', () => {
 
     await act(() => vi.advanceTimersByTimeAsync(11))
     expect(placeholderQueryFn).toHaveBeenCalledWith(1)
+  })
+
+  describe('when the fetch settles while React waits to continue the render', () => {
+    async function mountInTransition(useData: () => string) {
+      const onRecoverableError = vi.fn<(error: unknown) => void>()
+      const consoleError = vi.spyOn(console, 'error').mockReturnValue(undefined)
+
+      function Page() {
+        const data = useData()
+        // A hook after the query fails if the query calls different hooks when React continues.
+        const [suffix] = React.useState('!')
+        return <div>{data + suffix}</div>
+      }
+
+      function App() {
+        const [show, setShow] = React.useState(false)
+        return show ? (
+          <Page />
+        ) : (
+          <button onClick={() => startTransition(() => setShow(true))}>
+            show
+          </button>
+        )
+      }
+
+      const rendered = render(
+        <QueryClientProvider client={queryClient}>
+          <React.Suspense fallback="loading">
+            <App />
+          </React.Suspense>
+        </QueryClientProvider>,
+        { onRecoverableError },
+      )
+      // Must be awaited. A synchronous act() never continues the render, which hides the errors.
+      await act(async () => {
+        fireEvent.click(rendered.getByRole('button', { name: 'show' }))
+        await vi.advanceTimersByTimeAsync(0)
+      })
+
+      return { rendered, onRecoverableError, consoleError }
+    }
+
+    it('should keep the hook order with useSuspenseQuery', async () => {
+      const key = createKey()
+      const { rendered, onRecoverableError, consoleError } =
+        await mountInTransition(
+          () => useSuspenseQuery({ queryKey: key, queryFn: () => 'data' }).data,
+        )
+
+      expect(rendered.getByText('data!')).toBeInTheDocument()
+      expect(onRecoverableError).not.toHaveBeenCalled()
+      expect(consoleError).not.toHaveBeenCalled()
+    })
+
+    it('should keep the hook order with useSuspenseInfiniteQuery', async () => {
+      const key = createKey()
+      const { rendered, onRecoverableError, consoleError } =
+        await mountInTransition(() =>
+          useSuspenseInfiniteQuery({
+            queryKey: key,
+            queryFn: () => 'data',
+            initialPageParam: 0,
+            getNextPageParam: () => undefined,
+          }).data.pages.join(),
+        )
+
+      expect(rendered.getByText('data!')).toBeInTheDocument()
+      expect(onRecoverableError).not.toHaveBeenCalled()
+      expect(consoleError).not.toHaveBeenCalled()
+    })
+
+    it('should keep the hook order with useSuspenseQueries', async () => {
+      const key = createKey()
+      const { rendered, onRecoverableError, consoleError } =
+        await mountInTransition(() =>
+          useSuspenseQueries({
+            queries: [
+              { queryKey: [key, 1], queryFn: () => 'data1' },
+              { queryKey: [key, 2], queryFn: () => 'data2' },
+            ],
+          })
+            .map((result) => result.data)
+            .join(),
+        )
+
+      expect(rendered.getByText('data1,data2!')).toBeInTheDocument()
+      expect(onRecoverableError).not.toHaveBeenCalled()
+      expect(consoleError).not.toHaveBeenCalled()
+    })
+
+    it('should not render without data when a later query is still pending', async () => {
+      const key = createKey()
+      const seen: Array<Array<string>> = []
+      const { rendered, onRecoverableError, consoleError } =
+        await mountInTransition(() => {
+          const data = useSuspenseQueries({
+            queries: [
+              { queryKey: [key, 'fast'], queryFn: () => 'fast' },
+              {
+                queryKey: [key, 'slow'],
+                queryFn: () => sleep(10).then(() => 'slow'),
+              },
+            ],
+          }).map((result) => result.data)
+          seen.push(data)
+          return data.join()
+        })
+      await act(() => vi.advanceTimersByTimeAsync(10))
+
+      expect(rendered.getByText('fast,slow!')).toBeInTheDocument()
+      expect(seen.flat()).not.toContain(undefined)
+      expect(onRecoverableError).not.toHaveBeenCalled()
+      expect(consoleError).not.toHaveBeenCalled()
+    })
+
+    it('should not warn about an uncached promise when another query shows placeholder data', async () => {
+      const key = createKey()
+      const { rendered, onRecoverableError, consoleError } =
+        await mountInTransition(() => {
+          const first = useSuspenseQuery({
+            queryKey: [key, 1],
+            queryFn: () => 'data1',
+            placeholderData: 'placeholder',
+          })
+          const second = useSuspenseQuery({
+            queryKey: [key, 2],
+            queryFn: () => 'data2',
+          })
+          return `${first.data},${second.data}`
+        })
+
+      expect(rendered.getByText('data1,data2!')).toBeInTheDocument()
+      expect(onRecoverableError).not.toHaveBeenCalled()
+      expect(consoleError).not.toHaveBeenCalled()
+    })
+  })
+
+  it('should render rows that share a boundary when a dependent query resolves immediately', async () => {
+    const key = createKey()
+
+    function Row({ id }: { id: number }) {
+      const first = useSuspenseQuery({
+        queryKey: [key, 'first', id],
+        queryFn: () => sleep(10).then(() => `first${id}`),
+      })
+      const second = useSuspenseQuery({
+        queryKey: [key, 'second', first.data],
+        queryFn: () => `second${id}`,
+      })
+      const [suffix] = React.useState('!')
+      return <div>{second.data + suffix}</div>
+    }
+
+    // No transition. React also waits for data when it retries a suspended boundary.
+    // With fewer than three rows, the same bug can recover or not show up at all.
+    const rendered = await renderWithSuspense(
+      queryClient,
+      <>
+        <Row id={1} />
+        <Row id={2} />
+        <Row id={3} />
+      </>,
+    )
+    expect(rendered.getByText('loading')).toBeInTheDocument()
+
+    await act(() => vi.advanceTimersByTimeAsync(10))
+    expect(rendered.getByText('second1!')).toBeInTheDocument()
+    expect(rendered.getByText('second2!')).toBeInTheDocument()
+    expect(rendered.getByText('second3!')).toBeInTheDocument()
+  })
+
+  it('should not suspend on a query that settled while another query was pending', async () => {
+    const key = createKey()
+    const slow = {
+      queryKey: [key, 'slow'],
+      queryFn: () => sleep(20).then(() => 'slow'),
+    }
+    const fast = {
+      queryKey: [key, 'fast'],
+      queryFn: () => sleep(10).then(() => 'fast'),
+    }
+    const onFallback = vi.fn<() => void>()
+
+    function Both() {
+      const results = useSuspenseQueries({ queries: [slow, fast] })
+      return <div>{results.map((result) => result.data).join()}</div>
+    }
+
+    function Fast() {
+      return <div>only {useSuspenseQuery(fast).data}</div>
+    }
+
+    function Fallback() {
+      React.useLayoutEffect(onFallback, [])
+      return <div>loading fast</div>
+    }
+
+    function App() {
+      const [show, setShow] = React.useState(false)
+      return (
+        <>
+          <button onClick={() => setShow(true)}>show</button>
+          <React.Suspense fallback="loading both">
+            <Both />
+          </React.Suspense>
+          <React.Suspense fallback={<Fallback />}>
+            {show ? <Fast /> : null}
+          </React.Suspense>
+        </>
+      )
+    }
+
+    const rendered = await renderWithSuspense(queryClient, <App />)
+    await act(() => vi.advanceTimersByTimeAsync(10))
+    expect(rendered.getByText('loading both')).toBeInTheDocument()
+
+    await act(() =>
+      fireEvent.click(rendered.getByRole('button', { name: 'show' })),
+    )
+    expect(rendered.getByText('only fast')).toBeInTheDocument()
+    expect(onFallback).not.toHaveBeenCalled()
   })
 })
