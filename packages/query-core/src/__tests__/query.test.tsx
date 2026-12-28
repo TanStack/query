@@ -513,6 +513,23 @@ describe('query', () => {
     expect(error).toBeInstanceOf(CancelledError)
   })
 
+  it('should re-evaluate a function initialData on reset (issue #12929)', async () => {
+    const key = createKey()
+    let storeValue = 'first'
+    const client = new QueryClient()
+
+    const query = client.getQueryCache().build(client, { queryKey: key, initialData: () => storeValue })
+
+    // First reset reflects the initial value.
+    query.reset()
+    expect(client.getQueryData(key)).toBe('first')
+
+    // The cached store changes; resetQueries documents restoring initialData,
+    // which with a function initialData means what it returns NOW.
+    storeValue = 'second'
+    query.reset()
+    expect(client.getQueryData(key)).toBe('second')
+  })
   it('should reset to default state when created from hydration', async () => {
     const key = createKey()
     const client = new QueryClient()

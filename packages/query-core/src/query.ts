@@ -455,6 +455,12 @@ export class Query<
    * @returns The state the query had when it was first created, used by {@link Query#reset}.
    */
   get resetState(): QueryState<TData, TError> {
+    // A function initialData (e.g. reading from a cached store) must be
+    // re-evaluated on reset, so resetQueries reflects what initialData()
+    // returns now instead of the frozen constructor-time snapshot.
+    if (typeof this.options.initialData === 'function') {
+      return getDefaultState(this.options)
+    }
     return this.#initialState
   }
 
