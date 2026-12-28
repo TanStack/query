@@ -1723,4 +1723,80 @@ describe('query', () => {
       fetchStatus: 'idle',
     })
   })
+
+  it('should keep query.state mutable and reset to pending when initialData is unset', () => {
+    const key = createKey()
+    const query = queryCache.build<string>(queryClient, { queryKey: key })
+    expect(query.state.status).toBe('pending')
+    expect(query.state.data).toBeUndefined()
+
+    query.state.data = 'mutated'
+    expect(query.state.data).toBe('mutated')
+
+    query.reset()
+    expect(query.state.status).toBe('pending')
+    expect(query.state.data).toBeUndefined()
+  })
+
+  it('should keep consistent state property order and restore static initialData on reset', () => {
+    const emptyQuery = queryCache.build<string>(queryClient, {
+      queryKey: createKey(),
+    })
+    const staticQuery = queryCache.build<string>(queryClient, {
+      queryKey: createKey(),
+      initialData: 'seed',
+    })
+    expect(Object.keys(staticQuery.state)).toStrictEqual(
+      Object.keys(emptyQuery.state),
+    )
+
+    staticQuery.setData('updated', { manual: true })
+    staticQuery.reset()
+    expect(staticQuery.state.status).toBe('success')
+    expect(staticQuery.state.data).toBe('seed')
+  })
+
+  it.each([0, '', false, null])(
+    'should preserve falsy initialData (%o) on reset',
+    (falsyValue) => {
+      const query = queryCache.build<unknown>(queryClient, {
+        queryKey: createKey(),
+        initialData: falsyValue,
+      })
+      expect(query.state.status).toBe('success')
+      expect(query.state.data).toBe(falsyValue)
+
+      query.setData('replaced', { manual: true })
+      query.reset()
+      expect(query.state.status).toBe('success')
+      expect(query.state.data).toBe(falsyValue)
+    },
+  )
+
+  it('should treat initialData functions returning undefined as unset', () => {
+    const query = queryCache.build<string>(queryClient, {
+      queryKey: createKey(),
+      initialData: () => undefined,
+    })
+    expect(query.state.status).toBe('pending')
+    query.setData('loaded', { manual: true })
+    query.reset()
+    expect(query.state.status).toBe('pending')
+    expect(query.state.data).toBeUndefined()
+  })
+
+  it('should apply initialData provided later via setOptions and restore it on reset', () => {
+    const key = createKey()
+    const query = queryCache.build<string>(queryClient, { queryKey: key })
+    expect(query.state.status).toBe('pending')
+
+    query.setOptions({ queryKey: key, initialData: 'late-seed' })
+    expect(query.state.status).toBe('success')
+    expect(query.state.data).toBe('late-seed')
+
+    query.setData('after-late', { manual: true })
+    query.reset()
+    expect(query.state.status).toBe('success')
+    expect(query.state.data).toBe('late-seed')
+  })
 })
