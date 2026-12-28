@@ -405,7 +405,7 @@ export class Query<
       }),
     }
     // Cancelling an in-flight fetch must preserve manual cache updates.
-    this.#revertState = options.manual ? state : undefined
+    this.#revertState = options.manual && this.#revertState ? state : undefined
     if (!options.manual && this.fetchSnapshot) {
       this.fetchSnapshot.state = state
     }
@@ -943,6 +943,7 @@ export class Query<
         if (this.#retryer === retryer) {
           this.#retryer = undefined
           this.#fetchPromise = undefined
+          this.#revertState = undefined
           this.fetchSnapshot = undefined
         }
         this.#scheduleGcIfCached()
