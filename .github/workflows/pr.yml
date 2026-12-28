@@ -24,6 +24,7 @@ jobs:
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
           fetch-depth: 0
+          filter: tree:0
           persist-credentials: false
       - name: Start Nx Agents
         run: npx nx-cloud start-ci-run --distribute-on=".nx/workflows/dynamic-changesets.yaml"
@@ -53,6 +54,10 @@ jobs:
         uses: TanStack/config/.github/setup@e3cc8e6ec57318842dd54ffba909c99357530f67 # v1.0.0
       - name: Build Packages
         run: pnpm run build:all
+      - name: Probe no templates
+        run: pnpx pkg-pr-new publish --pnpm --compact --comment=off --no-template './packages/*'
+      - name: Probe two templates per framework
+        run: pnpx pkg-pr-new publish --pnpm --compact --comment=off './packages/*' --template './examples/*/{basic,simple}'
       - name: Publish Previews
         run: pnpx pkg-pr-new publish --pnpm --compact './packages/*' --template './examples/*/*'
       - name: Size Limit
