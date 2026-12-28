@@ -28,10 +28,9 @@ const queryClient = useQueryClient()
 const mutation = useMutation({
   mutationFn: addTodo,
   onSuccess: async () => {
-    // If you're invalidating a single query
-    await queryClient.invalidateQueries({ queryKey: ['todos'] })
+    // To invalidate only todos, replace the Promise.all block with this line.
+    // await queryClient.invalidateQueries({ queryKey: ['todos'] })
 
-    // If you're invalidating multiple queries
     await Promise.all([
       queryClient.invalidateQueries({ queryKey: ['todos'] }),
       queryClient.invalidateQueries({ queryKey: ['reminders'] }),
