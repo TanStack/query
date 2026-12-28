@@ -33,6 +33,9 @@ jobs:
         uses: nrwl/nx-set-shas@3e9ad7370203c1e93d109be57f3b72eb0eb511b1 # v4.4.0
         with:
           main-branch-name: main
+      # This runner takes tasks too, while the agents start. Needs the workspace's Nx installation.
+      - name: Start Main Job Worker
+        run: npx nx-cloud start-worker --background
       - name: Run Checks
         run: pnpm run test:pr
       - name: Stop Nx Agents
