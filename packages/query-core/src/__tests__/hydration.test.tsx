@@ -1449,6 +1449,127 @@ describe('dehydration and rehydration', () => {
     await promise
   })
 
+  it('should redact fetchFailureReason of a successful query when a refetch is retrying', async () => {
+    const key = createKey()
+    const testError = new Error('original error')
+    const queryClient = new QueryClient()
+    queryClient.setQueryData(key, 'data', { updatedAt: 1 })
+    const queryFn = vi
+      .fn<() => Promise<string>>()
+      .mockRejectedValueOnce(testError)
+      .mockResolvedValue('new data')
+
+    const promise = queryClient.query({
+      queryKey: key,
+      queryFn,
+      retry: 1,
+      retryDelay: 10,
+    })
+    await vi.advanceTimersByTimeAsync(0)
+
+    const state = dehydrate(queryClient).queries[0]?.state
+
+    expect(state).toMatchObject({
+      status: 'success',
+      data: 'data',
+      fetchFailureCount: 1,
+    })
+    expect(state?.fetchFailureReason).toStrictEqual(new Error('redacted'))
+    // The live query keeps the original error
+    expect(queryClient.getQueryState(key)?.fetchFailureReason).toBe(testError)
+
+    await vi.advanceTimersByTimeAsync(10)
+    await promise
+    queryClient.clear()
+  })
+
+  it('should redact fetchFailureReason of a pending query that is retrying', async () => {
+    const key = createKey()
+    const queryClient = new QueryClient()
+    const queryFn = vi
+      .fn<() => Promise<string>>()
+      .mockRejectedValueOnce(new Error('original error'))
+      .mockResolvedValue('data')
+
+    const promise = queryClient.query({
+      queryKey: key,
+      queryFn,
+      retry: 1,
+      retryDelay: 10,
+    })
+    await vi.advanceTimersByTimeAsync(0)
+
+    const dehydrated = dehydrate(queryClient, {
+      shouldDehydrateQuery: () => true,
+    }).queries[0]
+
+    expect(dehydrated?.state).toMatchObject({
+      status: 'pending',
+      fetchFailureCount: 1,
+    })
+    expect(dehydrated?.state.fetchFailureReason).toStrictEqual(
+      new Error('redacted'),
+    )
+
+    await vi.advanceTimersByTimeAsync(10)
+    await expect(dehydrated?.promise).resolves.toBe('data')
+    await promise
+    queryClient.clear()
+  })
+
+  it('should keep the original fetchFailureReason when shouldRedactErrors returns false', async () => {
+    const key = createKey()
+    const testError = new Error('original error')
+    const shouldRedactErrors = vi.fn<() => boolean>(() => false)
+    const queryClient = new QueryClient()
+    queryClient.setQueryData(key, 'data', { updatedAt: 1 })
+    const queryFn = vi
+      .fn<() => Promise<string>>()
+      .mockRejectedValueOnce(testError)
+      .mockResolvedValue('new data')
+
+    const promise = queryClient.query({
+      queryKey: key,
+      queryFn,
+      retry: 1,
+      retryDelay: 10,
+    })
+    await vi.advanceTimersByTimeAsync(0)
+
+    const dehydrated = dehydrate(queryClient, { shouldRedactErrors })
+
+    expect(dehydrated.queries[0]?.state.fetchFailureReason).toBe(testError)
+    expect(shouldRedactErrors).toHaveBeenCalledExactlyOnceWith(testError)
+
+    await vi.advanceTimersByTimeAsync(10)
+    await promise
+    queryClient.clear()
+  })
+
+  it('should keep the original errors of an included query in error status', async () => {
+    const key = createKey()
+    const testError = new Error('original error')
+    const queryClient = new QueryClient()
+    await queryClient
+      .query({
+        queryKey: key,
+        queryFn: () => Promise.reject(testError),
+        retry: false,
+      })
+      .catch(noop)
+
+    const dehydrated = dehydrate(queryClient, {
+      shouldDehydrateQuery: () => true,
+      shouldRedactErrors: () => true,
+    })
+
+    expect(dehydrated.queries[0]?.state).toMatchObject({ status: 'error' })
+    expect(dehydrated.queries[0]?.state.error).toBe(testError)
+    expect(dehydrated.queries[0]?.state.fetchFailureReason).toBe(testError)
+
+    queryClient.clear()
+  })
+
   it('should log error in development environment when redacting errors', async () => {
     const key = createKey()
     const originalNodeEnv = process.env.NODE_ENV

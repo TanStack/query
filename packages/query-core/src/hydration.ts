@@ -57,7 +57,9 @@ export interface DehydrateOptions {
   /**
    * Predicate to decide whether a query's error should be redacted before dehydration. Errors are redacted
    * (replaced with a generic `Error('redacted')`) unless this function is provided and returns `false` for the
-   * given error, in which case the original error is kept.
+   * given error, in which case the original error is kept. Applies to the error a pending query's dehydrated
+   * promise later rejects with, and to the `fetchFailureReason` of a query that is retrying. Queries in `error`
+   * status are only dehydrated if `shouldDehydrateQuery` includes them, and always keep their original errors.
    */
   shouldRedactErrors?: (error: unknown) => boolean
 }
@@ -172,8 +174,9 @@ function dehydratePromise(
  * promise is dehydrated too so it can be resumed on the other side instead of re-fetched.
  * @param query - The query to dehydrate.
  * @param serializeData - Optional transform applied to `query.state.data` before it is included in the snapshot.
- * @param shouldRedactErrors - Optional predicate; if it returns `false` for the promise's rejection error, that
- * error is kept as-is instead of being redacted.
+ * @param shouldRedactErrors - Optional predicate; if it returns `false` for the promise's rejection error or the
+ * query's `fetchFailureReason`, that error is kept as-is instead of being redacted. Queries in `error` status
+ * always keep their original errors.
  * @returns The dehydrated query.
  */
 export function dehydrateQuery(
@@ -190,6 +193,12 @@ export function dehydrateQuery(
           ? serializeData(query.state.data)
           : query.state.data,
       }),
+      // A query in error status is only included by choice, so its errors are kept
+      ...(query.state.status !== 'error' &&
+        query.state.fetchFailureReason &&
+        shouldRedactErrors?.(query.state.fetchFailureReason) !== false && {
+          fetchFailureReason: new Error('redacted'),
+        }),
     },
     queryKey: query.queryKey,
     queryHash: query.queryHash,
