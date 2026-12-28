@@ -5,9 +5,36 @@ import { dehydrateQuery } from '../index'
 import { MutationCache } from '../mutationCache'
 import { QueryCache } from '../queryCache'
 import { QueryClient } from '../queryClient'
+import { QueryObserver } from '../queryObserver'
 import { noop } from '../utils'
 import { executeMutation, mockOnlineManagerIsOnline } from './utils'
-import type { MutationFunction, MutationFunctionContext } from '../index'
+import type {
+  MutationFunction,
+  MutationFunctionContext,
+  QueryKey,
+} from '../index'
+
+function pendingQuery(queryKey: QueryKey, promise: Promise<unknown>) {
+  const server = new QueryClient()
+  const query = server.getQueryCache().build(server, { queryKey })
+  return { ...dehydrateQuery(query), promise }
+}
+
+function trackHydration(client: QueryClient) {
+  const listener = vi.fn<(type: string, data: unknown) => void>()
+  client.getQueryCache().subscribe((event) => {
+    if (
+      (event.type === 'added' || event.type === 'updated') &&
+      event.hydrated
+    ) {
+      listener(
+        event.type === 'added' ? 'added' : event.action.type,
+        event.query.state.data,
+      )
+    }
+  })
+  return listener
+}
 
 describe('dehydration and rehydration', () => {
   beforeEach(() => {
@@ -1033,6 +1060,106 @@ describe('dehydration and rehydration', () => {
     queryClient.clear()
   })
 
+  it('should mark only the cache writes that accept hydrated data', () => {
+    const key = createKey()
+    const server = new QueryClient()
+    const client = new QueryClient()
+    const listener = trackHydration(client)
+    client.getQueryCache().subscribe((event) => {
+      if (event.type === 'added') {
+        client.setQueryData(key, 'local', { updatedAt: 2 })
+      }
+    })
+
+    server.setQueryData(key, 'first', { updatedAt: 1 })
+    hydrate(client, dehydrate(server))
+    hydrate(client, dehydrate(server))
+    server.setQueryData(key, 'second', { updatedAt: 3 })
+    hydrate(client, dehydrate(server))
+    hydrate(client, dehydrate(server))
+
+    expect(listener.mock.calls).toStrictEqual([
+      ['added', 'first'],
+      ['setState', 'second'],
+    ])
+  })
+
+  it('should not mark data replaced by an observer before cache notification', () => {
+    const key = createKey()
+    const client = new QueryClient()
+    const server = new QueryClient()
+    server.setQueryData(key, 'server')
+    const observer = new QueryObserver(client, {
+      queryKey: key,
+      enabled: false,
+    })
+    const unsubscribe = observer.subscribe(({ data }) => {
+      if (data === 'server') {
+        client.setQueryData(key, 'local')
+      }
+    })
+    const listener = trackHydration(client)
+    hydrate(client, dehydrate(server))
+
+    expect(client.getQueryData(key)).toBe('local')
+    expect(listener).not.toHaveBeenCalled()
+    unsubscribe()
+  })
+
+  it('should mark a streamed result that replaces a manual write', async () => {
+    const key = createKey()
+    const client = new QueryClient()
+    const listener = trackHydration(client)
+
+    hydrate(client, {
+      queries: [pendingQuery(key, Promise.resolve('server'))],
+    })
+    client.setQueryData(key, 'local')
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(client.getQueryData(key)).toBe('server')
+    expect(listener).toHaveBeenCalledExactlyOnceWith('success', 'server')
+  })
+
+  it('should not mark a successful client retry of a rejected promise', async () => {
+    const key = createKey()
+    const client = new QueryClient({
+      defaultOptions: {
+        queries: { queryFn: () => 'client', retry: 1, retryDelay: 1 },
+      },
+    })
+    const listener = trackHydration(client)
+
+    hydrate(client, {
+      queries: [pendingQuery(key, Promise.reject(new Error()))],
+    })
+    await vi.advanceTimersByTimeAsync(1)
+
+    expect(client.getQueryData(key)).toBe('client')
+    expect(listener).not.toHaveBeenCalled()
+  })
+
+  it('should not mark a streamed result if a listener replaced the pending query', async () => {
+    const key = createKey()
+    const client = new QueryClient()
+    const cache = client.getQueryCache()
+    const listener = trackHydration(client)
+    cache.subscribe((event) => {
+      if (event.type === 'added' && event.query.state.status === 'pending') {
+        cache.remove(event.query)
+        cache.build(client, { queryKey: key, initialData: 'replacement' })
+      }
+    })
+
+    hydrate(client, {
+      queries: [pendingQuery(key, Promise.resolve('server'))],
+    })
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(client.getQueryData(key)).toBe('replacement')
+    expect(listener).not.toHaveBeenCalled()
+  })
+
   it('should hydrate promises even without observers', async () => {
     const successKey = createKey()
     const pendingKey = createKey()
@@ -1064,6 +1191,15 @@ describe('dehydration and rehydration', () => {
       queryCache: hydrationCache,
     })
 
+    const events: Array<[string, true | undefined]> = []
+    hydrationCache.subscribe((event) => {
+      if (event.type === 'added' || event.type === 'updated') {
+        events.push([
+          event.type === 'added' ? event.type : event.action.type,
+          event.hydrated,
+        ])
+      }
+    })
     hydrate(hydrationClient, dehydrated)
     expect(hydrationCache.find({ queryKey: successKey })?.state.data).toBe(
       'success',
@@ -1084,6 +1220,12 @@ describe('dehydration and rehydration', () => {
       status: 'pending',
     })
     await vi.advanceTimersByTimeAsync(20)
+    expect(events).toStrictEqual([
+      ['added', true],
+      ['added', undefined],
+      ['fetch', undefined],
+      ['success', true],
+    ])
     expect(hydrationCache.find({ queryKey: pendingKey })?.state).toMatchObject({
       data: 'pending',
       dataUpdateCount: 1,
@@ -1807,7 +1949,7 @@ describe('dehydration and rehydration', () => {
   // synchronous thenable resolution must also produce status: 'success'.
   // Previously the if (query) branch would spread status: 'pending' from the
   // server state without correcting it for the resolved data.
-  it('should set status to success when rehydrating an existing pending query with a synchronously resolved promise', () => {
+  it('should set status to success when rehydrating an existing pending query with a synchronously resolved promise', async () => {
     const key = createKey()
     // --- server ---
 
@@ -1832,6 +1974,11 @@ describe('dehydration and rehydration', () => {
     const dehydrated = dehydrate(serverQueryClient)
     expect(dehydrated.queries[0]?.state.status).toBe('pending')
 
+    const clientQueryClient = new QueryClient()
+    hydrate(clientQueryClient, dehydrated)
+    const query = clientQueryClient.getQueryCache().find({ queryKey: key })!
+    expect(query.state.status).toBe('pending')
+
     // Simulate a synchronous thenable – models a React streaming promise that
     // resolved before the second hydrate() call.
     resolvePrefetch?.('server data')
@@ -1842,25 +1989,12 @@ describe('dehydration and rehydration', () => {
       return dehydrated.queries[0].promise
     }
 
-    // --- client ---
-    // Query already exists in the cache in a pending state, as it would after
-    // a first hydration pass or an initial render.
-    const clientQueryClient = new QueryClient()
-    void clientQueryClient
-      .query({
-        queryKey: key,
-        queryFn: () => {
-          throw new Error('QueryFn on client should not be called')
-        },
-      })
-      .catch(noop)
-
-    const query = clientQueryClient.getQueryCache().find({ queryKey: key })!
-    expect(query.state.status).toBe('pending')
-
+    const listener = trackHydration(clientQueryClient)
     hydrate(clientQueryClient, dehydrated)
     expect(clientQueryClient.getQueryData(key)).toBe('server data')
     expect(query.state.status).toBe('success')
+    await query.promise
+    expect(listener).toHaveBeenCalledExactlyOnceWith('setState', 'server data')
 
     clientQueryClient.clear()
     serverQueryClient.clear()

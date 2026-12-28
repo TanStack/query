@@ -1,7 +1,7 @@
 import { notifyManager } from './notifyManager'
 import { Query } from './query'
 import { Subscribable } from './subscribable'
-import { hashQueryKeyByOptions, matchQuery } from './utils'
+import { hashQueryKeyByOptions, hydration, matchQuery } from './utils'
 import type { Action, QueryState } from './query'
 import type { QueryClient } from './queryClient'
 import type { QueryObserver } from './queryObserver'
@@ -41,6 +41,8 @@ export interface QueryCacheConfig {
 interface NotifyEventQueryAdded extends NotifyEvent {
   type: 'added'
   query: Query<any, any, any, any>
+  /** Present only when `hydrate` adds a query with successful data. */
+  hydrated?: true
 }
 
 interface NotifyEventQueryRemoved extends NotifyEvent {
@@ -52,6 +54,8 @@ interface NotifyEventQueryUpdated extends NotifyEvent {
   type: 'updated'
   query: Query<any, any, any, any>
   action: Action<any, any>
+  /** Present only when `hydrate` restores successful data, including a streamed result. */
+  hydrated?: true
 }
 
 interface NotifyEventQueryObserverAdded extends NotifyEvent {
@@ -81,6 +85,8 @@ interface NotifyEventQueryObserverOptionsUpdated extends NotifyEvent {
  * The event passed to a `QueryCache` subscriber. Fired whenever a query is added or removed from
  * the cache, its state is updated (e.g. via `query.setState` or `queryClient.removeQueries`), or
  * one of its observers is added, removed, or has its results or options updated.
+ * On `added` and `updated`, `hydrated: true` identifies data accepted by `hydrate`, regardless
+ * of its source. `query` is live at dispatch, not a snapshot after listeners or cache callbacks.
  */
 export type QueryCacheNotifyEvent =
   | NotifyEventQueryAdded
@@ -155,6 +161,7 @@ export class QueryCache extends Subscribable<QueryCacheListener> {
    * options defaulted by {@link QueryClient#defaultQueryOptions}.
    * @param state - The initial state of a newly created query, e.g. when hydrating. Ignored if the
    * query already exists.
+   * @param source - Internal marker for data restored by `hydrate`.
    * @returns The existing or newly created query.
    * @example
    * ```ts
@@ -178,6 +185,7 @@ export class QueryCache extends Subscribable<QueryCacheListener> {
       'queryKey'
     >,
     state?: QueryState<TData, TError>,
+    source?: typeof hydration,
   ): Query<TQueryFnData, TError, TData, TQueryKey> {
     const queryKey = options.queryKey
     const queryHash =
@@ -193,26 +201,33 @@ export class QueryCache extends Subscribable<QueryCacheListener> {
         state,
         defaultOptions: client.getQueryDefaults(queryKey),
       })
-      this.add(query)
+      this.add(query, source)
     }
 
     return query
   }
 
+  /** @internal */
+  add(
+    query: Query<any, any, any, any>,
+    source: typeof hydration | undefined,
+  ): void
   /**
    * Adds a query to the cache.
    * @internal
    * @param query - The query to add. If a query with the same hash is already cached, nothing
    * happens.
    */
-  add(query: Query<any, any, any, any>): void {
+  add(query: Query<any, any, any, any>): void
+  add(query: Query<any, any, any, any>, source?: typeof hydration): void {
     if (!this.#queries.has(query.queryHash)) {
       this.#queries.set(query.queryHash, query)
 
-      this.notify({
-        type: 'added',
-        query,
-      })
+      const event: NotifyEventQueryAdded = { type: 'added', query }
+      if (source === hydration) {
+        event.hydrated = true
+      }
+      this.notify(event)
     }
   }
 
