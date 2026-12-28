@@ -1,0 +1,32 @@
+{
+  "name": "@benchmarks/query",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test:oxlint": "oxlint . --ignore-pattern \"*.config.ts\"",
+    "test:types": "node ../node_modules/typescript71/lib/tsc.js --project tsconfig.json --outDir .cache/test-types --tsBuildInfoFile .cache/test-types/.tsbuildinfo",
+    "test:perf": "vitest bench"
+  },
+  "nx": {
+    "targets": {
+      "test:perf": {
+        "dependsOn": [
+          "^build"
+        ]
+      }
+    }
+  },
+  "dependencies": {
+    "@tanstack/query-core": "workspace:*",
+    "@tanstack/react-query": "workspace:*",
+    "react": "catalog:",
+    "react-dom": "catalog:"
+  },
+  "devDependencies": {
+    "@codspeed/vitest-plugin": "^6.1.1",
+    "@types/react": "catalog:",
+    "@types/react-dom": "catalog:",
+    "jsdom": "^27.0.0",
+    "vitest": "^5.0.5"
+  }
+}

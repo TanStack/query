@@ -1,0 +1,53 @@
+diff --git a/dist/v5/provider.mjs b/dist/v5/provider.mjs
+index c372b7e..c086e8b 100644
+--- a/dist/v5/provider.mjs
++++ b/dist/v5/provider.mjs
+@@ -1,4 +1,4 @@
+-import { InstrumentHooks, MARKER_TYPE_BENCHMARK_START, MARKER_TYPE_BENCHMARK_END, msToNs, writeWalltimeResults, calculateQuantiles, msToS, getInstrumentMode, setupCore, teardownCore, getGitDir, wrapWithRootFrame, optimizeFunction, optimizeFunctionSync, wrapWithRootFrameSync } from '@codspeed/core';
++import { getCodspeedRunnerMode, InstrumentHooks, MARKER_TYPE_BENCHMARK_START, MARKER_TYPE_BENCHMARK_END, msToNs, writeWalltimeResults, calculateQuantiles, msToS, getInstrumentMode, setupCore, teardownCore, getGitDir, wrapWithRootFrame, optimizeFunction, optimizeFunctionSync, wrapWithRootFrameSync } from '@codspeed/core';
+ import { createRequire } from 'module';
+ import path from 'path';
+ 
+@@ -88,6 +88,9 @@ function tinybenchResultToStats(result, options) {
+ }
+ 
+ const isWalltime = getInstrumentMode() === "walltime";
++// Only simulations need v8. Loading it in memory runs too made V8's string
++// table grow inside the measured call of some benchmarks.
++const getHeapCodeStatistics = getCodspeedRunnerMode() === "simulation" ? createRequire(import.meta.url)("v8").getHeapCodeStatistics : void 0;
+ setupCore();
+ process.once("beforeExit", () => teardownCore());
+ function buildGroupUri(test) {
+@@ -163,6 +166,14 @@ async function runAnalysis(registrations, getUri) {
+   }
+   return results;
+ }
++function collectBeforeMeasurement() {
++  if (!global.gc) return;
++  global.gc();
++  // V8 can leave pages for the next allocation to sweep, even with
++  // --no-concurrent-sweeping. Collecting code stats finishes that work
++  // before walking the heap, so the benchmark doesn't pay for setup GC.
++  getHeapCodeStatistics?.();
++}
+ async function runAnalysisTask(fn, fnOpts, uri) {
+   if (fn.constructor?.name === "AsyncFunction") {
+     await fnOpts?.beforeAll?.("run");
+@@ -172,7 +183,7 @@ async function runAnalysisTask(fn, fnOpts, uri) {
+       await fnOpts?.afterEach?.("run");
+     });
+     await fnOpts?.beforeEach?.("run");
+-    global.gc?.();
++    collectBeforeMeasurement();
+     await wrapWithRootFrame(async () => {
+       InstrumentHooks.startBenchmark();
+       await fn();
+@@ -190,7 +201,7 @@ async function runAnalysisTask(fn, fnOpts, uri) {
+     fnOpts?.afterEach?.("run");
+   });
+   fnOpts?.beforeEach?.("run");
+-  global.gc?.();
++  collectBeforeMeasurement();
+   wrapWithRootFrameSync(() => {
+     InstrumentHooks.startBenchmark();
+     fn();
