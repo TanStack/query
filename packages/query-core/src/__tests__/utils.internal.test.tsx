@@ -1,6 +1,7 @@
+import { setFlagsFromString } from 'node:v8'
 import { runInNewContext } from 'node:vm'
 import { createKey } from '@tanstack/query-test-utils'
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import {
   addConsumeAwareSignal,
   addToArray,
@@ -132,6 +133,36 @@ describe('core/utils', () => {
       expect(shallowEqualObjects(a, { own: 1 })).toBe(true)
       expect(shallowEqualObjects({ own: 1 }, a)).toBe(true)
       expect(shallowEqualObjects(a, { own: 2 })).toBe(false)
+    })
+
+    it('should stay optimized by V8 after comparing objects with different keys', async () => {
+      setFlagsFromString('--allow-natives-syntax')
+      onTestFinished(() => setFlagsFromString('--no-allow-natives-syntax'))
+      const v8 = runInNewContext(`({
+        prepare: (fn) => %PrepareFunctionForOptimization(fn),
+        optimizeOnNextCall: (fn) => %OptimizeFunctionOnNextCall(fn),
+        isOptimized: (fn) => %ActiveTierIsTurbofan(fn),
+      })`)
+
+      // V8 keeps what it learned from the other tests, so this needs a new function.
+      vi.resetModules()
+      const { shallowEqualObjects: equal } = await import('../utils')
+
+      v8.prepare(equal)
+      equal<Record<string, unknown>>(
+        { queryKey: ['todos'], refetchInterval: 5000 },
+        { queryKey: ['todos'], staleTime: 5000 },
+      )
+
+      // V8 may discard its code a few times until it knows the usual objects.
+      for (let i = 0; i < 5; i++) {
+        v8.prepare(equal)
+        equal({ a: 1, b: 2 }, { a: 1, b: 2 })
+        v8.optimizeOnNextCall(equal)
+        equal({ a: 1, b: 2 }, { a: 1, b: 2 })
+      }
+
+      expect(v8.isOptimized(equal)).toBe(true)
     })
   })
 
