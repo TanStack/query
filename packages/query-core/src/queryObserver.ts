@@ -2,13 +2,7 @@ import { focusManager } from './focusManager'
 import { fetchState } from './query'
 import { Subscribable } from './subscribable'
 import { getTimers } from './timeoutManager'
-import {
-  noop,
-  replaceData,
-  resolveValue,
-  shallowEqualObjects,
-  timeUntilStale,
-} from './utils'
+import { noop, replaceData, resolveValue, shallowEqualObjects } from './utils'
 import type { FetchOptions, Query, QueryState } from './query'
 import type { QueryClient } from './queryClient'
 import type { ManagedTimerId } from './timeoutManager'
@@ -24,6 +18,7 @@ import type {
   QueryOptions,
   RefetchOptions,
 } from './types'
+import type { Identity } from './utils'
 
 /**
  * Controls fetches caused by changes to the observed query.
@@ -160,7 +155,15 @@ export class QueryObserver<
   TQueryData = TQueryFnData,
   TQueryKey extends QueryKey = QueryKey,
 > extends Subscribable<QueryObserverListener<TData, TError>> {
-  #client: QueryClient
+  /** @internal */
+  client: QueryClient
+  options!: ObserverOptionsInput<
+    TQueryFnData,
+    TError,
+    TData,
+    TQueryData,
+    TQueryKey
+  >
   #currentQuery!: Query<TQueryFnData, TError, TQueryData, TQueryKey>
   #currentQueryInitialState!: QueryState<TQueryData, TError>
   #currentResult!: QueryObserverResult<TData, TError>
@@ -174,14 +177,17 @@ export class QueryObserver<
   // This property keeps track of the last query with defined data.
   // It will be used to pass the previous data and query to the placeholder function between renders.
   #lastQueryWithDefinedData?: Query<TQueryFnData, TError, TQueryData, TQueryKey>
+  // When the running timer marks the result as stale. Not a usable time without a timer.
+  #staleAt?: number
   #staleTimeoutId?: ManagedTimerId
+  // The value of the running interval. `NaN`, which equals no other value, restarts it.
+  #refetchInterval?: number
   #refetchIntervalId?: ManagedTimerId
-  #currentRefetchInterval?: number | false
   #trackedProps: Array<keyof QueryObserverResult> = []
 
   constructor(
     client: QueryClient,
-    public options: ObserverOptionsInput<
+    options: ObserverOptionsInput<
       TQueryFnData,
       TError,
       TData,
@@ -191,24 +197,15 @@ export class QueryObserver<
   ) {
     super()
 
-    this.#client = client
+    this.client = client
 
-    this.bindMethods()
     this.setOptions(options)
-  }
-
-  /**
-   * Binds the methods of the result (`refetch`) to the observer, so they keep working when destructured
-   * from it. Subclasses override it to bind their own result methods as well.
-   */
-  protected bindMethods(): void {
-    this.refetch = this.refetch.bind(this)
   }
 
   protected override onSubscribe(): void {
     this.#currentQuery.addObserver(this)
 
-    if (shouldFetchOnMount(this.#currentQuery, this.options)) {
+    if (shouldFetch(this.#currentQuery, this.options)) {
       this.#executeFetch()
     } else {
       this.updateResult()
@@ -252,8 +249,7 @@ export class QueryObserver<
    */
   override destroy(): void {
     this.listeners = new Set()
-    this.#clearStaleTimeout()
-    this.#clearRefetchInterval()
+    this.#updateTimers()
     this.#currentQuery.removeObserver(this)
   }
 
@@ -284,10 +280,13 @@ export class QueryObserver<
     >,
     canFetch?: CanFetchOnQueryChange,
   ): void {
-    const prevOptions = this.options
-    const prevQuery = this.#currentQuery
+    // Both are undefined while the constructor applies the first options.
+    const prevOptions = this.options as typeof this.options | undefined
+    const prevQuery = this.#currentQuery as
+      | Query<TQueryFnData, TError, TQueryData, TQueryKey>
+      | undefined
 
-    this.options = this.#client.defaultQueryOptions(options)
+    this.options = this.client.defaultQueryOptions(options)
 
     if (process.env.NODE_ENV !== 'production') {
       const { enabled } = this.options
@@ -306,25 +305,24 @@ export class QueryObserver<
     this.#currentQuery.setOptions(this.options)
 
     if (
-      prevOptions._defaulted &&
+      prevOptions &&
+      this.client.getQueryCache().hasListeners() &&
       !shallowEqualObjects(this.options, prevOptions)
     ) {
-      this.#client.getQueryCache().notify({
+      this.client.getQueryCache().notify({
         type: 'observerOptionsUpdated',
         query: this.#currentQuery,
         observer: this,
       })
     }
 
-    const mounted = this.hasListeners()
-
     // Fetch if there are subscribers
     if (
-      mounted &&
-      shouldFetchOptionally(
+      this.hasListeners() &&
+      shouldFetch(
         this.#currentQuery,
-        prevQuery,
         this.options,
+        prevQuery,
         prevOptions,
         canFetch,
       )
@@ -332,34 +330,8 @@ export class QueryObserver<
       this.#executeFetch()
     }
 
-    // Update result
     this.updateResult()
-
-    if (mounted) {
-      const queryOrEnabledChanged =
-        this.#currentQuery !== prevQuery ||
-        resolveValue(this.options.enabled, this.#currentQuery) !==
-          resolveValue(prevOptions.enabled, this.#currentQuery)
-
-      // Update stale interval if needed
-      if (
-        queryOrEnabledChanged ||
-        resolveValue(this.options.staleTime, this.#currentQuery) !==
-          resolveValue(prevOptions.staleTime, this.#currentQuery)
-      ) {
-        this.#updateStaleTimeout()
-      }
-
-      const nextRefetchInterval = this.#computeRefetchInterval()
-
-      // Update refetch interval if needed
-      if (
-        queryOrEnabledChanged ||
-        nextRefetchInterval !== this.#currentRefetchInterval
-      ) {
-        this.#updateRefetchInterval(nextRefetchInterval)
-      }
-    }
+    this.#updateTimers()
   }
 
   /**
@@ -388,9 +360,9 @@ export class QueryObserver<
     let result = this.#currentResult
 
     const getSnapshot = () => {
-      const query = this.#client
+      const query = this.client
         .getQueryCache()
-        .build(this.#client, readerOptions)
+        .build(this.client, readerOptions)
       const nextResult = this.createResult(
         query,
         readerOptions,
@@ -486,29 +458,15 @@ export class QueryObserver<
    * console.log(result.data)
    * ```
    */
-  refetch(
-    options: RefetchOptions = {},
-  ): Promise<QueryObserverResult<TData, TError>> {
-    return this.fetch(options)
-  }
-
-  /**
-   * Fetches the observed query and updates the result once the fetch settles. Used by `refetch` and,
-   * in `InfiniteQueryObserver`, to fetch more pages.
-   * @param fetchOptions - Options for this fetch. `cancelRefetch` defaults to `true`.
-   * @returns A promise that resolves with the updated result.
-   */
-  protected fetch(
-    fetchOptions: ObserverFetchOptions,
-  ): Promise<QueryObserverResult<TData, TError>> {
-    return this.#executeFetch({
-      ...fetchOptions,
-      cancelRefetch: fetchOptions.cancelRefetch ?? true,
-    }).then(() => {
-      this.updateResult()
-      return this.#currentResult
-    })
-  }
+  refetch = (Object as Identity)(
+    (
+      options: RefetchOptions = {},
+    ): Promise<QueryObserverResult<TData, TError>> =>
+      this.#executeFetch(options).then(() => {
+        this.updateResult()
+        return this.#currentResult
+      }),
+  )
 
   #executeFetch(
     fetchOptions?: Omit<ObserverFetchOptions, 'initialPromise'>,
@@ -516,90 +474,60 @@ export class QueryObserver<
     // Make sure we reference the latest query as the current one might have been removed
     this.#updateQuery()
 
-    // Fetch
-    let promise: Promise<TQueryData | undefined> = this.#currentQuery.fetch(
-      this.options,
-      fetchOptions,
-    )
-
-    if (!fetchOptions?.throwOnError) {
-      promise = promise.catch(noop)
-    }
-
-    return promise
+    return this.#currentQuery
+      .fetch(this.options, fetchOptions)
+      .catch(fetchOptions?.throwOnError ? undefined : noop)
   }
 
-  #shouldScheduleTimer(timeout: unknown): timeout is number {
-    return (
-      resolveValue(this.options.enabled, this.#currentQuery) !== false &&
-      typeof timeout === 'number' &&
-      timeout >= 0 &&
-      timeout < Infinity
-    )
-  }
-
-  #updateStaleTimeout(): void {
-    this.#clearStaleTimeout()
-    const staleTime = resolveValue(this.options.staleTime, this.#currentQuery)
-
-    if (this.#currentResult.isStale || !this.#shouldScheduleTimer(staleTime)) {
-      return
-    }
-
-    const time = timeUntilStale(this.#currentResult.dataUpdatedAt, staleTime)
-
-    // The timeout is sometimes triggered 1 ms before the stale time expiration.
-    // To mitigate this issue we always add 1 ms to the timeout.
-    const timeout = time + 1
-
-    this.#staleTimeoutId = getTimers()?.setTimeout(() => {
-      if (!this.#currentResult.isStale) {
-        this.updateResult()
-      }
-    }, timeout)
-  }
-
-  #computeRefetchInterval() {
-    return (
-      resolveValue(this.options.refetchInterval, this.#currentQuery) ?? false
-    )
-  }
-
-  #updateRefetchInterval(nextInterval: number | false): void {
-    this.#clearRefetchInterval()
-
-    this.#currentRefetchInterval = nextInterval
-
-    if (nextInterval === 0 || !this.#shouldScheduleTimer(nextInterval)) {
-      return
-    }
-
-    this.#refetchIntervalId = getTimers()?.setInterval(() => {
-      if (
-        this.options.refetchIntervalInBackground ||
-        focusManager.isFocused()
-      ) {
-        this.#executeFetch()
-      }
-    }, nextInterval)
-  }
-
+  // Makes the stale timer and the refetch interval match the current result and options. They only
+  // run while the observer is enabled and has listeners. A timer that is still right keeps running.
   #updateTimers(): void {
-    this.#updateStaleTimeout()
-    this.#updateRefetchInterval(this.#computeRefetchInterval())
-  }
+    const query = this.#currentQuery
+    const active =
+      this.hasListeners() && resolveValue(this.options.enabled, query) !== false
 
-  #clearStaleTimeout(): void {
-    if (this.#staleTimeoutId !== undefined) {
-      getTimers()?.clearTimeout(this.#staleTimeoutId)
-      this.#staleTimeoutId = undefined
+    // Without a timer these two are `false`, infinite or not numeric, which all fail the checks below
+    const staleAt = (active &&
+      !this.#currentResult.isStale &&
+      this.#currentResult.dataUpdatedAt +
+        (resolveValue(this.options.staleTime, query) as number)) as number
+    const interval = (active &&
+      resolveValue(this.options.refetchInterval, query)) as number
+
+    if (staleAt !== this.#staleAt) {
+      this.#staleAt = staleAt
+      if (this.#staleTimeoutId !== undefined) {
+        getTimers()?.clearTimeout(this.#staleTimeoutId)
+        this.#staleTimeoutId = undefined
+      }
+
+      if (staleAt > 0 && staleAt < Infinity) {
+        this.#staleTimeoutId = getTimers()?.setTimeout(
+          () => this.updateResult(),
+          // The timeout is sometimes triggered 1 ms before the stale time expiration.
+          // To mitigate this issue we always add 1 ms to the timeout.
+          Math.max(staleAt - Date.now(), 0) + 1,
+        )
+      }
     }
-  }
 
-  #clearRefetchInterval(): void {
-    if (this.#refetchIntervalId !== undefined) {
-      getTimers()?.clearInterval(this.#refetchIntervalId)
-      this.#refetchIntervalId = undefined
+    if (interval !== this.#refetchInterval) {
+      this.#refetchInterval = interval
+      if (this.#refetchIntervalId !== undefined) {
+        getTimers()?.clearInterval(this.#refetchIntervalId)
+        this.#refetchIntervalId = undefined
+      }
+
+      if (interval > 0 && interval < Infinity) {
+        this.#refetchIntervalId = getTimers()?.setInterval(() => {
+          if (
+            this.options.refetchIntervalInBackground ||
+            focusManager.isFocused()
+          ) {
+            this.#executeFetch()
+          }
+        }, interval)
+      }
     }
   }
 
@@ -688,7 +616,8 @@ export class QueryObserver<
       TData,
       TQueryData,
       TQueryKey
-    >,
+    > &
+      Pick<DefaultedQueryObserverOptions, '_subscribed'>,
     context = this.#resultContext,
     prevResult = this.#currentResult as
       | QueryObserverResult<TData, TError>
@@ -700,23 +629,19 @@ export class QueryObserver<
     const queryInitialState =
       query === prevQuery ? this.#currentQueryInitialState : state
     const fetchOptimistically =
-      options._optimisticResults &&
-      (this.hasListeners()
-        ? shouldFetchOptionally(
-            query,
-            prevQuery,
-            options,
-            this.options,
-            canFetch,
-          )
-        : shouldFetchOnMount(query, options))
+      options._subscribed &&
+      state.fetchStatus === 'idle' &&
+      shouldFetch(
+        query,
+        options,
+        this.hasListeners() && prevQuery,
+        this.options,
+        canFetch,
+      )
     const newState = fetchOptimistically
       ? fetchState(state, query.options)
       : state
-    const fetchStatus =
-      options._optimisticResults === 'isRestoring'
-        ? 'idle'
-        : newState.fetchStatus
+    const { fetchStatus } = newState
     const selectedQuery = context.selected?.query
     if (selectedQuery && selectedQuery.state.data === undefined) {
       context.selected = undefined
@@ -851,7 +776,7 @@ export class QueryObserver<
     }
 
     // Then the cache listeners
-    this.#client.getQueryCache().notify({
+    this.client.getQueryCache().notify({
       query: this.#currentQuery,
       type: 'observerResultsUpdated',
     })
@@ -859,11 +784,12 @@ export class QueryObserver<
 
   #updateQuery(): void {
     const prevQuery = this.#currentQuery
-    const query = this.#client.getQueryCache().build(this.#client, this.options)
+    const query = this.client.getQueryCache().build(this.client, this.options)
 
     if (query !== prevQuery) {
       this.#currentQuery = query
       this.#currentQueryInitialState = query.state
+      this.#refetchInterval &&= NaN
 
       if (this.hasListeners()) {
         prevQuery.removeObserver(this)
@@ -873,16 +799,13 @@ export class QueryObserver<
   }
 
   /**
-   * Updates the observer's result when the observed query changes, and reschedules its timers if it
-   * has listeners.
+   * Updates the observer's result when the observed query changes, and reschedules its timers.
    * @internal
    */
-  onQueryUpdate(): void {
+  onUpdate(): void {
     this.updateResult()
-
-    if (this.hasListeners()) {
-      this.#updateTimers()
-    }
+    this.#refetchInterval &&= NaN
+    this.#updateTimers()
   }
 }
 
@@ -914,44 +837,58 @@ export function fetchOptimistic<
   const query = queryCache.build(client, defaultedOptions)
 
   return new Promise((resolve, reject) => {
-    const settle = () => {
-      unsubscribe()
-      resolve(observer.createResultReader(defaultedOptions).getSnapshot())
-    }
+    // Data always arrives with an `updated` event, whether it was fetched or set. Other events, such as
+    // `observerAdded`, can come while the query still has its old data.
     const unsubscribe = queryCache.subscribe((event) => {
       if (
         event.type === 'updated' &&
         event.query === query &&
         query.state.data !== undefined
       ) {
-        settle()
+        // This can throw. The listener then stays, so that the fetch still settles the promise.
+        resolve(observer.createResultReader(defaultedOptions).getSnapshot())
+        unsubscribe()
       }
     })
 
-    query
-      .fetch(defaultedOptions)
-      .then(settle)
-      .catch(reject)
-      .finally(unsubscribe)
+    query.fetch(defaultedOptions).catch(reject).finally(unsubscribe)
   })
 }
 
 /**
- * Checks whether a query should fetch when an observer mounts: either for its initial load, unless
- * it is in an error state with `retryOnMount: false`, or because it has data and `refetchOnMount`
- * asks for a refetch.
+ * Checks whether an observer should fetch its query, because it mounts or because its options
+ * changed. A mounting observer fetches for the initial load, unless the query is in an error state
+ * with `retryOnMount: false`, or because the query has data and `refetchOnMount` asks for a refetch.
+ * An observer that is already mounted fetches a stale query if it was disabled or had another query.
  * @param query - The query to check.
  * @param options - The observer options.
- * @returns `true` if the query should fetch on mount.
+ * @param prevQuery - The query before the options changed, only for an observer that is mounted.
+ * @param prevOptions - The observer options before the change.
+ * @param canFetch - The fetch predicate for a change of the options.
+ * @returns `true` if the query should fetch.
  */
-function shouldFetchOnMount(
+function shouldFetch(
   query: Query<any, any, any, any>,
   options: QueryObserverOptionsBase<any, any, any, any, any>,
+  prevQuery?: Query<any, any, any, any> | false,
+  prevOptions?: QueryObserverOptionsBase<any, any, any, any, any>,
+  canFetch?: CanFetchOnQueryChange,
 ): boolean {
+  if (prevQuery) {
+    return (
+      (query !== prevQuery ||
+        resolveValue(prevOptions?.enabled, query) === false) &&
+      canFetch?.(query) !== false &&
+      isStale(query, options)
+    )
+  }
+
   return query.state.data === undefined
-    ? resolveValue(options.enabled, query) !== false &&
-        (query.state.status !== 'error' ||
-          resolveValue(options.retryOnMount, query) !== false)
+    ? isStale(
+        query,
+        options,
+        query.state.status === 'error' ? options.retryOnMount : 'always',
+      )
     : shouldFetchOn(query, options, options.refetchOnMount)
 }
 
@@ -967,43 +904,12 @@ function shouldFetchOnMount(
 function shouldFetchOn(
   query: Query<any, any, any, any>,
   options: QueryObserverOptionsBase<any, any, any, any, any>,
-  field: (typeof options)['refetchOnMount'] &
-    (typeof options)['refetchOnWindowFocus'] &
-    (typeof options)['refetchOnReconnect'],
-) {
-  if (
-    resolveValue(options.enabled, query) !== false &&
-    resolveValue(options.staleTime, query) !== 'static'
-  ) {
-    const value = resolveValue(field, query)
-
-    return value === 'always' || (value !== false && isStale(query, options))
-  }
-  return false
-}
-
-/**
- * Checks whether a query should fetch after the observer's options change.
- * @param query - The query observed with the new options.
- * @param prevQuery - The query observed with the previous options.
- * @param options - The new observer options.
- * @param prevOptions - The previous observer options.
- * @param canFetch - The fetch predicate for this transition.
- * @returns `true` if the query changed or was disabled before, retries on this transition
- * are allowed, and the query is stale.
- */
-function shouldFetchOptionally(
-  query: Query<any, any, any, any>,
-  prevQuery: Query<any, any, any, any>,
-  options: QueryObserverOptionsBase<any, any, any, any, any>,
-  prevOptions: QueryObserverOptionsBase<any, any, any, any, any>,
-  canFetch?: CanFetchOnQueryChange,
+  field: (typeof options)['refetchOnMount'],
 ): boolean {
   return (
-    (query !== prevQuery ||
-      resolveValue(prevOptions.enabled, query) === false) &&
-    canFetch?.(query) !== false &&
-    isStale(query, options)
+    resolveValue(options.enabled, query) !== false &&
+    resolveValue(options.staleTime, query) !== 'static' &&
+    isStale(query, options, field)
   )
 }
 
@@ -1011,14 +917,23 @@ function shouldFetchOptionally(
  * Checks whether a query is stale for the given observer options.
  * @param query - The query to check.
  * @param options - The observer options, whose `enabled` and `staleTime` are used.
+ * @param field - The value of an option that can decide alone: with `false` an enabled query is never
+ * stale, with `'always'` it always is.
  * @returns `true` if the query is enabled and its data is stale for `staleTime`.
  */
 function isStale(
   query: Query<any, any, any, any>,
   options: QueryObserverOptionsBase<any, any, any, any, any>,
+  field?: (typeof options)['refetchOnMount'],
 ): boolean {
-  return (
+  const value =
     resolveValue(options.enabled, query) !== false &&
-    query.isStaleByTime(resolveValue(options.staleTime, query))
+    field &&
+    resolveValue(field, query)
+
+  return (
+    value === 'always' ||
+    (value !== false &&
+      query.isStaleByTime(resolveValue(options.staleTime, query)))
   )
 }

@@ -14,6 +14,7 @@ import {
   keepPreviousData,
   noop,
   skipToken,
+  useQueries,
   useQuery,
 } from '@tanstack/react-query'
 import { act, fireEvent, render, renderHook } from '@testing-library/react'
@@ -30,6 +31,7 @@ import type {
   DefinedUseQueryResult,
   Query,
   QueryFunction,
+  UseQueryOptions,
   UseQueryResult,
 } from '@tanstack/react-query'
 import type { Mock } from 'vitest'
@@ -6016,6 +6018,73 @@ describe('useQuery', () => {
 
       expect(renders).toBe(1)
     })
+
+    it('should subscribe with the options of a query that useQueries does not subscribe to', async () => {
+      const key = createKey()
+      queryClient.setQueryData(key, 'data')
+
+      function Passive() {
+        useQueries({
+          queries: [
+            { queryKey: key, queryFn: () => 'data', staleTime: Infinity },
+          ],
+          subscribed: false,
+        })
+        return null
+      }
+
+      function Page() {
+        const { options } = queryClient.getQueryCache().find({ queryKey: key })!
+        const { data } = useQuery(options as UseQueryOptions)
+        return <span>data: {String(data)}</span>
+      }
+
+      const App = ({ showPage }: { showPage: boolean }) => (
+        <>
+          <Passive />
+          {showPage && <Page />}
+        </>
+      )
+
+      const rendered = renderWithClient(queryClient, <App showPage={false} />)
+      rendered.rerender(<App showPage />)
+      rendered.getByText('data: data')
+
+      queryClient.setQueryData(key, 'new data')
+      await vi.advanceTimersByTimeAsync(0)
+      expect(rendered.getByText('data: new data')).toBeInTheDocument()
+    })
+
+    it('should subscribe with the options of a query whose component waited for the restored cache', async () => {
+      const key = createKey()
+      queryClient.setQueryData(key, 'restored')
+
+      function Waiting() {
+        useQuery({ queryKey: key, queryFn: () => 'data', staleTime: Infinity })
+        return null
+      }
+
+      function Page() {
+        const { options } = queryClient.getQueryCache().find({ queryKey: key })!
+        const { data } = useQuery(options as UseQueryOptions)
+        return <span>data: {String(data)}</span>
+      }
+
+      const App = ({ isRestoring }: { isRestoring: boolean }) => (
+        <IsRestoringProvider value={isRestoring}>
+          <Waiting />
+          {!isRestoring && <Page />}
+        </IsRestoringProvider>
+      )
+
+      const rendered = renderWithClient(queryClient, <App isRestoring />)
+      rendered.rerender(<App isRestoring={false} />)
+      rendered.getByText('data: restored')
+
+      queryClient.setQueryData(key, 'new data')
+      await vi.advanceTimersByTimeAsync(0)
+      expect(rendered.getByText('data: new data')).toBeInTheDocument()
+    })
   })
 
   it('should have status=error on mount when a query has failed', async () => {
@@ -7181,5 +7250,43 @@ describe('useQuery', () => {
       isPlaceholderData: true,
       data: undefined,
     })
+  })
+
+  it('should show the state of a running fetch from the first render of a component that joins it', async () => {
+    const options = {
+      queryKey: createKey(),
+      queryFn: () => Promise.reject(new Error('down')),
+      retry: 3,
+      retryDelay: 1000,
+    }
+    const states: Array<string> = []
+
+    function Failures({ name }: { name: string }) {
+      const { failureCount, failureReason, fetchStatus } = useQuery(options)
+      states.push(
+        `${name}: ${failureCount} ${failureReason?.message} ${fetchStatus}`,
+      )
+      return null
+    }
+
+    const App = ({ showSecond }: { showSecond: boolean }) => (
+      <>
+        <Failures name="first" />
+        {showSecond && <Failures name="second" />}
+      </>
+    )
+
+    const rendered = renderWithClient(queryClient, <App showSecond={false} />)
+    await act(() => vi.advanceTimersByTimeAsync(10))
+    expect(states.at(-1)).toBe('first: 1 down fetching')
+
+    states.length = 0
+    rendered.rerender(<App showSecond />)
+    await act(() => vi.advanceTimersByTimeAsync(10))
+
+    expect(states).toStrictEqual([
+      'first: 1 down fetching',
+      'second: 1 down fetching',
+    ])
   })
 })

@@ -50,9 +50,7 @@ export function injectBaseQuery<
 
   const defaultedOptionsSignal = computed(() => {
     const defaultedOptions = queryClient.defaultQueryOptions(optionsFn())
-    defaultedOptions._optimisticResults = isRestoring()
-      ? 'isRestoring'
-      : 'optimistic'
+    defaultedOptions._subscribed = !isRestoring()
     defaultedOptions.notifyOnChangeProps = 'all'
     return defaultedOptions
   })

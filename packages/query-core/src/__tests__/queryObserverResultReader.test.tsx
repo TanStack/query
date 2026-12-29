@@ -98,11 +98,10 @@ describe('query observer result readers', () => {
     const queryFn = vi.fn<() => Promise<{ value: number }>>(() =>
       sleep(10).then(() => ({ value: 1 })),
     )
-    const options = client.defaultQueryOptions({
-      queryKey: createKey(),
-      queryFn,
-      _optimisticResults: 'optimistic',
-    })
+    const options = {
+      ...client.defaultQueryOptions({ queryKey: createKey(), queryFn }),
+      _subscribed: true,
+    }
     const observer = new QueryObserver(client, options)
     const reader = observer.createResultReader(options)
     const snapshot = reader.getSnapshot()
@@ -131,12 +130,14 @@ describe('query observer result readers', () => {
   it('honors the fetch policy when reading and committing a switch to a failed query', async () => {
     const error = new Error('fetch failed')
     const queryFn = vi.fn<() => Promise<string>>().mockRejectedValue(error)
-    const failedOptions = client.defaultQueryOptions({
-      queryKey: createKey(),
-      queryFn,
-      retry: false,
-      _optimisticResults: 'optimistic',
-    })
+    const failedOptions = {
+      ...client.defaultQueryOptions({
+        queryKey: createKey(),
+        queryFn,
+        retry: false,
+      }),
+      _subscribed: true,
+    }
     await expect(client.query(failedOptions)).rejects.toBe(error)
 
     const observer = new QueryObserver(client, {
@@ -165,17 +166,19 @@ describe('query observer result readers', () => {
   it('exposes retry failures, terminal errors, and recovery', async () => {
     const error = new Error('fetch failed')
     let attempts = 0
-    const options = client.defaultQueryOptions({
-      queryKey: createKey(),
-      queryFn: async () => {
-        await sleep(10)
-        if (++attempts <= 2) throw error
-        return 'recovered'
-      },
-      retry: 1,
-      retryDelay: 10,
-      _optimisticResults: 'optimistic',
-    })
+    const options = {
+      ...client.defaultQueryOptions({
+        queryKey: createKey(),
+        queryFn: async () => {
+          await sleep(10)
+          if (++attempts <= 2) throw error
+          return 'recovered'
+        },
+        retry: 1,
+        retryDelay: 10,
+      }),
+      _subscribed: true,
+    }
     const observer = new QueryObserver(client, options)
     const reader = observer.createResultReader(options)
     const unsubscribe = observer.subscribe(vi.fn())
@@ -407,7 +410,7 @@ describe('query observer result readers', () => {
     })
   })
 
-  it('resolves offline and restoring states without changing the observer', () => {
+  it('resolves offline and passive states without changing the observer', () => {
     onlineManager.setOnline(false)
     const options = client.defaultQueryOptions({
       queryKey: createKey(),
@@ -417,17 +420,17 @@ describe('query observer result readers', () => {
     const current = observer.getCurrentResult()
     const paused = observer.createResultReader({
       ...options,
-      _optimisticResults: 'optimistic',
+      _subscribed: true,
     })
-    const restoring = observer.createResultReader({
+    const passive = observer.createResultReader({
       ...options,
-      _optimisticResults: 'isRestoring',
+      _subscribed: false,
     })
     expect(paused.getSnapshot()).toMatchObject({
       fetchStatus: 'paused',
       isPaused: true,
     })
-    expect(restoring.getSnapshot()).toMatchObject({
+    expect(passive.getSnapshot()).toMatchObject({
       fetchStatus: 'idle',
       isPaused: false,
     })
@@ -447,7 +450,7 @@ describe('query observer result readers', () => {
       queryHash: JSON.stringify(key),
       refetchOnReconnect: true,
       queryFn: ({ pageParam }) => sleep(10).then(() => pageParam),
-      _optimisticResults: 'optimistic' as const,
+      _subscribed: true,
       initialPageParam: 1,
       getNextPageParam: (lastPage: number) => lastPage + 1,
     }

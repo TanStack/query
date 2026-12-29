@@ -407,16 +407,12 @@ export function useBaseQueries<
           client.defaultQueryOptions({ ...opts })
 
         // Make sure the results are already in fetching state before subscribing or updating options
-        defaultedOptions._optimisticResults = isRestoring
-          ? 'isRestoring'
-          : shouldSubscribe
-            ? 'optimistic'
-            : undefined
+        defaultedOptions._subscribed = shouldSubscribe
 
         suspense?.prepare(defaultedOptions)
         return defaultedOptions
       }),
-    [queries, client, isRestoring, shouldSubscribe, suspense],
+    [queries, client, shouldSubscribe, suspense],
   )
 
   defaultedQueries.forEach((queryOptions) => {

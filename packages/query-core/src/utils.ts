@@ -135,17 +135,6 @@ export function resolveValue<TValue, TArgs extends Array<any>>(
 }
 
 /**
- * Calculates how long until data updated at `updatedAt` becomes stale.
- * @param updatedAt - The timestamp, in milliseconds, at which the data was last updated.
- * @param staleTime - The time, in milliseconds, after which data is considered stale. Defaults to
- * `0`.
- * @returns The remaining time in milliseconds, or `0` if the data is already stale.
- */
-export function timeUntilStale(updatedAt: number, staleTime?: number): number {
-  return Math.max(updatedAt + (staleTime || 0) - Date.now(), 0)
-}
-
-/**
  * Checks whether a query matches the given {@link QueryFilters}.
  * Every filter that is specified must match; filters that are left unspecified are ignored.
  * @param filters - The filters to check the query against.

@@ -312,8 +312,7 @@ class QueryController<
     const defaulted = resolvedClient.defaultQueryOptions(
       readAccessor(this.options),
     )
-    ;(defaulted as { _optimisticResults?: 'optimistic' })._optimisticResults =
-      'optimistic'
+    defaulted._subscribed = true
     return defaulted
   }
 }

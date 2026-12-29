@@ -102,11 +102,13 @@ describe('queriesObserver', () => {
     })
 
     it('keeps the snapshot stable when predicted fetching starts', async () => {
-      const options = queryClient.defaultQueryOptions({
-        queryKey: createKey(),
-        queryFn: () => sleep(10).then(() => 'data'),
-        _optimisticResults: 'optimistic',
-      })
+      const options = {
+        ...queryClient.defaultQueryOptions({
+          queryKey: createKey(),
+          queryFn: () => sleep(10).then(() => 'data'),
+        }),
+        _subscribed: true,
+      }
       const observer = new QueriesObserver(queryClient, [options])
       const reader = observer.createResultReader([options])
       const snapshot = reader.getSnapshot()

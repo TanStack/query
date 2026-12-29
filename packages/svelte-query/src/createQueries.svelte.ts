@@ -284,9 +284,7 @@ export function createQueries<
     queries.map((opts) => {
       const resolvedOptions = client.defaultQueryOptions(opts)
       // Make sure the results are already in fetching state before subscribing or updating options
-      resolvedOptions._optimisticResults = isRestoring.current
-        ? 'isRestoring'
-        : 'optimistic'
+      resolvedOptions._subscribed = !isRestoring.current
       return resolvedOptions
     }),
   )
