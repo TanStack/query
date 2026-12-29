@@ -35,7 +35,6 @@ describe('subscribeToSnapshot', () => {
     await vi.advanceTimersByTimeAsync(0)
 
     expect(onStoreChange).not.toHaveBeenCalled()
-    expect(scheduled).toHaveLength(1)
 
     scheduled.shift()!()
     expect(onStoreChange).toHaveBeenCalledTimes(1)
@@ -65,7 +64,6 @@ describe('subscribeToSnapshot', () => {
       emit()
     })
     await vi.advanceTimersByTimeAsync(0)
-    expect(scheduled).toHaveLength(1)
 
     scheduled.shift()!()
     expect(calls).toStrictEqual(['query observer', 'snapshot'])

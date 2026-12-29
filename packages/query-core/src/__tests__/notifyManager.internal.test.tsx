@@ -1,10 +1,12 @@
 import { sleep } from '@tanstack/query-test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import {
-  createNotifyManager,
-  defaultScheduler,
-  notifyManager,
-} from '../notifyManager'
+import { defaultScheduler, notifyManager, schedule } from '../notifyManager'
+
+// The notify manager keeps its state in the module, so a fresh one needs a fresh module.
+async function createNotifyManager() {
+  vi.resetModules()
+  return (await import('../notifyManager')).notifyManager
+}
 
 describe('notifyManager', () => {
   beforeEach(() => {
@@ -16,7 +18,7 @@ describe('notifyManager', () => {
   })
 
   it('should notify in a microtask by default', async () => {
-    const notifyManagerTest = createNotifyManager()
+    const notifyManagerTest = await createNotifyManager()
     const callbackSpy = vi.fn<() => void>()
     notifyManagerTest.batchCalls(callbackSpy)()
     expect(callbackSpy).not.toHaveBeenCalled()
@@ -25,7 +27,7 @@ describe('notifyManager', () => {
   })
 
   it('should flush nested batches in a microtask by default', async () => {
-    const notifyManagerTest = createNotifyManager()
+    const notifyManagerTest = await createNotifyManager()
     const callbackScheduleSpy = vi.fn<() => Promise<void>>(() => sleep(20))
     const callbackBatchLevel2Spy = vi
       .fn<() => void>()
@@ -51,7 +53,7 @@ describe('notifyManager', () => {
       queueMicrotask(cb),
     )
 
-    const notifyManagerTest = createNotifyManager()
+    const notifyManagerTest = await createNotifyManager()
     const notifySpy = vi.fn<(callback: () => void) => void>()
     notifyManagerTest.setScheduler(customCallback)
     notifyManagerTest.setNotifyFunction(notifySpy)
@@ -64,7 +66,7 @@ describe('notifyManager', () => {
   })
 
   it('should notify if error is thrown', async () => {
-    const notifyManagerTest = createNotifyManager()
+    const notifyManagerTest = await createNotifyManager()
     const notifySpy = vi.fn<(callback: () => void) => void>()
 
     notifyManagerTest.setNotifyFunction(notifySpy)
@@ -81,7 +83,7 @@ describe('notifyManager', () => {
   })
 
   it('should use custom batch notify function', async () => {
-    const notifyManagerTest = createNotifyManager()
+    const notifyManagerTest = await createNotifyManager()
     const batchNotifySpy = vi.fn<(callback: () => void) => void>((cb) => cb())
     const callbackSpy1 = vi.fn<() => void>()
     const callbackSpy2 = vi.fn<() => void>()
@@ -99,8 +101,89 @@ describe('notifyManager', () => {
     expect(callbackSpy2).toHaveBeenCalledWith()
   })
 
+  it('should flush all calls of a tick together, with or without a batch', async () => {
+    const notifyManagerTest = await createNotifyManager()
+    const batchNotifySpy = vi.fn<(callback: () => void) => void>((cb) => cb())
+    const callbackSpy = vi.fn<(value: number) => void>()
+    const notify = notifyManagerTest.batchCalls(callbackSpy)
+
+    notifyManagerTest.setBatchNotifyFunction(batchNotifySpy)
+
+    notify(1)
+    notifyManagerTest.batch(() => notify(2))
+    notify(3)
+
+    await vi.advanceTimersByTimeAsync(0)
+    expect(batchNotifySpy).toHaveBeenCalledTimes(1)
+    expect(callbackSpy.mock.calls).toStrictEqual([[1], [2], [3]])
+  })
+
+  it('should call a callback that was scheduled several times once per flush', async () => {
+    const callbackSpy = vi.fn<() => void>()
+
+    schedule(callbackSpy)
+    schedule(callbackSpy)
+    expect(callbackSpy).not.toHaveBeenCalled()
+
+    await vi.advanceTimersByTimeAsync(0)
+    expect(callbackSpy).toHaveBeenCalledTimes(1)
+
+    schedule(callbackSpy)
+    await vi.advanceTimersByTimeAsync(0)
+    expect(callbackSpy).toHaveBeenCalledTimes(2)
+  })
+
+  it('should call the remaining callbacks in the next flush when one throws', async () => {
+    const notifyManagerTest = await createNotifyManager()
+    const flushes: Array<() => void> = []
+    const callbackSpy = vi.fn<() => void>()
+
+    notifyManagerTest.setScheduler((flush) => {
+      flushes.push(flush)
+    })
+    notifyManagerTest.batchCalls(() => {
+      throw new Error('failed')
+    })()
+    notifyManagerTest.batchCalls(callbackSpy)()
+
+    expect(flushes.shift()).toThrow('failed')
+    expect(callbackSpy).not.toHaveBeenCalled()
+
+    flushes.shift()!()
+    expect(callbackSpy).toHaveBeenCalledTimes(1)
+  })
+
+  it('should still notify after the scheduler dropped a flush', async () => {
+    const notifyManagerTest = await createNotifyManager()
+    const callbackSpy = vi.fn<(value: number) => void>()
+    const notify = notifyManagerTest.batchCalls(callbackSpy)
+
+    // Fake timers that are removed before they ran drop their callbacks.
+    notifyManagerTest.setScheduler(() => {})
+    notify(1)
+    await vi.advanceTimersByTimeAsync(0)
+
+    notifyManagerTest.setScheduler(defaultScheduler)
+    notify(2)
+    await vi.advanceTimersByTimeAsync(0)
+    expect(callbackSpy.mock.calls).toStrictEqual([[1], [2]])
+  })
+
+  it('should notify right away with a synchronous scheduler', async () => {
+    const notifyManagerTest = await createNotifyManager()
+    const callbackSpy = vi.fn<(value: number) => void>()
+    const notify = notifyManagerTest.batchCalls(callbackSpy)
+
+    notifyManagerTest.setScheduler((callback) => callback())
+
+    notify(1)
+    expect(callbackSpy.mock.calls).toStrictEqual([[1]])
+    notify(2)
+    expect(callbackSpy.mock.calls).toStrictEqual([[1], [2]])
+  })
+
   it('should batch calls correctly', async () => {
-    const notifyManagerTest = createNotifyManager()
+    const notifyManagerTest = await createNotifyManager()
     const callbackSpy = vi.fn<(a: number, b: string) => void>()
 
     const batchedFn = notifyManagerTest.batchCalls((a: number, b: string) => {

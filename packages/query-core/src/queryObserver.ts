@@ -1,5 +1,4 @@
 import { focusManager } from './focusManager'
-import { notifyManager } from './notifyManager'
 import { fetchState } from './query'
 import { Subscribable } from './subscribable'
 import { timeoutManager } from './timeoutManager'
@@ -845,25 +844,23 @@ export class QueryObserver<
 
     const { notifyOnChangeProps } = this.options
 
-    notifyManager.batch(() => {
-      // First, trigger the listeners
-      if (
-        notifyOnChangeProps !== 'none' &&
-        (notifyOnChangeProps === 'all' ||
-          !this.#trackedProps.length ||
-          nextResult.error !== prevResult.error ||
-          this.#trackedProps.some((key) => nextResult[key] !== prevResult[key]))
-      ) {
-        this.listeners.forEach((listener) => {
-          listener(this.#currentResult)
-        })
-      }
-
-      // Then the cache listeners
-      this.#client.getQueryCache().notify({
-        query: this.#currentQuery,
-        type: 'observerResultsUpdated',
+    // First, trigger the listeners
+    if (
+      notifyOnChangeProps !== 'none' &&
+      (notifyOnChangeProps === 'all' ||
+        !this.#trackedProps.length ||
+        nextResult.error !== prevResult.error ||
+        this.#trackedProps.some((key) => nextResult[key] !== prevResult[key]))
+    ) {
+      this.listeners.forEach((listener) => {
+        listener(this.#currentResult)
       })
+    }
+
+    // Then the cache listeners
+    this.#client.getQueryCache().notify({
+      query: this.#currentQuery,
+      type: 'observerResultsUpdated',
     })
   }
 

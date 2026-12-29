@@ -1,4 +1,3 @@
-import { notifyManager } from './notifyManager'
 import { Removable } from './removable'
 import { createRetryer } from './retryer'
 import type { MutationCache } from './mutationCache'
@@ -602,15 +601,13 @@ export class Mutation<
   ): void {
     this.state = { ...this.state, ...patch }
 
-    notifyManager.batch(() => {
-      this.#observers.forEach((observer) => {
-        observer.onMutationUpdate(action)
-      })
-      this.#mutationCache.notify({
-        mutation: this,
-        type: 'updated',
-        action,
-      })
+    this.#observers.forEach((observer) => {
+      observer.onMutationUpdate(action)
+    })
+    this.#mutationCache.notify({
+      mutation: this,
+      type: 'updated',
+      action,
     })
   }
 }
