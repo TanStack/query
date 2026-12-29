@@ -238,6 +238,10 @@ If a test needs something the package does not export, add `.internal` to its na
 
 The Angular packages, the ESLint plugin, and the devtools packages are exceptions: their tests can import from source.
 
+### ✅ Run benchmarks
+
+[CodSpeed](https://codspeed.io) measures the speed and the memory of `query-core` and `react-query` in pull requests. The [README of the benchmarks](./benchmarks/README.md) explains how to run, read and add them.
+
 ### ⚠️ Caution
 
 Do not run `pnpm run test:lib` inside individual package folders.

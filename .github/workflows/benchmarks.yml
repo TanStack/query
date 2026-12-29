@@ -1,0 +1,59 @@
+# Setup taken from https://codspeed.io/docs/benchmarks/nodejs/vitest
+name: Benchmarks
+
+on:
+  # CodSpeed compares a PR with the latest run of its base branch.
+  push:
+    branches: [main, query-v6]
+  pull_request:
+    paths:
+      - 'packages/query-core/**'
+      - 'packages/react-query/**'
+      - 'benchmarks/**'
+      - 'pnpm-lock.yaml'
+      - '.github/workflows/benchmarks.yml'
+  # CodSpeed starts this to create the first results of a new project.
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.number || github.ref }}
+  cancel-in-progress: true
+
+permissions: {}
+
+jobs:
+  benchmarks:
+    name: CodSpeed ${{ matrix.mode }}
+    permissions:
+      contents: read
+      id-token: write
+    # Results are only comparable on the same system and architecture.
+    runs-on: ubuntu-24.04-arm
+    strategy:
+      matrix:
+        include:
+          - mode: simulation
+            folder: cpu
+          - mode: memory
+            folder: memory
+    steps:
+      - name: Checkout
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - name: Setup Tools
+        uses: TanStack/config/.github/setup@e3cc8e6ec57318842dd54ffba909c99357530f67 # v1.0.0
+      - name: Build Packages
+        run: pnpm nx run-many -p @tanstack/query-core @tanstack/react-query -t build
+        env:
+          NX_NO_CLOUD: true
+      - name: Run Benchmarks
+        uses: CodSpeedHQ/action@01e9a8a1ba73bc29137fe35fcee980e6c565fe16 # v5.8.3
+        env:
+          # V8 reserves 8 GiB per Wasm memory, which Valgrind cannot always provide.
+          NODE_OPTIONS: --disable-wasm-trap-handler
+        with:
+          mode: ${{ matrix.mode }}
+          working-directory: benchmarks
+          # Not with pnpm, which CodSpeed would measure too.
+          run: node node_modules/vitest/vitest.mjs bench ${{ matrix.folder }}
