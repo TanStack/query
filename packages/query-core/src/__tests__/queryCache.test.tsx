@@ -72,17 +72,16 @@ describe('queryCache', () => {
 
       const unsubScribeObserver = observer.subscribe(vi.fn())
       await vi.advanceTimersByTimeAsync(11)
-      expect(events).toHaveLength(8)
+      expect(events).toHaveLength(7)
 
       expect(events).toStrictEqual([
         'added', // 1. Query added -> loading
-        'observerResultsUpdated', // 2. Observer result updated -> loading
-        'observerAdded', // 3. Observer added
-        'observerResultsUpdated', // 4. Observer result updated -> fetching
-        'updated', // 5. Query updated -> fetching
-        'observerResultsUpdated', // 6. Observer result updated -> success
-        'updated', // 7. Query updated -> success
-        'observerResultsUpdated', // 8. Observer result updated -> stale
+        'observerAdded', // 2. Observer added
+        'observerResultsUpdated', // 3. Observer result updated -> fetching
+        'updated', // 4. Query updated -> fetching
+        'observerResultsUpdated', // 5. Observer result updated -> success
+        'updated', // 6. Query updated -> success
+        'observerResultsUpdated', // 7. Observer result updated -> stale
       ])
 
       const cachedQuery = queryCache.find({ queryKey: key })

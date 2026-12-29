@@ -76,7 +76,8 @@ describe('query observer result readers', () => {
     expect(readerA.getSnapshot().data).toStrictEqual({ selected: 3 })
     expect(readerB.getSnapshot().data).toStrictEqual({ selected: 20 })
     expect(observer.getCurrentResult().data).toStrictEqual({ selected: 3 })
-    expect(select).toHaveBeenCalledTimes(2)
+    // Once for the subscription and once for the reader.
+    expect(select).toHaveBeenCalledTimes(3)
     expect(listener).toHaveBeenCalledTimes(1)
 
     readerB.commit()
@@ -236,7 +237,7 @@ describe('query observer result readers', () => {
     expect(observer.getCurrentResult()).toBe(current)
   })
 
-  it('reuses a subscription selection made after the last snapshot read', () => {
+  it('commits its own selection when the data changes after the last snapshot read', () => {
     const key = createKey()
     client.setQueryData(key, { value: 1 })
     const select = vi.fn<(data: { value: number }) => { selected: number }>(
@@ -258,17 +259,14 @@ describe('query observer result readers', () => {
 
     // The subscription selects the new data before the reader commits.
     client.setQueryData(key, { value: 2 })
-    const updated = observer.getCurrentResult()
-    expect(updated.data).toStrictEqual({ selected: 2 })
+    expect(observer.getCurrentResult().data).toStrictEqual({ selected: 2 })
     expect(select).toHaveBeenCalledTimes(2)
-    listener.mockClear()
 
     reader.commit()
 
-    expect(select).toHaveBeenCalledTimes(2)
-    expect(observer.getCurrentResult().data).toBe(updated.data)
-    expect(reader.getSnapshot().data).toBe(updated.data)
-    expect(listener).not.toHaveBeenCalled()
+    expect(select).toHaveBeenCalledTimes(3)
+    expect(observer.getCurrentResult().data).toStrictEqual({ selected: 2 })
+    expect(reader.getSnapshot()).toBe(observer.getCurrentResult())
     unsubscribe()
   })
 

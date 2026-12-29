@@ -3,8 +3,8 @@ import type { Query } from './query'
 import type { QueryClient } from './queryClient'
 import type {
   CanFetchOnQueryChange,
-  QueryObserverResultContext,
   QueryObserverResultReader,
+  QueryObserverView,
 } from './queryObserver'
 import type { Subscribable } from './subscribable'
 import type {
@@ -17,7 +17,6 @@ import type {
   InfiniteQueryObserverOptions,
   InfiniteQueryObserverResult,
   QueryKey,
-  QueryObserverResult,
   RefetchOptions,
 } from './types'
 import type { Identity } from './utils'
@@ -217,23 +216,14 @@ export class InfiniteQueryObserver<
       TQueryKey,
       TPageParam
     >,
-    context?: QueryObserverResultContext<
-      TQueryFnData,
-      TError,
+    view: QueryObserverView<
       TData,
-      InfiniteData<TQueryFnData, TPageParam>,
-      TQueryKey
+      TError,
+      InfiniteData<TQueryFnData, TPageParam>
     >,
-    prevResult?: QueryObserverResult<TData, TError>,
     canFetch?: CanFetchOnQueryChange,
   ): InfiniteQueryObserverResult<TData, TError> {
-    const parentResult = super.createResult(
-      query,
-      options,
-      context,
-      prevResult,
-      canFetch,
-    )
+    const parentResult = super.createResult(query, options, view, canFetch)
     const { pages = [], pageParams = [] } = query.state.data ?? {}
     const fetchDirection = query.state.fetchMeta?.fetchMore?.direction
 

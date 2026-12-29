@@ -382,40 +382,19 @@ export type Identity = <TValue>(value: TValue) => TValue
 /**
  * Shallow compare objects.
  * @param a - The first object.
- * @param b - The second object, or `undefined`.
+ * @param b - The second object.
  * @returns `true` if both objects have the same keys, with strictly equal values for each key.
  */
 export function shallowEqualObjects<T extends Record<string, any>>(
   a: T,
-  b: T | undefined,
+  b: T,
 ): boolean {
-  if (!b) {
-    return false
-  }
-  const keysA = Object.keys(a)
-  const keysB = Object.keys(b)
-  if (keysA.length !== keysB.length) {
-    return false
-  }
-
-  // The same keys can also be in a different order.
-  if (!keysA.every((key, index) => key === keysB[index])) {
-    return keysA.every((key) => a[key] === b[key] && Object.hasOwn(b, key))
-  }
-
-  // For a plain object, `for...in` visits only its own keys and is faster.
-  // `b` must have the same keys here. After one comparison with other keys,
-  // V8 could optimize and discard this loop again and again.
-  if (Object.getPrototypeOf(a) === Object.prototype) {
-    for (const key in a) {
-      if (a[key] !== b[key]) {
-        return false
-      }
-    }
-    return true
-  }
-
-  return keysA.every((key) => a[key] === b[key])
+  // Not with `for...in`, for the same reason as in `partialMatchKey`.
+  const keys = Object.keys(b)
+  return (
+    Object.keys(a).length === keys.length &&
+    keys.every((key) => a[key] === b[key] && key in a)
+  )
 }
 
 /**
@@ -451,7 +430,7 @@ export function replaceData<
   TData,
   TOptions extends QueryOptions<any, any, any, any>,
 >(prevData: TData | undefined, data: TData, options: TOptions): TData {
-  if (typeof options.structuralSharing === 'function') {
+  if (data !== undefined && typeof options.structuralSharing === 'function') {
     return options.structuralSharing(prevData, data) as TData
   } else if (options.structuralSharing !== false) {
     if (process.env.NODE_ENV !== 'production') {
