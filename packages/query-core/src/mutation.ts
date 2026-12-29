@@ -163,19 +163,21 @@ export class Mutation<
     this.#observers = []
     this.state = config.state || getDefaultState()
 
-    this.setOptions(config.options)
+    this.options = config.options
+    this.updateGcTime(this.options.gcTime)
     this.scheduleGc()
   }
 
   /**
-   * Replaces the mutation's options and applies their `gcTime`.
+   * Replaces the mutation's options, except for its `scope`, and applies their `gcTime`.
+   * The `scope` is fixed on creation because the mutation cache queues the mutation under it.
    * @internal
    * @param options - The new mutation options.
    */
   setOptions(
     options: MutationOptions<TData, TError, TVariables, TOnMutateResult>,
   ): void {
-    this.options = options
+    this.options = { ...options, scope: this.options.scope }
 
     this.updateGcTime(this.options.gcTime)
   }
