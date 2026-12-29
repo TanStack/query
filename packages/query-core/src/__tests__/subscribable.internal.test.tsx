@@ -105,4 +105,30 @@ describe('Subscribable', () => {
     unsubscribe()
     expect(subscribable.hasListeners()).toBe(false)
   })
+
+  it('should call a listener passed to listen once per flush and without arguments', async () => {
+    const subscribable = new Subscribable<(value: number) => void>()
+    const update = (value: number) =>
+      subscribable['listeners'].forEach((listener) => listener(value))
+    const listener = vi.fn<(...args: Array<unknown>) => void>()
+    const { listen } = subscribable
+
+    const unsubscribe = listen(listener)
+    update(1)
+    update(2)
+    expect(listener).not.toHaveBeenCalled()
+
+    await Promise.resolve()
+    expect(listener.mock.calls).toStrictEqual([[]])
+
+    update(3)
+    await Promise.resolve()
+    expect(listener).toHaveBeenCalledTimes(2)
+
+    update(4)
+    unsubscribe()
+    await Promise.resolve()
+    expect(listener).toHaveBeenCalledTimes(2)
+    expect(subscribable.hasListeners()).toBe(false)
+  })
 })

@@ -37,6 +37,7 @@ describe('queryCache', () => {
     it('should only expose its documented members', () => {
       expectTypeOf<keyof QueryCache>().toEqualTypeOf<
         | 'subscribe'
+        | 'listen'
         | 'hasListeners'
         | 'config'
         | 'build'

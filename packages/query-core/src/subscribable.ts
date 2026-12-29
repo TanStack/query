@@ -1,3 +1,6 @@
+import { queue, schedule } from './notifyManager'
+import type { Identity } from './utils'
+
 /**
  * The base class behind everything in Query that you can subscribe to: `QueryCache`, `MutationCache`,
  * the observers, and the `FocusManager`/`OnlineManager` behind `focusManager` and `onlineManager`.
@@ -12,6 +15,22 @@ export class Subscribable<
   constructor() {
     this.subscribe = this.subscribe.bind(this)
   }
+
+  /**
+   * Like `subscribe`, but calls the listener without arguments, and only once for all updates before
+   * the notify manager flushes. Adapters can pass it to APIs such as `useSyncExternalStore`.
+   * @internal
+   * @param listener - Called after one or more updates. Every call to `listen` needs its own function.
+   * @returns A function that removes the listener and skips a call that is already scheduled.
+   */
+  listen = (Object as Identity)((listener: () => void): (() => void) => {
+    const unsubscribe = this.subscribe((() =>
+      schedule(listener)) as unknown as TListener)
+    return () => {
+      queue.delete(listener)
+      unsubscribe()
+    }
+  })
 
   /**
    * Registers a listener to be called on every update this object notifies about. Returns a function
