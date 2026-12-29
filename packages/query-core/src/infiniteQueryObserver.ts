@@ -1,4 +1,3 @@
-import { hasNextPage, hasPreviousPage } from './infiniteQueryBehavior'
 import { QueryObserver } from './queryObserver'
 import type { Query } from './query'
 import type { QueryClient } from './queryClient'
@@ -19,7 +18,9 @@ import type {
   InfiniteQueryObserverResult,
   QueryKey,
   QueryObserverResult,
+  RefetchOptions,
 } from './types'
+import type { Identity } from './utils'
 
 type InfiniteQueryObserverListener<TData, TError> = (
   result: InfiniteQueryObserverResult<TData, TError>,
@@ -95,18 +96,6 @@ export class InfiniteQueryObserver<
     InfiniteQueryObserverResult<TData, TError>
   >
 
-  // Type override
-  protected override fetch!: ReplaceReturnType<
-    QueryObserver<
-      TQueryFnData,
-      TError,
-      TData,
-      InfiniteData<TQueryFnData, TPageParam>,
-      TQueryKey
-    >['fetch'],
-    Promise<InfiniteQueryObserverResult<TData, TError>>
-  >
-
   constructor(
     client: QueryClient,
     options: InfiniteObserverOptionsInput<
@@ -118,12 +107,6 @@ export class InfiniteQueryObserver<
     >,
   ) {
     super(client, options)
-  }
-
-  protected override bindMethods(): void {
-    super.bindMethods()
-    this.fetchNextPage = this.fetchNextPage.bind(this)
-    this.fetchPreviousPage = this.fetchPreviousPage.bind(this)
   }
 
   /**
@@ -144,8 +127,7 @@ export class InfiniteQueryObserver<
     >,
     canFetch?: CanFetchOnQueryChange,
   ): void {
-    options.queryType = 'infinite'
-    super.setOptions(options, canFetch)
+    super.setOptions({ ...options, queryType: 'infinite' }, canFetch)
   }
 
   /**
@@ -193,16 +175,9 @@ export class InfiniteQueryObserver<
    * }
    * ```
    */
-  fetchNextPage(
+  declare fetchNextPage: (
     options?: FetchNextPageOptions,
-  ): Promise<InfiniteQueryObserverResult<TData, TError>> {
-    return this.fetch({
-      ...options,
-      meta: {
-        fetchMore: { direction: 'forward' },
-      },
-    })
-  }
+  ) => Promise<InfiniteQueryObserverResult<TData, TError>>
 
   /**
    * Fetches the previous page of the infinite query and returns a promise
@@ -224,16 +199,9 @@ export class InfiniteQueryObserver<
    * }
    * ```
    */
-  fetchPreviousPage(
+  declare fetchPreviousPage: (
     options?: FetchPreviousPageOptions,
-  ): Promise<InfiniteQueryObserverResult<TData, TError>> {
-    return this.fetch({
-      ...options,
-      meta: {
-        fetchMore: { direction: 'backward' },
-      },
-    })
-  }
+  ) => Promise<InfiniteQueryObserverResult<TData, TError>>
 
   protected override createResult(
     query: Query<
@@ -259,7 +227,6 @@ export class InfiniteQueryObserver<
     prevResult?: QueryObserverResult<TData, TError>,
     canFetch?: CanFetchOnQueryChange,
   ): InfiniteQueryObserverResult<TData, TError> {
-    const { state } = query
     const parentResult = super.createResult(
       query,
       options,
@@ -267,24 +234,58 @@ export class InfiniteQueryObserver<
       prevResult,
       canFetch,
     )
-
-    const { isFetching, isRefetching, isError, isRefetchError } = parentResult
-    const fetchDirection = state.fetchMeta?.fetchMore?.direction
-    const isForward = fetchDirection === 'forward'
-    const isBackward = fetchDirection === 'backward'
+    const { pages = [], pageParams = [] } = query.state.data ?? {}
+    const fetchDirection = query.state.fetchMeta?.fetchMore?.direction
 
     const result: InfiniteQueryObserverBaseResult<TData, TError> = {
       ...parentResult,
-      fetchNextPage: this.fetchNextPage,
-      fetchPreviousPage: this.fetchPreviousPage,
-      hasNextPage: hasNextPage(options, state.data),
-      hasPreviousPage: hasPreviousPage(options, state.data),
-      isFetchNextPageError: isError && isForward,
-      isFetchingNextPage: isFetching && isForward,
-      isFetchPreviousPageError: isError && isBackward,
-      isFetchingPreviousPage: isFetching && isBackward,
-      isRefetchError: isRefetchError && !fetchDirection,
-      isRefetching: isRefetching && !fetchDirection,
+      // Created with the first result, which the constructor of the base class computes
+      // oxlint-disable-next-line typescript/no-unnecessary-condition
+      fetchNextPage: (this.fetchNextPage ??= (Object as Identity)(
+        (fetchOptions) =>
+          this.refetch({
+            ...fetchOptions,
+            meta: { fetchMore: { direction: 'forward' } },
+          } as RefetchOptions) as Promise<
+            InfiniteQueryObserverResult<TData, TError>
+          >,
+      )),
+      // oxlint-disable-next-line typescript/no-unnecessary-condition
+      fetchPreviousPage: (this.fetchPreviousPage ??= (Object as Identity)(
+        (fetchOptions) =>
+          this.refetch({
+            ...fetchOptions,
+            meta: { fetchMore: { direction: 'backward' } },
+          } as RefetchOptions) as Promise<
+            InfiniteQueryObserverResult<TData, TError>
+          >,
+      )),
+      hasNextPage:
+        !!pages.length &&
+        options.getNextPageParam(
+          pages.at(-1)!,
+          pages,
+          pageParams.at(-1)!,
+          pageParams,
+        ) != null,
+      hasPreviousPage:
+        !!pages.length &&
+        options.getPreviousPageParam?.(
+          pages[0]!,
+          pages,
+          pageParams[0]!,
+          pageParams,
+        ) != null,
+      isFetchNextPageError:
+        parentResult.isError && fetchDirection === 'forward',
+      isFetchingNextPage:
+        parentResult.isFetching && fetchDirection === 'forward',
+      isFetchPreviousPageError:
+        parentResult.isError && fetchDirection === 'backward',
+      isFetchingPreviousPage:
+        parentResult.isFetching && fetchDirection === 'backward',
+      isRefetchError: parentResult.isRefetchError && !fetchDirection,
+      isRefetching: parentResult.isRefetching && !fetchDirection,
     }
 
     return result as InfiniteQueryObserverResult<TData, TError>

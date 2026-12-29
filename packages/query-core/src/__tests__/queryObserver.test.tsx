@@ -1,4 +1,5 @@
 import {
+  CancelledError,
   QueryClient,
   QueryObserver,
   defaultQueryFn,
@@ -6,7 +7,6 @@ import {
   focusManager,
   keepPreviousData,
   noop,
-  timeoutManager,
 } from '@tanstack/query-core'
 import { createKey, sleep } from '@tanstack/query-test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -1019,6 +1019,45 @@ describe('queryObserver', () => {
     expect(count).toBe(2)
   })
 
+  it.each([Number.NaN, Infinity, -10])(
+    'should start no timer for a refetchInterval or gcTime of %d',
+    async (time) => {
+      const key = createKey()
+      const queryFn = vi.fn<() => string>(() => 'data')
+      const observer = new QueryObserver(queryClient, {
+        queryKey: key,
+        queryFn,
+        staleTime: 'static',
+        gcTime: time,
+        refetchInterval: time,
+      })
+      const unsubscribe = observer.subscribe(() => undefined)
+      await vi.advanceTimersByTimeAsync(0)
+      expect(queryFn).toHaveBeenCalledTimes(1)
+      expect(vi.getTimerCount()).toBe(0)
+
+      unsubscribe()
+      expect(vi.getTimerCount()).toBe(0)
+      expect(queryClient.getQueryData(key)).toBe('data')
+    },
+  )
+
+  it('should leave no timer when its last listener unsubscribes', async () => {
+    const observer = new QueryObserver(queryClient, {
+      queryKey: createKey(),
+      queryFn: () => 'data',
+      staleTime: 1000,
+      gcTime: Infinity,
+      refetchInterval: 2000,
+    })
+    const unsubscribe = observer.subscribe(() => undefined)
+    await vi.advanceTimersByTimeAsync(0)
+    expect(vi.getTimerCount()).toBe(2)
+
+    unsubscribe()
+    expect(vi.getTimerCount()).toBe(0)
+  })
+
   it('should refetch at the interval returned when refetchInterval is a function', async () => {
     const key = createKey()
     let count = 0
@@ -1525,8 +1564,8 @@ describe('queryObserver', () => {
       staleTime: 10,
       refetchInterval: 10,
     })
-    const setTimeoutSpy = vi.spyOn(timeoutManager, 'setTimeout')
-    const setIntervalSpy = vi.spyOn(timeoutManager, 'setInterval')
+    const setTimeoutSpy = vi.spyOn(globalThis, 'setTimeout')
+    const setIntervalSpy = vi.spyOn(globalThis, 'setInterval')
 
     const unsubscribe = observer.subscribe(vi.fn())
     expect(setTimeoutSpy).not.toHaveBeenCalled()
@@ -1656,6 +1695,19 @@ describe('queryObserver', () => {
     expect(observer.shouldFetchOnWindowFocus()).toBe(true)
   })
 
+  it('should return false from shouldFetchOnWindowFocus when the query is disabled even if refetchOnWindowFocus is "always"', () => {
+    const key = createKey()
+    queryClient.setQueryData(key, 'data')
+    const observer = new QueryObserver(queryClient, {
+      queryKey: key,
+      queryFn: () => 'data',
+      enabled: false,
+      refetchOnWindowFocus: 'always',
+    })
+
+    expect(observer.shouldFetchOnWindowFocus()).toBe(false)
+  })
+
   it('should return true from shouldFetchOnWindowFocus when refetchOnWindowFocus is a function returning true', () => {
     const key = createKey()
     const refetchOnWindowFocus = vi.fn<() => boolean>(() => true)
@@ -1756,6 +1808,45 @@ describe('queryObserver', () => {
       error,
     )
     expect(queryFn).toHaveBeenCalledTimes(1)
+
+    unsubscribe()
+  })
+
+  it('should resolve fetchOptimistic with the refetched data when another observer is added', async () => {
+    const options = {
+      queryKey: createKey(),
+      queryFn: () => sleep(10).then(() => 'new'),
+    }
+    queryClient.setQueryData(options.queryKey, 'old')
+    const observer = new QueryObserver(queryClient, options)
+    const unsubscribe = observer.subscribe(noop)
+
+    const promise = fetchOptimistic(queryClient, observer, options)
+    const unsubscribeOther = new QueryObserver(queryClient, options).subscribe(
+      noop,
+    )
+    await vi.advanceTimersByTimeAsync(10)
+
+    await expect(promise).resolves.toMatchObject({ data: 'new' })
+
+    unsubscribe()
+    unsubscribeOther()
+  })
+
+  it('should reject fetchOptimistic without adding the query again when the cache is cleared', async () => {
+    const options = {
+      queryKey: createKey(),
+      queryFn: () => sleep(10).then(() => 'new'),
+    }
+    queryClient.setQueryData(options.queryKey, 'old')
+    const observer = new QueryObserver(queryClient, options)
+    const unsubscribe = observer.subscribe(noop)
+
+    const promise = fetchOptimistic(queryClient, observer, options)
+    queryClient.clear()
+
+    await expect(promise).rejects.toBeInstanceOf(CancelledError)
+    expect(queryClient.getQueryCache().getAll()).toHaveLength(0)
 
     unsubscribe()
   })
@@ -1960,12 +2051,12 @@ describe('queryObserver', () => {
     unsubscribe()
   })
 
-  it('should set fetchStatus to idle when _optimisticResults is isRestoring', () => {
+  it('should set fetchStatus to idle before the first fetch when _subscribed is false', () => {
     const key = createKey()
     const observer = new QueryObserver(queryClient, {
       queryKey: key,
       queryFn: () => 'data',
-      _optimisticResults: 'isRestoring',
+      _subscribed: false,
     })
 
     const result = observer.getCurrentResult()
@@ -2128,5 +2219,29 @@ describe('queryObserver', () => {
     })
 
     unsubscribe()
+  })
+
+  it('should settle fetchOptimistic with the fetched data when options fail for data that was set', async () => {
+    const key = createKey()
+    const options = {
+      queryKey: key,
+      queryFn: () => sleep(10).then(() => 'fetched'),
+      enabled: (query: { state: { data?: unknown } }) => {
+        if (query.state.data === 'set') {
+          throw new Error('enabled')
+        }
+        return true
+      },
+    }
+    const promise = fetchOptimistic(
+      queryClient,
+      new QueryObserver(queryClient, options),
+      options,
+    )
+
+    expect(() => queryClient.setQueryData(key, 'set')).toThrow('enabled')
+    await vi.advanceTimersByTimeAsync(10)
+
+    await expect(promise).resolves.toMatchObject({ data: 'fetched' })
   })
 })

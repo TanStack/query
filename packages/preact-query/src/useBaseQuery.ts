@@ -86,11 +86,7 @@ export function useBaseQuery<
   const shouldSubscribe = !isRestoring && options.subscribed !== false
 
   // Make sure results are optimistically set in fetching state before subscribing or updating options
-  defaultedOptions._optimisticResults = isRestoring
-    ? 'isRestoring'
-    : shouldSubscribe
-      ? 'optimistic'
-      : undefined
+  defaultedOptions._subscribed = shouldSubscribe
 
   suspense?.prepare(defaultedOptions)
   prepareErrorBoundaryOptions(

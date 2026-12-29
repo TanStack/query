@@ -7,7 +7,6 @@ import {
   replaceData,
   shallowEqualObjects,
   skipToken,
-  timeUntilStale,
 } from '../utils'
 import type { Query } from '../query'
 import type { QueryFunction, QueryKey, QueryOptions } from '../types'
@@ -120,21 +119,6 @@ describe('ensureQueryFn', () => {
         | DefaultQueryFn
       queryHash?: string
     }>()
-  })
-})
-
-describe('timeUntilStale', () => {
-  it('should return a number', () => {
-    expectTypeOf(timeUntilStale).returns.toEqualTypeOf<number>()
-  })
-
-  it('should accept the staleTime argument optionally', () => {
-    expectTypeOf(timeUntilStale).parameters.toEqualTypeOf<
-      [updatedAt: number, staleTime?: number]
-    >()
-
-    expectTypeOf(timeUntilStale(1)).toEqualTypeOf<number>()
-    expectTypeOf(timeUntilStale(1, 2)).toEqualTypeOf<number>()
   })
 })
 

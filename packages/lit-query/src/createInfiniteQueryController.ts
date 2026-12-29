@@ -359,8 +359,7 @@ class InfiniteQueryController<
       TQueryKey,
       TPageParam
     >
-    ;(defaulted as { _optimisticResults?: 'optimistic' })._optimisticResults =
-      'optimistic'
+    defaulted._subscribed = true
     return defaulted
   }
 }

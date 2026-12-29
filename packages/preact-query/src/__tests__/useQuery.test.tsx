@@ -8,6 +8,7 @@ import {
   keepPreviousData,
   noop,
   skipToken,
+  useQueries,
   useQuery,
 } from '@tanstack/preact-query'
 import {
@@ -35,6 +36,7 @@ import {
 import type {
   DefinedUseQueryResult,
   QueryFunction,
+  UseQueryOptions,
   UseQueryResult,
 } from '@tanstack/preact-query'
 import type { Mock } from 'vitest'
@@ -5969,6 +5971,73 @@ describe('useQuery', () => {
       rendered.getByText('no data')
 
       expect(renders).toBe(1)
+    })
+
+    it('should subscribe with the options of a query that useQueries does not subscribe to', async () => {
+      const key = createKey()
+      queryClient.setQueryData(key, 'data')
+
+      function Passive() {
+        useQueries({
+          queries: [
+            { queryKey: key, queryFn: () => 'data', staleTime: Infinity },
+          ],
+          subscribed: false,
+        })
+        return null
+      }
+
+      function Page() {
+        const { options } = queryClient.getQueryCache().find({ queryKey: key })!
+        const { data } = useQuery(options as UseQueryOptions)
+        return <span>data: {String(data)}</span>
+      }
+
+      const App = ({ showPage }: { showPage: boolean }) => (
+        <>
+          <Passive />
+          {showPage && <Page />}
+        </>
+      )
+
+      const rendered = renderWithClient(queryClient, <App showPage={false} />)
+      rendered.rerender(<App showPage />)
+      rendered.getByText('data: data')
+
+      queryClient.setQueryData(key, 'new data')
+      await vi.advanceTimersByTimeAsync(0)
+      expect(rendered.getByText('data: new data')).toBeInTheDocument()
+    })
+
+    it('should subscribe with the options of a query whose component waited for the restored cache', async () => {
+      const key = createKey()
+      queryClient.setQueryData(key, 'restored')
+
+      function Waiting() {
+        useQuery({ queryKey: key, queryFn: () => 'data', staleTime: Infinity })
+        return null
+      }
+
+      function Page() {
+        const { options } = queryClient.getQueryCache().find({ queryKey: key })!
+        const { data } = useQuery(options as UseQueryOptions)
+        return <span>data: {String(data)}</span>
+      }
+
+      const App = ({ isRestoring }: { isRestoring: boolean }) => (
+        <IsRestoringProvider value={isRestoring}>
+          <Waiting />
+          {!isRestoring && <Page />}
+        </IsRestoringProvider>
+      )
+
+      const rendered = renderWithClient(queryClient, <App isRestoring />)
+      rendered.rerender(<App isRestoring={false} />)
+      rendered.getByText('data: restored')
+
+      queryClient.setQueryData(key, 'new data')
+      await vi.advanceTimersByTimeAsync(0)
+      expect(rendered.getByText('data: new data')).toBeInTheDocument()
     })
   })
 

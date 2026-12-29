@@ -171,9 +171,7 @@ export function injectQueries<
       const defaultedOptions = queryClient.defaultQueryOptions(
         opts as QueryObserverOptions,
       )
-      defaultedOptions._optimisticResults = isRestoring()
-        ? 'isRestoring'
-        : 'optimistic'
+      defaultedOptions._subscribed = !isRestoring()
       defaultedOptions.notifyOnChangeProps = 'all'
 
       return defaultedOptions

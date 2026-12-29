@@ -281,11 +281,9 @@ export function useQueries<
     queriesOptions().queries.map((options) =>
       mergeProps(
         client().defaultQueryOptions(options as QueryObserverOptions),
-        {
-          get _optimisticResults() {
-            return isRestoring() ? 'isRestoring' : 'optimistic'
-          },
-        },
+        // Not a getter, because a new reader must be created when restoring ends. The observer is
+        // not notified when it joins a fetch that already runs.
+        { _subscribed: !isRestoring() },
       ),
     ),
   )

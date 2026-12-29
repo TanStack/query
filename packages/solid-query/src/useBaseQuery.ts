@@ -157,9 +157,7 @@ export function useBaseQuery<
     > & {
       throwOnError?: ThrowOnError<TQueryFnData, TError, TQueryData, TQueryKey>
     } = client().defaultQueryOptions(options())
-    defaultOptions._optimisticResults = isRestoring()
-      ? 'isRestoring'
-      : 'optimistic'
+    defaultOptions._subscribed = !isRestoring()
     defaultOptions.structuralSharing = false
     if (isServer) {
       defaultOptions.retry = false
