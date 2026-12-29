@@ -1,32 +1,19 @@
-import { createKey } from '@tanstack/query-test-utils'
+import { createKey, sleep } from '@tanstack/query-test-utils'
 import {
-  QueryCache,
-  QueryClient,
-  QueryClientProvider,
-  dehydrate,
+  HydrationBoundary,
   hydrate,
   noop,
   useQuery,
+  useSuspenseQuery,
 } from '@tanstack/react-query'
-import { act } from 'react'
-import { hydrateRoot } from 'react-dom/client'
-import * as ReactDOMServer from 'react-dom/server'
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
-import { setIsServer } from './utils'
+import { fireEvent, screen } from '@testing-library/react'
+import * as React from 'react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { HydrateLate, renderOnServer } from './hydrationUtils'
+import type { QueryClient } from '@tanstack/react-query'
 
-const ReactHydrate = (element: React.ReactElement, container: Element) => {
-  let root: any
-  act(() => {
-    root = hydrateRoot(container, element)
-  })
-  return () => {
-    root.unmount()
-  }
-}
-
-async function fetchData<TData>(value: TData, ms?: number): Promise<TData> {
-  await vi.advanceTimersByTimeAsync(ms || 1)
-  return value
+function fetchData<TData>(value: TData): Promise<TData> {
+  return sleep(10).then(() => value)
 }
 
 function PrintStateComponent({ componentName, result }: any): any {
@@ -34,17 +21,11 @@ function PrintStateComponent({ componentName, result }: any): any {
 }
 
 describe('Server side rendering with de/rehydration', () => {
-  let previousIsReactActEnvironment: unknown
-
-  beforeAll(() => {
-    // @ts-expect-error we expect IS_REACT_ACT_ENVIRONMENT to exist
-    previousIsReactActEnvironment = globalThis.IS_REACT_ACT_ENVIRONMENT = true
+  beforeEach(() => {
     vi.useFakeTimers()
   })
 
-  afterAll(() => {
-    // @ts-expect-error we expect IS_REACT_ACT_ENVIRONMENT to exist
-    globalThis.IS_REACT_ACT_ENVIRONMENT = previousIsReactActEnvironment
+  afterEach(() => {
     vi.useRealTimers()
   })
 
@@ -55,7 +36,6 @@ describe('Server side rendering with de/rehydration', () => {
     const fetchDataSuccess = vi.fn<typeof fetchData>(fetchData)
     const key = createKey()
 
-    // -- Shared part --
     function SuccessComponent() {
       const result = useQuery({
         queryKey: key,
@@ -66,75 +46,39 @@ describe('Server side rendering with de/rehydration', () => {
       )
     }
 
-    // -- Server part --
-    setIsServer(true)
-
-    const prefetchCache = new QueryCache()
-    const prefetchClient = new QueryClient({
-      queryCache: prefetchCache,
+    const page = await renderOnServer(() => <SuccessComponent />, {
+      beforeRender: hydrate,
+      prefetch: (client) =>
+        client.query({
+          queryKey: key,
+          queryFn: () => fetchDataSuccess('success'),
+        }),
     })
-    await prefetchClient
-      .query({
-        queryKey: key,
-        queryFn: () => fetchDataSuccess('success'),
-      })
-      .catch(noop)
-    const dehydratedStateServer = dehydrate(prefetchClient)
-    const renderCache = new QueryCache()
-    const renderClient = new QueryClient({
-      queryCache: renderCache,
-    })
-    hydrate(renderClient, dehydratedStateServer)
-    const markup = ReactDOMServer.renderToString(
-      <QueryClientProvider client={renderClient}>
-        <SuccessComponent />
-      </QueryClientProvider>,
-    )
-    const stringifiedState = JSON.stringify(dehydratedStateServer)
-    renderClient.clear()
-    setIsServer(false)
 
     const expectedMarkup =
       'SuccessComponent - status:success fetching:true data:success'
 
-    expect(markup).toBe(expectedMarkup)
+    expect(page.container.innerHTML).toBe(expectedMarkup)
     expect(fetchDataSuccess).toHaveBeenCalledTimes(1)
 
-    // -- Client part --
-    const el = document.createElement('div')
-    el.innerHTML = markup
+    await page.hydrate()
 
-    const queryCache = new QueryCache()
-    const queryClient = new QueryClient({ queryCache })
-    hydrate(queryClient, JSON.parse(stringifiedState))
-
-    const unmount = ReactHydrate(
-      <QueryClientProvider client={queryClient}>
-        <SuccessComponent />
-      </QueryClientProvider>,
-      el,
-    )
-
-    // Check that we have no React hydration mismatches
+    page.expectCleanHydration()
     expect(consoleErrorMock).toHaveBeenCalledTimes(0)
-
     expect(fetchDataSuccess).toHaveBeenCalledTimes(2)
-    expect(el.innerHTML).toBe(expectedMarkup)
-
-    unmount()
-    queryClient.clear()
+    expect(page.container.innerHTML).toBe(expectedMarkup)
   })
 
   it('should not mismatch on error', async () => {
     const consoleErrorMock = vi.spyOn(console, 'error')
     consoleErrorMock.mockReturnValue(undefined)
 
-    const fetchDataError = vi.fn<() => never>(() => {
+    const fetchDataError = vi.fn<() => Promise<never>>(async () => {
+      await sleep(10)
       throw new Error('fetchDataError')
     })
     const key = createKey()
 
-    // -- Shared part --
     function ErrorComponent() {
       const result = useQuery({
         queryKey: key,
@@ -146,64 +90,31 @@ describe('Server side rendering with de/rehydration', () => {
       )
     }
 
-    // -- Server part --
-    setIsServer(true)
-    const prefetchCache = new QueryCache()
-    const prefetchClient = new QueryClient({
-      queryCache: prefetchCache,
+    const page = await renderOnServer(() => <ErrorComponent />, {
+      beforeRender: hydrate,
+      prefetch: (client) =>
+        client
+          .query({ queryKey: key, queryFn: () => fetchDataError() })
+          .catch(noop),
     })
-    await prefetchClient
-      .query({
-        queryKey: key,
-        queryFn: () => fetchDataError(),
-      })
-      .catch(noop)
-    const dehydratedStateServer = dehydrate(prefetchClient)
-    const renderCache = new QueryCache()
-    const renderClient = new QueryClient({
-      queryCache: renderCache,
-    })
-    hydrate(renderClient, dehydratedStateServer)
-    const markup = ReactDOMServer.renderToString(
-      <QueryClientProvider client={renderClient}>
-        <ErrorComponent />
-      </QueryClientProvider>,
-    )
-    const stringifiedState = JSON.stringify(dehydratedStateServer)
-    renderClient.clear()
-    setIsServer(false)
 
     const expectedMarkup =
       'ErrorComponent - status:pending fetching:true data:undefined'
 
-    expect(markup).toBe(expectedMarkup)
+    expect(page.container.innerHTML).toBe(expectedMarkup)
+    expect(fetchDataError).toHaveBeenCalledTimes(1)
 
-    // -- Client part --
-    const el = document.createElement('div')
-    el.innerHTML = markup
+    await page.hydrate()
 
-    const queryCache = new QueryCache()
-    const queryClient = new QueryClient({ queryCache })
-    hydrate(queryClient, JSON.parse(stringifiedState))
-
-    const unmount = ReactHydrate(
-      <QueryClientProvider client={queryClient}>
-        <ErrorComponent />
-      </QueryClientProvider>,
-      el,
-    )
-
+    page.expectCleanHydration()
     expect(consoleErrorMock).toHaveBeenCalledTimes(0)
     expect(fetchDataError).toHaveBeenCalledTimes(2)
-    expect(el.innerHTML).toBe(expectedMarkup)
+    expect(page.container.innerHTML).toBe(expectedMarkup)
     await vi.advanceTimersByTimeAsync(50)
     expect(fetchDataError).toHaveBeenCalledTimes(2)
-    expect(el.innerHTML).toBe(
+    expect(page.container.innerHTML).toBe(
       'ErrorComponent - status:error fetching:false data:undefined',
     )
-
-    unmount()
-    queryClient.clear()
   })
 
   it('should not mismatch on queries that were not prefetched', async () => {
@@ -213,7 +124,6 @@ describe('Server side rendering with de/rehydration', () => {
     const fetchDataSuccess = vi.fn<typeof fetchData>(fetchData)
     const key = createKey()
 
-    // -- Shared part --
     function SuccessComponent() {
       const result = useQuery({
         queryKey: key,
@@ -224,53 +134,233 @@ describe('Server side rendering with de/rehydration', () => {
       )
     }
 
-    // -- Server part --
-    setIsServer(true)
-
-    const prefetchClient = new QueryClient()
-    const dehydratedStateServer = dehydrate(prefetchClient)
-    const renderClient = new QueryClient()
-    hydrate(renderClient, dehydratedStateServer)
-    const markup = ReactDOMServer.renderToString(
-      <QueryClientProvider client={renderClient}>
-        <SuccessComponent />
-      </QueryClientProvider>,
-    )
-    const stringifiedState = JSON.stringify(dehydratedStateServer)
-    renderClient.clear()
-    setIsServer(false)
+    const page = await renderOnServer(() => <SuccessComponent />, {
+      beforeRender: hydrate,
+    })
 
     const expectedMarkup =
       'SuccessComponent - status:pending fetching:true data:undefined'
 
-    expect(markup).toBe(expectedMarkup)
+    expect(page.container.innerHTML).toBe(expectedMarkup)
+    expect(fetchDataSuccess).toHaveBeenCalledTimes(0)
 
-    // -- Client part --
-    const el = document.createElement('div')
-    el.innerHTML = markup
+    await page.hydrate()
 
-    const queryCache = new QueryCache()
-    const queryClient = new QueryClient({ queryCache })
-    hydrate(queryClient, JSON.parse(stringifiedState))
-
-    const unmount = ReactHydrate(
-      <QueryClientProvider client={queryClient}>
-        <SuccessComponent />
-      </QueryClientProvider>,
-      el,
-    )
-
-    // Check that we have no React hydration mismatches
+    page.expectCleanHydration()
     expect(consoleErrorMock).toHaveBeenCalledTimes(0)
     expect(fetchDataSuccess).toHaveBeenCalledTimes(1)
-    expect(el.innerHTML).toBe(expectedMarkup)
+    expect(page.container.innerHTML).toBe(expectedMarkup)
     await vi.advanceTimersByTimeAsync(50)
     expect(fetchDataSuccess).toHaveBeenCalledTimes(1)
-    expect(el.innerHTML).toBe(
+    expect(page.container.innerHTML).toBe(
       'SuccessComponent - status:success fetching:false data:success!',
     )
+  })
 
-    unmount()
-    queryClient.clear()
+  it('should not refetch fresh data after hydration', async () => {
+    const key = createKey()
+    const browserFetch = vi.fn<typeof fetchData<string>>(fetchData)
+    const onRender = vi.fn<() => void>()
+
+    function Post() {
+      const { data } = useQuery({
+        queryKey: key,
+        queryFn: () => browserFetch('browser'),
+        staleTime: 60_000,
+      })
+      onRender()
+      return <p>{data}</p>
+    }
+
+    const page = await renderOnServer(
+      (state) => (
+        <HydrationBoundary state={state}>
+          <Post />
+        </HydrationBoundary>
+      ),
+      {
+        prefetch: (client) =>
+          client.query({ queryKey: key, queryFn: () => fetchData('server') }),
+      },
+    )
+    onRender.mockClear()
+
+    await page.hydrate()
+    await vi.advanceTimersByTimeAsync(50)
+
+    page.expectCleanHydration()
+    expect(page.container.textContent).toBe('server')
+    expect(browserFetch).toHaveBeenCalledTimes(0)
+    expect(onRender).toHaveBeenCalledTimes(1)
+  })
+
+  it('should show an edit to the cache after hydration', async () => {
+    const key = createKey()
+    const browserFetch = vi.fn<typeof fetchData<string>>(fetchData)
+
+    function Post() {
+      const { data } = useQuery({
+        queryKey: key,
+        queryFn: () => browserFetch('browser'),
+        staleTime: 60_000,
+      })
+      return <p>{data}</p>
+    }
+
+    const page = await renderOnServer(
+      (state) => (
+        <HydrationBoundary state={state}>
+          <Post />
+        </HydrationBoundary>
+      ),
+      {
+        prefetch: (client) =>
+          client.query({ queryKey: key, queryFn: () => fetchData('server') }),
+      },
+    )
+    await page.hydrate()
+    expect(page.container.textContent).toBe('server')
+
+    page.client.setQueryData(key, 'edited')
+    await vi.advanceTimersByTimeAsync(0)
+
+    page.expectCleanHydration()
+    expect(page.container.textContent).toBe('edited')
+    expect(browserFetch).toHaveBeenCalledTimes(0)
+  })
+
+  describe('data that arrives after the HTML', () => {
+    function createPage() {
+      const key = createKey()
+      const browserFetch = vi.fn<typeof fetchData<string>>(fetchData)
+      const queryOptions = {
+        queryKey: key,
+        queryFn: () => browserFetch('browser'),
+      }
+
+      // Without Suspense, the server doesn't wait for the data
+      function Title() {
+        const { data, isPending } = useQuery(queryOptions)
+        return <h1>{isPending ? 'pending' : data}</h1>
+      }
+
+      function Post() {
+        const { data } = useSuspenseQuery(queryOptions)
+        const [likes, setLikes] = React.useState(0)
+        return (
+          <button onClick={() => setLikes(likes + 1)}>
+            {data}, likes: {likes}
+          </button>
+        )
+      }
+
+      return {
+        key,
+        browserFetch,
+        Title,
+        Post,
+        prefetch: (client: QueryClient) => {
+          void client.query({
+            queryKey: key,
+            queryFn: () => fetchData('server'),
+          })
+        },
+        like: () => fireEvent.click(screen.getByRole('button')),
+      }
+    }
+
+    it('should show the data of useQuery without a refetch', async () => {
+      const { key, browserFetch, Title, prefetch } = createPage()
+      const page = await renderOnServer(
+        (state) => (
+          <HydrationBoundary state={state}>
+            <Title />
+          </HydrationBoundary>
+        ),
+        { prefetch },
+      )
+      expect(page.container.textContent).toBe('pending')
+
+      await page.hydrate()
+      expect(page.container.textContent).toBe('pending')
+
+      await vi.advanceTimersByTimeAsync(10)
+      await page.deliverData(key)
+      page.expectCleanHydration()
+      expect(page.container.textContent).toBe('server')
+      expect(browserFetch).toHaveBeenCalledTimes(0)
+    })
+
+    it('should keep the HTML of useSuspenseQuery without a refetch', async () => {
+      const { key, browserFetch, Post, prefetch, like } = createPage()
+      const page = await renderOnServer(
+        (state) => (
+          <HydrationBoundary state={state}>
+            <React.Suspense fallback="loading">
+              <Post />
+            </React.Suspense>
+          </HydrationBoundary>
+        ),
+        { prefetch },
+      )
+      expect(page.container.textContent).toBe('server, likes: 0')
+
+      // The post can't hydrate without its data
+      await page.hydrate()
+      like()
+      expect(page.container.textContent).toBe('server, likes: 0')
+
+      await page.deliverData(key)
+      page.expectCleanHydration()
+      like()
+      expect(page.container.textContent).toBe('server, likes: 1')
+      expect(browserFetch).toHaveBeenCalledTimes(0)
+    })
+
+    describe('in a late part', () => {
+      async function renderLatePost() {
+        const { Post, prefetch, ...rest } = createPage()
+        const page = await renderOnServer(
+          (state) => (
+            <HydrationBoundary state={state}>
+              <React.Suspense fallback="loading">
+                <HydrateLate>
+                  <Post />
+                </HydrateLate>
+              </React.Suspense>
+            </HydrationBoundary>
+          ),
+          { prefetch },
+        )
+        await page.hydrate()
+        return { page, ...rest }
+      }
+
+      it('should keep the HTML when the data arrives before the part can hydrate', async () => {
+        const { page, key, browserFetch, like } = await renderLatePost()
+        await page.deliverData(key)
+        like()
+        expect(page.container.textContent).toBe('server, likes: 0')
+
+        await page.hydrateLateParts()
+        page.expectCleanHydration()
+        like()
+        expect(page.container.textContent).toBe('server, likes: 1')
+        expect(browserFetch).toHaveBeenCalledTimes(0)
+      })
+
+      it('should keep the HTML when the part can hydrate before the data arrives', async () => {
+        const { page, key, browserFetch, like } = await renderLatePost()
+        await page.hydrateLateParts()
+        like()
+        expect(page.container.textContent).toBe('server, likes: 0')
+
+        await page.deliverData(key)
+        page.expectCleanHydration()
+        like()
+        expect(page.container.textContent).toBe('server, likes: 1')
+        expect(browserFetch).toHaveBeenCalledTimes(0)
+      })
+    })
   })
 })
