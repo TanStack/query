@@ -263,7 +263,8 @@ export class MutationCache extends Subscribable<MutationCacheListener> {
 
   /**
    * Removes all mutations and clears their garbage collection timers.
-   * Mutations that are already running continue to execute.
+   * Mutations that are already running continue to execute, while paused scoped
+   * mutations are cancelled because they can no longer be resumed.
    * @example
    * ```ts
    * const mutationCache = queryClient.getMutationCache()

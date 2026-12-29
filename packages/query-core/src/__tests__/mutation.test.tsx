@@ -815,6 +815,9 @@ describe('mutation', () => {
       expect(isPaused).not.toContain(false)
 
       unsubscribe()
+
+      // let both mutations finish, so clear() has nothing left to cancel
+      await vi.advanceTimersByTimeAsync(15)
     })
   })
 

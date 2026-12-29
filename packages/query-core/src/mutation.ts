@@ -229,6 +229,19 @@ export class Mutation<
     })
   }
 
+  /**
+   * Clears the garbage collection timer and, if the mutation is paused in a scope,
+   * cancels it so that its promise rejects with a `CancelledError`.
+   * @internal
+   */
+  override destroy(): void {
+    super.destroy()
+
+    if (this.state.isPaused && this.options.scope) {
+      this.#retryer?.cancel()
+    }
+  }
+
   protected override optionalRemove() {
     if (!this.#observers.length) {
       if (this.state.status === 'pending') {
