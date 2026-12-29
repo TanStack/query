@@ -647,7 +647,10 @@ export class Query<
         // If the transport layer does not support cancellation
         // we'll let the query continue so the result can be cached
         if (this.#retryer) {
-          if (this.#abortSignalConsumed || this.state.fetchStatus === 'paused') {
+          if (
+            this.#abortSignalConsumed ||
+            this.state.fetchStatus === 'paused'
+          ) {
             this.#retryer.cancel({ revert: true })
           } else {
             this.#retryer.cancelRetry()
