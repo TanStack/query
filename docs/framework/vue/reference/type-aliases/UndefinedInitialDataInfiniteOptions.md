@@ -53,7 +53,7 @@ The type of the parameter passed to `queryFn` to fetch a given page.
 ### initialData?
 
 ```ts
-optional initialData?: 
+initialData?: 
   | NonUndefinedGuard<InfiniteData<TQueryFnData, TPageParam>>
 | InitialDataFunction<NonUndefinedGuard<InfiniteData<TQueryFnData, TPageParam>>>;
 ```

@@ -42,6 +42,7 @@ export default defineConfig({
             'Promisable', // Our public interface
             'TSES', // @typescript-eslint package's interface
             'codemod', // We support our codemod
+            'codspeed', // Runs our benchmarks
             'combinate', // Library name
             'datatag', // Query options tagging
             'extralight', // Our public interface
