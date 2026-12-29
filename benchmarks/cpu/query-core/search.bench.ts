@@ -37,7 +37,7 @@ benchmark('type 8 words of 10 characters into a search field', () => {
     placeholderData: keepPreviousData,
   })
   const observer = new QueryObserver(client, createOptions(''))
-  const unsubscribe = observer.subscribe(() => {})
+  observer.subscribe(() => {})
   const results: Array<string | undefined> = []
 
   return {
@@ -63,6 +63,5 @@ benchmark('type 8 words of 10 characters into a search field', () => {
         ]),
       )
     },
-    cleanup: unsubscribe,
   }
 })

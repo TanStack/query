@@ -1,17 +1,15 @@
+// @vitest-environment node
 import {
   HydrationBoundary,
   QueryClient,
   QueryClientProvider,
   dehydrate,
-  environmentManager,
   useQuery,
 } from '@tanstack/react-query'
 import { renderToString } from 'react-dom/server'
 import { expect } from 'vitest'
 import { createIssue, range } from '../../fixtures'
 import { benchmark } from '../../harness'
-
-environmentManager.setIsServer(() => true)
 
 const issues = range(20, createIssue)
 const loaderClient = new QueryClient()

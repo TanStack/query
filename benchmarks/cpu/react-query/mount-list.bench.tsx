@@ -1,4 +1,3 @@
-// @vitest-environment jsdom
 import { QueryClient, useQuery } from '@tanstack/react-query'
 import { expect } from 'vitest'
 import { createIssue, range } from '../../fixtures'
@@ -51,6 +50,5 @@ benchmark('open and leave a page with 60 cached queries', () => {
       }
       expect(client.getQueryCache().findAll({ type: 'active' })).toEqual([])
     },
-    cleanup: app.unmount,
   }
 })

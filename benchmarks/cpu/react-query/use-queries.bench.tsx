@@ -1,4 +1,3 @@
-// @vitest-environment jsdom
 import { QueryClient, useQueries } from '@tanstack/react-query'
 import { expect } from 'vitest'
 import { createIssue, range } from '../../fixtures'
@@ -52,6 +51,5 @@ benchmark('load and refetch 15 queries with useQueries', () => {
       expect(app.text()).toBe(issues.map(() => 'Refetched').join())
       expect(client.isFetching()).toBe(0)
     },
-    cleanup: app.unmount,
   }
 })

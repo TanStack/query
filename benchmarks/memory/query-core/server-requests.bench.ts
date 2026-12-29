@@ -1,13 +1,8 @@
-import {
-  QueryClient,
-  dehydrate,
-  environmentManager,
-} from '@tanstack/query-core'
+// @vitest-environment node
+import { QueryClient, dehydrate } from '@tanstack/query-core'
 import { expect } from 'vitest'
 import { createIssue, range } from '../../fixtures'
 import { memoryBenchmark } from '../../harness'
-
-environmentManager.setIsServer(() => true)
 
 // Every request gets its own objects, as from a database.
 const createIssues = () => range(50, createIssue)

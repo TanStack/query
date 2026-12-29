@@ -2,41 +2,24 @@
 name: Benchmarks
 
 on:
+  # CodSpeed compares a PR with the latest run of its base branch.
   push:
-    # CodSpeed compares a PR with the latest run of its base branch. Only skip
-    # paths that cannot change a result.
     branches: [main, query-v6]
-    paths-ignore:
-      - 'docs/**'
-      - 'examples/**'
-      - 'integrations/**'
   pull_request:
     paths:
       - 'packages/query-core/**'
       - 'packages/react-query/**'
-      - '!packages/**/__tests__/**'
-      - '!packages/**/*.md'
       - 'benchmarks/**'
-      - 'patches/**'
-      - '.github/workflows/benchmarks.yml'
-      - '.nvmrc'
-      - 'package.json'
       - 'pnpm-lock.yaml'
-      - 'pnpm-workspace.yaml'
-      - 'scripts/getTsdownConfig.js'
-      - 'tsconfig.json'
+      - '.github/workflows/benchmarks.yml'
   # CodSpeed starts this to create the first results of a new project.
   workflow_dispatch:
 
-# Finish every run that can become a baseline, but cancel outdated PR runs.
 concurrency:
-  group: benchmarks-${{ github.event_name == 'push' && github.sha || github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  group: ${{ github.workflow }}-${{ github.event.number || github.ref }}
+  cancel-in-progress: true
 
 permissions: {}
-
-env:
-  NX_NO_CLOUD: true
 
 jobs:
   benchmarks:
@@ -47,44 +30,30 @@ jobs:
     # Results are only comparable on the same system and architecture.
     runs-on: ubuntu-24.04-arm
     strategy:
-      fail-fast: false
       matrix:
         include:
           - mode: simulation
-            shards: 4
-          # One process at a time, so that nothing else allocates meanwhile.
+            folder: cpu
           - mode: memory
-            shards: 1
+            folder: memory
     steps:
       - name: Checkout
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
           persist-credentials: false
-      # pnpm checks the lockfile again only if it or the supply-chain policy changed.
-      - name: Cache Lockfile Check
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/.cache/pnpm/lockfile-verified.jsonl
-          key: pnpm-lockfile-check-${{ hashFiles('pnpm-lock.yaml', 'pnpm-workspace.yaml', 'package.json') }}
       - name: Setup Tools
         uses: TanStack/config/.github/setup@e3cc8e6ec57318842dd54ffba909c99357530f67 # v1.0.0
       - name: Build Packages
         run: pnpm nx run-many -p @tanstack/query-core @tanstack/react-query -t build
+        env:
+          NX_NO_CLOUD: true
       - name: Run Benchmarks
         uses: CodSpeedHQ/action@01e9a8a1ba73bc29137fe35fcee980e6c565fe16 # v5.8.3
-        timeout-minutes: 25
         env:
-          # Vitest loads Wasm before it can set flags for its workers. Check
-          # bounds in the code instead of reserving 8 GiB per Wasm memory, which
-          # Valgrind cannot always provide.
+          # V8 reserves 8 GiB per Wasm memory, which Valgrind cannot always provide.
           NODE_OPTIONS: --disable-wasm-trap-handler
-          SHARDS: ${{ matrix.shards }}
         with:
           mode: ${{ matrix.mode }}
           working-directory: benchmarks
-          # Start Vitest directly, so that CodSpeed does not instrument pnpm. Each
-          # shard gets its own seed: Valgrind gives every process the same random
-          # numbers, and temporary files of two shards could share a name.
-          run: >-
-            seq $SHARDS | xargs -P $SHARDS -I {}
-            node --random-seed={} ./node_modules/vitest/vitest.mjs bench --shard={}/$SHARDS
+          # Not with pnpm, which CodSpeed would measure too.
+          run: node node_modules/vitest/vitest.mjs bench ${{ matrix.folder }}

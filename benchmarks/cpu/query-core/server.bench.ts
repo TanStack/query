@@ -1,14 +1,9 @@
-import {
-  QueryClient,
-  dehydrate,
-  environmentManager,
-} from '@tanstack/query-core'
+// @vitest-environment node
+import { QueryClient, dehydrate } from '@tanstack/query-core'
 import { expect } from 'vitest'
 import { createIssue, range } from '../../fixtures'
 import { benchmark } from '../../harness'
 import type { DehydratedState } from '@tanstack/query-core'
-
-environmentManager.setIsServer(() => true)
 
 const issues = range(5, createIssue)
 const pageQueries = range(10, (project) => ({

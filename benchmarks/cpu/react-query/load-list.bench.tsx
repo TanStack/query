@@ -1,4 +1,3 @@
-// @vitest-environment jsdom
 import { QueryClient, useQuery } from '@tanstack/react-query'
 import { expect } from 'vitest'
 import { createIssue, range } from '../../fixtures'
@@ -44,6 +43,5 @@ benchmark('open a page with 40 rows that load a query each', () => {
       expect(renders).toBe(80)
       expect(app.text()).toBe(issues.map((issue) => issue.title).join(''))
     },
-    cleanup: app.unmount,
   }
 })

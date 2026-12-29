@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test:oxlint": "oxlint . --ignore-pattern \"*.config.ts\"",
+    "test:oxlint": "oxlint .",
     "test:types": "node ../node_modules/typescript71/lib/tsc.js --project tsconfig.json --outDir .cache/test-types --tsBuildInfoFile .cache/test-types/.tsbuildinfo",
     "test:perf": "vitest bench"
   },

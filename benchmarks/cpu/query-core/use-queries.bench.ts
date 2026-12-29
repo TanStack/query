@@ -21,7 +21,6 @@ benchmark('combine 20 queries that load, then change one by one', () => {
   })
   let combined: unknown
   let notifications = 0
-  let unsubscribe: (() => void) | undefined
   const options = {
     combine: (results: Array<QueryObserverResult>) =>
       (combined = {
@@ -35,7 +34,7 @@ benchmark('combine 20 queries that load, then change one by one', () => {
       // The same order as in `useQueries`
       const observer = new QueriesObserver(client, createQueries(), options)
       observer.setQueries(createQueries(), options)
-      unsubscribe = observer.subscribe(() => {
+      observer.subscribe(() => {
         notifications++
       })
       await flushMicrotasks()
@@ -54,6 +53,5 @@ benchmark('combine 20 queries that load, then change one by one', () => {
       // At least one after loading and one per change
       expect(notifications).toBeGreaterThanOrEqual(21)
     },
-    cleanup: () => unsubscribe?.(),
   }
 })

@@ -1,4 +1,3 @@
-// @vitest-environment jsdom
 import { QueryClient, useMutation, useQuery } from '@tanstack/react-query'
 import { expect } from 'vitest'
 import { createIssue, range } from '../../fixtures'
@@ -53,6 +52,5 @@ benchmark('render 100 rows with a query and a mutation again', () => {
       expect(selectCalls).toBe(100)
       expect(app.text()).toBe(issues.map((issue) => issue.title).join(''))
     },
-    cleanup: app.unmount,
   }
 })

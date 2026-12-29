@@ -17,7 +17,6 @@ benchmark('scroll through 8 feeds of 10 pages, refetch them', () => {
   const client = new QueryClient()
   const requestedPages: Array<number> = []
   const feeds: Array<typeof pages | undefined> = []
-  const unsubscribes: Array<() => void> = []
 
   return {
     async run() {
@@ -32,7 +31,7 @@ benchmark('scroll through 8 feeds of 10 pages, refetch them', () => {
           initialPageParam: 0,
           getNextPageParam: (page) => page.nextPage,
         })
-        unsubscribes.push(observer.subscribe(() => {}))
+        observer.subscribe(() => {})
         await flushMicrotasks()
         while (observer.getCurrentResult().hasNextPage) {
           await observer.fetchNextPage()
@@ -48,9 +47,6 @@ benchmark('scroll through 8 feeds of 10 pages, refetch them', () => {
       expect(
         feeds.flat().filter((page, index) => page === pages[index % 10]),
       ).toHaveLength(80)
-    },
-    cleanup() {
-      unsubscribes.forEach((unsubscribe) => unsubscribe())
     },
   }
 })

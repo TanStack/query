@@ -39,7 +39,7 @@ benchmark('50 optimistic updates of a list of 50 issues', () => {
   })
   const observer = new MutationObserver(client, createOptions())
   let renders = 0
-  const unsubscribe = observer.subscribe(
+  observer.subscribe(
     notifyManager.batchCalls(() => {
       renders++
       observer.setOptions(createOptions())
@@ -63,6 +63,5 @@ benchmark('50 optimistic updates of a list of 50 issues', () => {
       // At least the pending and the successful result of every mutation
       expect(renders).toBeGreaterThanOrEqual(100)
     },
-    cleanup: unsubscribe,
   }
 })

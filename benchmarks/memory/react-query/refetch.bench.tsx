@@ -1,4 +1,3 @@
-// @vitest-environment jsdom
 import { QueryClient, useQuery } from '@tanstack/react-query'
 import { expect } from 'vitest'
 import { createIssue, range } from '../../fixtures'
@@ -19,8 +18,7 @@ function Widget({ row }: { row: number }) {
 }
 
 // A dashboard stays open and refetches a list, which has new issues every time.
-// The number grows if a query, an observer or a hook keeps the old ones until
-// the next full garbage collection.
+// The number grows if a query, an observer or a hook keeps old ones.
 memoryBenchmark(
   'refetch 200 issues 6 times, shown by 4 components',
   async () => {
@@ -41,8 +39,6 @@ memoryBenchmark(
         expect(fetches).toBe(7)
         expect(app.text()).toBe('Issue 1200Issue 1201Issue 1202Issue 1203')
       },
-      cleanup: app.unmount,
     }
   },
-  'minor',
 )

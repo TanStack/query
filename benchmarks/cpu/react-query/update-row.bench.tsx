@@ -1,4 +1,3 @@
-// @vitest-environment jsdom
 import { QueryClient, useQuery } from '@tanstack/react-query'
 import { expect } from 'vitest'
 import { createIssue, range } from '../../fixtures'
@@ -44,15 +43,10 @@ benchmark('change 4 issues of a list, 100 rows select from it', () => {
   return {
     async run() {
       for (let changed = 0; changed < 4; changed++) {
-        client.setQueryData<typeof issues>(
-          queryKey,
-          (list) =>
-            list?.map((issue) =>
-              issue.id === changed ? { ...issue, title: 'Changed' } : issue,
-            ),
-          // Time stands still, but every update needs its own date. Otherwise the
-          // results of the other rows are equal, unlike in an app.
-          { updatedAt: Date.now() + changed + 1 },
+        client.setQueryData<typeof issues>(queryKey, (list) =>
+          list?.map((issue) =>
+            issue.id === changed ? { ...issue, title: 'Changed' } : issue,
+          ),
         )
         await flushMicrotasks()
       }
@@ -63,6 +57,5 @@ benchmark('change 4 issues of a list, 100 rows select from it', () => {
         issues.map(({ id, title }) => (id < 4 ? 'Changed' : title)).join(''),
       )
     },
-    cleanup: app.unmount,
   }
 })

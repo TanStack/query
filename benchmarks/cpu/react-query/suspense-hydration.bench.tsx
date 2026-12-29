@@ -1,4 +1,3 @@
-// @vitest-environment jsdom
 import {
   HydrationBoundary,
   QueryClient,
@@ -62,6 +61,5 @@ benchmark('hydrate 30 suspense queries, render 4 times and leave', () => {
       expect(opened).toBe(`abc${issues.map((issue) => issue.title).join('')}`)
       expect(app.text()).toBe('')
     },
-    cleanup: app.unmount,
   }
 })
