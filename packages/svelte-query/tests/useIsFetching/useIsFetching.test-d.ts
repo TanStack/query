@@ -1,5 +1,5 @@
+import { useIsFetching } from '@tanstack/svelte-query'
 import { describe, expectTypeOf, it } from 'vitest'
-import { useIsFetching } from '../../src/index.js'
 
 describe('useIsFetching', () => {
   it('should accept filters without fetchStatus', () => {

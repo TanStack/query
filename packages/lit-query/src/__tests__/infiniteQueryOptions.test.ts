@@ -1,7 +1,7 @@
+import { infiniteQueryOptions } from '@tanstack/lit-query'
 import { createKey } from '@tanstack/query-test-utils'
 import { describe, expect, it } from 'vitest'
-import { infiniteQueryOptions } from '../infiniteQueryOptions.js'
-import type { CreateInfiniteQueryOptions } from '../createInfiniteQueryController.js'
+import type { CreateInfiniteQueryOptions } from '@tanstack/lit-query'
 
 describe('infiniteQueryOptions', () => {
   it('should return the object received as a parameter without any modification.', () => {

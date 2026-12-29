@@ -9,7 +9,7 @@ title: UnusedSkipTokenInfiniteOptions
 type UnusedSkipTokenInfiniteOptions<TQueryFnData, TError = DefaultError, TData = InfiniteData<TQueryFnData>, TQueryKey extends QueryKey = QueryKey, TPageParam = unknown> = OmitKeyof<UseInfiniteQueryOptions<TQueryFnData, TError, TData, TQueryKey, TPageParam>, "queryFn"> & object;
 ```
 
-Defined in: [packages/preact-query/src/infiniteQueryOptions.ts:63](https://github.com/TanStack/query/blob/main/packages/preact-query/src/infiniteQueryOptions.ts#L63)
+Defined in: [packages/preact-query/src/infiniteQueryOptions.ts:64](https://github.com/TanStack/query/blob/main/packages/preact-query/src/infiniteQueryOptions.ts#L64)
 
 The options accepted by the `infiniteQueryOptions` overload selected when `queryFn` is not `skipToken` and
 `initialData` is omitted, may be `undefined`, or is a function that may return `undefined` — same as
@@ -53,7 +53,7 @@ The type of the parameter passed to `queryFn` to fetch a given page.
 ### queryFn?
 
 ```ts
-optional queryFn?: Exclude<UseInfiniteQueryOptions<TQueryFnData, TError, TData, TQueryKey, TPageParam>["queryFn"], SkipToken | undefined>;
+queryFn?: Exclude<UseInfiniteQueryOptions<TQueryFnData, TError, TData, TQueryKey, TPageParam>["queryFn"], SkipToken | undefined>;
 ```
 
 `skipToken` is not allowed as a value here — this overload is selected when `initialData` is omitted, may

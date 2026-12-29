@@ -1,6 +1,9 @@
 import { sleep } from '@tanstack/query-test-utils'
 import { vi } from 'vitest'
-import type { PersistedClient, Persister } from '../persist'
+import type {
+  PersistedClient,
+  Persister,
+} from '@tanstack/query-persist-client-core'
 
 export function createMockPersister(): Persister {
   let storedState: PersistedClient | undefined

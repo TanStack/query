@@ -1,5 +1,5 @@
 import { describe, expectTypeOf, it } from 'vitest'
-import type { DistributiveOmit, OmitKeyof } from '..'
+import type { DistributiveOmit, OmitKeyof } from '@tanstack/query-core'
 
 describe('OmitKeyof', () => {
   it('should omit a string key and reject one the object does not have', () => {

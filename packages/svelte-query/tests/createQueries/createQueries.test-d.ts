@@ -1,7 +1,7 @@
 import { QueryClient } from '@tanstack/query-core'
 import { createKey } from '@tanstack/query-test-utils'
+import { createQueries, queryOptions } from '@tanstack/svelte-query'
 import { describe, expectTypeOf, it } from 'vitest'
-import { createQueries, queryOptions } from '../../src/index.js'
 import type {
   CreateQueryOptions,
   CreateQueryResult,
@@ -9,7 +9,7 @@ import type {
   QueryFunctionContext,
   QueryKey,
   skipToken,
-} from '../../src/index.js'
+} from '@tanstack/svelte-query'
 
 describe('createQueries', () => {
   it('should return correct data for dynamic queries with mixed result types', () => {

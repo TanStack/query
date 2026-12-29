@@ -1,9 +1,15 @@
 import { createKey } from '@tanstack/query-test-utils'
+import {
+  queryOptions,
+  skipToken,
+  useSuspenseQueries,
+} from '@tanstack/react-query'
 import { assertType, describe, expectTypeOf, it } from 'vitest'
-import { skipToken, useSuspenseQueries } from '..'
-import { queryOptions } from '../queryOptions'
-import type { OmitKeyof } from '..'
-import type { UseQueryOptions, UseSuspenseQueryResult } from '../types'
+import type {
+  OmitKeyof,
+  UseQueryOptions,
+  UseSuspenseQueryResult,
+} from '@tanstack/react-query'
 
 describe('UseSuspenseQueries config object overload', () => {
   it('should always define TData', () => {

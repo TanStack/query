@@ -1,8 +1,8 @@
 import { defineConfig } from 'oxlint'
-import rootConfig from './root.oxlint.config.ts'
+import rootConfig, { sourceTestsConfig } from './root.oxlint.config.ts'
 
 export default defineConfig({
-  extends: [rootConfig],
+  extends: [rootConfig, sourceTestsConfig],
   settings: rootConfig.settings,
   overrides: [
     {

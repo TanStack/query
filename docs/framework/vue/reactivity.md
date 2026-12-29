@@ -40,8 +40,8 @@ Luckily, the fix for this is trivial. The value must be made trackable in the qu
 ```ts
 export function useUserProjects(userId: Ref<string>) {
   return useQuery({
-    queryKey: ['userProjects', userId],
-    queryFn: () => api.fetchUserProjects(userId.value),
+    queryKey: ['userProjects', userId] as const,
+    queryFn: ({ queryKey: [, id] }) => api.fetchUserProjects(id),
   })
 }
 ```
@@ -58,6 +58,8 @@ const onChangeUser = (newUserId: string) => {
 In vue query any reactive properties within a query key are tracked for changes automatically. This allows vue-query to refetch data whenever the
 parameters for a given request change.
 
+Note that `queryFn` reads the ID from the `queryKey` it receives, not from the `userId` ref. Components that use the same key share one cached query, and that query can re-fetch with a `queryFn` created by another component. If that component's ref has changed since, reading the ref would store the new user's projects under the old user's key. The values in `queryKey` are already unwrapped and always belong to the query being fetched.
+
 ### Accounting for Non-Reactive Queries
 
 While far less likely, sometimes passing non-reactive variables is intentional. For example, some entities only need to be fetched once and don't need tracking, or we invalidate the query manually after a mutation instead.
@@ -72,8 +74,8 @@ We have to create an intermediate `ref` just to make the parameter type-compatib
 ```ts
 export function useUserProjects(userId: MaybeRef<string>) {
   return useQuery({
-    queryKey: ['userProjects', userId],
-    queryFn: () => api.fetchUserProjects(toValue(userId)),
+    queryKey: ['userProjects', userId] as const,
+    queryFn: ({ queryKey: [, id] }) => api.fetchUserProjects(id),
   })
 }
 ```
@@ -127,9 +129,14 @@ Let's once again refactor our composable, but this time we'll have it accept a `
 
 ```ts
 export function useUserProjects(userId: MaybeRefOrGetter<string>) {
-  ...
+  return useQuery({
+    queryKey: ['userProjects', toRef(userId)] as const,
+    queryFn: ({ queryKey: [, id] }) => api.fetchUserProjects(id),
+  })
 }
 ```
+
+`toRef` turns a getter into a ref, so `id` is typed as a `string` in `queryFn`.
 
 Let's adjust our usage and now use a reactive getter:
 
@@ -148,8 +155,8 @@ the use of reactive values. This comes in handy in situations where you want to 
 ```ts
 export function useUserProjects(userId: MaybeRef<string>) {
   return useQuery({
-    queryKey: ['userProjects', userId],
-    queryFn: () => api.fetchUserProjects(toValue(userId)),
+    queryKey: ['userProjects', userId] as const,
+    queryFn: ({ queryKey: [, id] }) => api.fetchUserProjects(id),
     enabled: () => toValue(userId) === activeUserId.value,
   })
 }

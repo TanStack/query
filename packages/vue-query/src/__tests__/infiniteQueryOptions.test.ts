@@ -1,6 +1,6 @@
 import { createKey } from '@tanstack/query-test-utils'
+import { infiniteQueryOptions } from '@tanstack/vue-query'
 import { describe, expect, it } from 'vitest'
-import { infiniteQueryOptions } from '../infiniteQueryOptions'
 
 describe('infiniteQueryOptions', () => {
   it('should return the object received as a parameter without any modification.', () => {
