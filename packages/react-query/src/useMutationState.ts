@@ -5,7 +5,6 @@ import { useQueryClient } from './QueryClientProvider'
 import { useSnapshot } from './utils'
 import type {
   Mutation,
-  MutationCache,
   MutationFilters,
   MutationState,
   QueryClient,
@@ -34,10 +33,11 @@ export function useIsMutating(
   filters?: Omit<MutationFilters, 'status'>,
   queryClient?: QueryClient,
 ): number {
-  return useMutationState(
-    { filters: { ...filters, status: 'pending' } },
-    queryClient,
-  ).length
+  const client = useQueryClient(queryClient)
+
+  return useSnapshot(client.getMutationCache(), () =>
+    client.isMutating(filters),
+  )
 }
 
 type MutationTypeFromResult<TResult> = [TResult] extends [
@@ -58,56 +58,6 @@ type MutationStateOptions<
 > = {
   filters?: MutationFilters
   select?: (mutation: TMutation) => TResult
-}
-
-/**
- * Creates snapshot getters that share equal selected results across renders.
- * A new getter is created on each render. Each getter caches its snapshot until the matching mutations
- * or their states change.
- * @returns A factory for snapshot getters with a shared result cache.
- */
-function createSnapshotFactory<
-  TResult = MutationState,
-  TMutation extends Mutation<any, any, any, any> =
-    MutationTypeFromResult<TResult>,
->() {
-  let previousResult: Array<TResult> | undefined
-
-  return (
-    mutationCache: MutationCache,
-    options: MutationStateOptions<TResult, TMutation>,
-  ) => {
-    let inputs: Array<unknown> = []
-    let snapshot: Array<TResult> | undefined
-
-    return (): Array<TResult> => {
-      const mutations = mutationCache.findAll(options.filters)
-      const nextInputs = mutations.flatMap((mutation) => [
-        mutation,
-        mutation.state,
-      ])
-
-      if (
-        !snapshot ||
-        nextInputs.length !== inputs.length ||
-        nextInputs.some((input, index) => input !== inputs[index])
-      ) {
-        inputs = nextInputs
-        snapshot = replaceEqualDeep(
-          previousResult,
-          mutations.map(
-            (mutation): TResult =>
-              (options.select
-                ? options.select(mutation as TMutation)
-                : mutation.state) as TResult,
-          ),
-        )
-        previousResult = snapshot
-      }
-
-      return snapshot
-    }
-  }
 }
 
 /**
@@ -188,9 +138,31 @@ export function useMutationState<
   queryClient?: QueryClient,
 ): Array<TResult> {
   const mutationCache = useQueryClient(queryClient).getMutationCache()
-  const [createSnapshot] = React.useState(() =>
-    createSnapshotFactory<TResult, TMutation>(),
-  )
+  // Kept across renders, so that equal selected results are shared
+  const [shared] = React.useState<{ result?: Array<TResult> }>({})
+  let states: Array<MutationState> | undefined
+  let snapshot: Array<TResult>
 
-  return useSnapshot(mutationCache, createSnapshot(mutationCache, options))
+  return useSnapshot(mutationCache, () => {
+    const mutations = mutationCache.findAll(options.filters)
+    // No two mutations share a state object, so the same states also mean the same mutations
+    const nextStates = mutations.map((mutation) => mutation.state)
+
+    if (
+      nextStates.length !== states?.length ||
+      nextStates.some((state, index) => state !== states![index])
+    ) {
+      // oxlint-disable-next-line react/immutability -- only this function reads it, a new render starts without states
+      states = nextStates
+      // oxlint-disable-next-line react/immutability -- no component renders this object
+      snapshot = shared.result = replaceEqualDeep(
+        shared.result,
+        options.select
+          ? mutations.map((mutation) => options.select!(mutation as TMutation))
+          : ([...nextStates] as Array<TResult>),
+      )
+    }
+
+    return snapshot
+  })
 }

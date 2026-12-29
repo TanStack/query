@@ -10,7 +10,6 @@ import type {
   MutationObserverOptions,
   MutationObserverResult,
   MutationState,
-  OmitKeyof,
   Override,
   QueryClient,
   QueryKey,
@@ -99,10 +98,7 @@ export type CreateMutationOptions<
   TError = DefaultError,
   TVariables = void,
   TOnMutateResult = unknown,
-> = OmitKeyof<
-  MutationObserverOptions<TData, TError, TVariables, TOnMutateResult>,
-  '_defaulted'
->
+> = MutationObserverOptions<TData, TError, TVariables, TOnMutateResult>
 
 /**
  * The type of `mutate`, as returned by `createMutation`. Forwards the variables (and an optional per-call

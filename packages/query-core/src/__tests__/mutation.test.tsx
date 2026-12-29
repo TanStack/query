@@ -638,6 +638,47 @@ describe('mutation', () => {
       await vi.advanceTimersByTimeAsync(10)
     })
 
+    it('should keep the queue running when the scope of a waiting mutation changes', async () => {
+      const results: Array<string> = []
+      const mutate = (name: string) => {
+        const observer = new MutationObserver(queryClient, {
+          scope: { id: 'scope' },
+          mutationFn: () => sleep(10).then(() => results.push(name)),
+        })
+        void observer.mutate()
+        return observer
+      }
+
+      mutate('first')
+      const second = mutate('second')
+      mutate('third')
+      await vi.advanceTimersByTimeAsync(0)
+      expect(second.getCurrentResult().isPaused).toBe(true)
+      second.setOptions({ ...second.options, scope: { id: 'other' } })
+      await vi.advanceTimersByTimeAsync(30)
+
+      expect(results).toStrictEqual(['first', 'second', 'third'])
+    })
+
+    it('should not run a restored mutation in the same scope that is not paused', async () => {
+      const mutationFn = vi.fn<(name: string) => Promise<string>>((name) =>
+        sleep(10).then(() => name),
+      )
+      const options = { scope: { id: 'scope' }, mutationFn }
+
+      executeMutation(queryClient, options, 'first')
+      const { state } = queryClient.getMutationCache().getAll()[0]!
+      Mutation.build(queryClient, options, {
+        ...(state as MutationState<string, Error, string>),
+        variables: 'restored',
+      })
+      await vi.advanceTimersByTimeAsync(20)
+
+      expect(mutationFn.mock.calls.map(([name]) => name)).toStrictEqual([
+        'first',
+      ])
+    })
+
     it('should start the next mutation in the same scope while the window is not focused', async () => {
       const key1 = createKey()
       const key2 = createKey()
@@ -1761,6 +1802,137 @@ describe('mutation', () => {
     expect(mutation.state.status).toBe('success')
   })
 
+  it('should continue a mutation that a cache callback started again', async () => {
+    let attempts = 0
+    const onSecondRun = vi.fn<(data: unknown) => void>()
+    queryClient = new QueryClient({
+      mutationCache: new MutationCache({
+        onError: (_error, variables, _context, mutation) => {
+          void mutation.execute(variables).then(onSecondRun)
+        },
+      }),
+    })
+    queryClient.mount()
+    const observer = new MutationObserver(queryClient, {
+      mutationFn: () =>
+        sleep(10).then(() =>
+          ++attempts < 3 ? Promise.reject(new Error('failed')) : 'data',
+        ),
+      retry: () => attempts > 1,
+      retryDelay: 10,
+    })
+
+    observer.mutate().catch(noop)
+    // The first run has failed, and the second one waits for its retry
+    await vi.advanceTimersByTimeAsync(20)
+    onlineManager.setOnline(false)
+    await vi.advanceTimersByTimeAsync(10)
+    onlineManager.setOnline(true)
+    await vi.advanceTimersByTimeAsync(10)
+
+    expect(onSecondRun).toHaveBeenCalledWith('data')
+  })
+
+  it('should keep nothing of the first run when a cache callback started it again', async () => {
+    const run = async (
+      repeat: (
+        mutation: Mutation<unknown, unknown, unknown>,
+        variables: unknown,
+      ) => unknown,
+    ) => {
+      const client = new QueryClient({
+        mutationCache: new MutationCache({
+          onError: (_error, variables, _context, mutation) =>
+            repeat(mutation, variables),
+        }),
+      })
+      const observer = new MutationObserver(client, {
+        mutationFn: vi
+          .fn<() => Promise<string>>()
+          .mockRejectedValueOnce(new Error('expired'))
+          .mockResolvedValue('saved'),
+      })
+      const unsubscribe = observer.subscribe(noop)
+      observer.mutate().catch(noop)
+      await vi.advanceTimersByTimeAsync(0)
+      unsubscribe()
+      return observer.getCurrentResult()
+    }
+
+    // The second run succeeds after the first one has failed
+    await expect(
+      run((mutation, variables) => {
+        void mutation.execute(variables)
+      }),
+    ).resolves.toMatchObject({ status: 'success', data: 'saved', error: null })
+    // The first run fails after the second one has succeeded
+    await expect(
+      run((mutation, variables) => mutation.execute(variables)),
+    ).resolves.toMatchObject({
+      status: 'error',
+      data: undefined,
+      error: new Error('expired'),
+    })
+  })
+
+  it('should call the callbacks of mutate once for every run when a cache callback starts it again', async () => {
+    queryClient = new QueryClient({
+      mutationCache: new MutationCache({
+        onError: (error, variables, _context, mutation) => {
+          if (error.message === 'expired') {
+            void mutation.execute(variables)
+          }
+        },
+      }),
+    })
+    const errors = [new Error('expired'), new Error('busy')]
+    const observer = new MutationObserver(queryClient, {
+      mutationFn: () =>
+        sleep(10).then(() => {
+          const error = errors.shift()
+          return error ? Promise.reject(error) : 'saved'
+        }),
+      retry: (_failureCount, error) => error.message === 'busy',
+      retryDelay: 10,
+    })
+    observer.subscribe(noop)
+    const onError = vi.fn<(error: Error) => void>()
+    const onSuccess = vi.fn<(data: string) => void>()
+    const onSettled = vi.fn<() => void>()
+
+    observer.mutate(undefined, { onError, onSuccess, onSettled }).catch(noop)
+    // The first run has ended, and the second one waits for its retry
+    await vi.advanceTimersByTimeAsync(20)
+    expect(observer.getCurrentResult()).toMatchObject({
+      status: 'error',
+      failureReason: new Error('busy'),
+    })
+    expect(onError).toHaveBeenCalledTimes(1)
+    expect(onSettled).toHaveBeenCalledTimes(1)
+
+    await vi.advanceTimersByTimeAsync(20)
+    expect(onError).toHaveBeenCalledTimes(1)
+    expect(onSuccess).toHaveBeenCalledTimes(1)
+    expect(onSettled).toHaveBeenCalledTimes(2)
+  })
+
+  it('should keep the time of the submission while its onMutate runs', async () => {
+    const submittedAt = Date.now()
+    const observer = new MutationObserver(queryClient, {
+      mutationFn: () => sleep(10).then(() => 'data'),
+      onMutate: () => sleep(10).then(() => 'context'),
+    })
+
+    observer.mutate()
+    await vi.advanceTimersByTimeAsync(10)
+
+    expect(observer.getCurrentResult()).toMatchObject({
+      context: 'context',
+      status: 'pending',
+      submittedAt,
+    })
+  })
+
   it('should run the code after setOnline before a resumed mutation', async () => {
     let token = 'expired'
     const usedTokens: Array<string> = []
@@ -1839,5 +2011,22 @@ describe('mutation', () => {
 
     expect(actions).toStrictEqual(['pending', 'pause', 'continue', 'success'])
     unsubscribe()
+  })
+
+  it('should not compare the keys of mutation defaults when a mutation has no key', async () => {
+    const equalityFn = vi.fn<(a: any, b: any) => boolean>(
+      (a, b) => a.length === b.length,
+    )
+    const client = new QueryClient({
+      mutationCache: new MutationCache({ mutationKey: { equalityFn } }),
+    })
+    client.setMutationDefaults(createKey(), { retry: 1 })
+
+    await expect(
+      new MutationObserver(client, {
+        mutationFn: () => Promise.resolve('data'),
+      }).mutate(),
+    ).resolves.toBe('data')
+    expect(equalityFn).not.toHaveBeenCalled()
   })
 })

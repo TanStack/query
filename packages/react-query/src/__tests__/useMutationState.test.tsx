@@ -7,7 +7,7 @@ import {
   useMutationState,
   useQuery,
 } from '@tanstack/react-query'
-import { fireEvent, render } from '@testing-library/react'
+import { act, fireEvent, render } from '@testing-library/react'
 import * as React from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { renderWithClient } from './utils'
@@ -75,6 +75,43 @@ describe('useIsMutating', () => {
 
     await vi.advanceTimersByTimeAsync(30)
     expect(rendered.getByText('mutating: 0')).toBeInTheDocument()
+  })
+
+  it('should only render when the number changes', async () => {
+    const queryClient = new QueryClient()
+    const renders: Array<number> = []
+
+    function IsMutating() {
+      renders.push(useIsMutating())
+      return null
+    }
+
+    function FailingMutation() {
+      const { mutate, failureCount } = useMutation({
+        mutationFn: () =>
+          sleep(10).then(() => Promise.reject(new Error('failed'))),
+        retry: 1,
+        retryDelay: 10,
+      })
+
+      return <button onClick={() => mutate()}>failures: {failureCount}</button>
+    }
+
+    const rendered = renderWithClient(
+      queryClient,
+      <>
+        <IsMutating />
+        <FailingMutation />
+      </>,
+    )
+
+    fireEvent.click(rendered.getByRole('button', { name: 'failures: 0' }))
+    await vi.advanceTimersByTimeAsync(11)
+    expect(rendered.getByText('failures: 1')).toBeInTheDocument()
+    await vi.advanceTimersByTimeAsync(20)
+    expect(rendered.getByText('failures: 2')).toBeInTheDocument()
+
+    expect(renders).toStrictEqual([0, 1, 0])
   })
 
   it('should update when the query client is cleared', async () => {
@@ -458,6 +495,32 @@ describe('useMutationState', () => {
     expect(rendered.getByText('statuses: ["success"]')).toBeInTheDocument()
   })
 
+  it('should update when a mutation is replaced by one that was built with its state', async () => {
+    const queryClient = new QueryClient()
+    const key1 = createKey()
+    const key2 = createKey()
+    const mutation = Mutation.build(queryClient, { mutationKey: key1 })
+
+    function Page() {
+      const keys = useMutationState({
+        select: ({ options }) => options.mutationKey,
+      })
+      return <div>keys: {JSON.stringify(keys)}</div>
+    }
+
+    const rendered = renderWithClient(queryClient, <Page />)
+    expect(
+      rendered.getByText(`keys: ${JSON.stringify([key1])}`),
+    ).toBeInTheDocument()
+
+    queryClient.getMutationCache().remove(mutation)
+    Mutation.build(queryClient, { mutationKey: key2 }, mutation.state)
+    await vi.advanceTimersByTimeAsync(0)
+    expect(
+      rendered.getByText(`keys: ${JSON.stringify([key2])}`),
+    ).toBeInTheDocument()
+  })
+
   it.each(['stable', 'inline'] as const)(
     'should preserve the result reference with %s inputs',
     (inputs) => {
@@ -682,5 +745,36 @@ describe('useMutationState', () => {
         (text) => !text?.includes('saving: b') && !text?.includes('todo: b'),
       ),
     ).toStrictEqual([])
+  })
+
+  it('should not be affected by a component that changes the returned array', async () => {
+    const queryClient = new QueryClient()
+    for (const variables of ['a', 'b']) {
+      const mutation = Mutation.build(queryClient, {
+        mutationFn: (value: string) => Promise.resolve(value),
+      })
+      await mutation.execute(variables)
+    }
+    let renders = 0
+
+    function Page() {
+      renders++
+      const states = useMutationState()
+      return (
+        <div>
+          {states
+            .reverse()
+            .map((state) => String(state.variables))
+            .join()}
+        </div>
+      )
+    }
+
+    const rendered = renderWithClient(queryClient, <Page />)
+    await act(() => vi.advanceTimersByTimeAsync(0))
+
+    expect(rendered.getByText('b,a')).toBeInTheDocument()
+    expect(renders).toBe(1)
+    queryClient.clear()
   })
 })

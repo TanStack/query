@@ -1920,8 +1920,6 @@ export interface MutationOptions<
    * collection on the server if an app installs a custom timeout provider.
    */
   gcTime?: number
-  /** @internal */
-  _defaulted?: boolean
   /**
    * Additional payload to be stored on the mutation cache entry.
    * Use it to pass information that can be read wherever the `mutation` is available, such as the

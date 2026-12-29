@@ -43,9 +43,10 @@ describe('mutationObserver', () => {
         | 'subscribe'
         | 'hasListeners'
         | 'notify'
+        | 'client'
         | 'options'
         | 'setOptions'
-        | 'onMutationUpdate'
+        | 'onUpdate'
         | 'getCurrentResult'
         | 'reset'
         | 'mutate'
@@ -569,10 +570,21 @@ describe('mutationObserver', () => {
     })
   })
 
-  describe('onMutationUpdate', () => {
-    it('should return nothing', () => {
+  describe('onUpdate', () => {
+    it('should take the type of an action and return nothing', () => {
+      expectTypeOf<Parameters<MutationObserver['onUpdate']>>().toEqualTypeOf<
+        [
+          type?:
+            | 'continue'
+            | 'error'
+            | 'failed'
+            | 'pause'
+            | 'pending'
+            | 'success',
+        ]
+      >()
       expectTypeOf<
-        ReturnType<MutationObserver['onMutationUpdate']>
+        ReturnType<MutationObserver['onUpdate']>
       >().toEqualTypeOf<void>()
     })
   })

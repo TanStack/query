@@ -343,7 +343,7 @@ export type DefinedCreateInfiniteQueryResult<
 
 /**
  * The options accepted by `injectMutation`. Same as {@link MutationObserverOptions} from
- * `@tanstack/query-core`, minus the internal `_defaulted` flag.
+ * `@tanstack/query-core`.
  * @template TData - The type your mutation function resolves to.
  * @template TError - The type of errors your mutation function may throw.
  * @template TVariables - The type of the variable passed to `mutate`/`mutateAsync`.
@@ -355,10 +355,7 @@ export interface CreateMutationOptions<
   TError = DefaultError,
   TVariables = void,
   TOnMutateResult = unknown,
-> extends OmitKeyof<
-  MutationObserverOptions<TData, TError, TVariables, TOnMutateResult>,
-  '_defaulted'
-> {}
+> extends MutationObserverOptions<TData, TError, TVariables, TOnMutateResult> {}
 
 /**
  * The type of `mutate`, as returned by `injectMutation`. Forwards the variables (and an optional per-call

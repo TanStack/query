@@ -3,6 +3,7 @@ import {
   MutationCache,
   MutationObserver,
   QueryClient,
+  hydrate,
 } from '@tanstack/query-core'
 import { createKey, sleep } from '@tanstack/query-test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -415,6 +416,13 @@ describe('mutationCache', () => {
 
       testClient.clear()
     })
+
+    it('should not find a mutation without a key by an exact key', () => {
+      const testCache = new MutationCache()
+      Mutation.build(new QueryClient({ mutationCache: testCache }), {})
+
+      expect(testCache.find({ mutationKey: createKey() })).toBeUndefined()
+    })
   })
 
   describe('findAll', () => {
@@ -459,6 +467,112 @@ describe('mutationCache', () => {
         }),
       ).toStrictEqual([mutation2])
       expect(testCache.findAll({ mutationKey: ['unknown'] })).toStrictEqual([])
+    })
+  })
+
+  describe('subscribe', () => {
+    it('should pass the observer that is added or removed', async () => {
+      const testClient = new QueryClient()
+      const callback = vi.fn<(event: MutationCacheNotifyEvent) => void>()
+      testClient.getMutationCache().subscribe(callback)
+      const observer = new MutationObserver(testClient, {
+        mutationFn: () => Promise.resolve(),
+      })
+      const unsubscribe = observer.subscribe(() => undefined)
+
+      await observer.mutate()
+      const mutation = testClient.getMutationCache().getAll()[0]
+      expect(callback).toHaveBeenCalledWith({
+        type: 'observerAdded',
+        mutation,
+        observer,
+      })
+
+      unsubscribe()
+      expect(callback).toHaveBeenLastCalledWith({
+        type: 'observerRemoved',
+        mutation,
+        observer,
+      })
+
+      testClient.clear()
+    })
+  })
+
+  describe('updates', () => {
+    it('should pass the action of every update', async () => {
+      const testClient = new QueryClient()
+      const error = new Error('failed')
+      const actions: Array<unknown> = []
+      testClient.getMutationCache().subscribe((event) => {
+        if (event.type === 'updated') {
+          actions.push(event.action)
+        }
+      })
+      const mutationFn = vi
+        .fn<(variables: string) => Promise<string>>()
+        .mockRejectedValueOnce(error)
+        .mockResolvedValueOnce('data')
+        .mockRejectedValueOnce(error)
+
+      executeMutation(
+        testClient,
+        { mutationFn, onMutate: () => 'context', retry: 1, retryDelay: 10 },
+        'first',
+      )
+      await vi.advanceTimersByTimeAsync(10)
+      executeMutation(testClient, { mutationFn }, 'second').catch(() => {})
+      await vi.advanceTimersByTimeAsync(0)
+
+      expect(actions).toStrictEqual([
+        { type: 'pending', variables: 'first', isPaused: false },
+        {
+          type: 'pending',
+          context: 'context',
+          variables: 'first',
+          isPaused: false,
+        },
+        { type: 'failed', failureCount: 1, error },
+        { type: 'success', data: 'data' },
+        { type: 'pending', variables: 'second', isPaused: false },
+        { type: 'error', error },
+      ])
+      testClient.clear()
+    })
+  })
+
+  describe('resumePausedMutations', () => {
+    it('should not run a restored mutation that was not paused', async () => {
+      const mutationFn = vi.fn<(variables: unknown) => Promise<void>>(() =>
+        Promise.resolve(),
+      )
+      const testClient = new QueryClient({
+        defaultOptions: { mutations: { mutationFn } },
+      })
+      const state = {
+        context: undefined,
+        data: undefined,
+        error: null,
+        failureCount: 0,
+        failureReason: null,
+        status: 'pending' as const,
+        submittedAt: 1,
+      }
+      hydrate(testClient, {
+        queries: [],
+        mutations: [
+          // The app was closed during the request, so the server may have got it
+          { state: { ...state, isPaused: false, variables: 'sent' } },
+          { state: { ...state, isPaused: true, variables: 'waiting' } },
+        ],
+      })
+
+      await testClient.resumePausedMutations()
+
+      expect(
+        mutationFn.mock.calls.map(([variables]) => variables),
+      ).toStrictEqual(['waiting'])
+      testClient.clear()
     })
   })
 
@@ -582,9 +696,29 @@ describe('mutationCache', () => {
       observer.mutate(1)
 
       unsubscribe()
-      await vi.advanceTimersByTimeAsync(10)
+      await vi.advanceTimersByTimeAsync(11)
       expect(queryClient.getMutationCache().getAll()).toHaveLength(0)
       expect(onSuccess).toHaveBeenCalledTimes(1)
+    })
+
+    it('should start the gcTime of an unused mutation when it settles', async () => {
+      const queryClient = new QueryClient()
+      const observer = new MutationObserver(queryClient, {
+        gcTime: 10,
+        mutationFn: () => sleep(15),
+      })
+      const unsubscribe = observer.subscribe(() => undefined)
+
+      void observer.mutate()
+      unsubscribe()
+      await vi.advanceTimersByTimeAsync(10)
+      // Only the timer of `sleep`: a pending mutation doesn't check again and again
+      expect(vi.getTimerCount()).toBe(1)
+
+      await vi.advanceTimersByTimeAsync(14)
+      expect(queryClient.getMutationCache().getAll()).toHaveLength(1)
+      await vi.advanceTimersByTimeAsync(1)
+      expect(queryClient.getMutationCache().getAll()).toHaveLength(0)
     })
   })
 

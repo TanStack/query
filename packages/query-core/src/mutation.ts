@@ -1,5 +1,6 @@
 import { Removable } from './removable'
 import { createRetryer } from './retryer'
+import { hashKeyByOptions, noop, partialMatchKey } from './utils'
 import type { MutationCache } from './mutationCache'
 import type { MutationObserver } from './mutationObserver'
 import type { QueryClient } from './queryClient'
@@ -11,13 +12,12 @@ import type {
   MutationOptions,
   MutationStatus,
 } from './types'
+import type { MutationFilters } from './utils'
 
 // TYPES
 
 interface MutationConfig<TData, TError, TVariables, TOnMutateResult> {
   client: QueryClient
-  mutationId: number
-  mutationCache: MutationCache
   options: MutationOptions<TData, TError, TVariables, TOnMutateResult>
   state?: MutationState<TData, TError, TVariables, TOnMutateResult>
 }
@@ -116,20 +116,37 @@ export type Action<TData, TError, TVariables, TOnMutateResult> =
   | PauseAction
   | SuccessAction<TData>
 
+/**
+ * The state of a mutation that has not run yet: `'idle'`, with no data, error, or variables.
+ */
+export const initialState: MutationState<any, any, any, any> = {
+  context: undefined,
+  data: undefined,
+  error: null,
+  failureCount: 0,
+  failureReason: null,
+  isPaused: false,
+  status: 'idle',
+  variables: undefined,
+  submittedAt: 0,
+}
+
 type MutationPatch<TData, TError, TVariables, TOnMutateResult> = {
   continue: { isPaused: false }
   pause: { isPaused: true }
   failed: { failureCount: number; failureReason: TError | null }
-  pending: MutationState<TData, TError, TVariables, TOnMutateResult> & {
-    status: 'pending'
-  }
+  pending:
+    | (MutationState<TData, TError, TVariables, TOnMutateResult> & {
+        status: 'pending'
+      })
+    | { context: TOnMutateResult }
   success: {
     data: TData
+    error: null
     failureCount: 0
     failureReason: null
-    error: null
-    status: 'success'
     isPaused: false
+    status: 'success'
   }
   error: {
     data: undefined
@@ -142,6 +159,8 @@ type MutationPatch<TData, TError, TVariables, TOnMutateResult> = {
 }
 
 // CLASS
+
+let lastMutationId = 0
 
 /**
  * Represents a single mutation attempt. A `Mutation` holds the mutation's
@@ -167,14 +186,15 @@ export class Mutation<
 > extends Removable<MutationMeta> {
   state: MutationState<TData, TError, TVariables, TOnMutateResult>
   options!: MutationOptions<TData, TError, TVariables, TOnMutateResult>
-  readonly mutationId: number
+  readonly mutationId: number = ++lastMutationId
 
   #client: QueryClient
-  protected observers: Array<
-    MutationObserver<TData, TError, TVariables, TOnMutateResult>
-  >
+  protected observers: Array<MutationObserver<any, any, any, any>>
   #mutationCache: MutationCache
-  #retryer?: Retryer<TData>
+  #retryer?: Retryer<TData> | null
+  // The ID of the scope the mutation was created with. It stays the same when the options change,
+  // because the other mutations of the scope wait for this one.
+  #scope: string | undefined
 
   /**
    * Creates a mutation with the client's defaults and adds it to the cache.
@@ -188,17 +208,11 @@ export class Mutation<
     options: MutationOptions<TData, TError, TVariables, TOnMutateResult>,
     state?: MutationState<TData, TError, TVariables, TOnMutateResult>,
   ): Mutation<TData, TError, TVariables, TOnMutateResult> {
-    const cache = client.getMutationCache()
-    return cache.register(
-      (mutationId) =>
-        new Mutation({
-          client,
-          mutationCache: cache,
-          mutationId,
-          options: defaultMutationOptions(client, options),
-          state,
-        }),
-    )
+    return new Mutation({
+      client,
+      options: defaultMutationOptions(client, options),
+      state,
+    })
   }
 
   constructor(
@@ -206,49 +220,51 @@ export class Mutation<
   ) {
     super()
 
-    this.#client = config.client
-    this.mutationId = config.mutationId
-    this.#mutationCache = config.mutationCache
-    this.observers = []
-    this.state = config.state || getDefaultState()
-
     this.setOptions(config.options)
+    this.observers = []
+    this.#client = config.client
+    this.#mutationCache = this.#client.getMutationCache()
+    this.#scope = this.options.scope?.id
+    // Always a new object, because `useMutationState` tells mutations apart by their states
+    this.state = { ...(config.state ?? initialState) }
     this.scheduleGc()
+    this.#mutationCache.add(this)
   }
 
   /**
-   * Adds this mutation to its scope's queue when it enters the cache.
+   * Checks whether the mutation matches the filters. The cache asks the mutation, so that the
+   * filter logic is only bundled with apps that create mutations.
    * @internal
+   * @param filters - The filters to match.
+   * @returns Whether the mutation matches.
    */
-  addToScope(): void {
-    const scope = this.options.scope?.id
-    if (typeof scope === 'string') {
-      const scopedMutations = this.#mutationCache.scopes.get(scope)
-      if (scopedMutations) {
-        scopedMutations.push(this)
-      } else {
-        this.#mutationCache.scopes.set(scope, [this])
-      }
-    }
+  matches({ exact, status, predicate, mutationKey }: MutationFilters): boolean {
+    const keyConfig = this.#mutationCache.config.mutationKey
+    const key = this.options.mutationKey
+
+    return (
+      (!status || this.state.status === status) &&
+      (!mutationKey ||
+        (!!key &&
+          (exact
+            ? hashKeyByOptions(key, keyConfig) ===
+              hashKeyByOptions(mutationKey, keyConfig)
+            : partialMatchKey(key, mutationKey, keyConfig?.equalityFn)))) &&
+      (!predicate || predicate(this as Mutation<any, any, any, any>))
+    )
   }
 
-  /**
-   * Removes this mutation from its scope's queue when it leaves the cache.
-   * @internal
-   */
-  removeFromScope(): void {
-    const { scopes } = this.#mutationCache
-    const scope = this.options.scope?.id
-    const remaining = this.#scopedMutations()?.filter((x) => x !== this)
-    if (remaining?.length) {
-      scopes.set(scope, remaining)
-    } else {
-      scopes.delete(scope)
-    }
-  }
-
-  #scopedMutations() {
-    return this.#mutationCache.scopes.get(this.options.scope?.id)
+  // The first pending mutation of this mutation's scope, the only one of them that may run
+  #nextInScope(): Mutation<any, any, any, any> | undefined {
+    return this.#scope === undefined
+      ? undefined
+      : this.#mutationCache
+          .getAll()
+          .find(
+            (mutation) =>
+              mutation.state.status === 'pending' &&
+              mutation.#scope === this.#scope,
+          )
   }
 
   /**
@@ -286,27 +302,27 @@ export class Mutation<
    * Unsubscribes an observer from the mutation, and schedules garbage collection unless the mutation
    * was removed from the cache.
    * @internal
-   * @param observer - The observer to remove.
+   * @param observer - The observer to remove. Removing an observer that isn't subscribed does
+   * nothing.
    */
   removeObserver(observer: MutationObserver<any, any, any, any>): void {
-    this.observers = this.observers.filter((x) => x !== observer)
+    const index = this.observers.indexOf(observer)
+    if (index !== -1) {
+      this.observers.splice(index, 1)
 
-    this.scheduleGc()
+      this.scheduleGc()
 
-    this.#mutationCache.notify({
-      type: 'observerRemoved',
-      mutation: this,
-      observer,
-    })
+      this.#mutationCache.notify({
+        type: 'observerRemoved',
+        mutation: this,
+        observer,
+      })
+    }
   }
 
   protected override optionalRemove() {
-    if (!this.observers.length) {
-      if (this.state.status === 'pending') {
-        this.scheduleGc()
-      } else {
-        this.#mutationCache.remove(this)
-      }
+    if (!this.observers.length && this.state.status !== 'pending') {
+      this.#mutationCache.remove(this)
     }
   }
 
@@ -332,10 +348,9 @@ export class Mutation<
    * ```
    */
   continue(): Promise<unknown> {
+    // Without a retryer, the mutation was restored, or it has settled and must not run again
     return (
       this.#retryer?.continue() ??
-      // continuing a mutation assumes that variables are set, mutation must have been dehydrated before.
-      // a settled mutation has no retryer to continue and must not run again
       (this.state.status === 'pending'
         ? this.execute(this.state.variables!)
         : Promise.resolve())
@@ -348,10 +363,11 @@ export class Mutation<
    *
    * If this mutation's state is already `pending` when `execute` is called
    * (i.e. it was restored, still in-flight, from a dehydrated state), the
-   * `onMutate` step is skipped and a `continue` action is dispatched to
-   * unpause it; otherwise a `pending` action is dispatched first, then the
-   * mutation cache's `onMutate` and the mutation's own `onMutate` option are
-   * awaited in that order, and the resulting context is stored.
+   * `onMutate` step is skipped; otherwise a `pending` action is dispatched
+   * first, then the mutation cache's `onMutate` and the mutation's own
+   * `onMutate` option are awaited in that order, and the resulting context is
+   * stored. A mutation that is paused but can start now is then unpaused with
+   * a `continue` action.
    *
    * The mutation function is then run (subject to `retry`/`retryDelay`/
    * `networkMode`, and to the mutation cache's scope-based serialization).
@@ -373,10 +389,6 @@ export class Mutation<
    * ```
    */
   async execute(variables: TVariables): Promise<TData> {
-    const onContinue = () => {
-      this.#dispatch({ type: 'continue' }, { isPaused: false })
-    }
-
     const mutationFnContext = {
       client: this.#client,
       meta: this.options.meta,
@@ -395,46 +407,32 @@ export class Mutation<
       (failureCount, error) => {
         this.#dispatch(
           { type: 'failed', failureCount, error },
-          { failureCount, failureReason: error },
+          { ...this.state, failureCount, failureReason: error },
         )
       },
       (isPaused) => {
-        if (isPaused) {
-          this.#dispatch({ type: 'pause' }, { isPaused: true })
-        } else {
-          onContinue()
-        }
-      },
-      () => {
-        const firstPendingMutation = this.#scopedMutations()?.find(
-          (mutation) => mutation.state.status === 'pending',
+        this.#dispatch(
+          { type: isPaused ? 'pause' : 'continue' },
+          { ...this.state, isPaused },
         )
-        return !firstPendingMutation || firstPendingMutation === this
       },
+      () => (this.#nextInScope() ?? this) === this,
     ))
 
-    const restored = this.state.status === 'pending'
-    const isPaused = !retryer.canStart()
-    const onPending = (context?: TOnMutateResult) => {
-      this.#dispatch(
-        { type: 'pending', context, variables, isPaused },
-        {
-          ...getDefaultState(),
-          context,
-          isPaused,
-          status: 'pending',
-          variables,
-          submittedAt: Date.now(),
-        },
-      )
-    }
-
     try {
-      if (restored) {
-        // Dispatch continue action to unpause restored mutation
-        onContinue()
-      } else {
-        onPending()
+      // A restored mutation is already pending, and its onMutate ran before it was dehydrated
+      if (this.state.status !== 'pending') {
+        const isPaused = !retryer.canStart()
+        this.#dispatch(
+          { type: 'pending', variables, isPaused },
+          {
+            ...initialState,
+            status: 'pending',
+            variables,
+            isPaused,
+            submittedAt: Date.now(),
+          },
+        )
         // Notify cache callback
         if (this.#mutationCache.config.onMutate) {
           await this.#mutationCache.config.onMutate(
@@ -447,11 +445,14 @@ export class Mutation<
           variables,
           mutationFnContext,
         )
-        if (context !== this.state.context) {
-          onPending(context)
+        if (context !== undefined) {
+          this.#dispatch(
+            { type: 'pending', variables, isPaused, context },
+            { ...this.state, context },
+          )
         }
       }
-      // Unpause a mutation that became able to start while onMutate was running
+      // A new mutation that has to wait also reports the pause, like a query does
       const data = await retryer.start(
         this.state.isPaused && retryer.canStart(),
       )
@@ -476,7 +477,7 @@ export class Mutation<
       await this.#mutationCache.config.onSettled?.(
         data,
         null,
-        this.state.variables,
+        variables,
         this.state.context,
         this as Mutation<unknown, unknown, unknown, unknown>,
         mutationFnContext,
@@ -493,12 +494,14 @@ export class Mutation<
       this.#dispatch(
         { type: 'success', data },
         {
+          ...this.state,
           data,
+          // Another run, which a callback has started, can have failed before
+          error: null,
           failureCount: 0,
           failureReason: null,
-          error: null,
-          status: 'success',
           isPaused: false,
+          status: 'success',
         },
       )
       return data
@@ -532,7 +535,7 @@ export class Mutation<
         await this.#mutationCache.config.onSettled?.(
           undefined,
           error as any,
-          this.state.variables,
+          variables,
           this.state.context,
           this as Mutation<unknown, unknown, unknown, unknown>,
           mutationFnContext,
@@ -556,6 +559,7 @@ export class Mutation<
       this.#dispatch(
         { type: 'error', error: error as TError },
         {
+          ...this.state,
           data: undefined,
           error: error as TError,
           failureCount: this.state.failureCount + 1,
@@ -566,34 +570,39 @@ export class Mutation<
       )
       throw error
     } finally {
-      // The settled retryer's promise would otherwise pin this mutation's
-      // result, variables and context for as long as the cache keeps it
+      // A settled mutation can stay in the cache for minutes and must not keep its whole run in
+      // memory. A callback can have started another run, which still needs its retryer.
       if (this.#retryer === retryer) {
-        this.#retryer = undefined
+        this.#retryer = null
       }
-      void this.#scopedMutations()
-        ?.find((entry) => entry !== this && entry.state.isPaused)
-        ?.continue()
+      const next = this.#nextInScope()
+      if (next?.state.isPaused) {
+        next.continue().catch(noop)
+      }
+      // A timer that ran out while the mutation was pending did not remove it
+      this.scheduleGc()
     }
   }
 
   #dispatch<TAction extends Action<TData, TError, TVariables, TOnMutateResult>>(
     action: TAction,
-    patch: MutationPatch<
-      TData,
-      TError,
-      TVariables,
-      TOnMutateResult
-    >[TAction['type']],
+    state: MutationState<TData, TError, TVariables, TOnMutateResult> &
+      MutationPatch<
+        TData,
+        TError,
+        TVariables,
+        TOnMutateResult
+      >[TAction['type']],
   ): void {
-    this.state = { ...this.state, ...patch }
+    this.state = state
 
-    this.observers.forEach((observer) => {
-      observer.onMutationUpdate(action)
+    // A copy, so that an observer whose listener subscribes again is not updated twice
+    this.observers.slice().forEach((observer) => {
+      observer.onUpdate(action.type)
     })
     this.#mutationCache.notify({
-      mutation: this,
       type: 'updated',
+      mutation: this,
       action,
     })
   }
@@ -601,7 +610,7 @@ export class Mutation<
 
 /**
  * Merges the client's default mutation options, the defaults set with `setMutationDefaults` for
- * the mutation key, and the given options. Does nothing if the options are already defaulted.
+ * the mutation key, and the given options.
  * @param client - The `QueryClient` that holds the defaults.
  * @param options - The mutation options passed by the caller.
  * @returns The defaulted options.
@@ -609,37 +618,10 @@ export class Mutation<
 export function defaultMutationOptions<
   T extends MutationOptions<any, any, any, any>,
 >(client: QueryClient, options?: T): T {
-  if (options?._defaulted) {
-    return options
-  }
   return {
     ...client.getDefaultOptions().mutations,
     ...(options?.mutationKey &&
       client.getMutationDefaults(options.mutationKey)),
     ...options,
-    _defaulted: true,
   } as T
-}
-
-/**
- * Returns the initial state of a mutation: `'idle'`, with no data, error, or variables.
- * @returns The initial mutation state.
- */
-export function getDefaultState<
-  TData,
-  TError,
-  TVariables,
-  TOnMutateResult,
->(): MutationState<TData, TError, TVariables, TOnMutateResult> {
-  return {
-    context: undefined,
-    data: undefined,
-    error: null,
-    failureCount: 0,
-    failureReason: null,
-    isPaused: false,
-    status: 'idle',
-    variables: undefined,
-    submittedAt: 0,
-  }
 }

@@ -1,5 +1,5 @@
 import { Subscribable } from './subscribable'
-import { matchMutation, noop } from './utils'
+import { noop } from './utils'
 import type { Action, Mutation } from './mutation'
 import type { MutationObserver } from './mutationObserver'
 import type {
@@ -24,7 +24,7 @@ import type { MutationFilters } from './utils'
 export interface MutationCacheConfig {
   /**
    * Configures mutation key comparison and hashing globally.
-   * `equalityFn` compares individual values during partial matching and defaults to strict equality.
+   * `equalityFn` compares individual values that are not strictly equal during partial matching.
    * `hashFn` hashes mutation keys for exact matching and mutation defaults.
    */
   mutationKey?: CacheKeyConfig<MutationKey>
@@ -126,56 +126,29 @@ type MutationCacheListener = (event: MutationCacheNotifyEvent) => void
  */
 export class MutationCache extends Subscribable<MutationCacheListener> {
   #mutations = new Set<Mutation<any, any, any, any>>()
-  /**
-   * The mutations of each scope, in the order in which they were added. The `Mutation` class
-   * maintains it.
-   * @internal
-   */
-  readonly scopes: Map<
-    string | undefined,
-    Array<Mutation<any, any, any, any>>
-  > = new Map()
-  #mutationId = 0
 
   constructor(public config: MutationCacheConfig = {}) {
     super()
   }
 
   /**
-   * Assigns the next cache-local ID and registers the mutation.
-   * @internal
-   * @param create - Constructs the mutation with the assigned ID.
-   * @returns The mutation added to this cache.
-   */
-  register<T extends Mutation<any, any, any, any>>(
-    create: (id: number) => T,
-  ): T {
-    const mutation = create(++this.#mutationId)
-    this.add(mutation)
-    return mutation
-  }
-
-  /**
    * Adds a mutation to the cache.
    * @internal
-   * @param mutation - The mutation to add. If it has a `scope`, it is queued in that scope.
+   * @param mutation - The mutation to add.
    */
   add(mutation: Mutation<any, any, any, any>): void {
     this.#mutations.add(mutation)
-    mutation.addToScope()
     this.notify({ type: 'added', mutation })
   }
 
   /**
    * Removes a mutation from the cache and clears its garbage collection timer.
    * @internal
-   * @param mutation - The mutation to remove, also from its scope's queue.
+   * @param mutation - The mutation to remove.
    */
   remove(mutation: Mutation<any, any, any, any>): void {
-    if (this.#mutations.delete(mutation)) {
-      mutation.destroy()
-      mutation.removeFromScope()
-    }
+    this.#mutations.delete(mutation)
+    mutation.destroy()
 
     // Currently we notify the removal even if the mutation was already removed.
     // Consider making this an error or not notifying of the removal depending on the desired semantics.
@@ -194,11 +167,10 @@ export class MutationCache extends Subscribable<MutationCacheListener> {
    */
   clear(): void {
     const mutations = this.getAll()
+    // Empty the cache first, so that listeners never see a partly cleared cache
     this.#mutations.clear()
-    this.scopes.clear()
-    mutations.forEach((mutation) => mutation.destroy())
     mutations.forEach((mutation) => {
-      this.notify({ type: 'removed', mutation })
+      this.remove(mutation)
     })
   }
 
@@ -216,7 +188,7 @@ export class MutationCache extends Subscribable<MutationCacheListener> {
    * ```
    */
   getAll(): Array<Mutation> {
-    return Array.from(this.#mutations)
+    return [...this.#mutations]
   }
 
   /**
@@ -243,11 +215,9 @@ export class MutationCache extends Subscribable<MutationCacheListener> {
   >(
     filters: MutationFilters,
   ): Mutation<TData, TError, TVariables, TOnMutateResult> | undefined {
-    const defaultedFilters = { exact: true, ...filters }
-
-    return this.getAll().find((mutation) =>
-      matchMutation(defaultedFilters, mutation, this.config.mutationKey),
-    ) as Mutation<TData, TError, TVariables, TOnMutateResult> | undefined
+    return this.findAll({ exact: true, ...filters })[0] as
+      | Mutation<TData, TError, TVariables, TOnMutateResult>
+      | undefined
   }
 
   /**
@@ -266,10 +236,11 @@ export class MutationCache extends Subscribable<MutationCacheListener> {
    * const mutations = mutationCache.findAll({ mutationKey: ['addPost'] })
    * ```
    */
-  findAll(filters: MutationFilters = {}): Array<Mutation> {
-    return this.getAll().filter((mutation) =>
-      matchMutation(filters, mutation, this.config.mutationKey),
-    )
+  findAll(filters?: MutationFilters): Array<Mutation> {
+    const mutations = this.getAll()
+    return filters
+      ? mutations.filter((mutation) => mutation.matches(filters))
+      : mutations
   }
 
   /**
@@ -278,10 +249,10 @@ export class MutationCache extends Subscribable<MutationCacheListener> {
    * @returns A promise that resolves once every paused mutation has continued and settled.
    */
   resumePausedMutations(): Promise<unknown> {
-    const pausedMutations = this.getAll().filter((x) => x.state.isPaused)
-
     return Promise.all(
-      pausedMutations.map((mutation) => mutation.continue().catch(noop)),
+      this.getAll()
+        .filter((mutation) => mutation.state.isPaused)
+        .map((mutation) => mutation.continue().catch(noop)),
     )
   }
 }

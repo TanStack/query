@@ -187,7 +187,6 @@ export function matchQuery(
  * If a `mutationKey` filter is provided but the mutation has no `mutationKey` of its own, it does not match.
  * @param filters - The filters to check the mutation against.
  * @param mutation - The mutation to check.
- * @param keyConfig - The cache configuration for key comparison and hashing.
  * @returns `true` if the mutation matches every specified filter.
  * @example
  * ```ts
@@ -201,21 +200,8 @@ export function matchQuery(
 export function matchMutation(
   filters: MutationFilters,
   mutation: Mutation<any, any>,
-  keyConfig?: CacheKeyConfig<MutationKey>,
 ): boolean {
-  const { exact, status, predicate, mutationKey } = filters
-  const key = mutation.options.mutationKey
-
-  return (
-    (!status || mutation.state.status === status) &&
-    (!mutationKey ||
-      (!!key &&
-        (exact
-          ? hashKeyByOptions(key, keyConfig) ===
-            hashKeyByOptions(mutationKey, keyConfig)
-          : partialMatchKey(key, mutationKey, keyConfig?.equalityFn)))) &&
-    (!predicate || predicate(mutation))
-  )
+  return mutation.matches(filters)
 }
 
 /**
@@ -400,6 +386,15 @@ type ReplaceEqualDeep = (
   equalityFn: EqualityFn | undefined,
   depth: number,
 ) => any
+
+/**
+ * The type of `Object` when it gets a function: it returns the same function.
+ *
+ * Observers pass the functions in their fields through it. V8 expects a function that is written
+ * directly into a property to live forever, and would keep it, and with it the observer, in memory
+ * until the next full garbage collection.
+ */
+export type Identity = <TValue>(value: TValue) => TValue
 
 /**
  * Shallow compare objects.

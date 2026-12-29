@@ -234,10 +234,7 @@ export interface MutationOptions<
   TError = DefaultError,
   TVariables = void,
   TOnMutateResult = unknown,
-> extends OmitKeyof<
-  MutationObserverOptions<TData, TError, TVariables, TOnMutateResult>,
-  '_defaulted'
-> {
+> extends MutationObserverOptions<TData, TError, TVariables, TOnMutateResult> {
   /**
    * Set to `true` to throw mutation errors to the nearest error boundary.
    * A predicate receives the error and decides whether to throw.
