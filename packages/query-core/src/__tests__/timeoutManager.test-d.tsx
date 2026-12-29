@@ -155,6 +155,12 @@ describe('timeoutManager', () => {
         >()
       })
 
+      it('should accept the global timer functions', () => {
+        expectTypeOf(
+          timeoutManager.setTimeoutProvider(globalThis),
+        ).toEqualTypeOf<void>()
+      })
+
       it('should reject a provider that is not a timeout provider', () => {
         // @ts-expect-error a plain object is not a timeout provider
         timeoutManager.setTimeoutProvider({})

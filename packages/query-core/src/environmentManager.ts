@@ -5,13 +5,12 @@ export type IsServerValue = () => boolean
 
 const defaultIsServer = typeof window === 'undefined' || 'Deno' in globalThis
 
-let isServerFn: IsServerValue = () => defaultIsServer
-
 /**
- * Returns whether the current runtime should be treated as a server environment.
+ * Returns whether the current runtime should be treated as a server environment. `setIsServer`
+ * replaces it.
  * @returns `true` if the runtime is treated as a server.
  */
-export const isServer = (): boolean => isServerFn()
+export let isServer: IsServerValue = () => defaultIsServer
 
 /**
  * Manages how TanStack Query detects whether the current runtime should be treated as
@@ -30,13 +29,17 @@ export const isServer = (): boolean => isServerFn()
  * ```
  */
 export const environmentManager = {
-  isServer,
+  /**
+   * Returns whether the current runtime should be treated as a server environment.
+   * @returns `true` if the runtime is treated as a server.
+   */
+  isServer: (): boolean => isServer(),
   /**
    * Overrides the server check globally.
    * @param isServerValue - A function that returns whether the runtime should be treated as a
    * server.
    */
   setIsServer(isServerValue: IsServerValue): void {
-    isServerFn = isServerValue
+    isServer = isServerValue
   },
 }

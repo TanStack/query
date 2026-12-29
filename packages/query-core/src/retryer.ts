@@ -1,6 +1,6 @@
 import { focusManager } from './focusManager'
 import { onlineManager } from './onlineManager'
-import { timeoutManager } from './timeoutManager'
+import { getTimers } from './timeoutManager'
 import { noop } from './utils'
 import type { CancelOptions, DefaultError, NetworkMode } from './types'
 
@@ -252,7 +252,7 @@ export function createRetryer<TData = unknown, TError = DefaultError>(
           !isRetryCancelled && shouldRetry && Promise.withResolvers<void>()
         if (
           !retryWait ||
-          timeoutManager.setTimeout(retryWait.resolve, delay) === undefined
+          getTimers()?.setTimeout(retryWait.resolve, delay) === undefined
         ) {
           reject(error)
           return

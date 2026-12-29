@@ -1,9 +1,8 @@
 import { focusManager } from './focusManager'
 import { fetchState } from './query'
 import { Subscribable } from './subscribable'
-import { timeoutManager } from './timeoutManager'
+import { getTimers } from './timeoutManager'
 import {
-  isValidTimeout,
   noop,
   replaceData,
   resolveValue,
@@ -207,23 +206,15 @@ export class QueryObserver<
   }
 
   protected override onSubscribe(): void {
-    if (this.listeners.size === 1) {
-      this.#currentQuery.addObserver(this)
+    this.#currentQuery.addObserver(this)
 
-      if (shouldFetchOnMount(this.#currentQuery, this.options)) {
-        this.#executeFetch()
-      } else {
-        this.updateResult()
-      }
-
-      this.#updateTimers()
+    if (shouldFetchOnMount(this.#currentQuery, this.options)) {
+      this.#executeFetch()
+    } else {
+      this.updateResult()
     }
-  }
 
-  protected override onUnsubscribe(): void {
-    if (!this.hasListeners()) {
-      this.destroy()
-    }
+    this.#updateTimers()
   }
 
   /**
@@ -257,9 +248,9 @@ export class QueryObserver<
   /**
    * Stops observing the current query: clears all listeners, cancels the
    * stale and refetch-interval timers, and removes this observer from the
-   * query it was observing.
+   * query it was observing. Also runs when the last listener unsubscribes.
    */
-  destroy(): void {
+  override destroy(): void {
     this.listeners = new Set()
     this.#clearStaleTimeout()
     this.#clearRefetchInterval()
@@ -541,7 +532,9 @@ export class QueryObserver<
   #shouldScheduleTimer(timeout: unknown): timeout is number {
     return (
       resolveValue(this.options.enabled, this.#currentQuery) !== false &&
-      isValidTimeout(timeout)
+      typeof timeout === 'number' &&
+      timeout >= 0 &&
+      timeout < Infinity
     )
   }
 
@@ -559,7 +552,7 @@ export class QueryObserver<
     // To mitigate this issue we always add 1 ms to the timeout.
     const timeout = time + 1
 
-    this.#staleTimeoutId = timeoutManager.setTimeout(() => {
+    this.#staleTimeoutId = getTimers()?.setTimeout(() => {
       if (!this.#currentResult.isStale) {
         this.updateResult()
       }
@@ -581,7 +574,7 @@ export class QueryObserver<
       return
     }
 
-    this.#refetchIntervalId = timeoutManager.setInterval(() => {
+    this.#refetchIntervalId = getTimers()?.setInterval(() => {
       if (
         this.options.refetchIntervalInBackground ||
         focusManager.isFocused()
@@ -597,17 +590,11 @@ export class QueryObserver<
   }
 
   #clearStaleTimeout(): void {
-    if (this.#staleTimeoutId !== undefined) {
-      timeoutManager.clearTimeout(this.#staleTimeoutId)
-      this.#staleTimeoutId = undefined
-    }
+    getTimers()?.clearTimeout(this.#staleTimeoutId)
   }
 
   #clearRefetchInterval(): void {
-    if (this.#refetchIntervalId !== undefined) {
-      timeoutManager.clearInterval(this.#refetchIntervalId)
-      this.#refetchIntervalId = undefined
-    }
+    getTimers()?.clearInterval(this.#refetchIntervalId)
   }
 
   #resolvePlaceholder(

@@ -183,16 +183,6 @@ export class MutationCache extends Subscribable<MutationCacheListener> {
   }
 
   /**
-   * Checks whether this cache still holds the given mutation.
-   * @internal
-   * @param mutation - The mutation to check.
-   * @returns Whether the mutation is in the cache.
-   */
-  has(mutation: Mutation<any, any, any, any>): boolean {
-    return this.#mutations.has(mutation)
-  }
-
-  /**
    * Removes all mutations and clears their garbage collection timers.
    * Mutations that are already running continue to execute.
    * @example
@@ -280,17 +270,6 @@ export class MutationCache extends Subscribable<MutationCacheListener> {
     return this.getAll().filter((mutation) =>
       matchMutation(filters, mutation, this.config.mutationKey),
     )
-  }
-
-  /**
-   * Notifies every cache listener of an event.
-   * @internal
-   * @param event - The event passed to every listener.
-   */
-  notify(event: MutationCacheNotifyEvent) {
-    this.listeners.forEach((listener) => {
-      listener(event)
-    })
   }
 
   /**

@@ -456,6 +456,16 @@ describe('queryCache', () => {
       >()
       expectTypeOf(queryCache.notify).returns.toEqualTypeOf<void>()
     })
+
+    it('should be a method that a subclass can override', () => {
+      class LoggingQueryCache extends QueryCache {
+        override notify(event: QueryCacheNotifyEvent): void {
+          super.notify(event)
+        }
+      }
+
+      expectTypeOf(new LoggingQueryCache()).toExtend<QueryCache>()
+    })
   })
 
   describe('onFocus', () => {

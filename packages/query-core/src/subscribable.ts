@@ -29,13 +29,14 @@ export class Subscribable<
    * ```
    */
   subscribe(listener: TListener): () => void {
-    this.listeners.add(listener)
-
-    this.onSubscribe()
+    if (this.listeners.add(listener).size === 1) {
+      this.onSubscribe?.()
+    }
 
     return () => {
-      this.listeners.delete(listener)
-      this.onUnsubscribe()
+      if (this.listeners.delete(listener) && !this.hasListeners()) {
+        this.destroy?.()
+      }
     }
   }
 
@@ -48,18 +49,27 @@ export class Subscribable<
   }
 
   /**
-   * Called after a listener is added. Does nothing here; subclasses override it, e.g. to start
-   * tracking what they observe once the first listener subscribes.
+   * Calls every listener with the same event. If a listener notifies again, the listeners after it
+   * get the newer event first.
+   * @internal
+   * @param event - The event passed to every listener.
    */
-  protected onSubscribe(): void {
-    // Do nothing
+  notify(
+    event: TListener extends (event: infer TEvent) => unknown ? TEvent : never,
+  ): void {
+    for (const listener of this.listeners) {
+      listener(event)
+    }
   }
 
   /**
-   * Called after a listener is removed. Does nothing here; subclasses override it, e.g. to clean up
-   * once the last listener unsubscribes.
+   * Called after the first listener is added. Subclasses implement it, e.g. to start tracking what
+   * they observe.
    */
-  protected onUnsubscribe(): void {
-    // Do nothing
-  }
+  protected onSubscribe?(): void
+
+  /**
+   * Called after the last listener is removed. Subclasses implement it, e.g. to clean up.
+   */
+  protected destroy?(): void
 }

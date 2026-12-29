@@ -37,7 +37,6 @@ describe('mutationCache', () => {
         | 'register'
         | 'add'
         | 'remove'
-        | 'has'
         | 'scopes'
         | 'clear'
         | 'getAll'
@@ -393,6 +392,16 @@ describe('mutationCache', () => {
         [event: MutationCacheNotifyEvent]
       >()
       expectTypeOf(mutationCache.notify).returns.toEqualTypeOf<void>()
+    })
+
+    it('should be a method that a subclass can override', () => {
+      class LoggingMutationCache extends MutationCache {
+        override notify(event: MutationCacheNotifyEvent): void {
+          super.notify(event)
+        }
+      }
+
+      expectTypeOf(new LoggingMutationCache()).toExtend<MutationCache>()
     })
   })
 

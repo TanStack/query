@@ -31,7 +31,7 @@ describe('focusManager', () => {
     const setup = (setFocused: (focused?: boolean) => void) => {
       setTimeout(() => {
         count++
-        setFocused(true)
+        setFocused(false)
       }, 20)
       return () => void 0
     }
@@ -40,7 +40,7 @@ describe('focusManager', () => {
 
     vi.advanceTimersByTime(20)
     expect(count).toBe(1)
-    expect(focusManager.isFocused()).toBe(true)
+    expect(focusManager.isFocused()).toBe(false)
   })
 
   it('should return true for isFocused if document is undefined', () => {

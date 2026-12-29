@@ -136,17 +136,15 @@ export class MutationObserver<
   }
 
   protected override onSubscribe(): void {
-    if (this.listeners.size === 1 && this.#currentMutation) {
+    if (this.#currentMutation) {
       this.#currentMutation.addObserver(this)
 
       this.#updateResult()
     }
   }
 
-  protected override onUnsubscribe(): void {
-    if (!this.hasListeners()) {
-      this.#currentMutation?.removeObserver(this)
-    }
+  protected override destroy(): void {
+    this.#currentMutation?.removeObserver(this)
   }
 
   /**

@@ -5,14 +5,14 @@ type Listener = () => void
 
 class SubscribableTest extends Subscribable<Listener> {
   onSubscribeSpy = vi.fn<() => void>()
-  onUnsubscribeSpy = vi.fn<() => void>()
+  destroySpy = vi.fn<() => void>()
 
   protected override onSubscribe(): void {
     this.onSubscribeSpy()
   }
 
-  protected override onUnsubscribe(): void {
-    this.onUnsubscribeSpy()
+  protected override destroy(): void {
+    this.destroySpy()
   }
 }
 
@@ -22,23 +22,31 @@ describe('Subscribable', () => {
 
     subscribable.subscribe(() => undefined)
     expect(subscribable.onSubscribeSpy).toHaveBeenCalledTimes(1)
-    expect(subscribable.onUnsubscribeSpy).toHaveBeenCalledTimes(0)
+    expect(subscribable.destroySpy).toHaveBeenCalledTimes(0)
   })
 
-  it('should call onSubscribe once per subscribe call', () => {
+  it('should call onSubscribe only for the first listener and destroy only after the last one', () => {
     const subscribable = new SubscribableTest()
 
-    subscribable.subscribe(() => undefined)
-    subscribable.subscribe(() => undefined)
-    expect(subscribable.onSubscribeSpy).toHaveBeenCalledTimes(2)
+    const unsubscribe1 = subscribable.subscribe(() => undefined)
+    const unsubscribe2 = subscribable.subscribe(() => undefined)
+    expect(subscribable.onSubscribeSpy).toHaveBeenCalledTimes(1)
+
+    unsubscribe1()
+    unsubscribe1()
+    expect(subscribable.destroySpy).toHaveBeenCalledTimes(0)
+
+    unsubscribe2()
+    unsubscribe2()
+    expect(subscribable.destroySpy).toHaveBeenCalledTimes(1)
   })
 
-  it('should call onUnsubscribe when a listener unsubscribes', () => {
+  it('should call destroy when the only listener unsubscribes', () => {
     const subscribable = new SubscribableTest()
 
     const unsubscribe = subscribable.subscribe(() => undefined)
     unsubscribe()
-    expect(subscribable.onUnsubscribeSpy).toHaveBeenCalledTimes(1)
+    expect(subscribable.destroySpy).toHaveBeenCalledTimes(1)
   })
 
   it('should return `false` from hasListeners when there are no listeners', () => {

@@ -12,6 +12,7 @@ describe('onlineManager', () => {
       expectTypeOf<keyof OnlineManager>().toEqualTypeOf<
         | 'subscribe'
         | 'hasListeners'
+        | 'notify'
         | 'setEventListener'
         | 'setOnline'
         | 'isOnline'

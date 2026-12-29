@@ -155,6 +155,48 @@ describe('query', () => {
     expect(queryCache.find({ queryKey: key })).toBeUndefined()
   })
 
+  it('should wait for the whole garbage collection time after the last observer has left', async () => {
+    const key = createKey()
+    queryClient.setQueryDefaults(key, { gcTime: 10 })
+    queryClient.setQueryData(key, 'data')
+    await vi.advanceTimersByTimeAsync(5)
+
+    const unsubscribe = new QueryObserver(queryClient, {
+      queryKey: key,
+      queryFn: () => 'data',
+      staleTime: Infinity,
+    }).subscribe(noop)
+    await vi.advanceTimersByTimeAsync(20)
+    expect(queryClient.getQueryData(key)).toBe('data')
+
+    unsubscribe()
+    await vi.advanceTimersByTimeAsync(9)
+    expect(queryClient.getQueryData(key)).toBe('data')
+    await vi.advanceTimersByTimeAsync(1)
+    expect(queryClient.getQueryData(key)).toBeUndefined()
+  })
+
+  // Zone.js counts pending timers, so an Angular app would not become stable
+  it('should have no garbage collection timer while the query is observed', async () => {
+    const key = createKey()
+    queryClient.setQueryData(key, 'cached')
+    expect(vi.getTimerCount()).toBe(1)
+
+    const observer = new QueryObserver(queryClient, {
+      queryKey: key,
+      queryFn: () => 'data',
+      staleTime: Infinity,
+    })
+    const unsubscribe = observer.subscribe(noop)
+    expect(vi.getTimerCount()).toBe(0)
+
+    await observer.refetch()
+    expect(vi.getTimerCount()).toBe(0)
+
+    unsubscribe()
+    expect(vi.getTimerCount()).toBe(1)
+  })
+
   it('should not keep an infinite garbage collection time when later options set a finite one', async () => {
     const key = createKey()
     const firstObserver = new QueryObserver(queryClient, {

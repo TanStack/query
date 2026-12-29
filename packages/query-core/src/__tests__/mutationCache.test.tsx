@@ -513,6 +513,23 @@ describe('mutationCache', () => {
       expect(queryClient.getMutationCache().getAll()).toHaveLength(0)
     })
 
+    // Zone.js counts pending timers, so an Angular app would not become stable
+    it('should have no timer while the mutation is observed', async () => {
+      const queryClient = new QueryClient()
+      const observer = new MutationObserver(queryClient, {
+        mutationFn: (input: number) => Promise.resolve(input),
+      })
+      const unsubscribe = observer.subscribe(() => undefined)
+
+      const promise = observer.mutate(1)
+      expect(vi.getTimerCount()).toBe(0)
+      await promise
+      expect(vi.getTimerCount()).toBe(0)
+
+      unsubscribe()
+      expect(vi.getTimerCount()).toBe(1)
+    })
+
     it('should be garbage collected later when unsubscribed and mutation is pending', async () => {
       const queryClient = new QueryClient()
       const onSuccess =

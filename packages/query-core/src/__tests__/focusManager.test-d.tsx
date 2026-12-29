@@ -12,6 +12,7 @@ describe('focusManager', () => {
       expectTypeOf<keyof FocusManager>().toEqualTypeOf<
         | 'subscribe'
         | 'hasListeners'
+        | 'notify'
         | 'setEventListener'
         | 'setFocused'
         | 'onFocus'

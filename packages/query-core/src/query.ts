@@ -281,7 +281,7 @@ export class Query<
   TError = DefaultError,
   TData = TQueryFnData,
   TQueryKey extends QueryKey = QueryKey,
-> extends Removable {
+> extends Removable<QueryMeta> {
   queryKey: TQueryKey
   queryHash: string
   options!: QueryOptions<TQueryFnData, TError, TData, TQueryKey>
@@ -318,13 +318,6 @@ export class Query<
     this.state = config.state ?? this.#initialState
     this.scheduleGc()
   }
-  /**
-   * The `meta` object passed in the query's options, if any.
-   * @returns The query's `meta`, or `undefined` if none was set.
-   */
-  get meta(): QueryMeta | undefined {
-    return this.options.meta
-  }
 
   /**
    * `'infinite'` for an infinite query, otherwise `undefined`.
@@ -345,8 +338,8 @@ export class Query<
   }
 
   /**
-   * Replaces the query's options and applies their `gcTime`. If the query has no data yet, it gets
-   * the `initialData` from the new options, if any.
+   * Replaces the query's options. If the query has no data yet, it gets the `initialData` from the
+   * new options, if any.
    * @internal
    * @param options - The new query options, merged on top of the query's default options.
    */
@@ -358,8 +351,6 @@ export class Query<
     if (options?._type) {
       this.#queryType = options._type
     }
-
-    this.updateGcTime(this.options.gcTime)
 
     // oxlint-disable-next-line typescript/no-unnecessary-condition -- the constructor calls 'setOptions' before it assigns 'state'
     if (this.state && this.state.data === undefined) {
@@ -617,7 +608,7 @@ export class Query<
   }
 
   /**
-   * Subscribes an observer to the query and stops its garbage collection.
+   * Subscribes an observer to the query, which is not garbage collected while it has one.
    * @internal
    * @param observer - The observer to add. Adding an observer that is already subscribed does
    * nothing.
@@ -625,9 +616,7 @@ export class Query<
   addObserver(observer: QueryObserver<any, any, any, any, any>): void {
     if (!this.observers.includes(observer)) {
       this.observers.push(observer)
-
-      // Stop the query from being garbage collected
-      this.clearGcTimeout()
+      this.scheduleGc()
 
       this.#cache.notify({ type: 'observerAdded', query: this, observer })
     }
@@ -659,9 +648,9 @@ export class Query<
             this.#retryer.cancelRetry()
           }
         }
-
-        this.#scheduleGcIfCached()
       }
+
+      this.scheduleGc()
 
       this.#cache.notify({ type: 'observerRemoved', query: this, observer })
     }
@@ -948,22 +937,12 @@ export class Query<
           this.#revertState = undefined
           this.fetchSnapshot = undefined
         }
-        this.#scheduleGcIfCached()
+        this.scheduleGc()
       }
     })()
     this.#fetchPromise = fetchPromise
     retryer.start()
     return fetchPromise
-  }
-
-  #scheduleGcIfCached(): void {
-    if (
-      this.#cache.get<TQueryFnData, TError, TData, TQueryKey>(
-        this.queryHash,
-      ) === this
-    ) {
-      this.scheduleGc()
-    }
   }
 
   #dispatch<TAction extends Action<TData, TError>>(

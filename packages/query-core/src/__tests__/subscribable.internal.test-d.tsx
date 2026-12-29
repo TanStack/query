@@ -50,7 +50,7 @@ describe('subscribable', () => {
 
     it('should only expose subscribe and hasListeners', () => {
       expectTypeOf<keyof Subscribable<() => void>>().toEqualTypeOf<
-        'subscribe' | 'hasListeners'
+        'subscribe' | 'hasListeners' | 'notify'
       >()
     })
 
@@ -149,11 +149,12 @@ describe('subscribable', () => {
         expectTypeOf(subscribable).not.toHaveProperty('onSubscribe')
       })
 
-      it('should take no argument and return void inside the class', () => {
+      it('should be optional, take no argument and return void inside the class', () => {
         class CustomSubscribable extends Subscribable<() => void> {
           protected override onSubscribe(): void {
-            expectTypeOf(super.onSubscribe).parameters.toEqualTypeOf<[]>()
-            expectTypeOf(super.onSubscribe).returns.toEqualTypeOf<void>()
+            expectTypeOf(super.onSubscribe).toEqualTypeOf<
+              (() => void) | undefined
+            >()
           }
         }
 
@@ -163,21 +164,22 @@ describe('subscribable', () => {
       })
     })
 
-    describe('onUnsubscribe', () => {
+    describe('destroy', () => {
       it('should not be accessible from outside the class', () => {
         const subscribable = new Subscribable<() => void>()
 
-        // @ts-expect-error onUnsubscribe is protected
-        subscribable.onUnsubscribe()
+        // @ts-expect-error destroy is protected
+        subscribable.destroy()
 
-        expectTypeOf(subscribable).not.toHaveProperty('onUnsubscribe')
+        expectTypeOf(subscribable).not.toHaveProperty('destroy')
       })
 
-      it('should take no argument and return void inside the class', () => {
+      it('should be optional, take no argument and return void inside the class', () => {
         class CustomSubscribable extends Subscribable<() => void> {
-          protected override onUnsubscribe(): void {
-            expectTypeOf(super.onUnsubscribe).parameters.toEqualTypeOf<[]>()
-            expectTypeOf(super.onUnsubscribe).returns.toEqualTypeOf<void>()
+          protected override destroy(): void {
+            expectTypeOf(super.destroy).toEqualTypeOf<
+              (() => void) | undefined
+            >()
           }
         }
 
