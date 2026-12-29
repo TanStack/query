@@ -3,7 +3,7 @@
 import type { DehydrateOptions, HydrateOptions } from './hydration'
 import type { MutationState } from './mutation'
 import type { MutationCache } from './mutationCache'
-import type { Query } from './query'
+import type { Query, QueryState } from './query'
 import type { QueryCache } from './queryCache'
 import type { QueryClient } from './queryClient'
 import type { RetryDelayValue, RetryValue } from './retryer'
@@ -215,13 +215,31 @@ export type QueryBooleanOption<
   | ((query: Query<TQueryFnData, TError, TData, TQueryKey>) => boolean)
 
 /**
+ * What a persister and the query tell each other about one fetch.
+ */
+export interface PersistedFetch {
+  /**
+   * Set by the persister: the time the data was originally fetched.
+   * @defaultValue The current time.
+   */
+  updatedAt?: number
+  /**
+   * Set by the query: its state right after it applied the data of this fetch.
+   */
+  state?: QueryState
+}
+
+/**
  * Fetches the data of a query in place of its `queryFn`, for example by restoring it from storage
  * or by calling `queryFn` and saving the result.
  *
  * The query records the returned data with the current time as its `dataUpdatedAt`. To record
- * restored data with the time it was originally fetched, call `setDataUpdatedAt` with that time
+ * restored data with the time it was originally fetched, set `fetched.updatedAt` to that time
  * before returning the data. The query then applies the data and the timestamp in one update, so
  * no listener sees the restored data with the current time.
+ *
+ * To save the state the query got from this fetch, read `fetched.state` after the query has
+ * applied the data, for example in a `setTimeout`. Later updates don't change it.
  * @inline
  */
 export type QueryPersister<
@@ -233,13 +251,13 @@ export type QueryPersister<
       queryFn: QueryFunction<T, TQueryKey, never>,
       context: QueryFunctionContext<TQueryKey>,
       query: Query,
-      setDataUpdatedAt: (dataUpdatedAt: number) => void,
+      fetched: PersistedFetch,
     ) => T | Promise<T>
   : (
       queryFn: QueryFunction<T, TQueryKey, TPageParam>,
       context: QueryFunctionContext<TQueryKey>,
       query: Query,
-      setDataUpdatedAt: (dataUpdatedAt: number) => void,
+      fetched: PersistedFetch,
     ) => T | Promise<T>
 
 /**

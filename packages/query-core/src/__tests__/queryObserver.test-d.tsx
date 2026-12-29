@@ -17,6 +17,7 @@ import type {
   DefaultError,
   DefinedQueryObserverResult,
   InitialDataFunction,
+  PersistedFetch,
   PlaceholderDataFunction,
   Query,
   QueryMeta,
@@ -680,14 +681,12 @@ describe('queryObserver', () => {
         new QueryObserver(queryClient, {
           queryKey: createKey(),
           queryFn: () => Promise.resolve({ value: 'data' }),
-          persister: (persistedQueryFn, _context, query, setDataUpdatedAt) => {
+          persister: (persistedQueryFn, _context, query, fetched) => {
             expectTypeOf(persistedQueryFn).returns.toEqualTypeOf<
               { value: string } | Promise<{ value: string }>
             >()
             expectTypeOf(query).toEqualTypeOf<Query>()
-            expectTypeOf(setDataUpdatedAt).toEqualTypeOf<
-              (dataUpdatedAt: number) => void
-            >()
+            expectTypeOf(fetched).toEqualTypeOf<PersistedFetch>()
 
             return { value: 'data' }
           },

@@ -203,7 +203,7 @@ A cancel options object supports the following properties:
   - When set to `true`, suppresses propagation of `CancelledError` to observers (e.g., `onError` callbacks) and related notifications, and returns the retry promise instead of rejecting.
   - Defaults to `false`
 - `revert?: boolean`
-  - When set to `true`, restores the query’s state (data and status) from immediately before the in-flight fetch, sets `fetchStatus` back to `idle`, and only throws if there was no prior data.
+  - When set to `true`, restores the query’s state (data and status) from immediately before the in-flight fetch, sets `fetchStatus` back to `idle`, and only throws if there was no prior data. Data that was set with `setQueryData` during the fetch is kept.
   - Defaults to `true`
 
 ## Limitations

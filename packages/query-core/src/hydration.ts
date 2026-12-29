@@ -434,6 +434,7 @@ export function hydrateQueries(
         // which will re-use the passed `initialPromise`
         query
           .fetch(undefined, {
+            cancelRefetch: false,
             // RSC transformed promises are not thenable
             initialPromise: Promise.resolve(promise).then(deserializeData),
           })

@@ -5,6 +5,7 @@ import {
   partialMatchKey,
 } from '@tanstack/query-core'
 import type {
+  PersistedFetch,
   Query,
   QueryClient,
   QueryFilters,
@@ -357,18 +358,18 @@ export function experimental_createQueryPersister<TStorageValue = string>({
    * @param queryFn - The query's own query function.
    * @param ctx - The context passed to `queryFn`.
    * @param query - The query being fetched.
-   * @param setDataUpdatedAt - Records restored data with the time it was persisted.
+   * @param fetched - Gets the time that restored data was fetched, and has the fetched state once the
+   * query has applied it.
    * @returns A promise that resolves with the restored or fetched data.
    */
   async function persisterFn<T, TQueryKey extends QueryKey>(
     queryFn: (context: QueryFunctionContext<TQueryKey>) => T | Promise<T>,
     ctx: QueryFunctionContext<TQueryKey>,
     query: Query,
-    setDataUpdatedAt: (dataUpdatedAt: number) => void,
+    fetched: PersistedFetch,
   ) {
     // Read before the storage access, so that a newer fetch cannot replace it
     const fetchPromise = query.promise
-    const snapshot = query.fetchSnapshot
     const matchesFilter = persistFilters
       ? matchQuery(
           persistFilters,
@@ -384,7 +385,7 @@ export function experimental_createQueryPersister<TStorageValue = string>({
       const persistedQuery = await readPersistedQuery(query.queryHash)
 
       if (persistedQuery?.state.data !== undefined) {
-        setDataUpdatedAt(persistedQuery.state.dataUpdatedAt)
+        fetched.updatedAt = persistedQuery.state.dataUpdatedAt
         // Runs after the query applies the restored data, and before it notifies batched listeners
         fetchPromise?.then(() => {
           if (
@@ -416,8 +417,8 @@ export function experimental_createQueryPersister<TStorageValue = string>({
     if (
       matchesFilter &&
       storage != null &&
-      snapshot &&
-      query.fetchSnapshot === snapshot
+      fetchPromise &&
+      query.promise === fetchPromise
     ) {
       const { queryHash, queryKey } = query
       const save = { queryHash, queryKey }
@@ -428,15 +429,13 @@ export function experimental_createQueryPersister<TStorageValue = string>({
           return
         }
         scheduledSaves.delete(queryHash)
-        if (snapshot.state) {
-          writeQuery({ ...save, state: snapshot.state, buster }).catch(
-            (err) => {
-              if (process.env.NODE_ENV !== 'production') {
-                console.error(err)
-                console.warn('Failed to save the query to storage.')
-              }
-            },
-          )
+        if (fetched.state) {
+          writeQuery({ ...save, state: fetched.state, buster }).catch((err) => {
+            if (process.env.NODE_ENV !== 'production') {
+              console.error(err)
+              console.warn('Failed to save the query to storage.')
+            }
+          })
         }
       }, 0)
     }

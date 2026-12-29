@@ -13,6 +13,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type {
   InfiniteData,
   InfiniteQueryObserverResult,
+  PersistedFetch,
   QueryCache,
   QueryFunction,
   QueryKey,
@@ -769,9 +770,9 @@ describe('InfiniteQueryBehavior', () => {
       fn: () => Promise<unknown>,
       _context: unknown,
       _query: unknown,
-      setDataUpdatedAt: (dataUpdatedAt: number) => void,
+      fetched: PersistedFetch,
     ) => {
-      setDataUpdatedAt(dataUpdatedAt)
+      fetched.updatedAt = dataUpdatedAt
       return await fn()
     }
     // oxlint-disable-next-line vitest/require-mock-type-parameters -- the persister receives an argument-less fetch function at runtime, which 'QueryPersister' cannot express

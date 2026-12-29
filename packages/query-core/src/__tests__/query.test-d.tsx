@@ -251,7 +251,15 @@ describe('query', () => {
       expectTypeOf(query.setData).parameters.toEqualTypeOf<
         [
           newData: { value: string },
-          options: { updatedAt?: number } & { manual?: boolean },
+          options: { updatedAt?: number } & {
+            manual?: boolean
+            state?: QueryState<{ value: string }, CustomError>
+          },
+          fetchEnd?: {
+            fetchFailureCount: 0
+            fetchFailureReason: null
+            fetchStatus: 'idle'
+          },
         ]
       >()
     })
@@ -651,7 +659,6 @@ describe('query', () => {
         | 'observers'
         | 'meta'
         | 'promise'
-        | 'fetchSnapshot'
         | 'queryType'
         | 'resetState'
         | 'gcTime'

@@ -399,8 +399,8 @@ export class QueryClient {
    * Cancels outgoing fetches for queries matching the given filters. Most useful when performing
    * optimistic updates, since any outgoing refetch that resolves afterwards would otherwise
    * overwrite the optimistic update. By default (`revert: true`), cancellation restores the query
-   * state from before the fetch started. If you updated the cache with `setQueryData` during
-   * the fetch, cancellation restores the state from the last manual update instead.
+   * state from before the fetch started. If the cache was updated or hydrated with newer data
+   * during the fetch, cancellation restores the state from the last of these updates instead.
    *
    * The returned promise never rejects, even if individual cancellations fail.
    * @param filters - The filters that select which queries to cancel. Without filters, every query

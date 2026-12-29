@@ -580,6 +580,26 @@ describe('dehydration and rehydration', () => {
     hydrationClient.clear()
   })
 
+  it('should keep data that was hydrated during a fetch when the fetch is cancelled', async () => {
+    const key = createKey()
+    const serverClient = new QueryClient()
+    serverClient.setQueryData(key, 'hydrated', { updatedAt: 2 })
+    const client = new QueryClient()
+    client.setQueryData(key, 'old', { updatedAt: 1 })
+
+    client
+      .query({ queryKey: key, queryFn: () => sleep(10).then(() => 'fetched') })
+      .catch(noop)
+    hydrate(client, dehydrate(serverClient))
+    await client.cancelQueries({ queryKey: key })
+
+    expect(client.getQueryState(key)).toMatchObject({
+      data: 'hydrated',
+      dataUpdatedAt: 2,
+      fetchStatus: 'idle',
+    })
+  })
+
   it('should be able to dehydrate mutations and continue on hydration', async () => {
     const key = createKey()
     const consoleErrorMock = vi.spyOn(console, 'error')
