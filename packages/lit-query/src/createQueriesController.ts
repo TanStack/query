@@ -333,7 +333,8 @@ class QueriesController<
   private readonly options: Accessor<
     CreateQueriesControllerOptions<TQueryOptions, TCombinedResult>
   >
-  private observer: QueriesObserver<TCombinedResult> | undefined
+  // Doesn't get `combine`, because it would then only notify after `readCurrent` has stored the change
+  private observer: QueriesObserver | undefined
   private unsubscribe: (() => void) | undefined
   private queryClient: QueryClient | undefined
   private queries: Array<DefaultedQueryObserverOptions> = []
@@ -424,9 +425,7 @@ class QueriesController<
       )
       this.queries = queries
       this.combine = combine
-      const observer = new QueriesObserver(queryClient, this.queries, {
-        combine: this.combine,
-      })
+      const observer = new QueriesObserver(queryClient, this.queries)
       this.queryClient = queryClient
       this.observer = observer
       this.assignObserverResult(observer.getCurrentResult(), true)
@@ -484,9 +483,7 @@ class QueriesController<
     const { queries, combine } = this.readResolvedOptions()
     this.queries = queries
     this.combine = combine
-    this.observer = new QueriesObserver(this.queryClient, this.queries, {
-      combine: this.combine,
-    })
+    this.observer = new QueriesObserver(this.queryClient, this.queries)
     this.setObserverResult(this.observer.getCurrentResult(), true)
     this.placeholderInitialized = true
     return true
@@ -501,9 +498,7 @@ class QueriesController<
     this.queries = queries
     this.combine = combine
 
-    this.observer.setQueries(this.queries, {
-      combine: this.combine,
-    })
+    this.observer.setQueries(this.queries)
 
     this.setObserverResult(this.observer.getCurrentResult(), true)
     return true

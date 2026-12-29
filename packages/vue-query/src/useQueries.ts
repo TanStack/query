@@ -422,7 +422,7 @@ export function useQueries<
       defaultedQueries.value,
       options as QueriesObserverOptions<TCombinedResult>,
       // Only combine in readResult, where refetch uses the current queries.
-      { canCombine: () => false },
+      () => true,
     ),
   )
 
