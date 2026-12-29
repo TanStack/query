@@ -1,13 +1,13 @@
+import { QueriesObserver, QueryClient } from '@tanstack/query-core'
 import { createKey } from '@tanstack/query-test-utils'
 import { afterEach, beforeEach, describe, expectTypeOf, it } from 'vitest'
-import { QueriesObserver, QueryClient } from '..'
 import type {
+  QueriesObserverOptions,
   Query,
   QueryObserver,
   QueryObserverOptions,
   QueryObserverResult,
-} from '..'
-import type { QueriesObserverOptions } from '../queriesObserver'
+} from '@tanstack/query-core'
 
 describe('queriesObserver', () => {
   let queryClient: QueryClient

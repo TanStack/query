@@ -5,9 +5,8 @@ import {
   skipToken,
 } from '@tanstack/query-core'
 import { createKey } from '@tanstack/query-test-utils'
+import { queryOptions, useQuery } from '@tanstack/solid-query'
 import { assertType, describe, expectTypeOf, it } from 'vitest'
-import { queryOptions } from '../queryOptions'
-import { useQuery } from '../useQuery'
 import type { InitialDataFunction } from '@tanstack/query-core'
 
 // Regression test for exported queryOptions inference under declaration emit.

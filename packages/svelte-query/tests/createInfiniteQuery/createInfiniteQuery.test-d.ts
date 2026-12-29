@@ -1,7 +1,10 @@
 import { QueryClient } from '@tanstack/query-core'
 import { createKey } from '@tanstack/query-test-utils'
+import {
+  createInfiniteQuery,
+  infiniteQueryOptions,
+} from '@tanstack/svelte-query'
 import { describe, expectTypeOf, it } from 'vitest'
-import { createInfiniteQuery, infiniteQueryOptions } from '../../src/index.js'
 import type { InfiniteData } from '@tanstack/query-core'
 
 describe('createInfiniteQuery', () => {
@@ -28,26 +31,13 @@ describe('createInfiniteQuery', () => {
       }))
     })
 
-    it('should define type of param passed to queryFunctionContext with initialPageParam for fetchInfiniteQuery', () => {
+    it('should define type of param passed to queryFunctionContext with initialPageParam for infiniteQuery', () => {
       const queryClient = new QueryClient()
-      // oxlint-disable-next-line eslint-js/no-restricted-syntax -- grandfathered direct test
-      queryClient.fetchInfiniteQuery({
+      queryClient.infiniteQuery({
         queryKey: createKey(),
         queryFn: ({ pageParam }) => {
           expectTypeOf(pageParam).toEqualTypeOf<number>()
-        },
-        getNextPageParam: () => undefined,
-        initialPageParam: 1,
-      })
-    })
-
-    it('should define type of param passed to queryFunctionContext with initialPageParam for prefetchInfiniteQuery', () => {
-      const queryClient = new QueryClient()
-      // oxlint-disable-next-line eslint-js/no-restricted-syntax -- grandfathered direct test
-      queryClient.prefetchInfiniteQuery({
-        queryKey: createKey(),
-        queryFn: ({ pageParam }) => {
-          expectTypeOf(pageParam).toEqualTypeOf<number>()
+          return pageParam
         },
         getNextPageParam: () => undefined,
         initialPageParam: 1,

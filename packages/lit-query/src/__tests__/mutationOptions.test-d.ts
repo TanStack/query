@@ -1,17 +1,19 @@
+import {
+  createMutationController,
+  mutationOptions,
+  useIsMutating,
+  useMutationState,
+} from '@tanstack/lit-query'
 import { QueryClient } from '@tanstack/query-core'
 import { createKey } from '@tanstack/query-test-utils'
 import { LitElement } from 'lit'
 import { assertType, describe, expectTypeOf, it } from 'vitest'
-import { createMutationController } from '../createMutationController.js'
-import { mutationOptions } from '../mutationOptions.js'
-import { useIsMutating } from '../useIsMutating.js'
-import { useMutationState } from '../useMutationState.js'
+import type { CreateMutationOptions } from '@tanstack/lit-query'
 import type {
   DefaultError,
   MutationFunctionContext,
   WithRequired,
 } from '@tanstack/query-core'
-import type { CreateMutationOptions } from '../createMutationController.js'
 
 class Host extends LitElement {}
 

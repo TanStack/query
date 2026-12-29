@@ -18,5 +18,6 @@ pnpm nx run-many --target=test:types --projects='@tanstack/query-integration-ang
 ```
 
 Runtime tests and the package-local type checks continue to use the default
-Angular 22/TypeScript 6 toolchain. Unsupported TypeScript previews remain in the
-framework-independent packages' matrix, not the Angular projects.
+Angular 22/TypeScript 6 toolchain. The `integrations/typescript/compat` project
+tests the other packages on every supported TypeScript version. It does not
+include the Angular packages.

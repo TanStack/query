@@ -14,6 +14,13 @@
       "{workspaceRoot}/oxlint.config.ts",
       "{workspaceRoot}/pnpm-workspace.yaml"
     ],
+    "installedTests": [
+      "{workspaceRoot}/packages/*/src/**/__tests__/**/*",
+      "{workspaceRoot}/packages/*/tests/**/*",
+      "{workspaceRoot}/packages/*/test-setup.ts",
+      "{workspaceRoot}/packages/*/tsconfig*.json",
+      "{workspaceRoot}/pnpm-lock.yaml"
+    ],
     "default": [
       "sharedGlobals",
       "{projectRoot}/**/*",
@@ -78,6 +85,12 @@
       "cache": true,
       "dependsOn": ["^compile", "^build", "build"],
       "inputs": ["default", "^production"]
+    },
+    "test:types--*": {
+      "cache": true,
+      "dependsOn": ["^build"],
+      "inputs": ["default", "^production", "installedTests"],
+      "parallelism": false
     },
     "build": {
       "cache": true,

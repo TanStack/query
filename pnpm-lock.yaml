@@ -312,8 +312,8 @@ importers:
         specifier: 0.2.0
         version: 0.2.0(eslint@9.39.5(jiti@2.7.0)(supports-color@7.2.0))(oxlint-tsgolint@7.0.2009)(oxlint@1.98.0(oxlint-tsgolint@7.0.2009))
       '@tanstack/typedoc-config':
-        specifier: 0.3.5
-        version: 0.3.5(typescript@6.0.3)
+        specifier: 0.3.6
+        version: 0.3.6(typescript@6.0.3)
       '@testing-library/jest-dom':
         specifier: ^6.8.0
         version: 6.9.1
@@ -347,9 +347,6 @@ importers:
       markdown-link-extractor:
         specifier: ^4.0.4
         version: 4.0.4
-      npm-run-all2:
-        specifier: ^9.0.3
-        version: 9.0.3
       nx:
         specifier: 23.2.1
         version: 23.2.1
@@ -389,21 +386,12 @@ importers:
       typescript:
         specifier: 'catalog:'
         version: 6.0.3
-      typescript57:
-        specifier: npm:typescript@5.7
-        version: typescript@5.7.3
-      typescript58:
-        specifier: npm:typescript@5.8
-        version: typescript@5.8.3
-      typescript59:
-        specifier: npm:typescript@5.9
-        version: typescript@5.9.3
       typescript70:
         specifier: npm:typescript@7.0
         version: typescript@7.0.2
       typescript71:
-        specifier: npm:typescript@7.1.0-dev.20261009.1
-        version: typescript@7.1.0-dev.20261009.1
+        specifier: npm:typescript@7.1
+        version: typescript@7.1.2
       vite:
         specifier: ^8.3.8
         version: 8.3.8(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.108.2)(sass@1.108.2)(terser@5.51.2)(tsx@4.23.15)(yaml@2.9.0)
@@ -426,10 +414,10 @@ importers:
         specifier: ^22.3.0
         version: 22.3.0(@angular/common@22.3.0(@angular/core@22.3.0(@angular/compiler@22.3.0)(rxjs@7.8.2)(zone.js@0.16.1))(rxjs@7.8.2))(@angular/core@22.3.0(@angular/compiler@22.3.0)(rxjs@7.8.2)(zone.js@0.16.1))
       '@tanstack/angular-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/angular-query
       '@tanstack/angular-query-devtools':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/angular-query-devtools
       rxjs:
         specifier: ^7.8.2
@@ -454,7 +442,7 @@ importers:
         specifier: ^0.5.0
         version: 0.5.0(@typescript-eslint/utils@8.72.2(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3))(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)
       '@tanstack/eslint-plugin-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/eslint-plugin-query
       eslint:
         specifier: ^9.39.5
@@ -478,10 +466,10 @@ importers:
         specifier: ^22.3.0
         version: 22.3.0(@angular/common@22.3.0(@angular/core@22.3.0(@angular/compiler@22.3.0)(rxjs@7.8.2)(zone.js@0.16.1))(rxjs@7.8.2))(@angular/core@22.3.0(@angular/compiler@22.3.0)(rxjs@7.8.2)(zone.js@0.16.1))
       '@tanstack/angular-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/angular-query
       '@tanstack/angular-query-devtools':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/angular-query-devtools
       rxjs:
         specifier: ^7.8.2
@@ -506,7 +494,7 @@ importers:
         specifier: ^0.5.0
         version: 0.5.0(@typescript-eslint/utils@8.72.2(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3))(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)
       '@tanstack/eslint-plugin-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/eslint-plugin-query
       eslint:
         specifier: ^9.39.5
@@ -533,10 +521,10 @@ importers:
         specifier: ^22.3.0
         version: 22.3.0(@angular/common@22.3.0(@angular/core@22.3.0(@angular/compiler@22.3.0)(rxjs@7.8.2)(zone.js@0.16.1))(rxjs@7.8.2))(@angular/core@22.3.0(@angular/compiler@22.3.0)(rxjs@7.8.2)(zone.js@0.16.1))(@angular/platform-browser@22.3.0(@angular/common@22.3.0(@angular/core@22.3.0(@angular/compiler@22.3.0)(rxjs@7.8.2)(zone.js@0.16.1))(rxjs@7.8.2))(@angular/core@22.3.0(@angular/compiler@22.3.0)(rxjs@7.8.2)(zone.js@0.16.1)))(rxjs@7.8.2)
       '@tanstack/angular-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/angular-query
       '@tanstack/angular-query-devtools':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/angular-query-devtools
       rxjs:
         specifier: ^7.8.2
@@ -561,7 +549,7 @@ importers:
         specifier: ^0.5.0
         version: 0.5.0(@typescript-eslint/utils@8.72.2(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3))(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)
       '@tanstack/eslint-plugin-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/eslint-plugin-query
       eslint:
         specifier: ^9.39.5
@@ -585,16 +573,16 @@ importers:
         specifier: ^22.3.0
         version: 22.3.0(@angular/common@22.3.0(@angular/core@22.3.0(@angular/compiler@22.3.0)(rxjs@7.8.2)(zone.js@0.16.1))(rxjs@7.8.2))(@angular/core@22.3.0(@angular/compiler@22.3.0)(rxjs@7.8.2)(zone.js@0.16.1))
       '@tanstack/angular-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/angular-query
       '@tanstack/angular-query-devtools':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/angular-query-devtools
       '@tanstack/angular-query-persist-client':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/angular-query-persist-client
       '@tanstack/query-async-storage-persister':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/query-async-storage-persister
       rxjs:
         specifier: ^7.8.2
@@ -619,7 +607,7 @@ importers:
         specifier: ^0.5.0
         version: 0.5.0(@typescript-eslint/utils@8.72.2(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3))(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)
       '@tanstack/eslint-plugin-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/eslint-plugin-query
       eslint:
         specifier: ^9.39.5
@@ -646,10 +634,10 @@ importers:
         specifier: ^22.3.0
         version: 22.3.0(@angular/common@22.3.0(@angular/core@22.3.0(@angular/compiler@22.3.0)(rxjs@7.8.2)(zone.js@0.16.1))(rxjs@7.8.2))(@angular/core@22.3.0(@angular/compiler@22.3.0)(rxjs@7.8.2)(zone.js@0.16.1))(@angular/platform-browser@22.3.0(@angular/common@22.3.0(@angular/core@22.3.0(@angular/compiler@22.3.0)(rxjs@7.8.2)(zone.js@0.16.1))(rxjs@7.8.2))(@angular/core@22.3.0(@angular/compiler@22.3.0)(rxjs@7.8.2)(zone.js@0.16.1)))(rxjs@7.8.2)
       '@tanstack/angular-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/angular-query
       '@tanstack/angular-query-devtools':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/angular-query-devtools
       rxjs:
         specifier: ^7.8.2
@@ -671,7 +659,7 @@ importers:
         specifier: ^0.5.0
         version: 0.5.0(@typescript-eslint/utils@8.72.2(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3))(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)
       '@tanstack/eslint-plugin-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/eslint-plugin-query
       eslint:
         specifier: ^9.39.5
@@ -695,10 +683,10 @@ importers:
         specifier: ^22.3.0
         version: 22.3.0(@angular/common@22.3.0(@angular/core@22.3.0(@angular/compiler@22.3.0)(rxjs@7.8.2)(zone.js@0.16.1))(rxjs@7.8.2))(@angular/core@22.3.0(@angular/compiler@22.3.0)(rxjs@7.8.2)(zone.js@0.16.1))
       '@tanstack/angular-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/angular-query
       '@tanstack/angular-query-devtools':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/angular-query-devtools
       rxjs:
         specifier: ^7.8.2
@@ -723,7 +711,7 @@ importers:
         specifier: ^0.5.0
         version: 0.5.0(@typescript-eslint/utils@8.72.2(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3))(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)
       '@tanstack/eslint-plugin-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/eslint-plugin-query
       eslint:
         specifier: ^9.39.5
@@ -747,10 +735,10 @@ importers:
         specifier: ^22.3.0
         version: 22.3.0(@angular/common@22.3.0(@angular/core@22.3.0(@angular/compiler@22.3.0)(rxjs@7.8.2)(zone.js@0.16.1))(rxjs@7.8.2))(@angular/core@22.3.0(@angular/compiler@22.3.0)(rxjs@7.8.2)(zone.js@0.16.1))
       '@tanstack/angular-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/angular-query
       '@tanstack/angular-query-devtools':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/angular-query-devtools
       rxjs:
         specifier: ^7.8.2
@@ -775,7 +763,7 @@ importers:
         specifier: ^0.5.0
         version: 0.5.0(@typescript-eslint/utils@8.72.2(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3))(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)
       '@tanstack/eslint-plugin-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/eslint-plugin-query
       eslint:
         specifier: ^9.39.5
@@ -799,10 +787,10 @@ importers:
         specifier: ^22.3.0
         version: 22.3.0(@angular/common@22.3.0(@angular/core@22.3.0(@angular/compiler@22.3.0)(rxjs@7.8.2)(zone.js@0.16.1))(rxjs@7.8.2))(@angular/core@22.3.0(@angular/compiler@22.3.0)(rxjs@7.8.2)(zone.js@0.16.1))
       '@tanstack/angular-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/angular-query
       '@tanstack/angular-query-devtools':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/angular-query-devtools
       rxjs:
         specifier: ^7.8.2
@@ -827,7 +815,7 @@ importers:
         specifier: ^0.5.0
         version: 0.5.0(@typescript-eslint/utils@8.72.2(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3))(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)
       '@tanstack/eslint-plugin-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/eslint-plugin-query
       eslint:
         specifier: ^9.39.5
@@ -854,10 +842,10 @@ importers:
         specifier: ^22.3.0
         version: 22.3.0(@angular/common@22.3.0(@angular/core@22.3.0(@angular/compiler@22.3.0)(rxjs@7.8.2)(zone.js@0.16.1))(rxjs@7.8.2))(@angular/core@22.3.0(@angular/compiler@22.3.0)(rxjs@7.8.2)(zone.js@0.16.1))
       '@tanstack/angular-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/angular-query
       '@tanstack/angular-query-devtools':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/angular-query-devtools
       rxjs:
         specifier: ^7.8.2
@@ -882,7 +870,7 @@ importers:
         specifier: ^0.5.0
         version: 0.5.0(@typescript-eslint/utils@8.72.2(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3))(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)
       '@tanstack/eslint-plugin-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/eslint-plugin-query
       eslint:
         specifier: ^9.39.5
@@ -906,10 +894,10 @@ importers:
         specifier: ^22.3.0
         version: 22.3.0(@angular/common@22.3.0(@angular/core@22.3.0(@angular/compiler@22.3.0)(rxjs@7.8.2)(zone.js@0.16.1))(rxjs@7.8.2))(@angular/core@22.3.0(@angular/compiler@22.3.0)(rxjs@7.8.2)(zone.js@0.16.1))
       '@tanstack/angular-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/angular-query
       '@tanstack/angular-query-devtools':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/angular-query-devtools
       rxjs:
         specifier: ^7.8.2
@@ -934,7 +922,7 @@ importers:
         specifier: ^0.5.0
         version: 0.5.0(@typescript-eslint/utils@8.72.2(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3))(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)
       '@tanstack/eslint-plugin-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/eslint-plugin-query
       eslint:
         specifier: ^9.39.5
@@ -961,10 +949,10 @@ importers:
         specifier: ^22.3.0
         version: 22.3.0(@angular/common@22.3.0(@angular/core@22.3.0(@angular/compiler@22.3.0)(rxjs@7.8.2)(zone.js@0.16.1))(rxjs@7.8.2))(@angular/core@22.3.0(@angular/compiler@22.3.0)(rxjs@7.8.2)(zone.js@0.16.1))(@angular/platform-browser@22.3.0(@angular/common@22.3.0(@angular/core@22.3.0(@angular/compiler@22.3.0)(rxjs@7.8.2)(zone.js@0.16.1))(rxjs@7.8.2))(@angular/core@22.3.0(@angular/compiler@22.3.0)(rxjs@7.8.2)(zone.js@0.16.1)))(rxjs@7.8.2)
       '@tanstack/angular-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/angular-query
       '@tanstack/angular-query-devtools':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/angular-query-devtools
       rxjs:
         specifier: ^7.8.2
@@ -986,7 +974,7 @@ importers:
         specifier: ^0.5.0
         version: 0.5.0(@typescript-eslint/utils@8.72.2(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3))(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)
       '@tanstack/eslint-plugin-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/eslint-plugin-query
       eslint:
         specifier: ^9.39.5
@@ -1013,10 +1001,10 @@ importers:
         specifier: ^22.3.0
         version: 22.3.0(@angular/common@22.3.0(@angular/core@22.3.0(@angular/compiler@22.3.0)(rxjs@7.8.2)(zone.js@0.16.1))(rxjs@7.8.2))(@angular/core@22.3.0(@angular/compiler@22.3.0)(rxjs@7.8.2)(zone.js@0.16.1))
       '@tanstack/angular-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/angular-query
       '@tanstack/angular-query-devtools':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/angular-query-devtools
       rxjs:
         specifier: ^7.8.2
@@ -1041,7 +1029,7 @@ importers:
         specifier: ^0.5.0
         version: 0.5.0(@typescript-eslint/utils@8.72.2(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3))(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)
       '@tanstack/eslint-plugin-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/eslint-plugin-query
       eslint:
         specifier: ^9.39.5
@@ -1065,10 +1053,10 @@ importers:
         specifier: ^22.3.0
         version: 22.3.0(@angular/common@22.3.0(@angular/core@22.3.0(@angular/compiler@22.3.0)(rxjs@7.8.2)(zone.js@0.16.1))(rxjs@7.8.2))(@angular/core@22.3.0(@angular/compiler@22.3.0)(rxjs@7.8.2)(zone.js@0.16.1))
       '@tanstack/angular-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/angular-query
       '@tanstack/angular-query-devtools':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/angular-query-devtools
       rxjs:
         specifier: ^7.8.2
@@ -1093,7 +1081,7 @@ importers:
         specifier: ^0.5.0
         version: 0.5.0(@typescript-eslint/utils@8.72.2(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3))(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)
       '@tanstack/eslint-plugin-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/eslint-plugin-query
       eslint:
         specifier: ^9.39.5
@@ -1123,10 +1111,10 @@ importers:
         specifier: ^22.3.0
         version: 22.3.0(bbf82c2d2d29121d71a185ddda1db46a)
       '@tanstack/angular-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/angular-query
       '@tanstack/angular-query-devtools':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/angular-query-devtools
       express:
         specifier: ^5.1.0
@@ -1154,7 +1142,7 @@ importers:
         specifier: ^0.5.0
         version: 0.5.0(@typescript-eslint/utils@8.72.2(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3))(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)
       '@tanstack/eslint-plugin-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/eslint-plugin-query
       '@types/express':
         specifier: ^5.0.1
@@ -1187,16 +1175,16 @@ importers:
         specifier: ^22.3.0
         version: 22.3.0(bbf82c2d2d29121d71a185ddda1db46a)
       '@tanstack/angular-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/angular-query
       '@tanstack/angular-query-devtools':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/angular-query-devtools
       '@tanstack/angular-query-persist-client':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/angular-query-persist-client
       '@tanstack/query-async-storage-persister':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/query-async-storage-persister
       express:
         specifier: ^5.1.0
@@ -1224,7 +1212,7 @@ importers:
         specifier: ^0.5.0
         version: 0.5.0(@typescript-eslint/utils@8.72.2(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3))(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)
       '@tanstack/eslint-plugin-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/eslint-plugin-query
       '@types/express':
         specifier: ^5.0.1
@@ -1254,10 +1242,10 @@ importers:
         specifier: ^22.3.0
         version: 22.3.0(@angular/common@22.3.0(@angular/core@22.3.0(@angular/compiler@22.3.0)(rxjs@7.8.2)(zone.js@0.16.1))(rxjs@7.8.2))(@angular/core@22.3.0(@angular/compiler@22.3.0)(rxjs@7.8.2)(zone.js@0.16.1))
       '@tanstack/angular-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/angular-query
       '@tanstack/angular-query-devtools':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/angular-query-devtools
       rxjs:
         specifier: ^7.8.2
@@ -1282,7 +1270,7 @@ importers:
         specifier: ^0.5.0
         version: 0.5.0(@typescript-eslint/utils@8.72.2(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3))(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)
       '@tanstack/eslint-plugin-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/eslint-plugin-query
       eslint:
         specifier: ^9.39.5
@@ -1300,7 +1288,7 @@ importers:
         specifier: ^0.2.0
         version: 0.2.0(lit@3.3.3)
       '@tanstack/lit-query':
-        specifier: ^0.3.3
+        specifier: ^0.3.4
         version: link:../../../packages/lit-query
       lit:
         specifier: ^3.3.3
@@ -1310,7 +1298,7 @@ importers:
         specifier: ^0.5.0
         version: 0.5.0(@typescript-eslint/utils@8.72.2(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3))(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)
       '@tanstack/eslint-plugin-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/eslint-plugin-query
       eslint:
         specifier: ^9.39.5
@@ -1325,7 +1313,7 @@ importers:
   examples/lit/auto-refetching:
     dependencies:
       '@tanstack/lit-query':
-        specifier: ^0.3.3
+        specifier: ^0.3.4
         version: link:../../../packages/lit-query
       lit:
         specifier: ^3.3.3
@@ -1338,7 +1326,7 @@ importers:
         specifier: ^0.5.0
         version: 0.5.0(@typescript-eslint/utils@8.72.2(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3))(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)
       '@tanstack/eslint-plugin-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/eslint-plugin-query
       eslint:
         specifier: ^9.39.5
@@ -1353,7 +1341,7 @@ importers:
   examples/lit/basic:
     dependencies:
       '@tanstack/lit-query':
-        specifier: ^0.3.3
+        specifier: ^0.3.4
         version: link:../../../packages/lit-query
       lit:
         specifier: ^3.3.3
@@ -1363,7 +1351,7 @@ importers:
         specifier: ^0.5.0
         version: 0.5.0(@typescript-eslint/utils@8.72.2(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3))(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)
       '@tanstack/eslint-plugin-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/eslint-plugin-query
       eslint:
         specifier: ^9.39.5
@@ -1378,7 +1366,7 @@ importers:
   examples/lit/basic-graphql-request:
     dependencies:
       '@tanstack/lit-query':
-        specifier: ^0.3.3
+        specifier: ^0.3.4
         version: link:../../../packages/lit-query
       graphql:
         specifier: ^16.9.0
@@ -1394,7 +1382,7 @@ importers:
         specifier: ^0.5.0
         version: 0.5.0(@typescript-eslint/utils@8.72.2(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3))(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)
       '@tanstack/eslint-plugin-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/eslint-plugin-query
       eslint:
         specifier: ^9.39.5
@@ -1412,7 +1400,7 @@ importers:
         specifier: ^0.2.0
         version: 0.2.0(lit@3.3.3)
       '@tanstack/lit-query':
-        specifier: ^0.3.3
+        specifier: ^0.3.4
         version: link:../../../packages/lit-query
       lit:
         specifier: ^3.3.3
@@ -1422,7 +1410,7 @@ importers:
         specifier: ^0.5.0
         version: 0.5.0(@typescript-eslint/utils@8.72.2(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3))(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)
       '@tanstack/eslint-plugin-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/eslint-plugin-query
       eslint:
         specifier: ^9.39.5
@@ -1437,7 +1425,7 @@ importers:
   examples/lit/chat:
     dependencies:
       '@tanstack/lit-query':
-        specifier: ^0.3.3
+        specifier: ^0.3.4
         version: link:../../../packages/lit-query
       lit:
         specifier: ^3.3.3
@@ -1450,7 +1438,7 @@ importers:
         specifier: ^0.5.0
         version: 0.5.0(@typescript-eslint/utils@8.72.2(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3))(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)
       '@tanstack/eslint-plugin-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/eslint-plugin-query
       eslint:
         specifier: ^9.39.5
@@ -1468,7 +1456,7 @@ importers:
   examples/lit/default-query-function:
     dependencies:
       '@tanstack/lit-query':
-        specifier: ^0.3.3
+        specifier: ^0.3.4
         version: link:../../../packages/lit-query
       lit:
         specifier: ^3.3.3
@@ -1478,7 +1466,7 @@ importers:
         specifier: ^0.5.0
         version: 0.5.0(@typescript-eslint/utils@8.72.2(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3))(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)
       '@tanstack/eslint-plugin-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/eslint-plugin-query
       eslint:
         specifier: ^9.39.5
@@ -1493,7 +1481,7 @@ importers:
   examples/lit/infinite-query-with-max-pages:
     dependencies:
       '@tanstack/lit-query':
-        specifier: ^0.3.3
+        specifier: ^0.3.4
         version: link:../../../packages/lit-query
       lit:
         specifier: ^3.3.3
@@ -1506,7 +1494,7 @@ importers:
         specifier: ^0.5.0
         version: 0.5.0(@typescript-eslint/utils@8.72.2(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3))(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)
       '@tanstack/eslint-plugin-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/eslint-plugin-query
       eslint:
         specifier: ^9.39.5
@@ -1524,7 +1512,7 @@ importers:
         specifier: ^0.1.4
         version: 0.1.4
       '@tanstack/lit-query':
-        specifier: ^0.3.3
+        specifier: ^0.3.4
         version: link:../../../packages/lit-query
       lit:
         specifier: ^3.3.3
@@ -1537,7 +1525,7 @@ importers:
         specifier: ^0.5.0
         version: 0.5.0(@typescript-eslint/utils@8.72.2(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3))(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)
       '@tanstack/eslint-plugin-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/eslint-plugin-query
       eslint:
         specifier: ^9.39.5
@@ -1558,13 +1546,13 @@ importers:
         specifier: ^0.1.4
         version: 0.1.4
       '@tanstack/lit-query':
-        specifier: ^0.3.3
+        specifier: ^0.3.4
         version: link:../../../packages/lit-query
       '@tanstack/query-async-storage-persister':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/query-async-storage-persister
       '@tanstack/query-persist-client-core':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/query-persist-client-core
       lit:
         specifier: ^3.3.3
@@ -1577,7 +1565,7 @@ importers:
         specifier: ^0.5.0
         version: 0.5.0(@typescript-eslint/utils@8.72.2(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3))(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)
       '@tanstack/eslint-plugin-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/eslint-plugin-query
       eslint:
         specifier: ^9.39.5
@@ -1592,7 +1580,7 @@ importers:
   examples/lit/optimistic-updates:
     dependencies:
       '@tanstack/lit-query':
-        specifier: ^0.3.3
+        specifier: ^0.3.4
         version: link:../../../packages/lit-query
       lit:
         specifier: ^3.3.3
@@ -1605,7 +1593,7 @@ importers:
         specifier: ^0.5.0
         version: 0.5.0(@typescript-eslint/utils@8.72.2(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3))(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)
       '@tanstack/eslint-plugin-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/eslint-plugin-query
       eslint:
         specifier: ^9.39.5
@@ -1620,7 +1608,7 @@ importers:
   examples/lit/pagination:
     dependencies:
       '@tanstack/lit-query':
-        specifier: ^0.3.3
+        specifier: ^0.3.4
         version: link:../../../packages/lit-query
       lit:
         specifier: ^3.3.3
@@ -1633,7 +1621,7 @@ importers:
         specifier: ^0.5.0
         version: 0.5.0(@typescript-eslint/utils@8.72.2(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3))(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)
       '@tanstack/eslint-plugin-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/eslint-plugin-query
       eslint:
         specifier: ^9.39.5
@@ -1648,7 +1636,7 @@ importers:
   examples/lit/playground:
     dependencies:
       '@tanstack/lit-query':
-        specifier: ^0.3.3
+        specifier: ^0.3.4
         version: link:../../../packages/lit-query
       lit:
         specifier: ^3.3.3
@@ -1658,7 +1646,7 @@ importers:
         specifier: ^0.5.0
         version: 0.5.0(@typescript-eslint/utils@8.72.2(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3))(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)
       '@tanstack/eslint-plugin-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/eslint-plugin-query
       eslint:
         specifier: ^9.39.5
@@ -1676,7 +1664,7 @@ importers:
         specifier: ^0.1.4
         version: 0.1.4
       '@tanstack/lit-query':
-        specifier: ^0.3.3
+        specifier: ^0.3.4
         version: link:../../../packages/lit-query
       lit:
         specifier: ^3.3.3
@@ -1686,7 +1674,7 @@ importers:
         specifier: ^0.5.0
         version: 0.5.0(@typescript-eslint/utils@8.72.2(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3))(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)
       '@tanstack/eslint-plugin-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/eslint-plugin-query
       eslint:
         specifier: ^9.39.5
@@ -1704,7 +1692,7 @@ importers:
         specifier: ^0.1.4
         version: 0.1.4
       '@tanstack/lit-query':
-        specifier: ^0.3.3
+        specifier: ^0.3.4
         version: link:../../../packages/lit-query
       lit:
         specifier: ^3.3.3
@@ -1717,7 +1705,7 @@ importers:
         specifier: ^0.5.0
         version: 0.5.0(@typescript-eslint/utils@8.72.2(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3))(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)
       '@tanstack/eslint-plugin-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/eslint-plugin-query
       eslint:
         specifier: ^9.39.5
@@ -1735,7 +1723,7 @@ importers:
   examples/lit/simple:
     dependencies:
       '@tanstack/lit-query':
-        specifier: ^0.3.3
+        specifier: ^0.3.4
         version: link:../../../packages/lit-query
       lit:
         specifier: ^3.3.3
@@ -1745,7 +1733,7 @@ importers:
         specifier: ^0.5.0
         version: 0.5.0(@typescript-eslint/utils@8.72.2(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3))(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)
       '@tanstack/eslint-plugin-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/eslint-plugin-query
       eslint:
         specifier: ^9.39.5
@@ -1763,7 +1751,7 @@ importers:
         specifier: ^3.3.0
         version: 3.3.1
       '@tanstack/lit-query':
-        specifier: ^0.3.3
+        specifier: ^0.3.4
         version: link:../../../packages/lit-query
       compression:
         specifier: ^1.8.2
@@ -1788,7 +1776,7 @@ importers:
         specifier: ^0.5.0
         version: 0.5.0(@typescript-eslint/utils@8.72.2(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3))(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)
       '@tanstack/eslint-plugin-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/eslint-plugin-query
       '@types/compression':
         specifier: ^1.8.1
@@ -1818,7 +1806,7 @@ importers:
         specifier: ^0.1.4
         version: 0.1.4
       '@tanstack/lit-query':
-        specifier: ^0.3.3
+        specifier: ^0.3.4
         version: link:../../../packages/lit-query
       lit:
         specifier: ^3.3.3
@@ -1831,7 +1819,7 @@ importers:
         specifier: ^0.5.0
         version: 0.5.0(@typescript-eslint/utils@8.72.2(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3))(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)
       '@tanstack/eslint-plugin-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/eslint-plugin-query
       eslint:
         specifier: ^9.39.5
@@ -1855,10 +1843,10 @@ importers:
         specifier: ^0.24.2
         version: 0.24.2(preact@11.0.1)
       '@tanstack/preact-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/preact-query
       '@tanstack/preact-query-devtools':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/preact-query-devtools
       preact:
         specifier: ^11.0.1
@@ -1871,7 +1859,7 @@ importers:
         specifier: ^0.5.0
         version: 0.5.0(@typescript-eslint/utils@8.72.2(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3))(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)
       '@tanstack/eslint-plugin-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/eslint-plugin-query
       eslint:
         specifier: ^9.39.5
@@ -1889,10 +1877,10 @@ importers:
   examples/preact/auto-refetching:
     dependencies:
       '@tanstack/preact-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/preact-query
       '@tanstack/preact-query-devtools':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/preact-query-devtools
       msw:
         specifier: ^2.15.0
@@ -1908,7 +1896,7 @@ importers:
         specifier: ^0.5.0
         version: 0.5.0(@typescript-eslint/utils@8.72.2(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3))(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)
       '@tanstack/eslint-plugin-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/eslint-plugin-query
       eslint:
         specifier: ^9.39.5
@@ -1926,16 +1914,16 @@ importers:
   examples/preact/basic:
     dependencies:
       '@tanstack/preact-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/preact-query
       '@tanstack/preact-query-devtools':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/preact-query-devtools
       '@tanstack/preact-query-persist-client':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/preact-query-persist-client
       '@tanstack/query-async-storage-persister':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/query-async-storage-persister
       preact:
         specifier: ^11.0.1
@@ -1948,7 +1936,7 @@ importers:
         specifier: ^0.5.0
         version: 0.5.0(@typescript-eslint/utils@8.72.2(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3))(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)
       '@tanstack/eslint-plugin-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/eslint-plugin-query
       eslint:
         specifier: ^9.39.5
@@ -1966,10 +1954,10 @@ importers:
   examples/preact/basic-graphql-request:
     dependencies:
       '@tanstack/preact-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/preact-query
       '@tanstack/preact-query-devtools':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/preact-query-devtools
       graphql:
         specifier: ^16.9.0
@@ -1988,7 +1976,7 @@ importers:
         specifier: ^0.5.0
         version: 0.5.0(@typescript-eslint/utils@8.72.2(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3))(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)
       '@tanstack/eslint-plugin-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/eslint-plugin-query
       eslint:
         specifier: ^9.39.5
@@ -2009,10 +1997,10 @@ importers:
         specifier: ^0.23.1
         version: 0.23.1
       '@tanstack/preact-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/preact-query
       '@tanstack/preact-query-devtools':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/preact-query-devtools
       preact:
         specifier: ^11.0.1
@@ -2025,7 +2013,7 @@ importers:
         specifier: ^0.5.0
         version: 0.5.0(@typescript-eslint/utils@8.72.2(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3))(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)
       '@tanstack/eslint-plugin-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/eslint-plugin-query
       eslint:
         specifier: ^9.39.5
@@ -2043,10 +2031,10 @@ importers:
   examples/preact/chat:
     dependencies:
       '@tanstack/preact-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/preact-query
       '@tanstack/preact-query-devtools':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/preact-query-devtools
       preact:
         specifier: ^11.0.1
@@ -2062,7 +2050,7 @@ importers:
         specifier: ^0.5.0
         version: 0.5.0(@typescript-eslint/utils@8.72.2(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3))(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)
       '@tanstack/eslint-plugin-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/eslint-plugin-query
       eslint:
         specifier: ^9.39.5
@@ -2083,10 +2071,10 @@ importers:
   examples/preact/default-query-function:
     dependencies:
       '@tanstack/preact-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/preact-query
       '@tanstack/preact-query-devtools':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/preact-query-devtools
       preact:
         specifier: ^11.0.1
@@ -2099,7 +2087,7 @@ importers:
         specifier: ^0.5.0
         version: 0.5.0(@typescript-eslint/utils@8.72.2(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3))(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)
       '@tanstack/eslint-plugin-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/eslint-plugin-query
       eslint:
         specifier: ^9.39.5
@@ -2117,10 +2105,10 @@ importers:
   examples/preact/devtools-panel:
     dependencies:
       '@tanstack/preact-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/preact-query
       '@tanstack/preact-query-devtools':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/preact-query-devtools
       preact:
         specifier: ^11.0.1
@@ -2133,7 +2121,7 @@ importers:
         specifier: ^0.5.0
         version: 0.5.0(@typescript-eslint/utils@8.72.2(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3))(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)
       '@tanstack/eslint-plugin-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/eslint-plugin-query
       eslint:
         specifier: ^9.39.5
@@ -2151,10 +2139,10 @@ importers:
   examples/preact/infinite-query-with-max-pages:
     dependencies:
       '@tanstack/preact-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/preact-query
       '@tanstack/preact-query-devtools':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/preact-query-devtools
       msw:
         specifier: ^2.15.0
@@ -2170,7 +2158,7 @@ importers:
         specifier: ^0.5.0
         version: 0.5.0(@typescript-eslint/utils@8.72.2(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3))(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)
       '@tanstack/eslint-plugin-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/eslint-plugin-query
       eslint:
         specifier: ^9.39.5
@@ -2188,10 +2176,10 @@ importers:
   examples/preact/load-more-infinite-scroll-preact-iso:
     dependencies:
       '@tanstack/preact-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/preact-query
       '@tanstack/preact-query-devtools':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/preact-query-devtools
       msw:
         specifier: ^2.15.0
@@ -2210,7 +2198,7 @@ importers:
         specifier: ^0.5.0
         version: 0.5.0(@typescript-eslint/utils@8.72.2(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3))(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)
       '@tanstack/eslint-plugin-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/eslint-plugin-query
       eslint:
         specifier: ^9.39.5
@@ -2228,16 +2216,16 @@ importers:
   examples/preact/offline-preact-iso:
     dependencies:
       '@tanstack/preact-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/preact-query
       '@tanstack/preact-query-devtools':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/preact-query-devtools
       '@tanstack/preact-query-persist-client':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/preact-query-persist-client
       '@tanstack/query-async-storage-persister':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/query-async-storage-persister
       '@zag-js/preact':
         specifier: ^1.46.0
@@ -2262,7 +2250,7 @@ importers:
         specifier: ^0.5.0
         version: 0.5.0(@typescript-eslint/utils@8.72.2(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3))(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)
       '@tanstack/eslint-plugin-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/eslint-plugin-query
       eslint:
         specifier: ^9.39.5
@@ -2280,10 +2268,10 @@ importers:
   examples/preact/optimistic-updates:
     dependencies:
       '@tanstack/preact-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/preact-query
       '@tanstack/preact-query-devtools':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/preact-query-devtools
       msw:
         specifier: ^2.15.0
@@ -2299,7 +2287,7 @@ importers:
         specifier: ^0.5.0
         version: 0.5.0(@typescript-eslint/utils@8.72.2(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3))(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)
       '@tanstack/eslint-plugin-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/eslint-plugin-query
       eslint:
         specifier: ^9.39.5
@@ -2317,10 +2305,10 @@ importers:
   examples/preact/pagination:
     dependencies:
       '@tanstack/preact-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/preact-query
       '@tanstack/preact-query-devtools':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/preact-query-devtools
       msw:
         specifier: ^2.15.0
@@ -2336,7 +2324,7 @@ importers:
         specifier: ^0.5.0
         version: 0.5.0(@typescript-eslint/utils@8.72.2(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3))(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)
       '@tanstack/eslint-plugin-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/eslint-plugin-query
       eslint:
         specifier: ^9.39.5
@@ -2354,10 +2342,10 @@ importers:
   examples/preact/playground:
     dependencies:
       '@tanstack/preact-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/preact-query
       '@tanstack/preact-query-devtools':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/preact-query-devtools
       preact:
         specifier: ^11.0.1
@@ -2370,7 +2358,7 @@ importers:
         specifier: ^0.5.0
         version: 0.5.0(@typescript-eslint/utils@8.72.2(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3))(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)
       '@tanstack/eslint-plugin-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/eslint-plugin-query
       eslint:
         specifier: ^9.39.5
@@ -2388,10 +2376,10 @@ importers:
   examples/preact/prefetching-preact-iso:
     dependencies:
       '@tanstack/preact-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/preact-query
       '@tanstack/preact-query-devtools':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/preact-query-devtools
       preact:
         specifier: ^11.0.1
@@ -2407,7 +2395,7 @@ importers:
         specifier: ^0.5.0
         version: 0.5.0(@typescript-eslint/utils@8.72.2(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3))(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)
       '@tanstack/eslint-plugin-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/eslint-plugin-query
       eslint:
         specifier: ^9.39.5
@@ -2425,10 +2413,10 @@ importers:
   examples/preact/rick-morty-preact-iso:
     dependencies:
       '@tanstack/preact-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/preact-query
       '@tanstack/preact-query-devtools':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/preact-query-devtools
       preact:
         specifier: ^11.0.1
@@ -2447,7 +2435,7 @@ importers:
         specifier: ^0.5.0
         version: 0.5.0(@typescript-eslint/utils@8.72.2(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3))(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)
       '@tanstack/eslint-plugin-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/eslint-plugin-query
       eslint:
         specifier: ^9.39.5
@@ -2468,10 +2456,10 @@ importers:
   examples/preact/shadow-dom:
     dependencies:
       '@tanstack/preact-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/preact-query
       '@tanstack/preact-query-devtools':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/preact-query-devtools
       preact:
         specifier: ^11.0.1
@@ -2484,7 +2472,7 @@ importers:
         specifier: ^0.5.0
         version: 0.5.0(@typescript-eslint/utils@8.72.2(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3))(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)
       '@tanstack/eslint-plugin-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/eslint-plugin-query
       eslint:
         specifier: ^9.39.5
@@ -2502,7 +2490,7 @@ importers:
   examples/preact/simple:
     dependencies:
       '@tanstack/preact-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/preact-query
       preact:
         specifier: ^11.0.1
@@ -2515,7 +2503,7 @@ importers:
         specifier: ^0.5.0
         version: 0.5.0(@typescript-eslint/utils@8.72.2(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3))(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)
       '@tanstack/eslint-plugin-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/eslint-plugin-query
       eslint:
         specifier: ^9.39.5
@@ -2533,10 +2521,10 @@ importers:
   examples/preact/ssr:
     dependencies:
       '@tanstack/preact-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/preact-query
       '@tanstack/preact-query-devtools':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/preact-query-devtools
       compression:
         specifier: ^1.8.2
@@ -2564,7 +2552,7 @@ importers:
         specifier: ^0.5.0
         version: 0.5.0(@typescript-eslint/utils@8.72.2(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3))(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)
       '@tanstack/eslint-plugin-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/eslint-plugin-query
       '@types/compression':
         specifier: ^1.8.1
@@ -2594,10 +2582,10 @@ importers:
   examples/preact/ssr-streaming:
     dependencies:
       '@tanstack/preact-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/preact-query
       '@tanstack/preact-query-devtools':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/preact-query-devtools
       compression:
         specifier: ^1.8.2
@@ -2625,7 +2613,7 @@ importers:
         specifier: ^0.5.0
         version: 0.5.0(@typescript-eslint/utils@8.72.2(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3))(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)
       '@tanstack/eslint-plugin-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/eslint-plugin-query
       '@types/compression':
         specifier: ^1.8.1
@@ -2655,10 +2643,10 @@ importers:
   examples/preact/star-wars-preact-iso:
     dependencies:
       '@tanstack/preact-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/preact-query
       '@tanstack/preact-query-devtools':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/preact-query-devtools
       preact:
         specifier: ^11.0.1
@@ -2677,7 +2665,7 @@ importers:
         specifier: ^0.5.0
         version: 0.5.0(@typescript-eslint/utils@8.72.2(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3))(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)
       '@tanstack/eslint-plugin-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/eslint-plugin-query
       eslint:
         specifier: ^9.39.5
@@ -2698,10 +2686,10 @@ importers:
   examples/preact/suspense:
     dependencies:
       '@tanstack/preact-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/preact-query
       '@tanstack/preact-query-devtools':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/preact-query-devtools
       preact:
         specifier: ^11.0.1
@@ -2714,7 +2702,7 @@ importers:
         specifier: ^0.5.0
         version: 0.5.0(@typescript-eslint/utils@8.72.2(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3))(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)
       '@tanstack/eslint-plugin-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/eslint-plugin-query
       eslint:
         specifier: ^9.39.5
@@ -2738,10 +2726,10 @@ importers:
         specifier: ^0.23.0
         version: 0.23.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@tanstack/react-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/react-query
       '@tanstack/react-query-devtools':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/react-query-devtools
       react:
         specifier: ^19.3.1
@@ -2757,7 +2745,7 @@ importers:
         specifier: ^0.5.0
         version: 0.5.0(@typescript-eslint/utils@8.72.2(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3))(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)
       '@tanstack/eslint-plugin-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/eslint-plugin-query
       '@types/react':
         specifier: ^19.3.0
@@ -2781,10 +2769,10 @@ importers:
   examples/react/auto-refetching-nextjs-pages-router:
     dependencies:
       '@tanstack/react-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/react-query
       '@tanstack/react-query-devtools':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/react-query-devtools
       next:
         specifier: ^16.4.5
@@ -2803,7 +2791,7 @@ importers:
         specifier: ^0.5.0
         version: 0.5.0(@typescript-eslint/utils@8.72.2(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3))(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)
       '@tanstack/eslint-plugin-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/eslint-plugin-query
       '@types/node':
         specifier: ^24.19.2
@@ -2824,16 +2812,16 @@ importers:
   examples/react/basic:
     dependencies:
       '@tanstack/query-async-storage-persister':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/query-async-storage-persister
       '@tanstack/react-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/react-query
       '@tanstack/react-query-devtools':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/react-query-devtools
       '@tanstack/react-query-persist-client':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/react-query-persist-client
       react:
         specifier: ^19.3.1
@@ -2849,7 +2837,7 @@ importers:
         specifier: ^0.5.0
         version: 0.5.0(@typescript-eslint/utils@8.72.2(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3))(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)
       '@tanstack/eslint-plugin-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/eslint-plugin-query
       '@types/react':
         specifier: ^19.3.0
@@ -2873,10 +2861,10 @@ importers:
   examples/react/basic-graphql-request:
     dependencies:
       '@tanstack/react-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/react-query
       '@tanstack/react-query-devtools':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/react-query-devtools
       graphql:
         specifier: ^16.9.0
@@ -2898,7 +2886,7 @@ importers:
         specifier: ^0.5.0
         version: 0.5.0(@typescript-eslint/utils@8.72.2(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3))(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)
       '@tanstack/eslint-plugin-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/eslint-plugin-query
       '@types/react':
         specifier: ^19.3.0
@@ -2925,10 +2913,10 @@ importers:
         specifier: ^0.23.0
         version: 0.23.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@tanstack/react-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/react-query
       '@tanstack/react-query-devtools':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/react-query-devtools
       react:
         specifier: ^19.3.1
@@ -2944,7 +2932,7 @@ importers:
         specifier: ^0.5.0
         version: 0.5.0(@typescript-eslint/utils@8.72.2(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3))(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)
       '@tanstack/eslint-plugin-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/eslint-plugin-query
       '@types/react':
         specifier: ^19.3.0
@@ -2968,10 +2956,10 @@ importers:
   examples/react/chat:
     dependencies:
       '@tanstack/react-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/react-query
       '@tanstack/react-query-devtools':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/react-query-devtools
       react:
         specifier: ^19.3.1
@@ -2990,7 +2978,7 @@ importers:
         specifier: ^0.5.0
         version: 0.5.0(@typescript-eslint/utils@8.72.2(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3))(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)
       '@tanstack/eslint-plugin-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/eslint-plugin-query
       '@types/react':
         specifier: ^19.3.0
@@ -3020,10 +3008,10 @@ importers:
         specifier: ^0.23.0
         version: 0.23.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@tanstack/react-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/react-query
       '@tanstack/react-query-devtools':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/react-query-devtools
       match-sorter:
         specifier: ^8.3.0
@@ -3045,7 +3033,7 @@ importers:
         specifier: ^0.5.0
         version: 0.5.0(@typescript-eslint/utils@8.72.2(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3))(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)
       '@tanstack/eslint-plugin-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/eslint-plugin-query
       '@types/react':
         specifier: ^19.3.0
@@ -3072,10 +3060,10 @@ importers:
         specifier: ^0.23.0
         version: 0.23.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@tanstack/react-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/react-query
       '@tanstack/react-query-devtools':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/react-query-devtools
       '@tanstack/react-router':
         specifier: ^1.170.46
@@ -3097,7 +3085,7 @@ importers:
         specifier: ^0.5.0
         version: 0.5.0(@typescript-eslint/utils@8.72.2(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3))(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)
       '@tanstack/eslint-plugin-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/eslint-plugin-query
       '@tanstack/router-plugin':
         specifier: ^1.168.48
@@ -3124,10 +3112,10 @@ importers:
   examples/react/default-query-function:
     dependencies:
       '@tanstack/react-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/react-query
       '@tanstack/react-query-devtools':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/react-query-devtools
       react:
         specifier: ^19.3.1
@@ -3143,7 +3131,7 @@ importers:
         specifier: ^0.5.0
         version: 0.5.0(@typescript-eslint/utils@8.72.2(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3))(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)
       '@tanstack/eslint-plugin-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/eslint-plugin-query
       '@types/react':
         specifier: ^19.3.0
@@ -3167,10 +3155,10 @@ importers:
   examples/react/devtools-panel:
     dependencies:
       '@tanstack/react-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/react-query
       '@tanstack/react-query-devtools':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/react-query-devtools
       react:
         specifier: ^19.3.1
@@ -3186,7 +3174,7 @@ importers:
         specifier: ^0.5.0
         version: 0.5.0(@typescript-eslint/utils@8.72.2(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3))(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)
       '@tanstack/eslint-plugin-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/eslint-plugin-query
       '@types/react':
         specifier: ^19.3.0
@@ -3210,16 +3198,16 @@ importers:
   examples/react/eslint-legacy:
     dependencies:
       '@tanstack/query-async-storage-persister':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/query-async-storage-persister
       '@tanstack/react-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/react-query
       '@tanstack/react-query-devtools':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/react-query-devtools
       '@tanstack/react-query-persist-client':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/react-query-persist-client
       react:
         specifier: ^19.3.1
@@ -3229,7 +3217,7 @@ importers:
         version: 19.3.1(react@19.3.1)
     devDependencies:
       '@tanstack/eslint-plugin-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/eslint-plugin-query
       '@types/react':
         specifier: ^19.3.0
@@ -3259,14 +3247,14 @@ importers:
   examples/react/eslint-plugin-demo:
     dependencies:
       '@tanstack/react-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/react-query
       react:
         specifier: ^19.3.1
         version: 19.3.1
     devDependencies:
       '@tanstack/eslint-plugin-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/eslint-plugin-query
       eslint:
         specifier: ^9.39.5
@@ -3281,10 +3269,10 @@ importers:
   examples/react/hydration-nextjs-pages-router:
     dependencies:
       '@tanstack/react-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/react-query
       '@tanstack/react-query-devtools':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/react-query-devtools
       next:
         specifier: ^16.4.5
@@ -3303,7 +3291,7 @@ importers:
         specifier: ^0.5.0
         version: 0.5.0(@typescript-eslint/utils@8.72.2(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3))(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)
       '@tanstack/eslint-plugin-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/eslint-plugin-query
       '@types/node':
         specifier: ^24.19.2
@@ -3324,10 +3312,10 @@ importers:
   examples/react/infinite-query-with-max-pages-nextjs-pages-router:
     dependencies:
       '@tanstack/react-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/react-query
       '@tanstack/react-query-devtools':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/react-query-devtools
       next:
         specifier: ^16.4.5
@@ -3346,7 +3334,7 @@ importers:
         specifier: ^0.5.0
         version: 0.5.0(@typescript-eslint/utils@8.72.2(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3))(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)
       '@tanstack/eslint-plugin-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/eslint-plugin-query
       '@types/node':
         specifier: ^24.19.2
@@ -3367,10 +3355,10 @@ importers:
   examples/react/load-more-infinite-scroll-nextjs-pages-router:
     dependencies:
       '@tanstack/react-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/react-query
       '@tanstack/react-query-devtools':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/react-query-devtools
       next:
         specifier: ^16.4.5
@@ -3392,7 +3380,7 @@ importers:
         specifier: ^0.5.0
         version: 0.5.0(@typescript-eslint/utils@8.72.2(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3))(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)
       '@tanstack/eslint-plugin-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/eslint-plugin-query
       '@types/node':
         specifier: ^24.19.2
@@ -3413,16 +3401,16 @@ importers:
   examples/react/offline-react-router:
     dependencies:
       '@tanstack/query-async-storage-persister':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/query-async-storage-persister
       '@tanstack/react-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/react-query
       '@tanstack/react-query-devtools':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/react-query-devtools
       '@tanstack/react-query-persist-client':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/react-query-persist-client
       msw:
         specifier: ^2.15.0
@@ -3447,7 +3435,7 @@ importers:
         specifier: ^0.5.0
         version: 0.5.0(@typescript-eslint/utils@8.72.2(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3))(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)
       '@tanstack/eslint-plugin-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/eslint-plugin-query
       '@types/react':
         specifier: ^19.3.0
@@ -3471,16 +3459,16 @@ importers:
   examples/react/offline-tanstack-router:
     dependencies:
       '@tanstack/query-async-storage-persister':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/query-async-storage-persister
       '@tanstack/react-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/react-query
       '@tanstack/react-query-devtools':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/react-query-devtools
       '@tanstack/react-query-persist-client':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/react-query-persist-client
       '@tanstack/react-router':
         specifier: ^1.170.46
@@ -3505,7 +3493,7 @@ importers:
         specifier: ^0.5.0
         version: 0.5.0(@typescript-eslint/utils@8.72.2(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3))(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)
       '@tanstack/eslint-plugin-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/eslint-plugin-query
       '@tanstack/router-plugin':
         specifier: ^1.168.48
@@ -3532,10 +3520,10 @@ importers:
   examples/react/optimistic-updates-nextjs-app-router:
     dependencies:
       '@tanstack/react-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/react-query
       '@tanstack/react-query-devtools':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/react-query-devtools
       next:
         specifier: ^16.4.5
@@ -3554,7 +3542,7 @@ importers:
         specifier: ^0.5.0
         version: 0.5.0(@typescript-eslint/utils@8.72.2(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3))(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)
       '@tanstack/eslint-plugin-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/eslint-plugin-query
       '@types/node':
         specifier: ^24.19.2
@@ -3575,10 +3563,10 @@ importers:
   examples/react/pagination-nextjs-pages-router:
     dependencies:
       '@tanstack/react-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/react-query
       '@tanstack/react-query-devtools':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/react-query-devtools
       next:
         specifier: ^16.4.5
@@ -3597,7 +3585,7 @@ importers:
         specifier: ^0.5.0
         version: 0.5.0(@typescript-eslint/utils@8.72.2(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3))(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)
       '@tanstack/eslint-plugin-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/eslint-plugin-query
       '@types/node':
         specifier: ^24.19.2
@@ -3618,10 +3606,10 @@ importers:
   examples/react/playground:
     dependencies:
       '@tanstack/react-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/react-query
       '@tanstack/react-query-devtools':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/react-query-devtools
       react:
         specifier: ^19.3.1
@@ -3637,7 +3625,7 @@ importers:
         specifier: ^0.5.0
         version: 0.5.0(@typescript-eslint/utils@8.72.2(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3))(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)
       '@tanstack/eslint-plugin-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/eslint-plugin-query
       '@types/react':
         specifier: ^19.3.0
@@ -3661,10 +3649,10 @@ importers:
   examples/react/prefetching-nextjs-app-router:
     dependencies:
       '@tanstack/react-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/react-query
       '@tanstack/react-query-devtools':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/react-query-devtools
       next:
         specifier: ^16.4.5
@@ -3683,7 +3671,7 @@ importers:
         specifier: ^0.5.0
         version: 0.5.0(@typescript-eslint/utils@8.72.2(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3))(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)
       '@tanstack/eslint-plugin-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/eslint-plugin-query
       '@types/node':
         specifier: ^24.19.2
@@ -3704,10 +3692,10 @@ importers:
   examples/react/prefetching-nextjs-pages-router:
     dependencies:
       '@tanstack/react-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/react-query
       '@tanstack/react-query-devtools':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/react-query-devtools
       next:
         specifier: ^16.4.5
@@ -3726,7 +3714,7 @@ importers:
         specifier: ^0.5.0
         version: 0.5.0(@typescript-eslint/utils@8.72.2(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3))(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)
       '@tanstack/eslint-plugin-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/eslint-plugin-query
       '@types/node':
         specifier: ^24.19.2
@@ -3756,10 +3744,10 @@ importers:
         specifier: ^7.12.1
         version: 7.12.1(afcf59ac9dbc1c890d16f1242d730876)
       '@tanstack/react-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/react-query
       '@tanstack/react-query-devtools':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/react-query-devtools
       expo:
         specifier: ~58.0.22
@@ -3805,7 +3793,7 @@ importers:
         specifier: ^0.5.0
         version: 0.5.0(@typescript-eslint/utils@8.72.2(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3))(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)
       '@tanstack/eslint-plugin-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/eslint-plugin-query
       '@types/react':
         specifier: ^19.3.0
@@ -3820,10 +3808,10 @@ importers:
   examples/react/rick-morty-react-router:
     dependencies:
       '@tanstack/react-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/react-query
       '@tanstack/react-query-devtools':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/react-query-devtools
       react:
         specifier: ^19.3.1
@@ -3845,7 +3833,7 @@ importers:
         specifier: ^0.5.0
         version: 0.5.0(@typescript-eslint/utils@8.72.2(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3))(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)
       '@tanstack/eslint-plugin-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/eslint-plugin-query
       '@types/react':
         specifier: ^19.3.0
@@ -3872,10 +3860,10 @@ importers:
   examples/react/shadow-dom:
     dependencies:
       '@tanstack/react-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/react-query
       '@tanstack/react-query-devtools':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/react-query-devtools
       react:
         specifier: ^19.3.1
@@ -3891,7 +3879,7 @@ importers:
         specifier: ^0.5.0
         version: 0.5.0(@typescript-eslint/utils@8.72.2(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3))(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)
       '@tanstack/eslint-plugin-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/eslint-plugin-query
       '@types/react':
         specifier: ^19.3.0
@@ -3915,10 +3903,10 @@ importers:
   examples/react/simple:
     dependencies:
       '@tanstack/react-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/react-query
       '@tanstack/react-query-devtools':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/react-query-devtools
       react:
         specifier: ^19.3.1
@@ -3934,7 +3922,7 @@ importers:
         specifier: ^0.5.0
         version: 0.5.0(@typescript-eslint/utils@8.72.2(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3))(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)
       '@tanstack/eslint-plugin-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/eslint-plugin-query
       '@types/react':
         specifier: ^19.3.0
@@ -3958,10 +3946,10 @@ importers:
   examples/react/star-wars-react-router:
     dependencies:
       '@tanstack/react-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/react-query
       '@tanstack/react-query-devtools':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/react-query-devtools
       react:
         specifier: ^19.3.1
@@ -3983,7 +3971,7 @@ importers:
         specifier: ^0.5.0
         version: 0.5.0(@typescript-eslint/utils@8.72.2(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3))(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)
       '@tanstack/eslint-plugin-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/eslint-plugin-query
       '@types/react':
         specifier: ^19.3.0
@@ -4010,10 +3998,10 @@ importers:
   examples/react/suspense:
     dependencies:
       '@tanstack/react-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/react-query
       '@tanstack/react-query-devtools':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/react-query-devtools
       react:
         specifier: ^19.3.1
@@ -4032,7 +4020,7 @@ importers:
         specifier: ^0.5.0
         version: 0.5.0(@typescript-eslint/utils@8.72.2(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3))(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)
       '@tanstack/eslint-plugin-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/eslint-plugin-query
       '@types/react':
         specifier: ^19.3.0
@@ -4056,13 +4044,13 @@ importers:
   examples/react/suspense-streaming-nextjs-app-router:
     dependencies:
       '@tanstack/react-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/react-query
       '@tanstack/react-query-devtools':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/react-query-devtools
       '@tanstack/react-query-next-experimental':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/react-query-next-experimental
       next:
         specifier: ^16.4.5
@@ -4081,7 +4069,7 @@ importers:
         specifier: ^0.5.0
         version: 0.5.0(@typescript-eslint/utils@8.72.2(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3))(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)
       '@tanstack/eslint-plugin-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/eslint-plugin-query
       '@types/node':
         specifier: ^24.19.2
@@ -4108,10 +4096,10 @@ importers:
         specifier: ^0.24.0
         version: 0.24.0(solid-js@1.9.21)
       '@tanstack/solid-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/solid-query
       '@tanstack/solid-query-devtools':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/solid-query-devtools
       solid-js:
         specifier: ^1.9.21
@@ -4121,7 +4109,7 @@ importers:
         specifier: ^0.5.0
         version: 0.5.0(@typescript-eslint/utils@8.72.2(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3))(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)
       '@tanstack/eslint-plugin-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/eslint-plugin-query
       eslint:
         specifier: ^9.39.5
@@ -4148,10 +4136,10 @@ importers:
         specifier: ^2.2.0
         version: 2.2.0(@solidjs/router@1.0.1(solid-js@1.9.21))(@testing-library/jest-dom@6.9.1)(crossws@0.4.16(srvx@1.0.8))(ocache@0.3.1)(solid-js@1.9.21)(supports-color@10.2.2)(vite@8.3.8(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.108.2)(sass@1.108.2)(terser@5.51.2)(tsx@4.23.15)(yaml@2.9.1))
       '@tanstack/solid-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/solid-query
       '@tanstack/solid-query-devtools':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/solid-query-devtools
       solid-js:
         specifier: ^1.9.21
@@ -4161,7 +4149,7 @@ importers:
         specifier: ^0.5.0
         version: 0.5.0(@typescript-eslint/utils@8.72.2(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3))(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)
       '@tanstack/eslint-plugin-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/eslint-plugin-query
       eslint:
         specifier: ^9.39.5
@@ -4182,10 +4170,10 @@ importers:
   examples/solid/basic:
     dependencies:
       '@tanstack/solid-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/solid-query
       '@tanstack/solid-query-devtools':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/solid-query-devtools
       solid-js:
         specifier: ^1.9.21
@@ -4195,7 +4183,7 @@ importers:
         specifier: ^0.5.0
         version: 0.5.0(@typescript-eslint/utils@8.72.2(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3))(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)
       '@tanstack/eslint-plugin-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/eslint-plugin-query
       eslint:
         specifier: ^9.39.5
@@ -4216,10 +4204,10 @@ importers:
   examples/solid/basic-graphql-request:
     dependencies:
       '@tanstack/solid-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/solid-query
       '@tanstack/solid-query-devtools':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/solid-query-devtools
       graphql:
         specifier: ^16.9.0
@@ -4235,7 +4223,7 @@ importers:
         specifier: ^0.5.0
         version: 0.5.0(@typescript-eslint/utils@8.72.2(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3))(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)
       '@tanstack/eslint-plugin-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/eslint-plugin-query
       eslint:
         specifier: ^9.39.5
@@ -4259,10 +4247,10 @@ importers:
         specifier: ^0.24.0
         version: 0.24.0(solid-js@1.9.21)
       '@tanstack/solid-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/solid-query
       '@tanstack/solid-query-devtools':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/solid-query-devtools
       solid-js:
         specifier: ^1.9.21
@@ -4272,7 +4260,7 @@ importers:
         specifier: ^0.5.0
         version: 0.5.0(@typescript-eslint/utils@8.72.2(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3))(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)
       '@tanstack/eslint-plugin-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/eslint-plugin-query
       eslint:
         specifier: ^9.39.5
@@ -4293,10 +4281,10 @@ importers:
   examples/solid/chat:
     dependencies:
       '@tanstack/solid-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/solid-query
       '@tanstack/solid-query-devtools':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/solid-query-devtools
       solid-js:
         specifier: ^1.9.21
@@ -4309,7 +4297,7 @@ importers:
         specifier: ^0.5.0
         version: 0.5.0(@typescript-eslint/utils@8.72.2(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3))(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)
       '@tanstack/eslint-plugin-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/eslint-plugin-query
       eslint:
         specifier: ^9.39.5
@@ -4339,10 +4327,10 @@ importers:
         specifier: ^0.24.0
         version: 0.24.0(solid-js@1.9.21)
       '@tanstack/solid-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/solid-query
       '@tanstack/solid-query-devtools':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/solid-query-devtools
       match-sorter:
         specifier: ^8.3.0
@@ -4355,7 +4343,7 @@ importers:
         specifier: ^0.5.0
         version: 0.5.0(@typescript-eslint/utils@8.72.2(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3))(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)
       '@tanstack/eslint-plugin-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/eslint-plugin-query
       eslint:
         specifier: ^9.39.5
@@ -4379,10 +4367,10 @@ importers:
         specifier: ^0.24.0
         version: 0.24.0(solid-js@1.9.21)
       '@tanstack/solid-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/solid-query
       '@tanstack/solid-query-devtools':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/solid-query-devtools
       '@tanstack/solid-router':
         specifier: ^1.170.43
@@ -4398,7 +4386,7 @@ importers:
         specifier: ^0.5.0
         version: 0.5.0(@typescript-eslint/utils@8.72.2(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3))(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)
       '@tanstack/eslint-plugin-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/eslint-plugin-query
       '@tanstack/router-plugin':
         specifier: ^1.168.48
@@ -4422,10 +4410,10 @@ importers:
   examples/solid/default-query-function:
     dependencies:
       '@tanstack/solid-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/solid-query
       '@tanstack/solid-query-devtools':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/solid-query-devtools
       solid-js:
         specifier: ^1.9.21
@@ -4435,7 +4423,7 @@ importers:
         specifier: ^0.5.0
         version: 0.5.0(@typescript-eslint/utils@8.72.2(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3))(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)
       '@tanstack/eslint-plugin-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/eslint-plugin-query
       eslint:
         specifier: ^9.39.5
@@ -4456,10 +4444,10 @@ importers:
   examples/solid/devtools-panel:
     dependencies:
       '@tanstack/solid-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/solid-query
       '@tanstack/solid-query-devtools':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/solid-query-devtools
       solid-js:
         specifier: ^1.9.21
@@ -4469,7 +4457,7 @@ importers:
         specifier: ^0.5.0
         version: 0.5.0(@typescript-eslint/utils@8.72.2(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3))(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)
       '@tanstack/eslint-plugin-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/eslint-plugin-query
       eslint:
         specifier: ^9.39.5
@@ -4493,16 +4481,16 @@ importers:
         specifier: ^1.0.1
         version: 1.0.1(solid-js@1.9.21)
       '@tanstack/query-async-storage-persister':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/query-async-storage-persister
       '@tanstack/solid-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/solid-query
       '@tanstack/solid-query-devtools':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/solid-query-devtools
       '@tanstack/solid-query-persist-client':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/solid-query-persist-client
       msw:
         specifier: ^2.15.0
@@ -4515,7 +4503,7 @@ importers:
         specifier: ^0.5.0
         version: 0.5.0(@typescript-eslint/utils@8.72.2(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3))(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)
       '@tanstack/eslint-plugin-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/eslint-plugin-query
       eslint:
         specifier: ^9.39.5
@@ -4536,16 +4524,16 @@ importers:
   examples/solid/offline-tanstack-router:
     dependencies:
       '@tanstack/query-async-storage-persister':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/query-async-storage-persister
       '@tanstack/solid-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/solid-query
       '@tanstack/solid-query-devtools':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/solid-query-devtools
       '@tanstack/solid-query-persist-client':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/solid-query-persist-client
       '@tanstack/solid-router':
         specifier: ^1.170.43
@@ -4561,7 +4549,7 @@ importers:
         specifier: ^0.5.0
         version: 0.5.0(@typescript-eslint/utils@8.72.2(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3))(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)
       '@tanstack/eslint-plugin-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/eslint-plugin-query
       '@tanstack/router-plugin':
         specifier: ^1.168.48
@@ -4591,10 +4579,10 @@ importers:
         specifier: ^2.2.0
         version: 2.2.0(@solidjs/router@1.0.1(solid-js@1.9.21))(@testing-library/jest-dom@6.9.1)(crossws@0.4.16(srvx@1.0.8))(ocache@0.3.1)(solid-js@1.9.21)(supports-color@10.2.2)(vite@8.3.8(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.108.2)(sass@1.108.2)(terser@5.51.2)(tsx@4.23.15)(yaml@2.9.1))
       '@tanstack/solid-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/solid-query
       '@tanstack/solid-query-devtools':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/solid-query-devtools
       solid-js:
         specifier: ^1.9.21
@@ -4604,7 +4592,7 @@ importers:
         specifier: ^0.5.0
         version: 0.5.0(@typescript-eslint/utils@8.72.2(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3))(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)
       '@tanstack/eslint-plugin-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/eslint-plugin-query
       eslint:
         specifier: ^9.39.5
@@ -4631,10 +4619,10 @@ importers:
         specifier: ^2.2.0
         version: 2.2.0(@solidjs/router@1.0.1(solid-js@1.9.21))(@testing-library/jest-dom@6.9.1)(crossws@0.4.16(srvx@1.0.8))(ocache@0.3.1)(solid-js@1.9.21)(supports-color@10.2.2)(vite@8.3.8(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.108.2)(sass@1.108.2)(terser@5.51.2)(tsx@4.23.15)(yaml@2.9.1))
       '@tanstack/solid-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/solid-query
       '@tanstack/solid-query-devtools':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/solid-query-devtools
       solid-js:
         specifier: ^1.9.21
@@ -4644,7 +4632,7 @@ importers:
         specifier: ^0.5.0
         version: 0.5.0(@typescript-eslint/utils@8.72.2(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3))(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)
       '@tanstack/eslint-plugin-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/eslint-plugin-query
       eslint:
         specifier: ^9.39.5
@@ -4665,10 +4653,10 @@ importers:
   examples/solid/playground:
     dependencies:
       '@tanstack/solid-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/solid-query
       '@tanstack/solid-query-devtools':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/solid-query-devtools
       solid-js:
         specifier: ^1.9.21
@@ -4678,7 +4666,7 @@ importers:
         specifier: ^0.5.0
         version: 0.5.0(@typescript-eslint/utils@8.72.2(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3))(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)
       '@tanstack/eslint-plugin-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/eslint-plugin-query
       eslint:
         specifier: ^9.39.5
@@ -4705,10 +4693,10 @@ importers:
         specifier: ^2.2.0
         version: 2.2.0(@solidjs/router@1.0.1(solid-js@1.9.21))(@testing-library/jest-dom@6.9.1)(crossws@0.4.16(srvx@1.0.8))(ocache@0.3.1)(solid-js@1.9.21)(supports-color@10.2.2)(vite@8.3.8(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.108.2)(sass@1.108.2)(terser@5.51.2)(tsx@4.23.15)(yaml@2.9.1))
       '@tanstack/solid-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/solid-query
       '@tanstack/solid-query-devtools':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/solid-query-devtools
       solid-js:
         specifier: ^1.9.21
@@ -4718,7 +4706,7 @@ importers:
         specifier: ^0.5.0
         version: 0.5.0(@typescript-eslint/utils@8.72.2(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3))(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)
       '@tanstack/eslint-plugin-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/eslint-plugin-query
       eslint:
         specifier: ^9.39.5
@@ -4742,10 +4730,10 @@ importers:
         specifier: ^1.0.1
         version: 1.0.1(solid-js@1.9.21)
       '@tanstack/solid-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/solid-query
       '@tanstack/solid-query-devtools':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/solid-query-devtools
       solid-js:
         specifier: ^1.9.21
@@ -4758,7 +4746,7 @@ importers:
         specifier: ^0.5.0
         version: 0.5.0(@typescript-eslint/utils@8.72.2(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3))(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)
       '@tanstack/eslint-plugin-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/eslint-plugin-query
       eslint:
         specifier: ^9.39.5
@@ -4782,10 +4770,10 @@ importers:
   examples/solid/shadow-dom:
     dependencies:
       '@tanstack/solid-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/solid-query
       '@tanstack/solid-query-devtools':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/solid-query-devtools
       solid-js:
         specifier: ^1.9.21
@@ -4795,7 +4783,7 @@ importers:
         specifier: ^0.5.0
         version: 0.5.0(@typescript-eslint/utils@8.72.2(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3))(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)
       '@tanstack/eslint-plugin-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/eslint-plugin-query
       eslint:
         specifier: ^9.39.5
@@ -4816,10 +4804,10 @@ importers:
   examples/solid/simple:
     dependencies:
       '@tanstack/solid-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/solid-query
       '@tanstack/solid-query-devtools':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/solid-query-devtools
       solid-js:
         specifier: ^1.9.21
@@ -4829,7 +4817,7 @@ importers:
         specifier: ^0.5.0
         version: 0.5.0(@typescript-eslint/utils@8.72.2(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3))(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)
       '@tanstack/eslint-plugin-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/eslint-plugin-query
       eslint:
         specifier: ^9.39.5
@@ -4862,10 +4850,10 @@ importers:
         specifier: ^4.3.3
         version: 4.3.3(vite@8.3.8(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.108.2)(sass@1.108.2)(terser@5.51.2)(tsx@4.23.15)(yaml@2.9.1))
       '@tanstack/solid-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/solid-query
       '@tanstack/solid-query-devtools':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/solid-query-devtools
       astro:
         specifier: ^7.4.4
@@ -4884,7 +4872,7 @@ importers:
         specifier: ^0.5.0
         version: 0.5.0(@typescript-eslint/utils@8.72.2(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3))(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)
       '@tanstack/eslint-plugin-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/eslint-plugin-query
       eslint:
         specifier: ^9.39.5
@@ -4899,10 +4887,10 @@ importers:
         specifier: ^1.0.1
         version: 1.0.1(solid-js@1.9.21)
       '@tanstack/solid-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/solid-query
       '@tanstack/solid-query-devtools':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/solid-query-devtools
       solid-js:
         specifier: ^1.9.21
@@ -4915,7 +4903,7 @@ importers:
         specifier: ^0.5.0
         version: 0.5.0(@typescript-eslint/utils@8.72.2(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3))(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)
       '@tanstack/eslint-plugin-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/eslint-plugin-query
       eslint:
         specifier: ^9.39.5
@@ -4948,10 +4936,10 @@ importers:
         specifier: ^2.2.0
         version: 2.2.0(@solidjs/router@1.0.1(solid-js@1.9.21))(@testing-library/jest-dom@6.9.1)(crossws@0.4.16(srvx@1.0.8))(ocache@0.3.1)(solid-js@1.9.21)(supports-color@10.2.2)(vite@8.3.8(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.108.2)(sass@1.108.2)(terser@5.51.2)(tsx@4.23.15)(yaml@2.9.1))
       '@tanstack/solid-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/solid-query
       '@tanstack/solid-query-devtools':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/solid-query-devtools
       solid-js:
         specifier: ^1.9.21
@@ -4961,7 +4949,7 @@ importers:
         specifier: ^0.5.0
         version: 0.5.0(@typescript-eslint/utils@8.72.2(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3))(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)
       '@tanstack/eslint-plugin-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/eslint-plugin-query
       eslint:
         specifier: ^9.39.5
@@ -4982,10 +4970,10 @@ importers:
   examples/solid/suspense:
     dependencies:
       '@tanstack/solid-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/solid-query
       '@tanstack/solid-query-devtools':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/solid-query-devtools
       solid-js:
         specifier: ^1.9.21
@@ -4995,7 +4983,7 @@ importers:
         specifier: ^0.5.0
         version: 0.5.0(@typescript-eslint/utils@8.72.2(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3))(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)
       '@tanstack/eslint-plugin-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/eslint-plugin-query
       eslint:
         specifier: ^9.39.5
@@ -5022,10 +5010,10 @@ importers:
         specifier: ^0.2.0
         version: 0.2.0(svelte@5.57.1(@typescript-eslint/types@8.72.2))
       '@tanstack/svelte-query':
-        specifier: ^6.4.14
+        specifier: ^6.4.15
         version: link:../../../packages/svelte-query
       '@tanstack/svelte-query-devtools':
-        specifier: ^6.4.14
+        specifier: ^6.4.15
         version: link:../../../packages/svelte-query-devtools
     devDependencies:
       '@sveltejs/vite-plugin-svelte':
@@ -5035,7 +5023,7 @@ importers:
         specifier: ^0.5.0
         version: 0.5.0(@typescript-eslint/utils@8.72.2(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3))(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)
       '@tanstack/eslint-plugin-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/eslint-plugin-query
       '@tsconfig/svelte':
         specifier: ^5.0.4
@@ -5065,10 +5053,10 @@ importers:
   examples/svelte/auto-refetching-sveltekit:
     dependencies:
       '@tanstack/svelte-query':
-        specifier: ^6.4.14
+        specifier: ^6.4.15
         version: link:../../../packages/svelte-query
       '@tanstack/svelte-query-devtools':
-        specifier: ^6.4.14
+        specifier: ^6.4.15
         version: link:../../../packages/svelte-query-devtools
     devDependencies:
       '@sveltejs/adapter-auto':
@@ -5084,7 +5072,7 @@ importers:
         specifier: ^0.5.0
         version: 0.5.0(@typescript-eslint/utils@8.72.2(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3))(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)
       '@tanstack/eslint-plugin-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/eslint-plugin-query
       '@typescript-eslint/parser':
         specifier: ^8.72.1
@@ -5111,10 +5099,10 @@ importers:
   examples/svelte/basic-graphql-request:
     dependencies:
       '@tanstack/svelte-query':
-        specifier: ^6.4.14
+        specifier: ^6.4.15
         version: link:../../../packages/svelte-query
       '@tanstack/svelte-query-devtools':
-        specifier: ^6.4.14
+        specifier: ^6.4.15
         version: link:../../../packages/svelte-query-devtools
       graphql:
         specifier: ^16.9.0
@@ -5130,7 +5118,7 @@ importers:
         specifier: ^0.5.0
         version: 0.5.0(@typescript-eslint/utils@8.72.2(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3))(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)
       '@tanstack/eslint-plugin-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/eslint-plugin-query
       '@tsconfig/svelte':
         specifier: ^5.0.4
@@ -5160,16 +5148,16 @@ importers:
   examples/svelte/basic-sveltekit:
     dependencies:
       '@tanstack/query-async-storage-persister':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/query-async-storage-persister
       '@tanstack/svelte-query':
-        specifier: ^6.4.14
+        specifier: ^6.4.15
         version: link:../../../packages/svelte-query
       '@tanstack/svelte-query-devtools':
-        specifier: ^6.4.14
+        specifier: ^6.4.15
         version: link:../../../packages/svelte-query-devtools
       '@tanstack/svelte-query-persist-client':
-        specifier: ^6.4.14
+        specifier: ^6.4.15
         version: link:../../../packages/svelte-query-persist-client
     devDependencies:
       '@sveltejs/adapter-auto':
@@ -5185,7 +5173,7 @@ importers:
         specifier: ^0.5.0
         version: 0.5.0(@typescript-eslint/utils@8.72.2(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3))(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)
       '@tanstack/eslint-plugin-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/eslint-plugin-query
       '@typescript-eslint/parser':
         specifier: ^8.72.1
@@ -5215,10 +5203,10 @@ importers:
         specifier: ^0.2.0
         version: 0.2.0(svelte@5.57.1(@typescript-eslint/types@8.72.2))
       '@tanstack/svelte-query':
-        specifier: ^6.4.14
+        specifier: ^6.4.15
         version: link:../../../packages/svelte-query
       '@tanstack/svelte-query-devtools':
-        specifier: ^6.4.14
+        specifier: ^6.4.15
         version: link:../../../packages/svelte-query-devtools
     devDependencies:
       '@sveltejs/vite-plugin-svelte':
@@ -5228,7 +5216,7 @@ importers:
         specifier: ^0.5.0
         version: 0.5.0(@typescript-eslint/utils@8.72.2(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3))(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)
       '@tanstack/eslint-plugin-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/eslint-plugin-query
       '@tsconfig/svelte':
         specifier: ^5.0.4
@@ -5258,10 +5246,10 @@ importers:
   examples/svelte/chat:
     dependencies:
       '@tanstack/svelte-query':
-        specifier: ^6.4.14
+        specifier: ^6.4.15
         version: link:../../../packages/svelte-query
       '@tanstack/svelte-query-devtools':
-        specifier: ^6.4.14
+        specifier: ^6.4.15
         version: link:../../../packages/svelte-query-devtools
     devDependencies:
       '@sveltejs/vite-plugin-svelte':
@@ -5274,7 +5262,7 @@ importers:
         specifier: ^0.5.0
         version: 0.5.0(@typescript-eslint/utils@8.72.2(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3))(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)
       '@tanstack/eslint-plugin-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/eslint-plugin-query
       '@tsconfig/svelte':
         specifier: ^5.0.4
@@ -5310,10 +5298,10 @@ importers:
         specifier: ^0.2.0
         version: 0.2.0(svelte@5.57.1(@typescript-eslint/types@8.72.2))
       '@tanstack/svelte-query':
-        specifier: ^6.4.14
+        specifier: ^6.4.15
         version: link:../../../packages/svelte-query
       '@tanstack/svelte-query-devtools':
-        specifier: ^6.4.14
+        specifier: ^6.4.15
         version: link:../../../packages/svelte-query-devtools
       match-sorter:
         specifier: ^8.3.0
@@ -5332,7 +5320,7 @@ importers:
         specifier: ^0.5.0
         version: 0.5.0(@typescript-eslint/utils@8.72.2(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3))(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)
       '@tanstack/eslint-plugin-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/eslint-plugin-query
       '@typescript-eslint/parser':
         specifier: ^8.72.1
@@ -5359,10 +5347,10 @@ importers:
   examples/svelte/default-query-function:
     dependencies:
       '@tanstack/svelte-query':
-        specifier: ^6.4.14
+        specifier: ^6.4.15
         version: link:../../../packages/svelte-query
       '@tanstack/svelte-query-devtools':
-        specifier: ^6.4.14
+        specifier: ^6.4.15
         version: link:../../../packages/svelte-query-devtools
     devDependencies:
       '@sveltejs/vite-plugin-svelte':
@@ -5372,7 +5360,7 @@ importers:
         specifier: ^0.5.0
         version: 0.5.0(@typescript-eslint/utils@8.72.2(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3))(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)
       '@tanstack/eslint-plugin-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/eslint-plugin-query
       '@tsconfig/svelte':
         specifier: ^5.0.4
@@ -5402,10 +5390,10 @@ importers:
   examples/svelte/infinite-query-with-max-pages-sveltekit:
     dependencies:
       '@tanstack/svelte-query':
-        specifier: ^6.4.14
+        specifier: ^6.4.15
         version: link:../../../packages/svelte-query
       '@tanstack/svelte-query-devtools':
-        specifier: ^6.4.14
+        specifier: ^6.4.15
         version: link:../../../packages/svelte-query-devtools
     devDependencies:
       '@sveltejs/adapter-auto':
@@ -5421,7 +5409,7 @@ importers:
         specifier: ^0.5.0
         version: 0.5.0(@typescript-eslint/utils@8.72.2(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3))(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)
       '@tanstack/eslint-plugin-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/eslint-plugin-query
       '@typescript-eslint/parser':
         specifier: ^8.72.1
@@ -5448,10 +5436,10 @@ importers:
   examples/svelte/load-more-infinite-scroll-sveltekit:
     dependencies:
       '@tanstack/svelte-query':
-        specifier: ^6.4.14
+        specifier: ^6.4.15
         version: link:../../../packages/svelte-query
       '@tanstack/svelte-query-devtools':
-        specifier: ^6.4.14
+        specifier: ^6.4.15
         version: link:../../../packages/svelte-query-devtools
     devDependencies:
       '@sveltejs/adapter-auto':
@@ -5467,7 +5455,7 @@ importers:
         specifier: ^0.5.0
         version: 0.5.0(@typescript-eslint/utils@8.72.2(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3))(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)
       '@tanstack/eslint-plugin-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/eslint-plugin-query
       '@typescript-eslint/parser':
         specifier: ^8.72.1
@@ -5494,16 +5482,16 @@ importers:
   examples/svelte/offline-sveltekit:
     dependencies:
       '@tanstack/query-async-storage-persister':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/query-async-storage-persister
       '@tanstack/svelte-query':
-        specifier: ^6.4.14
+        specifier: ^6.4.15
         version: link:../../../packages/svelte-query
       '@tanstack/svelte-query-devtools':
-        specifier: ^6.4.14
+        specifier: ^6.4.15
         version: link:../../../packages/svelte-query-devtools
       '@tanstack/svelte-query-persist-client':
-        specifier: ^6.4.14
+        specifier: ^6.4.15
         version: link:../../../packages/svelte-query-persist-client
       msw:
         specifier: ^2.15.0
@@ -5525,7 +5513,7 @@ importers:
         specifier: ^0.5.0
         version: 0.5.0(@typescript-eslint/utils@8.72.2(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3))(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)
       '@tanstack/eslint-plugin-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/eslint-plugin-query
       '@typescript-eslint/parser':
         specifier: ^8.72.1
@@ -5552,10 +5540,10 @@ importers:
   examples/svelte/optimistic-updates-sveltekit:
     dependencies:
       '@tanstack/svelte-query':
-        specifier: ^6.4.14
+        specifier: ^6.4.15
         version: link:../../../packages/svelte-query
       '@tanstack/svelte-query-devtools':
-        specifier: ^6.4.14
+        specifier: ^6.4.15
         version: link:../../../packages/svelte-query-devtools
     devDependencies:
       '@sveltejs/adapter-auto':
@@ -5571,7 +5559,7 @@ importers:
         specifier: ^0.5.0
         version: 0.5.0(@typescript-eslint/utils@8.72.2(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3))(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)
       '@tanstack/eslint-plugin-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/eslint-plugin-query
       '@typescript-eslint/parser':
         specifier: ^8.72.1
@@ -5598,10 +5586,10 @@ importers:
   examples/svelte/pagination-sveltekit:
     dependencies:
       '@tanstack/svelte-query':
-        specifier: ^6.4.14
+        specifier: ^6.4.15
         version: link:../../../packages/svelte-query
       '@tanstack/svelte-query-devtools':
-        specifier: ^6.4.14
+        specifier: ^6.4.15
         version: link:../../../packages/svelte-query-devtools
     devDependencies:
       '@sveltejs/adapter-auto':
@@ -5617,7 +5605,7 @@ importers:
         specifier: ^0.5.0
         version: 0.5.0(@typescript-eslint/utils@8.72.2(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3))(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)
       '@tanstack/eslint-plugin-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/eslint-plugin-query
       '@typescript-eslint/parser':
         specifier: ^8.72.1
@@ -5644,10 +5632,10 @@ importers:
   examples/svelte/playground-sveltekit:
     dependencies:
       '@tanstack/svelte-query':
-        specifier: ^6.4.14
+        specifier: ^6.4.15
         version: link:../../../packages/svelte-query
       '@tanstack/svelte-query-devtools':
-        specifier: ^6.4.14
+        specifier: ^6.4.15
         version: link:../../../packages/svelte-query-devtools
     devDependencies:
       '@sveltejs/adapter-auto':
@@ -5663,7 +5651,7 @@ importers:
         specifier: ^0.5.0
         version: 0.5.0(@typescript-eslint/utils@8.72.2(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3))(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)
       '@tanstack/eslint-plugin-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/eslint-plugin-query
       '@typescript-eslint/parser':
         specifier: ^8.72.1
@@ -5690,10 +5678,10 @@ importers:
   examples/svelte/prefetching-sveltekit:
     dependencies:
       '@tanstack/svelte-query':
-        specifier: ^6.4.14
+        specifier: ^6.4.15
         version: link:../../../packages/svelte-query
       '@tanstack/svelte-query-devtools':
-        specifier: ^6.4.14
+        specifier: ^6.4.15
         version: link:../../../packages/svelte-query-devtools
     devDependencies:
       '@sveltejs/adapter-auto':
@@ -5709,7 +5697,7 @@ importers:
         specifier: ^0.5.0
         version: 0.5.0(@typescript-eslint/utils@8.72.2(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3))(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)
       '@tanstack/eslint-plugin-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/eslint-plugin-query
       '@typescript-eslint/parser':
         specifier: ^8.72.1
@@ -5736,10 +5724,10 @@ importers:
   examples/svelte/rick-morty-sveltekit:
     dependencies:
       '@tanstack/svelte-query':
-        specifier: ^6.4.14
+        specifier: ^6.4.15
         version: link:../../../packages/svelte-query
       '@tanstack/svelte-query-devtools':
-        specifier: ^6.4.14
+        specifier: ^6.4.15
         version: link:../../../packages/svelte-query-devtools
     devDependencies:
       '@sveltejs/adapter-auto':
@@ -5758,7 +5746,7 @@ importers:
         specifier: ^0.5.0
         version: 0.5.0(@typescript-eslint/utils@8.72.2(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3))(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)
       '@tanstack/eslint-plugin-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/eslint-plugin-query
       '@typescript-eslint/parser':
         specifier: ^8.72.1
@@ -5788,10 +5776,10 @@ importers:
   examples/svelte/shadow-dom:
     dependencies:
       '@tanstack/svelte-query':
-        specifier: ^6.4.14
+        specifier: ^6.4.15
         version: link:../../../packages/svelte-query
       '@tanstack/svelte-query-devtools':
-        specifier: ^6.4.14
+        specifier: ^6.4.15
         version: link:../../../packages/svelte-query-devtools
     devDependencies:
       '@sveltejs/vite-plugin-svelte':
@@ -5801,7 +5789,7 @@ importers:
         specifier: ^0.5.0
         version: 0.5.0(@typescript-eslint/utils@8.72.2(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3))(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)
       '@tanstack/eslint-plugin-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/eslint-plugin-query
       '@tsconfig/svelte':
         specifier: ^5.0.4
@@ -5831,10 +5819,10 @@ importers:
   examples/svelte/simple:
     dependencies:
       '@tanstack/svelte-query':
-        specifier: ^6.4.14
+        specifier: ^6.4.15
         version: link:../../../packages/svelte-query
       '@tanstack/svelte-query-devtools':
-        specifier: ^6.4.14
+        specifier: ^6.4.15
         version: link:../../../packages/svelte-query-devtools
     devDependencies:
       '@sveltejs/vite-plugin-svelte':
@@ -5844,7 +5832,7 @@ importers:
         specifier: ^0.5.0
         version: 0.5.0(@typescript-eslint/utils@8.72.2(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3))(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)
       '@tanstack/eslint-plugin-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/eslint-plugin-query
       '@tsconfig/svelte':
         specifier: ^5.0.4
@@ -5874,10 +5862,10 @@ importers:
   examples/svelte/ssr-sveltekit:
     dependencies:
       '@tanstack/svelte-query':
-        specifier: ^6.4.14
+        specifier: ^6.4.15
         version: link:../../../packages/svelte-query
       '@tanstack/svelte-query-devtools':
-        specifier: ^6.4.14
+        specifier: ^6.4.15
         version: link:../../../packages/svelte-query-devtools
     devDependencies:
       '@sveltejs/adapter-auto':
@@ -5893,7 +5881,7 @@ importers:
         specifier: ^0.5.0
         version: 0.5.0(@typescript-eslint/utils@8.72.2(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3))(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)
       '@tanstack/eslint-plugin-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/eslint-plugin-query
       '@typescript-eslint/parser':
         specifier: ^8.72.1
@@ -5920,10 +5908,10 @@ importers:
   examples/svelte/star-wars-sveltekit:
     dependencies:
       '@tanstack/svelte-query':
-        specifier: ^6.4.14
+        specifier: ^6.4.15
         version: link:../../../packages/svelte-query
       '@tanstack/svelte-query-devtools':
-        specifier: ^6.4.14
+        specifier: ^6.4.15
         version: link:../../../packages/svelte-query-devtools
     devDependencies:
       '@sveltejs/adapter-auto':
@@ -5942,7 +5930,7 @@ importers:
         specifier: ^0.5.0
         version: 0.5.0(@typescript-eslint/utils@8.72.2(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3))(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)
       '@tanstack/eslint-plugin-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/eslint-plugin-query
       '@typescript-eslint/parser':
         specifier: ^8.72.1
@@ -5978,10 +5966,10 @@ importers:
         specifier: ^0.2.0
         version: 0.2.0(vue@3.5.44(typescript@6.0.3))
       '@tanstack/vue-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/vue-query
       '@tanstack/vue-query-devtools':
-        specifier: ^6.4.14
+        specifier: ^6.4.15
         version: link:../../../packages/vue-query-devtools
       vue:
         specifier: ^3.5.44
@@ -5991,7 +5979,7 @@ importers:
         specifier: ^0.5.0
         version: 0.5.0(@typescript-eslint/utils@8.72.2(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3))(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)
       '@tanstack/eslint-plugin-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/eslint-plugin-query
       '@vitejs/plugin-vue':
         specifier: ^6.0.9
@@ -6018,10 +6006,10 @@ importers:
   examples/vue/auto-refetching-nuxt4:
     dependencies:
       '@tanstack/vue-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/vue-query
       '@tanstack/vue-query-devtools':
-        specifier: ^6.4.14
+        specifier: ^6.4.15
         version: link:../../../packages/vue-query-devtools
       nuxt:
         specifier: ^4.6.3
@@ -6040,7 +6028,7 @@ importers:
         specifier: ^0.5.0
         version: 0.5.0(@typescript-eslint/utils@8.72.2(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3))(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)
       '@tanstack/eslint-plugin-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/eslint-plugin-query
       eslint:
         specifier: ^9.39.5
@@ -6061,10 +6049,10 @@ importers:
   examples/vue/basic:
     dependencies:
       '@tanstack/vue-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/vue-query
       '@tanstack/vue-query-devtools':
-        specifier: ^6.4.14
+        specifier: ^6.4.15
         version: link:../../../packages/vue-query-devtools
       vue:
         specifier: ^3.5.44
@@ -6074,7 +6062,7 @@ importers:
         specifier: ^0.5.0
         version: 0.5.0(@typescript-eslint/utils@8.72.2(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3))(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)
       '@tanstack/eslint-plugin-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/eslint-plugin-query
       '@vitejs/plugin-vue':
         specifier: ^6.0.9
@@ -6101,10 +6089,10 @@ importers:
   examples/vue/basic-graphql-request:
     dependencies:
       '@tanstack/vue-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/vue-query
       '@tanstack/vue-query-devtools':
-        specifier: ^6.4.14
+        specifier: ^6.4.15
         version: link:../../../packages/vue-query-devtools
       graphql:
         specifier: ^16.9.0
@@ -6120,7 +6108,7 @@ importers:
         specifier: ^0.5.0
         version: 0.5.0(@typescript-eslint/utils@8.72.2(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3))(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)
       '@tanstack/eslint-plugin-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/eslint-plugin-query
       '@vitejs/plugin-vue':
         specifier: ^6.0.9
@@ -6150,10 +6138,10 @@ importers:
         specifier: ^0.2.0
         version: 0.2.0(vue@3.5.44(typescript@6.0.3))
       '@tanstack/vue-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/vue-query
       '@tanstack/vue-query-devtools':
-        specifier: ^6.4.14
+        specifier: ^6.4.15
         version: link:../../../packages/vue-query-devtools
       vue:
         specifier: ^3.5.44
@@ -6163,7 +6151,7 @@ importers:
         specifier: ^0.5.0
         version: 0.5.0(@typescript-eslint/utils@8.72.2(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3))(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)
       '@tanstack/eslint-plugin-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/eslint-plugin-query
       '@vitejs/plugin-vue':
         specifier: ^6.0.9
@@ -6190,10 +6178,10 @@ importers:
   examples/vue/chat:
     dependencies:
       '@tanstack/vue-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/vue-query
       '@tanstack/vue-query-devtools':
-        specifier: ^6.4.14
+        specifier: ^6.4.15
         version: link:../../../packages/vue-query-devtools
       vue:
         specifier: ^3.5.44
@@ -6206,7 +6194,7 @@ importers:
         specifier: ^0.5.0
         version: 0.5.0(@typescript-eslint/utils@8.72.2(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3))(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)
       '@tanstack/eslint-plugin-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/eslint-plugin-query
       '@vitejs/plugin-vue':
         specifier: ^6.0.9
@@ -6239,10 +6227,10 @@ importers:
         specifier: ^0.2.0
         version: 0.2.0(vue@3.5.44(typescript@6.0.3))
       '@tanstack/vue-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/vue-query
       '@tanstack/vue-query-devtools':
-        specifier: ^6.4.14
+        specifier: ^6.4.15
         version: link:../../../packages/vue-query-devtools
       '@tanstack/vue-router':
         specifier: ^1.170.42
@@ -6258,7 +6246,7 @@ importers:
         specifier: ^0.5.0
         version: 0.5.0(@typescript-eslint/utils@8.72.2(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3))(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)
       '@tanstack/eslint-plugin-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/eslint-plugin-query
       '@tanstack/router-plugin':
         specifier: ^1.168.48
@@ -6291,10 +6279,10 @@ importers:
         specifier: ^0.2.0
         version: 0.2.0(vue@3.5.44(typescript@6.0.3))
       '@tanstack/vue-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/vue-query
       '@tanstack/vue-query-devtools':
-        specifier: ^6.4.14
+        specifier: ^6.4.15
         version: link:../../../packages/vue-query-devtools
       match-sorter:
         specifier: ^8.3.0
@@ -6310,7 +6298,7 @@ importers:
         specifier: ^0.5.0
         version: 0.5.0(@typescript-eslint/utils@8.72.2(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3))(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)
       '@tanstack/eslint-plugin-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/eslint-plugin-query
       '@vitejs/plugin-vue':
         specifier: ^6.0.9
@@ -6337,10 +6325,10 @@ importers:
   examples/vue/default-query-function:
     dependencies:
       '@tanstack/vue-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/vue-query
       '@tanstack/vue-query-devtools':
-        specifier: ^6.4.14
+        specifier: ^6.4.15
         version: link:../../../packages/vue-query-devtools
       vue:
         specifier: ^3.5.44
@@ -6350,7 +6338,7 @@ importers:
         specifier: ^0.5.0
         version: 0.5.0(@typescript-eslint/utils@8.72.2(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3))(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)
       '@tanstack/eslint-plugin-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/eslint-plugin-query
       '@vitejs/plugin-vue':
         specifier: ^6.0.9
@@ -6377,7 +6365,7 @@ importers:
   examples/vue/dependent-queries:
     dependencies:
       '@tanstack/vue-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/vue-query
       vue:
         specifier: ^3.5.44
@@ -6387,7 +6375,7 @@ importers:
         specifier: ^0.5.0
         version: 0.5.0(@typescript-eslint/utils@8.72.2(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3))(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)
       '@tanstack/eslint-plugin-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/eslint-plugin-query
       '@vitejs/plugin-vue':
         specifier: ^6.0.9
@@ -6414,10 +6402,10 @@ importers:
   examples/vue/devtools-panel:
     dependencies:
       '@tanstack/vue-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/vue-query
       '@tanstack/vue-query-devtools':
-        specifier: ^6.4.14
+        specifier: ^6.4.15
         version: link:../../../packages/vue-query-devtools
       vue:
         specifier: ^3.5.44
@@ -6427,7 +6415,7 @@ importers:
         specifier: ^0.5.0
         version: 0.5.0(@typescript-eslint/utils@8.72.2(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3))(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)
       '@tanstack/eslint-plugin-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/eslint-plugin-query
       '@vitejs/plugin-vue':
         specifier: ^6.0.9
@@ -6454,10 +6442,10 @@ importers:
   examples/vue/infinite-query-with-max-pages-nuxt4:
     dependencies:
       '@tanstack/vue-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/vue-query
       '@tanstack/vue-query-devtools':
-        specifier: ^6.4.14
+        specifier: ^6.4.15
         version: link:../../../packages/vue-query-devtools
       nuxt:
         specifier: ^4.6.3
@@ -6476,7 +6464,7 @@ importers:
         specifier: ^0.5.0
         version: 0.5.0(@typescript-eslint/utils@8.72.2(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3))(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)
       '@tanstack/eslint-plugin-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/eslint-plugin-query
       eslint:
         specifier: ^9.39.5
@@ -6497,10 +6485,10 @@ importers:
   examples/vue/load-more-infinite-scroll-nuxt4:
     dependencies:
       '@tanstack/vue-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/vue-query
       '@tanstack/vue-query-devtools':
-        specifier: ^6.4.14
+        specifier: ^6.4.15
         version: link:../../../packages/vue-query-devtools
       '@vueuse/core':
         specifier: ^15.0.0
@@ -6522,7 +6510,7 @@ importers:
         specifier: ^0.5.0
         version: 0.5.0(@typescript-eslint/utils@8.72.2(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3))(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)
       '@tanstack/eslint-plugin-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/eslint-plugin-query
       eslint:
         specifier: ^9.39.5
@@ -6543,16 +6531,16 @@ importers:
   examples/vue/offline-tanstack-router:
     dependencies:
       '@tanstack/query-async-storage-persister':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/query-async-storage-persister
       '@tanstack/query-persist-client-core':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/query-persist-client-core
       '@tanstack/vue-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/vue-query
       '@tanstack/vue-query-devtools':
-        specifier: ^6.4.14
+        specifier: ^6.4.15
         version: link:../../../packages/vue-query-devtools
       '@tanstack/vue-router':
         specifier: ^1.170.42
@@ -6571,7 +6559,7 @@ importers:
         specifier: ^0.5.0
         version: 0.5.0(@typescript-eslint/utils@8.72.2(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3))(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)
       '@tanstack/eslint-plugin-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/eslint-plugin-query
       '@tanstack/router-plugin':
         specifier: ^1.168.48
@@ -6601,16 +6589,16 @@ importers:
   examples/vue/offline-vue-router:
     dependencies:
       '@tanstack/query-async-storage-persister':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/query-async-storage-persister
       '@tanstack/query-persist-client-core':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/query-persist-client-core
       '@tanstack/vue-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/vue-query
       '@tanstack/vue-query-devtools':
-        specifier: ^6.4.14
+        specifier: ^6.4.15
         version: link:../../../packages/vue-query-devtools
       msw:
         specifier: ^2.15.0
@@ -6629,7 +6617,7 @@ importers:
         specifier: ^0.5.0
         version: 0.5.0(@typescript-eslint/utils@8.72.2(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3))(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)
       '@tanstack/eslint-plugin-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/eslint-plugin-query
       '@vitejs/plugin-vue':
         specifier: ^6.0.9
@@ -6656,10 +6644,10 @@ importers:
   examples/vue/optimistic-updates-nuxt4:
     dependencies:
       '@tanstack/vue-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/vue-query
       '@tanstack/vue-query-devtools':
-        specifier: ^6.4.14
+        specifier: ^6.4.15
         version: link:../../../packages/vue-query-devtools
       nuxt:
         specifier: ^4.6.3
@@ -6678,7 +6666,7 @@ importers:
         specifier: ^0.5.0
         version: 0.5.0(@typescript-eslint/utils@8.72.2(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3))(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)
       '@tanstack/eslint-plugin-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/eslint-plugin-query
       eslint:
         specifier: ^9.39.5
@@ -6699,10 +6687,10 @@ importers:
   examples/vue/pagination-nuxt4:
     dependencies:
       '@tanstack/vue-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/vue-query
       '@tanstack/vue-query-devtools':
-        specifier: ^6.4.14
+        specifier: ^6.4.15
         version: link:../../../packages/vue-query-devtools
       nuxt:
         specifier: ^4.6.3
@@ -6721,7 +6709,7 @@ importers:
         specifier: ^0.5.0
         version: 0.5.0(@typescript-eslint/utils@8.72.2(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3))(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)
       '@tanstack/eslint-plugin-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/eslint-plugin-query
       eslint:
         specifier: ^9.39.5
@@ -6742,10 +6730,10 @@ importers:
   examples/vue/persister:
     dependencies:
       '@tanstack/query-persist-client-core':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/query-persist-client-core
       '@tanstack/vue-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/vue-query
       idb-keyval:
         specifier: ^6.3.0
@@ -6758,7 +6746,7 @@ importers:
         specifier: ^0.5.0
         version: 0.5.0(@typescript-eslint/utils@8.72.2(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3))(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)
       '@tanstack/eslint-plugin-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/eslint-plugin-query
       '@vitejs/plugin-vue':
         specifier: ^6.0.9
@@ -6782,10 +6770,10 @@ importers:
   examples/vue/playground:
     dependencies:
       '@tanstack/vue-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/vue-query
       '@tanstack/vue-query-devtools':
-        specifier: ^6.4.14
+        specifier: ^6.4.15
         version: link:../../../packages/vue-query-devtools
       vue:
         specifier: ^3.5.44
@@ -6795,7 +6783,7 @@ importers:
         specifier: ^0.5.0
         version: 0.5.0(@typescript-eslint/utils@8.72.2(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3))(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)
       '@tanstack/eslint-plugin-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/eslint-plugin-query
       '@vitejs/plugin-vue':
         specifier: ^6.0.9
@@ -6822,10 +6810,10 @@ importers:
   examples/vue/prefetching-nuxt4:
     dependencies:
       '@tanstack/vue-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/vue-query
       '@tanstack/vue-query-devtools':
-        specifier: ^6.4.14
+        specifier: ^6.4.15
         version: link:../../../packages/vue-query-devtools
       nuxt:
         specifier: ^4.6.3
@@ -6844,7 +6832,7 @@ importers:
         specifier: ^0.5.0
         version: 0.5.0(@typescript-eslint/utils@8.72.2(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3))(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)
       '@tanstack/eslint-plugin-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/eslint-plugin-query
       eslint:
         specifier: ^9.39.5
@@ -6865,10 +6853,10 @@ importers:
   examples/vue/rick-morty-vue-router:
     dependencies:
       '@tanstack/vue-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/vue-query
       '@tanstack/vue-query-devtools':
-        specifier: ^6.4.14
+        specifier: ^6.4.15
         version: link:../../../packages/vue-query-devtools
       vue:
         specifier: ^3.5.44
@@ -6884,7 +6872,7 @@ importers:
         specifier: ^0.5.0
         version: 0.5.0(@typescript-eslint/utils@8.72.2(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3))(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)
       '@tanstack/eslint-plugin-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/eslint-plugin-query
       '@vitejs/plugin-vue':
         specifier: ^6.0.9
@@ -6914,10 +6902,10 @@ importers:
   examples/vue/shadow-dom:
     dependencies:
       '@tanstack/vue-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/vue-query
       '@tanstack/vue-query-devtools':
-        specifier: ^6.4.14
+        specifier: ^6.4.15
         version: link:../../../packages/vue-query-devtools
       vue:
         specifier: ^3.5.44
@@ -6927,7 +6915,7 @@ importers:
         specifier: ^0.5.0
         version: 0.5.0(@typescript-eslint/utils@8.72.2(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3))(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)
       '@tanstack/eslint-plugin-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/eslint-plugin-query
       '@vitejs/plugin-vue':
         specifier: ^6.0.9
@@ -6954,10 +6942,10 @@ importers:
   examples/vue/simple:
     dependencies:
       '@tanstack/vue-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/vue-query
       '@tanstack/vue-query-devtools':
-        specifier: ^6.4.14
+        specifier: ^6.4.15
         version: link:../../../packages/vue-query-devtools
       vue:
         specifier: ^3.5.44
@@ -6967,7 +6955,7 @@ importers:
         specifier: ^0.5.0
         version: 0.5.0(@typescript-eslint/utils@8.72.2(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3))(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)
       '@tanstack/eslint-plugin-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/eslint-plugin-query
       '@vitejs/plugin-vue':
         specifier: ^6.0.9
@@ -6994,10 +6982,10 @@ importers:
   examples/vue/simple-nuxt3:
     dependencies:
       '@tanstack/vue-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/vue-query
       '@tanstack/vue-query-devtools':
-        specifier: ^6.4.14
+        specifier: ^6.4.15
         version: link:../../../packages/vue-query-devtools
       nuxt:
         specifier: ^3.21.11
@@ -7016,7 +7004,7 @@ importers:
         specifier: ^0.5.0
         version: 0.5.0(@typescript-eslint/utils@8.72.2(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3))(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)
       '@tanstack/eslint-plugin-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/eslint-plugin-query
       eslint:
         specifier: ^9.39.5
@@ -7037,10 +7025,10 @@ importers:
   examples/vue/simple-nuxt4:
     dependencies:
       '@tanstack/vue-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/vue-query
       '@tanstack/vue-query-devtools':
-        specifier: ^6.4.14
+        specifier: ^6.4.15
         version: link:../../../packages/vue-query-devtools
       nuxt:
         specifier: ^4.6.3
@@ -7059,7 +7047,7 @@ importers:
         specifier: ^0.5.0
         version: 0.5.0(@typescript-eslint/utils@8.72.2(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3))(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)
       '@tanstack/eslint-plugin-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/eslint-plugin-query
       eslint:
         specifier: ^9.39.5
@@ -7080,10 +7068,10 @@ importers:
   examples/vue/star-wars-vue-router:
     dependencies:
       '@tanstack/vue-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/vue-query
       '@tanstack/vue-query-devtools':
-        specifier: ^6.4.14
+        specifier: ^6.4.15
         version: link:../../../packages/vue-query-devtools
       vue:
         specifier: ^3.5.44
@@ -7099,7 +7087,7 @@ importers:
         specifier: ^0.5.0
         version: 0.5.0(@typescript-eslint/utils@8.72.2(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3))(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)
       '@tanstack/eslint-plugin-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/eslint-plugin-query
       '@vitejs/plugin-vue':
         specifier: ^6.0.9
@@ -7129,10 +7117,10 @@ importers:
   examples/vue/suspense:
     dependencies:
       '@tanstack/vue-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/vue-query
       '@tanstack/vue-query-devtools':
-        specifier: ^6.4.14
+        specifier: ^6.4.15
         version: link:../../../packages/vue-query-devtools
       vue:
         specifier: ^3.5.44
@@ -7142,7 +7130,7 @@ importers:
         specifier: ^0.5.0
         version: 0.5.0(@typescript-eslint/utils@8.72.2(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3))(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)
       '@tanstack/eslint-plugin-query':
-        specifier: ^5.108.11
+        specifier: ^5.109.0
         version: link:../../../packages/eslint-plugin-query
       '@vitejs/plugin-vue':
         specifier: ^6.0.9
@@ -7689,6 +7677,175 @@ importers:
         specifier: ^8.3.8
         version: 8.3.8(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.108.2)(sass@1.108.2)(terser@5.51.2)(tsx@4.23.15)(yaml@2.9.0)
 
+  integrations/typescript/compat:
+    dependencies:
+      '@lit-labs/ssr':
+        specifier: ^3.3.1
+        version: 3.3.1
+      '@solidjs/testing-library':
+        specifier: 'catalog:'
+        version: 0.8.10(@solidjs/router@1.0.1(solid-js@1.9.21))(solid-js@1.9.21)
+      '@tanstack/eslint-plugin-query':
+        specifier: workspace:*
+        version: link:../../../packages/eslint-plugin-query
+      '@tanstack/lit-query':
+        specifier: workspace:*
+        version: link:../../../packages/lit-query
+      '@tanstack/preact-query':
+        specifier: workspace:*
+        version: link:../../../packages/preact-query
+      '@tanstack/preact-query-devtools':
+        specifier: workspace:*
+        version: link:../../../packages/preact-query-devtools
+      '@tanstack/preact-query-persist-client':
+        specifier: workspace:*
+        version: link:../../../packages/preact-query-persist-client
+      '@tanstack/query-async-storage-persister':
+        specifier: workspace:*
+        version: link:../../../packages/query-async-storage-persister
+      '@tanstack/query-broadcast-client-experimental':
+        specifier: workspace:*
+        version: link:../../../packages/query-broadcast-client-experimental
+      '@tanstack/query-core':
+        specifier: workspace:*
+        version: link:../../../packages/query-core
+      '@tanstack/query-devtools':
+        specifier: workspace:*
+        version: link:../../../packages/query-devtools
+      '@tanstack/query-persist-client-core':
+        specifier: workspace:*
+        version: link:../../../packages/query-persist-client-core
+      '@tanstack/query-sync-storage-persister':
+        specifier: workspace:*
+        version: link:../../../packages/query-sync-storage-persister
+      '@tanstack/query-test-utils':
+        specifier: workspace:*
+        version: link:../../../packages/query-test-utils
+      '@tanstack/react-query':
+        specifier: workspace:*
+        version: link:../../../packages/react-query
+      '@tanstack/react-query-devtools':
+        specifier: workspace:*
+        version: link:../../../packages/react-query-devtools
+      '@tanstack/react-query-next-experimental':
+        specifier: workspace:*
+        version: link:../../../packages/react-query-next-experimental
+      '@tanstack/react-query-persist-client':
+        specifier: workspace:*
+        version: link:../../../packages/react-query-persist-client
+      '@tanstack/solid-query':
+        specifier: workspace:*
+        version: link:../../../packages/solid-query
+      '@tanstack/solid-query-devtools':
+        specifier: workspace:*
+        version: link:../../../packages/solid-query-devtools
+      '@tanstack/solid-query-persist-client':
+        specifier: workspace:*
+        version: link:../../../packages/solid-query-persist-client
+      '@tanstack/svelte-query':
+        specifier: workspace:*
+        version: link:../../../packages/svelte-query
+      '@tanstack/svelte-query-devtools':
+        specifier: workspace:*
+        version: link:../../../packages/svelte-query-devtools
+      '@tanstack/svelte-query-persist-client':
+        specifier: workspace:*
+        version: link:../../../packages/svelte-query-persist-client
+      '@tanstack/vue-query':
+        specifier: workspace:*
+        version: link:../../../packages/vue-query
+      '@tanstack/vue-query-devtools':
+        specifier: workspace:*
+        version: link:../../../packages/vue-query-devtools
+      '@testing-library/dom':
+        specifier: ^10.4.0
+        version: 10.4.1
+      '@testing-library/jest-dom':
+        specifier: ^6.8.0
+        version: 6.9.1
+      '@testing-library/preact':
+        specifier: 'catalog:'
+        version: 3.2.4(preact@11.0.1)
+      '@testing-library/react':
+        specifier: 'catalog:'
+        version: 16.3.2(@testing-library/dom@10.4.1)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@testing-library/react-render-stream':
+        specifier: ^2.0.2
+        version: 2.0.2(@jest/globals@30.3.0(supports-color@10.2.2))(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(expect@30.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(supports-color@10.2.2)
+      '@testing-library/svelte':
+        specifier: 'catalog:'
+        version: 5.3.1(svelte@5.57.1(@typescript-eslint/types@8.72.2))(vite@8.3.8(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.108.2)(sass@1.108.2)(terser@5.51.2)(tsx@4.23.15)(yaml@2.9.1))(vitest@5.0.5)
+      '@types/node':
+        specifier: ^24.19.2
+        version: 24.19.2
+      '@types/react':
+        specifier: ^19.3.0
+        version: 19.3.0
+      '@types/react-dom':
+        specifier: ^19.3.0
+        version: 19.3.0(@types/react@19.3.0)
+      broadcast-channel:
+        specifier: ^7.4.0
+        version: 7.4.0
+      eslint:
+        specifier: 'catalog:'
+        version: 9.39.5(jiti@2.7.0)(supports-color@10.2.2)
+      lit:
+        specifier: ^3.3.3
+        version: 3.3.3
+      next:
+        specifier: ^16.4.5
+        version: 16.4.5(@babel/core@7.29.7(supports-color@10.2.2))(@types/node@24.19.2)(babel-plugin-react-compiler@1.0.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@1.108.2)
+      preact:
+        specifier: 'catalog:'
+        version: 11.0.1(preact-render-to-string@6.8.0)
+      preact-render-to-string:
+        specifier: ^6.8.0
+        version: 6.8.0(preact@11.0.1)
+      react:
+        specifier: 'catalog:'
+        version: 19.3.1
+      react-dom:
+        specifier: 'catalog:'
+        version: 19.3.1(react@19.3.1)
+      react-error-boundary:
+        specifier: ^4.1.2
+        version: 4.1.2(react@19.3.1)
+      solid-js:
+        specifier: 'catalog:'
+        version: 1.9.21
+      svelte:
+        specifier: 'catalog:'
+        version: 5.57.1(@typescript-eslint/types@8.72.2)
+      typescript:
+        specifier: 'catalog:'
+        version: 6.0.3
+      vitest:
+        specifier: ^5.0.5
+        version: 5.0.5(@types/node@24.19.2)(@vitest/coverage-istanbul@5.0.5)(jsdom@27.4.0(supports-color@10.2.2))(msw@2.15.0(@types/node@24.19.2)(typescript@6.0.3))(vite@8.3.8(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.108.2)(sass@1.108.2)(terser@5.51.2)(tsx@4.23.15)(yaml@2.9.1))
+      vue:
+        specifier: 'catalog:'
+        version: 3.5.44(typescript@6.0.3)
+      vue-demi:
+        specifier: ^0.14.10
+        version: 0.14.10(@vue/composition-api@1.7.2(vue@3.5.44(typescript@6.0.3)))(vue@3.5.44(typescript@6.0.3))
+    devDependencies:
+      typescript58:
+        specifier: npm:typescript@5.8
+        version: typescript@5.8.3
+      typescript59:
+        specifier: npm:typescript@5.9
+        version: typescript@5.9.3
+      typescript60:
+        specifier: npm:typescript@6.0
+        version: typescript@6.0.3
+      typescript70:
+        specifier: npm:typescript@7.0
+        version: typescript@7.0.2
+      typescript71:
+        specifier: npm:typescript@7.1
+        version: typescript@7.1.2
+
   integrations/vue/declaration-emit:
     dependencies:
       '@tanstack/vue-query':
@@ -7822,9 +7979,6 @@ importers:
       '@testing-library/angular':
         specifier: 'catalog:'
         version: 19.6.0(@angular/core@22.3.0(@angular/compiler@22.3.0)(rxjs@7.8.2)(zone.js@0.16.1))(@angular/router@22.3.0(@angular/common@22.3.0(@angular/core@22.3.0(@angular/compiler@22.3.0)(rxjs@7.8.2)(zone.js@0.16.1))(rxjs@7.8.2))(@angular/core@22.3.0(@angular/compiler@22.3.0)(rxjs@7.8.2)(zone.js@0.16.1))(@angular/platform-browser@22.3.0(@angular/common@22.3.0(@angular/core@22.3.0(@angular/compiler@22.3.0)(rxjs@7.8.2)(zone.js@0.16.1))(rxjs@7.8.2))(@angular/core@22.3.0(@angular/compiler@22.3.0)(rxjs@7.8.2)(zone.js@0.16.1)))(rxjs@7.8.2))(@testing-library/dom@10.4.1)
-      npm-run-all2:
-        specifier: ^9.0.3
-        version: 9.0.3
       rxjs:
         specifier: ^7.8.2
         version: 7.8.2
@@ -7879,9 +8033,6 @@ importers:
       '@testing-library/jest-dom':
         specifier: ^6.8.0
         version: 6.9.1
-      npm-run-all2:
-        specifier: ^9.0.3
-        version: 9.0.3
       rxjs:
         specifier: ^7.8.2
         version: 7.8.2
@@ -7945,9 +8096,6 @@ importers:
       '@testing-library/dom':
         specifier: ^10.4.0
         version: 10.4.1
-      npm-run-all2:
-        specifier: ^9.0.3
-        version: 9.0.3
       typescript:
         specifier: 'catalog:'
         version: 6.0.3
@@ -14675,8 +14823,8 @@ packages:
     peerDependencies:
       svelte: ^5.0.0
 
-  '@tanstack/typedoc-config@0.3.5':
-    resolution: {integrity: sha512-ssYx7Z7qY0SkDsnblPUVAQn5cZhvgohIJtmEBMA0R61XvnR/5A3bkC8cEYYV/TwAdFQ2ZfPrRxN0ea1z1tKapw==}
+  '@tanstack/typedoc-config@0.3.6':
+    resolution: {integrity: sha512-s3NNfuNXG9tufYFSqORplqdURNZIUqDkl504uoBCVdcV2MIZZQSqVx6Upx0TyUkx8R+MOP5HFAd/HJXfZPlPEw==}
     engines: {node: '>=18'}
 
   '@tanstack/virtual-core@3.19.10':
@@ -15022,14 +15170,26 @@ packages:
     cpu: [ppc64]
     os: [aix]
 
+  '@typescript/typescript-aix-ppc64@7.1.2':
+    resolution: {integrity: sha512-YsNgZa+GznqU44qLeZgixR7cwSCJO9WHuI0bf7CtPV8Z1knfzy5kIU/I+P5b4BLtNNLyz6OAbDHLzCFN+jJLpg==}
+    engines: {node: '>=16.20.0'}
+    cpu: [ppc64]
+    os: [aix]
+
+  '@typescript/typescript-android-arm64@7.1.2':
+    resolution: {integrity: sha512-n2PyVOnlJtU4vqVxi2U3DknIcKjuGwGgXBiOjo3UOmF2isK3a14iZGTeNBjUZSGcmaU2t8OBuEXOtq3oPv5Iqw==}
+    engines: {node: '>=16.20.0'}
+    cpu: [arm64]
+    os: [android]
+
   '@typescript/typescript-darwin-arm64@7.0.2':
     resolution: {integrity: sha512-gowzar9MwS/aRWp6f3a4KUqzRjAZjOsmGNCM6LcTgXum+dBfgsBVMN+AgvOCCbguXyick6LJhpBszxMebJ8syA==}
     engines: {node: '>=16.20.0'}
     cpu: [arm64]
     os: [darwin]
 
-  '@typescript/typescript-darwin-arm64@7.1.0-dev.20261009.1':
-    resolution: {integrity: sha512-m1MMcqEmqjNjHDUn/boOGmKzglrzUK0jsIbRlPujZg1YdT3/LpzA20jr2vz/yKx5h3rgadpEXmocbkq6FhiwEw==}
+  '@typescript/typescript-darwin-arm64@7.1.2':
+    resolution: {integrity: sha512-ROVgh8dtipoZEPF/9iT0KXjmSYYqEvJkE0lZ04hCOXuJM7aaZk/cqorkjTTxTg5flNNmgTkinIMKLso7xsqQAA==}
     engines: {node: '>=16.20.0'}
     cpu: [arm64]
     os: [darwin]
@@ -15040,8 +15200,8 @@ packages:
     cpu: [x64]
     os: [darwin]
 
-  '@typescript/typescript-darwin-x64@7.1.0-dev.20261009.1':
-    resolution: {integrity: sha512-O1OERN7NeCWA4lMbJGkwPyLjoUyhSCV3hRq9AC/Rnt+bOYJNhs18VnxY9WY5/Jhtqiuxk6aHipsccntPXmdZFQ==}
+  '@typescript/typescript-darwin-x64@7.1.2':
+    resolution: {integrity: sha512-M6lYqP/RRk/R7qhC1/1w529Ta9j+xPmPC07VVqJffPRDcSeV6gapFu3z6kpjv8pt5D3ukjjonG7OZ+6laa4A9Q==}
     engines: {node: '>=16.20.0'}
     cpu: [x64]
     os: [darwin]
@@ -15052,8 +15212,20 @@ packages:
     cpu: [arm64]
     os: [freebsd]
 
+  '@typescript/typescript-freebsd-arm64@7.1.2':
+    resolution: {integrity: sha512-HwXqnoIqGZw5Tqkg6rErOfs2LSsvQDJ1+QwoPVVVlS5UI9mUIc0/h+yAO6guvSn4gg9RqfcvxP2kcIIV4CxGGw==}
+    engines: {node: '>=16.20.0'}
+    cpu: [arm64]
+    os: [freebsd]
+
   '@typescript/typescript-freebsd-x64@7.0.2':
     resolution: {integrity: sha512-UMGDx5sTpzNw3WiPebH7l90IWfJggEd+egHt/q6p7/Cm3zqoV7VxkGXt+3DxPIw8CcmvAB0j3sVVfbhX+M4Tpw==}
+    engines: {node: '>=16.20.0'}
+    cpu: [x64]
+    os: [freebsd]
+
+  '@typescript/typescript-freebsd-x64@7.1.2':
+    resolution: {integrity: sha512-rrb0b6dPAgqvLCu6/dz7+urwmnikpWlbo7f75GjZTL1yZzM0KTiDH3o+2uKorWW0U2+EoUHnzDxMKKWOFXB/0A==}
     engines: {node: '>=16.20.0'}
     cpu: [x64]
     os: [freebsd]
@@ -15064,8 +15236,8 @@ packages:
     cpu: [arm64]
     os: [linux]
 
-  '@typescript/typescript-linux-arm64@7.1.0-dev.20261009.1':
-    resolution: {integrity: sha512-ALgtgCdH16y5ycjQ8rIDYBtpnMJ7U2Vpo+KE3e6k9Ja3LbFg82yHxhLYjd8GBUFt7K93jllQlJcZYXgO8kTLZw==}
+  '@typescript/typescript-linux-arm64@7.1.2':
+    resolution: {integrity: sha512-zq0kYEeJC23DfgGqh8muxOJEAhNxbWpsHpjz1iSex7sO7mX5tGZsLPmIGQO7IkJPQYNLxSQRX4FHpvH094uT1w==}
     engines: {node: '>=16.20.0'}
     cpu: [arm64]
     os: [linux]
@@ -15076,8 +15248,8 @@ packages:
     cpu: [arm]
     os: [linux]
 
-  '@typescript/typescript-linux-arm@7.1.0-dev.20261009.1':
-    resolution: {integrity: sha512-wmIB/rMko4L9zqv7mM5KlOQTGQvnOQ4ZqfQltdq1IYJz6KYgoHeI/RAAWDGwhGF5i0rK3Bhs9uqLugqQBCuXYQ==}
+  '@typescript/typescript-linux-arm@7.1.2':
+    resolution: {integrity: sha512-FyanH4+/SarhqHEKDgTEObfKxoIWAlyMCwU37gAoZY9S3Fz6IOttqXQzL4QWac2hGZglbLw8RWyNiDcU9gGO0Q==}
     engines: {node: '>=16.20.0'}
     cpu: [arm]
     os: [linux]
@@ -15088,8 +15260,20 @@ packages:
     cpu: [loong64]
     os: [linux]
 
+  '@typescript/typescript-linux-loong64@7.1.2':
+    resolution: {integrity: sha512-0KSGwfqibTsLMvWZ7Y7jqZNeGYLpi8ckcbW9Ucm9/nuyIrbo305TcQcpDw0Cr+Mq5+LNnCLyYBjAsqtOb9q13w==}
+    engines: {node: '>=16.20.0'}
+    cpu: [loong64]
+    os: [linux]
+
   '@typescript/typescript-linux-mips64el@7.0.2':
     resolution: {integrity: sha512-R4KvAMnE43W5Qeqb0Ly56O3mWMWIAgsMyz36DCaycd5nbg/9kzm0liw3JocfRqyJY0KPmzFjbswozXyW0DnIYA==}
+    engines: {node: '>=16.20.0'}
+    cpu: [mips64el]
+    os: [linux]
+
+  '@typescript/typescript-linux-mips64el@7.1.2':
+    resolution: {integrity: sha512-XOOBsphHfdsTli6N7YE7NjkEVimdEABnlM1uebgI7nkmPJfJNjWcx9+y90UnKL/vY6w84XriVtClZySTb4VUTQ==}
     engines: {node: '>=16.20.0'}
     cpu: [mips64el]
     os: [linux]
@@ -15100,8 +15284,20 @@ packages:
     cpu: [ppc64]
     os: [linux]
 
+  '@typescript/typescript-linux-ppc64@7.1.2':
+    resolution: {integrity: sha512-39qp4v0NxL4XMmTpFks6IMSgsDmJnXKXCF7X/QQav3saRdETDIqd2CVN+z3zr/h9xywlwSt3/d+Wf7lmcn3Yow==}
+    engines: {node: '>=16.20.0'}
+    cpu: [ppc64]
+    os: [linux]
+
   '@typescript/typescript-linux-riscv64@7.0.2':
     resolution: {integrity: sha512-wf0jqEDOjrPRnKwYRyyJDRo11KMbvMFrU+q4zqKyChODBzvlkbhNQfKvLxQCcwTpdDaXSHZTVuh0JoCrKCUMHQ==}
+    engines: {node: '>=16.20.0'}
+    cpu: [riscv64]
+    os: [linux]
+
+  '@typescript/typescript-linux-riscv64@7.1.2':
+    resolution: {integrity: sha512-DLoZiLLG20x0PijSJ6dNzxrrzyTNRSzxg5tJQitP1kUp7noNuaZgVR2LGBnv0/wZQzvTNJZZ1JY5Accsu5GLXQ==}
     engines: {node: '>=16.20.0'}
     cpu: [riscv64]
     os: [linux]
@@ -15112,14 +15308,20 @@ packages:
     cpu: [s390x]
     os: [linux]
 
+  '@typescript/typescript-linux-s390x@7.1.2':
+    resolution: {integrity: sha512-QM2qw0r6ipAknjGP+MAudLz8A6AWOy+Omy0MI7sFGRfP4XqcHOStZLS4IQa24wyfB6IilEo0jBnEcBpmIcRwyQ==}
+    engines: {node: '>=16.20.0'}
+    cpu: [s390x]
+    os: [linux]
+
   '@typescript/typescript-linux-x64@7.0.2':
     resolution: {integrity: sha512-EYdf2cNg7rgCWJnxCdJ+F3V39O8ihb37eHAu1LK8oAFizgTQbPOK7zHHXbPt8rX24COqODXeI3sIf0fCXG7H/A==}
     engines: {node: '>=16.20.0'}
     cpu: [x64]
     os: [linux]
 
-  '@typescript/typescript-linux-x64@7.1.0-dev.20261009.1':
-    resolution: {integrity: sha512-wZgAhamV43/6yMJp8lZLkyvFRpgUiDA58iKYkZuY3e+vKYOZHTB6SgqeQCBbbrfACMAhE2T6UWq04QD6wi/pUw==}
+  '@typescript/typescript-linux-x64@7.1.2':
+    resolution: {integrity: sha512-LSv/JtN5OWFCbptROBUlqgGaYF1f7oF8jDCvrZiGIUQJZZEfCWI6QPVzV3L/o8at0PavPSzrjVhfUPdpJvg0cg==}
     engines: {node: '>=16.20.0'}
     cpu: [x64]
     os: [linux]
@@ -15130,8 +15332,20 @@ packages:
     cpu: [arm64]
     os: [netbsd]
 
+  '@typescript/typescript-netbsd-arm64@7.1.2':
+    resolution: {integrity: sha512-SIdelBM3Ez7gnKRKX7E+G3amRZxOfFOXNBG1+ctQ2o1WwXu1xv9vFUJZMNtEphmAA+X/kn1qMICra3Ere6xnBw==}
+    engines: {node: '>=16.20.0'}
+    cpu: [arm64]
+    os: [netbsd]
+
   '@typescript/typescript-netbsd-x64@7.0.2':
     resolution: {integrity: sha512-8YIT0EHM/3dq10ZOVF/A7pc/YSMtbcecct4rWtexrnSCHOPcpC2KTLXfTCR6vDpnSiY12heNb1GiN/wu+T/FyA==}
+    engines: {node: '>=16.20.0'}
+    cpu: [x64]
+    os: [netbsd]
+
+  '@typescript/typescript-netbsd-x64@7.1.2':
+    resolution: {integrity: sha512-2ARc0RcV2C4ZMk5IGY2F7CwxQG109haDqKhW/ipjcqwcpirBA6Hsco80Fd1BEmEsEZZxRCNRsOTYDmry4hmvjg==}
     engines: {node: '>=16.20.0'}
     cpu: [x64]
     os: [netbsd]
@@ -15142,8 +15356,20 @@ packages:
     cpu: [arm64]
     os: [openbsd]
 
+  '@typescript/typescript-openbsd-arm64@7.1.2':
+    resolution: {integrity: sha512-7jGJg4ONS55EDZ1XM9NjAh8KMzs12d8Z5D9fNmXZCENUV9w9DsbTi6+tuJkZz+duv/2qwG4DN/uAjl/Hjld/mw==}
+    engines: {node: '>=16.20.0'}
+    cpu: [arm64]
+    os: [openbsd]
+
   '@typescript/typescript-openbsd-x64@7.0.2':
     resolution: {integrity: sha512-yX7s+Q0Dln0Dt9tEzZsAjXXR/+ytBM7AlglaqyeMPxQszJ1JhlJdZ6jLA+IzldHtflX81em7lDao1xXu+aRRkg==}
+    engines: {node: '>=16.20.0'}
+    cpu: [x64]
+    os: [openbsd]
+
+  '@typescript/typescript-openbsd-x64@7.1.2':
+    resolution: {integrity: sha512-9eVxgWWbFYKitj1QdWooGuGtkRi9/G0voRkavzDSofnCeKk66fGTRnpl77JoeQvrQURQu2NdbE6W+1giO6Mpnw==}
     engines: {node: '>=16.20.0'}
     cpu: [x64]
     os: [openbsd]
@@ -15154,14 +15380,20 @@ packages:
     cpu: [x64]
     os: [sunos]
 
+  '@typescript/typescript-sunos-x64@7.1.2':
+    resolution: {integrity: sha512-o38jupUDH8Q+JE1i8CKZU4Qo54LTmpwXec0zajQ9L/hxSR/C/9NRYWa1oTM5KOBIAiPKThx5zCWNs0UNEfIeLg==}
+    engines: {node: '>=16.20.0'}
+    cpu: [x64]
+    os: [sunos]
+
   '@typescript/typescript-win32-arm64@7.0.2':
     resolution: {integrity: sha512-Gyl1Vy6OsWesLzmq+EP0Fb7b4Nid5232AvcA2SFcdYreldpNtYFFofPjnt62y9hQy7VTaZp65ICJjuAQRaVcIQ==}
     engines: {node: '>=16.20.0'}
     cpu: [arm64]
     os: [win32]
 
-  '@typescript/typescript-win32-arm64@7.1.0-dev.20261009.1':
-    resolution: {integrity: sha512-ir4giZdkF/wsH3JBnI+oQA9npUCrxCnelevrWO9n/jPeneEGNBjaoeaqkEd4PzFHR9iU1nCD6oxcQf3oExeUmw==}
+  '@typescript/typescript-win32-arm64@7.1.2':
+    resolution: {integrity: sha512-rX04yghyJ/j+MHeTZ4tF+UEGxJd5ou3vN8/MhEP1HyiGwxDx+di6AWv7jfQppBW5L31d9eIraIgkI64SDwYiFA==}
     engines: {node: '>=16.20.0'}
     cpu: [arm64]
     os: [win32]
@@ -15172,8 +15404,8 @@ packages:
     cpu: [x64]
     os: [win32]
 
-  '@typescript/typescript-win32-x64@7.1.0-dev.20261009.1':
-    resolution: {integrity: sha512-5cd9xYpd77pA3DMrqai4yXCYQ0jNWRHo7C/JEAcQhHpch7os4sUQ1qtz1zdlK434gGBn5GM7HjWNMs2u5vSB1A==}
+  '@typescript/typescript-win32-x64@7.1.2':
+    resolution: {integrity: sha512-SNVdGaIOq1Ju3DwgbFp6ZgO3mLjR2Glav8VZkTVcfl3yrVVnU5XXKHLHzSNuuQzh/eB72A/+ekqeJ3vr8ofvgQ==}
     engines: {node: '>=16.20.0'}
     cpu: [x64]
     os: [win32]
@@ -19551,10 +19783,6 @@ packages:
   json-parse-better-errors@1.0.2:
     resolution: {integrity: sha512-mrqyZKfX5EhL7hvqcV6WG1yYjnjeuYDzDhhcAAUrq8Po85NBQBJP+ZDUT75qZQ98IkUoBqdkExkukOU7Ts2wrw==}
 
-  json-parse-even-better-errors@6.0.0:
-    resolution: {integrity: sha512-2/8adwnK1/+Fdjyts4r6wSpfANWw8zdNhU9U/Llk59c6O+DjSisPWPykwoL8gZmocP9Dy64S7oie2g+Mia123A==}
-    engines: {node: ^22.22.2 || ^24.15.0 || >=26.0.0}
-
   json-schema-to-typescript-lite@15.0.0:
     resolution: {integrity: sha512-5mMORSQm9oTLyjM4mWnyNBi2T042Fhg1/0gCIB6X8U/LVpM2A+Nmj2yEyArqVouDmFThDxpEXcnTgSrjkGJRFA==}
 
@@ -20062,10 +20290,6 @@ packages:
   memory-fs@0.5.0:
     resolution: {integrity: sha512-jA0rdU5KoQMC0e6ppoNRtpp6vjFq6+NY7r8hywnC7V+1Xj/MtHwGIbB1QaK/dunyjWteJzmkpd7ooeWg10T7GA==}
     engines: {node: '>=4.3.0 <5.0.0 || >=5.10'}
-
-  memorystream@0.3.1:
-    resolution: {integrity: sha512-S3UwM3yj5mtUSEfP41UZmt/0SCoVYUcU1rkXv+BQ5Ig8ndL4sPoJNBUJERafdPb5jjHJGuMgytgKvKIf58XNBw==}
-    engines: {node: '>= 0.10.0'}
 
   merge-anything@5.1.7:
     resolution: {integrity: sha512-eRtbOb1N5iyH0tkQDAoQ4Ipsp/5qSR79Dzrz8hEPxRX10RWWR/iQXdoKmBSRCThY1Fh5EhISDtpSc93fpxUniQ==}
@@ -20599,10 +20823,6 @@ packages:
     resolution: {integrity: sha512-nKgZ4mQpWz5Nry5KRqRcyCv37Uc24VH9UkNsIJJ58sC7ubyXtaiP4zfjOAsGiTVZIJ6rcfkmbYS0P4plVhdHEQ==}
     engines: {node: '>=18'}
 
-  npm-normalize-package-bin@6.0.0:
-    resolution: {integrity: sha512-tdt4aFn9QamlhdN3HV2D2ccpBwO5/fyjjbXUxYA6uBjyekMZcZvDq0aSj9t5Jo+tih6AYFnt/cuIRn9013e0Uw==}
-    engines: {node: ^22.22.2 || ^24.15.0 || >=26.0.0}
-
   npm-package-arg@11.0.3:
     resolution: {integrity: sha512-sHGJy8sOC1YraBywpzQlIKBE4pBbGbiF95U6Auspzyem956E0+FtDtsx1ZxlOJkQCZ1AFXAY/yuvtFYrOxF+Bw==}
     engines: {node: ^16.14.0 || >=18.0.0}
@@ -20610,11 +20830,6 @@ packages:
   npm-package-arg@14.0.0:
     resolution: {integrity: sha512-69XQh3k+dtGa1p+7RaR57IuG3rCko96xr/nUfN4yDYBXbTYICiWcOpsFKLN2GtGE9cyIljE+f1exnaYt9MvM+Q==}
     engines: {node: ^22.22.2 || ^24.15.0 || >=26.0.0}
-
-  npm-run-all2@9.0.3:
-    resolution: {integrity: sha512-BQAEdU1PtYc48qYRdghW2BVTQT3VqWCoFQmO87NlM1h1PYwMCKQpUWaNyB20V26caNzFsXQDfyOdznLlHCih6g==}
-    engines: {node: ^22.22.2 || ^24.15.0 || >=26.0.0, npm: '>= 10'}
-    hasBin: true
 
   npm-run-path@4.0.1:
     resolution: {integrity: sha512-S48WzZW777zhNIrn7gxOlISNAqi9ZC/uQFnRdbeIHhZhCA6UqpkOT8T1G7BvfdgP4Er8gF4sUbaS0i7QvIfCWw==}
@@ -21136,11 +21351,6 @@ packages:
   picomatch@4.0.7:
     resolution: {integrity: sha512-qcJu88Q2IWqJsDD529JKMdwGm/dvInW4HvQnRwiH9JtihJvzGOscDtHE3x1pBKeUOTysQ8kVmLnJ2kJu7yhcGA==}
     engines: {node: '>=12'}
-
-  pidtree@1.0.0:
-    resolution: {integrity: sha512-avfAvjB9Dd0wdj3rjJX//yS+G79OO0KrS5pJHFJENjYGX6N4SMgEDBBI/yFy0lloOYSaC6XQxzpOAMPfSYFV/Q==}
-    engines: {node: '>=18'}
-    hasBin: true
 
   pify@4.0.1:
     resolution: {integrity: sha512-uB80kBFb/tfd68bVleG9T5GGsGPjJrLAUpR5PZIrhBnIaRTQRjqdJSsIKkOP6OAIFbj7GOrcudc5pNjZ+geV2g==}
@@ -21765,10 +21975,6 @@ packages:
   react@19.3.1:
     resolution: {integrity: sha512-QNhWdt7nrgVWWQG58QuGsAR3jv3Hbe4mb4vz7w2csnHavciZJgda1CPNaldF6eVxv90ud3jUXpKlHL69gO38yw==}
     engines: {node: '>=0.10.0'}
-
-  read-package-json-fast@6.0.0:
-    resolution: {integrity: sha512-PNaGjoCnw9DBA2Kl8D+8po957z778q/HOPuY2u3Bkw/JO3eC8MDx7jn/PgMtSgpcBbs+6UOjDbwReGpXmRvs0g==}
-    engines: {node: ^22.22.2 || ^24.15.0 || >=26.0.0}
 
   readable-stream@2.3.8:
     resolution: {integrity: sha512-8p0AUk4XODgIewSi0l8Epjs+EVnWiK7NoDIEGU0HhE7+ZyY8D1IMY7odu5lRrFXGg71L15KG8QrPmum45RTtdA==}
@@ -23335,8 +23541,8 @@ packages:
       typedoc: 0.28.x
       typedoc-plugin-markdown: '>=4.11.0'
 
-  typedoc-plugin-markdown@4.14.0:
-    resolution: {integrity: sha512-Y2a3oDV9ekrbkk6RBSGH8GyNkh0xIdemIOOTr3tiRN/33nvFGStOs9nw+6Q84gF1XFkcVZrgM4Ckcsf6e/YpKQ==}
+  typedoc-plugin-markdown@4.14.1:
+    resolution: {integrity: sha512-24XX0oqyBsjBIBNoSH4wbgQkouci/CmgmO1ZBSaVkrcflqXFL2PQ5zFOpkz+Ewow5xQ3q2You+wrcmilNepRKg==}
     engines: {node: '>= 18'}
     peerDependencies:
       typedoc: 0.28.x
@@ -23371,11 +23577,6 @@ packages:
     engines: {node: '>=14.17'}
     hasBin: true
 
-  typescript@5.7.3:
-    resolution: {integrity: sha512-84MVSjMEHP+FQRPy3pX9sTVV/INIex71s9TL2Gm5FG/WG1SqXeKyZ0k7/blY/4FdOzI12CBy1vGc4og/eus0fw==}
-    engines: {node: '>=14.17'}
-    hasBin: true
-
   typescript@5.8.3:
     resolution: {integrity: sha512-p1diW6TqL9L07nNxvRMM7hMMw4c5XOo/1ibL4aAIGmSAt9slTE1Xgw5KWuof2uTOvCg9BY7ZRi+GaF+7sfgPeQ==}
     engines: {node: '>=14.17'}
@@ -23396,8 +23597,8 @@ packages:
     engines: {node: '>=16.20.0'}
     hasBin: true
 
-  typescript@7.1.0-dev.20261009.1:
-    resolution: {integrity: sha512-UltaECVd47Mw4LibKV5FzI3OuCkk2fkX8gUbg3ndOO42k6gJWWuwHloOSsCwq75nIqppwfiK6L/7bI+BU7giNQ==}
+  typescript@7.1.2:
+    resolution: {integrity: sha512-cdQgy9zeZD9/O33DgeCRmRCC2Krndfwy28I/iE3smiIe94nXIxVHOHTWDa/uVFOXVjsUlc6IWAgtn7cGAVIEog==}
     engines: {node: '>=16.20.0'}
     hasBin: true
 
@@ -24426,11 +24627,6 @@ packages:
   which@6.0.1:
     resolution: {integrity: sha512-oGLe46MIrCRqX7ytPUf66EAYvdeMIZYn3WaocqqKZAxrBpkqHfL/qvTyJ/bTk5+AqHCjXmrv3CEWgy368zhRUg==}
     engines: {node: ^20.17.0 || >=22.9.0}
-    hasBin: true
-
-  which@7.0.0:
-    resolution: {integrity: sha512-RancgH2dmbLdHl6LRhEqvklWMgl/Hdnun0Y90KhBOLkMefg8Qa7/Zel8Sm+8HEcP6DEjzsWzpkuBQEZok58isA==}
-    engines: {node: ^22.22.2 || ^24.15.0 || >=26.0.0}
     hasBin: true
 
   why-is-node-running@3.2.1:
@@ -32852,11 +33048,11 @@ snapshots:
       '@tanstack/store': 0.11.2
       svelte: 5.57.1(@typescript-eslint/types@8.72.2)
 
-  '@tanstack/typedoc-config@0.3.5(typescript@6.0.3)':
+  '@tanstack/typedoc-config@0.3.6(typescript@6.0.3)':
     dependencies:
       typedoc: 0.28.20(typescript@6.0.3)
-      typedoc-plugin-frontmatter: 1.3.3(typedoc-plugin-markdown@4.14.0(typedoc@0.28.20(typescript@6.0.3)))(typedoc@0.28.20(typescript@6.0.3))
-      typedoc-plugin-markdown: 4.14.0(typedoc@0.28.20(typescript@6.0.3))
+      typedoc-plugin-frontmatter: 1.3.3(typedoc-plugin-markdown@4.14.1(typedoc@0.28.20(typescript@6.0.3)))(typedoc@0.28.20(typescript@6.0.3))
+      typedoc-plugin-markdown: 4.14.1(typedoc@0.28.20(typescript@6.0.3))
     transitivePeerDependencies:
       - typescript
 
@@ -32972,6 +33168,15 @@ snapshots:
     optionalDependencies:
       vite: 8.3.8(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.108.2)(sass@1.108.2)(terser@5.51.2)(tsx@4.23.15)(yaml@2.9.0)
       vitest: 5.0.5(@types/node@24.19.2)(@vitest/coverage-istanbul@5.0.5)(jsdom@27.4.0(supports-color@10.2.2))(msw@2.15.0(@types/node@24.19.2)(typescript@6.0.3))(vite@8.3.8(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.108.2)(sass@1.108.2)(terser@5.51.2)(tsx@4.23.15)(yaml@2.9.0))
+
+  '@testing-library/svelte@5.3.1(svelte@5.57.1(@typescript-eslint/types@8.72.2))(vite@8.3.8(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.108.2)(sass@1.108.2)(terser@5.51.2)(tsx@4.23.15)(yaml@2.9.1))(vitest@5.0.5)':
+    dependencies:
+      '@testing-library/dom': 10.4.1
+      '@testing-library/svelte-core': 1.0.0(svelte@5.57.1(@typescript-eslint/types@8.72.2))
+      svelte: 5.57.1(@typescript-eslint/types@8.72.2)
+    optionalDependencies:
+      vite: 8.3.8(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.108.2)(sass@1.108.2)(terser@5.51.2)(tsx@4.23.15)(yaml@2.9.1)
+      vitest: 5.0.5(@types/node@24.19.2)(@vitest/coverage-istanbul@5.0.5)(jsdom@27.4.0(supports-color@10.2.2))(msw@2.15.0(@types/node@24.19.2)(typescript@6.0.3))(vite@8.3.8(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.108.2)(sass@1.108.2)(terser@5.51.2)(tsx@4.23.15)(yaml@2.9.1))
 
   '@tsconfig/svelte@5.0.8': {}
 
@@ -33373,82 +33578,124 @@ snapshots:
   '@typescript/typescript-aix-ppc64@7.0.2':
     optional: true
 
+  '@typescript/typescript-aix-ppc64@7.1.2':
+    optional: true
+
+  '@typescript/typescript-android-arm64@7.1.2':
+    optional: true
+
   '@typescript/typescript-darwin-arm64@7.0.2':
     optional: true
 
-  '@typescript/typescript-darwin-arm64@7.1.0-dev.20261009.1':
+  '@typescript/typescript-darwin-arm64@7.1.2':
     optional: true
 
   '@typescript/typescript-darwin-x64@7.0.2':
     optional: true
 
-  '@typescript/typescript-darwin-x64@7.1.0-dev.20261009.1':
+  '@typescript/typescript-darwin-x64@7.1.2':
     optional: true
 
   '@typescript/typescript-freebsd-arm64@7.0.2':
     optional: true
 
+  '@typescript/typescript-freebsd-arm64@7.1.2':
+    optional: true
+
   '@typescript/typescript-freebsd-x64@7.0.2':
+    optional: true
+
+  '@typescript/typescript-freebsd-x64@7.1.2':
     optional: true
 
   '@typescript/typescript-linux-arm64@7.0.2':
     optional: true
 
-  '@typescript/typescript-linux-arm64@7.1.0-dev.20261009.1':
+  '@typescript/typescript-linux-arm64@7.1.2':
     optional: true
 
   '@typescript/typescript-linux-arm@7.0.2':
     optional: true
 
-  '@typescript/typescript-linux-arm@7.1.0-dev.20261009.1':
+  '@typescript/typescript-linux-arm@7.1.2':
     optional: true
 
   '@typescript/typescript-linux-loong64@7.0.2':
     optional: true
 
+  '@typescript/typescript-linux-loong64@7.1.2':
+    optional: true
+
   '@typescript/typescript-linux-mips64el@7.0.2':
+    optional: true
+
+  '@typescript/typescript-linux-mips64el@7.1.2':
     optional: true
 
   '@typescript/typescript-linux-ppc64@7.0.2':
     optional: true
 
+  '@typescript/typescript-linux-ppc64@7.1.2':
+    optional: true
+
   '@typescript/typescript-linux-riscv64@7.0.2':
+    optional: true
+
+  '@typescript/typescript-linux-riscv64@7.1.2':
     optional: true
 
   '@typescript/typescript-linux-s390x@7.0.2':
     optional: true
 
+  '@typescript/typescript-linux-s390x@7.1.2':
+    optional: true
+
   '@typescript/typescript-linux-x64@7.0.2':
     optional: true
 
-  '@typescript/typescript-linux-x64@7.1.0-dev.20261009.1':
+  '@typescript/typescript-linux-x64@7.1.2':
     optional: true
 
   '@typescript/typescript-netbsd-arm64@7.0.2':
     optional: true
 
+  '@typescript/typescript-netbsd-arm64@7.1.2':
+    optional: true
+
   '@typescript/typescript-netbsd-x64@7.0.2':
+    optional: true
+
+  '@typescript/typescript-netbsd-x64@7.1.2':
     optional: true
 
   '@typescript/typescript-openbsd-arm64@7.0.2':
     optional: true
 
+  '@typescript/typescript-openbsd-arm64@7.1.2':
+    optional: true
+
   '@typescript/typescript-openbsd-x64@7.0.2':
+    optional: true
+
+  '@typescript/typescript-openbsd-x64@7.1.2':
     optional: true
 
   '@typescript/typescript-sunos-x64@7.0.2':
     optional: true
 
+  '@typescript/typescript-sunos-x64@7.1.2':
+    optional: true
+
   '@typescript/typescript-win32-arm64@7.0.2':
     optional: true
 
-  '@typescript/typescript-win32-arm64@7.1.0-dev.20261009.1':
+  '@typescript/typescript-win32-arm64@7.1.2':
     optional: true
 
   '@typescript/typescript-win32-x64@7.0.2':
     optional: true
 
-  '@typescript/typescript-win32-x64@7.1.0-dev.20261009.1':
+  '@typescript/typescript-win32-x64@7.1.2':
     optional: true
 
   '@ungap/structured-clone@1.3.0': {}
@@ -38937,8 +39184,6 @@ snapshots:
 
   json-parse-better-errors@1.0.2: {}
 
-  json-parse-even-better-errors@6.0.0: {}
-
   json-schema-to-typescript-lite@15.0.0:
     dependencies:
       '@apidevtools/json-schema-ref-parser': 14.2.1(@types/json-schema@7.0.15)
@@ -39462,8 +39707,6 @@ snapshots:
     dependencies:
       errno: 0.1.8
       readable-stream: 2.3.8
-
-  memorystream@0.3.1: {}
 
   merge-anything@5.1.7:
     dependencies:
@@ -40610,8 +40853,6 @@ snapshots:
       '@noxcturnal/noxcturnal-win32-arm64-msvc': 0.1.11
       '@noxcturnal/noxcturnal-win32-x64-msvc': 0.1.11
 
-  npm-normalize-package-bin@6.0.0: {}
-
   npm-package-arg@11.0.3:
     dependencies:
       hosted-git-info: 7.0.2
@@ -40625,17 +40866,6 @@ snapshots:
       proc-log: 7.0.0
       semver: 7.8.6
       validate-npm-package-name: 8.0.0
-
-  npm-run-all2@9.0.3:
-    dependencies:
-      ansi-styles: 7.0.0
-      cross-spawn: 7.0.6
-      memorystream: 0.3.1
-      picomatch: 4.0.7
-      pidtree: 1.0.0
-      read-package-json-fast: 6.0.0
-      shell-quote: 1.12.0
-      which: 7.0.0
 
   npm-run-path@4.0.1:
     dependencies:
@@ -42519,8 +42749,6 @@ snapshots:
 
   picomatch@4.0.7: {}
 
-  pidtree@1.0.0: {}
-
   pify@4.0.1: {}
 
   pirates@4.0.7: {}
@@ -43144,11 +43372,6 @@ snapshots:
   react@19.3.0: {}
 
   react@19.3.1: {}
-
-  read-package-json-fast@6.0.0:
-    dependencies:
-      json-parse-even-better-errors: 6.0.0
-      npm-normalize-package-bin: 6.0.0
 
   readable-stream@2.3.8:
     dependencies:
@@ -44859,13 +45082,13 @@ snapshots:
 
   typedarray@0.0.6: {}
 
-  typedoc-plugin-frontmatter@1.3.3(typedoc-plugin-markdown@4.14.0(typedoc@0.28.20(typescript@6.0.3)))(typedoc@0.28.20(typescript@6.0.3)):
+  typedoc-plugin-frontmatter@1.3.3(typedoc-plugin-markdown@4.14.1(typedoc@0.28.20(typescript@6.0.3)))(typedoc@0.28.20(typescript@6.0.3)):
     dependencies:
       typedoc: 0.28.20(typescript@6.0.3)
-      typedoc-plugin-markdown: 4.14.0(typedoc@0.28.20(typescript@6.0.3))
+      typedoc-plugin-markdown: 4.14.1(typedoc@0.28.20(typescript@6.0.3))
       yaml: 2.9.1
 
-  typedoc-plugin-markdown@4.14.0(typedoc@0.28.20(typescript@6.0.3)):
+  typedoc-plugin-markdown@4.14.1(typedoc@0.28.20(typescript@6.0.3)):
     dependencies:
       typedoc: 0.28.20(typescript@6.0.3)
 
@@ -44910,8 +45133,6 @@ snapshots:
 
   typescript@5.6.1-rc: {}
 
-  typescript@5.7.3: {}
-
   typescript@5.8.3: {}
 
   typescript@5.9.3: {}
@@ -44941,15 +45162,29 @@ snapshots:
       '@typescript/typescript-win32-arm64': 7.0.2
       '@typescript/typescript-win32-x64': 7.0.2
 
-  typescript@7.1.0-dev.20261009.1:
+  typescript@7.1.2:
     optionalDependencies:
-      '@typescript/typescript-darwin-arm64': 7.1.0-dev.20261009.1
-      '@typescript/typescript-darwin-x64': 7.1.0-dev.20261009.1
-      '@typescript/typescript-linux-arm': 7.1.0-dev.20261009.1
-      '@typescript/typescript-linux-arm64': 7.1.0-dev.20261009.1
-      '@typescript/typescript-linux-x64': 7.1.0-dev.20261009.1
-      '@typescript/typescript-win32-arm64': 7.1.0-dev.20261009.1
-      '@typescript/typescript-win32-x64': 7.1.0-dev.20261009.1
+      '@typescript/typescript-aix-ppc64': 7.1.2
+      '@typescript/typescript-android-arm64': 7.1.2
+      '@typescript/typescript-darwin-arm64': 7.1.2
+      '@typescript/typescript-darwin-x64': 7.1.2
+      '@typescript/typescript-freebsd-arm64': 7.1.2
+      '@typescript/typescript-freebsd-x64': 7.1.2
+      '@typescript/typescript-linux-arm': 7.1.2
+      '@typescript/typescript-linux-arm64': 7.1.2
+      '@typescript/typescript-linux-loong64': 7.1.2
+      '@typescript/typescript-linux-mips64el': 7.1.2
+      '@typescript/typescript-linux-ppc64': 7.1.2
+      '@typescript/typescript-linux-riscv64': 7.1.2
+      '@typescript/typescript-linux-s390x': 7.1.2
+      '@typescript/typescript-linux-x64': 7.1.2
+      '@typescript/typescript-netbsd-arm64': 7.1.2
+      '@typescript/typescript-netbsd-x64': 7.1.2
+      '@typescript/typescript-openbsd-arm64': 7.1.2
+      '@typescript/typescript-openbsd-x64': 7.1.2
+      '@typescript/typescript-sunos-x64': 7.1.2
+      '@typescript/typescript-win32-arm64': 7.1.2
+      '@typescript/typescript-win32-x64': 7.1.2
 
   ua-parser-js@1.0.42: {}
 
@@ -46464,10 +46699,6 @@ snapshots:
       isexe: 2.0.0
 
   which@6.0.1:
-    dependencies:
-      isexe: 4.0.0
-
-  which@7.0.0:
     dependencies:
       isexe: 4.0.0
 
