@@ -837,8 +837,8 @@ export class QueryClient {
   }
 
   /**
-   * Resumes mutations that were paused because there was no network connection. Does nothing
-   * (resolving immediately) if the client is currently offline.
+   * Resumes paused mutations. While offline, only mutations with
+   * `networkMode: 'always'` are resumed.
    * @returns A promise that resolves once the resumed mutations have settled.
    * @example
    * ```ts
@@ -849,10 +849,7 @@ export class QueryClient {
    * ```
    */
   resumePausedMutations(): Promise<unknown> {
-    if (onlineManager.isOnline()) {
-      return this.#mutationCache.resumePausedMutations()
-    }
-    return Promise.resolve()
+    return this.#mutationCache.resumePausedMutations()
   }
 
   /**

@@ -1,5 +1,6 @@
 import { Mutation } from './mutation'
 import { notifyManager } from './notifyManager'
+import { onlineManager } from './onlineManager'
 import { Subscribable } from './subscribable'
 import { matchMutation, noop } from './utils'
 import type { Action, MutationState } from './mutation'
@@ -370,7 +371,11 @@ export class MutationCache extends Subscribable<MutationCacheListener> {
    * @returns A promise that resolves once every paused mutation has continued and settled.
    */
   resumePausedMutations(): Promise<unknown> {
-    const pausedMutations = this.getAll().filter((x) => x.state.isPaused)
+    const pausedMutations = this.getAll().filter(
+      (x) =>
+        x.state.isPaused &&
+        (onlineManager.isOnline() || x.options.networkMode === 'always'),
+    )
 
     return notifyManager.batch(() =>
       Promise.all(
