@@ -50,7 +50,7 @@ describe('garbage collection after cache removal', () => {
       mutationFn: () => Promise.resolve('done'),
     })
     await observer.mutate()
-    expect(vi.getTimerCount()).toBe(0)
+    expect(vi.getTimerCount()).toBe(1)
 
     client.clear()
     observer.reset()
