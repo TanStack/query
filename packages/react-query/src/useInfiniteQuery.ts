@@ -419,7 +419,7 @@ export function useInfiniteQuery(
 ) {
   return useBaseQuery(
     options,
-    InfiniteQueryObserver as typeof QueryObserver,
     queryClient,
+    InfiniteQueryObserver as typeof QueryObserver,
   )
 }

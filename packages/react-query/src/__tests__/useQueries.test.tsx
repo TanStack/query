@@ -1636,4 +1636,26 @@ describe('useQueries', () => {
 
     expect(queryFn.mock.calls).toStrictEqual([['a'], ['b']])
   })
+
+  it('should not bring back a removed query when it unmounts before an update is delivered', async () => {
+    const key = createKey()
+    queryClient.setQueryData(key, 'first')
+
+    function Page() {
+      useQueries({
+        queries: [
+          { queryKey: key, queryFn: () => 'data', staleTime: Infinity },
+        ],
+      })
+      return null
+    }
+
+    const rendered = renderWithClient(queryClient, <Page />)
+    queryClient.setQueryData(key, 'second')
+    rendered.unmount()
+    queryClient.clear()
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(queryClient.getQueryCache().getAll()).toHaveLength(0)
+  })
 })

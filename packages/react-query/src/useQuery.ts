@@ -1,13 +1,31 @@
 'use client'
 import { QueryObserver } from '@tanstack/query-core'
-import { useBaseQuery } from './useBaseQuery'
-import type { DefaultError, QueryClient, QueryKey } from '@tanstack/query-core'
+import * as React from 'react'
+import { IsRestoringContext } from './IsRestoringProvider'
+import { useQueryClient } from './QueryClientProvider'
+import { QueryErrorResetBoundaryContext } from './QueryErrorResetBoundary'
+import {
+  getHasError,
+  prepareErrorBoundaryOptions,
+  useClearResetErrorBoundary,
+} from './errorBoundaryUtils'
+import { useObserver } from './useObserver'
+import { useSnapshot } from './utils'
+import type {
+  DefaultError,
+  QueryClient,
+  QueryKey,
+  QueryObserverResult,
+} from '@tanstack/query-core'
 import type {
   DefinedInitialDataOptions,
   UndefinedInitialDataOptions,
 } from './queryOptions'
+import type { suspenseQueryPolicy } from './suspense'
 import type {
+  DefaultedQueryOptions,
   DefinedUseQueryResult,
+  UseBaseQueryOptions,
   UseQueryOptions,
   UseQueryResult,
 } from './types'
@@ -292,6 +310,82 @@ export function useQuery<
   queryClient?: QueryClient,
 ): UseQueryResult<TData, TError>
 
-export function useQuery(options: UseQueryOptions, queryClient?: QueryClient) {
-  return useBaseQuery(options, QueryObserver, queryClient)
+// This is also the implementation of the other hooks for a single query. They call it as `useBaseQuery`,
+// which is the same function with the types of the internal parameters.
+export function useQuery(
+  options: UseBaseQueryOptions,
+  queryClient?: QueryClient,
+  Observer: typeof QueryObserver = QueryObserver,
+  suspense?: typeof suspenseQueryPolicy,
+): QueryObserverResult {
+  if (process.env.NODE_ENV !== 'production') {
+    if (typeof options !== 'object' || Array.isArray(options)) {
+      throw new Error(
+        'Bad argument type. Starting with v5, only the "Object" form is allowed when calling query related functions. Please use the error stack to find the culprit call. More info here: https://tanstack.com/query/latest/docs/react/guides/migrating-to-v5#supports-a-single-signature-one-object',
+      )
+    }
+  }
+
+  const client = useQueryClient(queryClient)
+  const errorResetBoundary = React.use(QueryErrorResetBoundaryContext)
+  const isPassive =
+    React.use(IsRestoringContext) || options.subscribed === false
+  const defaultedOptions: DefaultedQueryOptions = {
+    ...client.defaultQueryOptions(options),
+    // Make sure results are optimistically set in fetching state before subscribing or updating options
+    _subscribed: !isPassive,
+  }
+  const query = client.getQueryCache().get(defaultedOptions.queryHash)
+
+  if (process.env.NODE_ENV !== 'production') {
+    if (!defaultedOptions.queryFn) {
+      console.error(
+        `[${defaultedOptions.queryHash}]: No query function was provided or configured in the query defaults. More info here: https://tanstack.com/query/latest/docs/framework/react/guides/default-query-function`,
+      )
+    }
+  }
+
+  suspense?.prepare(defaultedOptions)
+  prepareErrorBoundaryOptions(
+    defaultedOptions,
+    errorResetBoundary,
+    query,
+    suspense,
+  )
+  useClearResetErrorBoundary(errorResetBoundary)
+
+  const observer = useObserver(
+    () => new Observer(client, defaultedOptions),
+    client,
+  )
+
+  const reader = observer.createResultReader(
+    defaultedOptions,
+    suspense?.canFetchOnQueryChange,
+  )
+
+  React.useEffect(() => {
+    reader.commit()
+  })
+
+  const result = useSnapshot(observer, reader.getSnapshot, isPassive)
+
+  // Read after useSyncExternalStore, so that use() can wait for the snapshot React chose to render.
+  suspense?.read(result, defaultedOptions, client, errorResetBoundary, observer)
+
+  // Handle error boundary
+  if (
+    getHasError(
+      result,
+      errorResetBoundary,
+      defaultedOptions.throwOnError,
+      query ?? client.getQueryCache().get(defaultedOptions.queryHash),
+      suspense,
+    )
+  ) {
+    throw result.error
+  }
+
+  // Handle result property usage tracking
+  return observer.trackResult(result)
 }

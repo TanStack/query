@@ -2233,6 +2233,29 @@ describe('useQuery', () => {
       })
     })
 
+    it('should return the same result in every render when nothing changed', async () => {
+      const key = createKey()
+      const states: Array<UseQueryResult<string>> = []
+      queryClient.setQueryData(key, 'data')
+
+      function Page() {
+        const state = useQuery({
+          queryKey: key,
+          queryFn: () => 'data',
+          staleTime: Infinity,
+          notifyOnChangeProps: 'all',
+        })
+        states.push(state)
+        return null
+      }
+
+      const rendered = renderWithClient(queryClient, <Page />)
+      rendered.rerender(<Page />)
+
+      expect(states).toHaveLength(2)
+      expect(states[1]).toBe(states[0])
+    })
+
     it('fetches without re-rendering when notifyOnChangeProps is none', async () => {
       const key = createKey()
       let renders = 0
@@ -7288,5 +7311,23 @@ describe('useQuery', () => {
       'first: 1 down fetching',
       'second: 1 down fetching',
     ])
+  })
+
+  it('should not bring back a removed query when it unmounts before an update is delivered', async () => {
+    const key = createKey()
+    queryClient.setQueryData(key, 'first')
+
+    function Page() {
+      useQuery({ queryKey: key, queryFn: () => 'data', staleTime: Infinity })
+      return null
+    }
+
+    const rendered = renderWithClient(queryClient, <Page />)
+    queryClient.setQueryData(key, 'second')
+    rendered.unmount()
+    queryClient.clear()
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(queryClient.getQueryCache().getAll()).toHaveLength(0)
   })
 })

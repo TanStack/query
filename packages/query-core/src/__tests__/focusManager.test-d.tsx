@@ -11,6 +11,7 @@ describe('focusManager', () => {
     it('should only expose its documented members', () => {
       expectTypeOf<keyof FocusManager>().toEqualTypeOf<
         | 'subscribe'
+        | 'listen'
         | 'hasListeners'
         | 'notify'
         | 'setEventListener'

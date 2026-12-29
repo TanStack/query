@@ -1,6 +1,6 @@
 'use client'
+import { resolveValue } from '@tanstack/query-core'
 import * as React from 'react'
-import { shouldThrowError } from './utils'
 import type { Query, QueryKey, QueryObserverResult } from '@tanstack/query-core'
 import type { QueryErrorResetBoundaryState } from './QueryErrorResetBoundary'
 import type { DefaultedQueryOptions, ThrowOnError } from './types'
@@ -41,11 +41,7 @@ export const prepareErrorBoundaryOptions = <
     !errorResetBoundary.isReset &&
     (suspense ||
       (query?.state.status === 'error'
-        ? shouldThrowError(
-            options.throwOnError,
-            query.state.error as TError,
-            query,
-          )
+        ? resolveValue(options.throwOnError, query.state.error as TError, query)
         : options.throwOnError))
   ) {
     options.retryOnMount = false
@@ -98,6 +94,6 @@ export const getHasError = <
     !result.isFetching &&
     query &&
     ((suspense && result.data === undefined) ||
-      shouldThrowError(throwOnError, result.error, query))
+      resolveValue(throwOnError, result.error, query))
   )
 }

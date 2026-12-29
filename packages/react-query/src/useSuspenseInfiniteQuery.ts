@@ -219,8 +219,8 @@ export function useSuspenseInfiniteQuery<
       enabled: !skipped,
       throwOnError: defaultThrowOnError,
     },
-    InfiniteQueryObserver as typeof QueryObserver,
     queryClient,
+    InfiniteQueryObserver as typeof QueryObserver,
     skipped ? undefined : suspenseQueryPolicy,
   ) as UseInfiniteQueryResult<TData, TError>
 }
