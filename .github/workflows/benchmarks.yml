@@ -10,6 +10,7 @@ on:
       - 'packages/query-core/**'
       - 'packages/react-query/**'
       - 'benchmarks/**'
+      - 'scripts/getTsdownConfig.js'
       - 'pnpm-lock.yaml'
       - '.github/workflows/benchmarks.yml'
   # CodSpeed starts this to create the first results of a new project.
