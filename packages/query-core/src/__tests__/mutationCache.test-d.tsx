@@ -32,6 +32,7 @@ describe('mutationCache', () => {
     it('should only expose its documented members', () => {
       expectTypeOf<keyof MutationCache>().toEqualTypeOf<
         | 'subscribe'
+        | 'listen'
         | 'hasListeners'
         | 'config'
         | 'add'

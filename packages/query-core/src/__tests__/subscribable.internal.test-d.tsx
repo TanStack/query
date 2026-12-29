@@ -50,7 +50,7 @@ describe('subscribable', () => {
 
     it('should only expose subscribe and hasListeners', () => {
       expectTypeOf<keyof Subscribable<() => void>>().toEqualTypeOf<
-        'subscribe' | 'hasListeners' | 'notify'
+        'subscribe' | 'listen' | 'hasListeners' | 'notify'
       >()
     })
 

@@ -2609,6 +2609,28 @@ describe('useMutation', () => {
     ])
   })
 
+  it('should use the options of the latest render', async () => {
+    function Page({ prefix }: { prefix: string }) {
+      const { mutate, data } = useMutation({
+        mutationFn: (text: string) => sleep(10).then(() => `${prefix} ${text}`),
+      })
+
+      return (
+        <div>
+          <button onClick={() => mutate('todo')}>mutate</button>
+          <span>data: {data ?? 'none'}</span>
+        </div>
+      )
+    }
+
+    const rendered = renderWithClient(queryClient, <Page prefix="first" />)
+    rendered.rerender(<Page prefix="second" />)
+
+    fireEvent.click(rendered.getByRole('button', { name: /mutate/i }))
+    await vi.advanceTimersByTimeAsync(11)
+    expect(rendered.getByText('data: second todo')).toBeInTheDocument()
+  })
+
   it('should let onSuccess invalidate queries via context.client without a useQueryClient() closure', async () => {
     const key = createKey()
     queryClient.setQueryData(key, 'data')

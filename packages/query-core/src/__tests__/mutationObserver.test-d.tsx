@@ -41,6 +41,7 @@ describe('mutationObserver', () => {
     it('should only expose its documented members', () => {
       expectTypeOf<keyof MutationObserver>().toEqualTypeOf<
         | 'subscribe'
+        | 'listen'
         | 'hasListeners'
         | 'notify'
         | 'client'
