@@ -2,6 +2,7 @@ import {
   QueryClient,
   QueryObserver,
   defaultQueryFn,
+  keepPreviousData,
   noop,
 } from '@tanstack/query-core'
 import { createKey } from '@tanstack/query-test-utils'
@@ -51,7 +52,7 @@ describe('observer data outcome after reset', () => {
     unsubscribe()
   })
 
-  it('should drop removed data when the placeholder selector error was already memoized', async () => {
+  it('should have no data when select throws for placeholderData', async () => {
     const key = createKey()
     const error = new Error('label not ready')
     const select = vi.fn<(row: { label: string | null }) => string>((row) => {
@@ -74,7 +75,7 @@ describe('observer data outcome after reset', () => {
       )
       expect(reader.getSnapshot()).toMatchObject({
         status: 'error',
-        data: 'first',
+        data: undefined,
         error,
       })
       expect(select).toHaveBeenCalledTimes(2)
@@ -193,6 +194,23 @@ describe('observer callback errors', () => {
     } finally {
       client.clear()
     }
+  })
+
+  it('should not pass a missing placeholder to a custom structuralSharing function', () => {
+    const client = new QueryClient()
+    const structuralSharing = vi.fn<
+      (oldData: unknown, newData: unknown) => unknown
+    >((_oldData, newData) => newData)
+    const observer = new QueryObserver(client, {
+      queryKey: createKey(),
+      queryFn: () => 'data',
+      enabled: false,
+      placeholderData: keepPreviousData,
+      structuralSharing,
+    })
+
+    expect(observer.getCurrentResult().status).toBe('pending')
+    expect(structuralSharing).not.toHaveBeenCalled()
   })
 
   it('should reuse the placeholder across readers until the factory changes', () => {
