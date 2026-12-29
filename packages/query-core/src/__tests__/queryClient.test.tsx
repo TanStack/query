@@ -62,6 +62,25 @@ describe('queryClient', () => {
       ).resolves.toBe('override')
     })
 
+    it('should disable a query when skipToken is its default query function', async () => {
+      const key = createKey()
+      queryClient.setDefaultOptions({ queries: { queryFn: () => 'data' } })
+      queryClient.setQueryDefaults(key, { queryFn: skipToken })
+      const observer = new QueryObserver(queryClient, {
+        queryKey: key,
+        queryFn: defaultQueryFn,
+      })
+      const unsubscribe = observer.subscribe(noop)
+      await vi.advanceTimersByTimeAsync(0)
+
+      expect(observer.getCurrentResult()).toMatchObject({
+        status: 'pending',
+        fetchStatus: 'idle',
+        isEnabled: false,
+      })
+      unsubscribe()
+    })
+
     it('should reject defaultQueryFn when no query function is configured', async () => {
       await expect(
         queryClient.query({ queryKey: ['todos'], queryFn: defaultQueryFn }),
@@ -236,6 +255,24 @@ describe('queryClient', () => {
       ).toBeUndefined()
     })
 
+    it('should fill in the hash of defaulted options that were copied for another key', () => {
+      const key = createKey()
+      const observer = new QueryObserver(queryClient, {
+        queryKey: createKey(),
+        queryFn: () => 'data',
+      })
+
+      observer.setOptions({
+        ...observer.options,
+        queryKey: key,
+        queryHash: undefined as any,
+      })
+
+      expect(queryCache.find({ queryKey: key })).toBe(
+        observer.getCurrentQuery(),
+      )
+    })
+
     it('should not default networkMode when already present', () => {
       expect(
         new QueryClient({
@@ -247,6 +284,17 @@ describe('queryClient', () => {
           },
         }).defaultQueryOptions({ queryKey: createKey() }).networkMode,
       ).toBe('always')
+    })
+
+    it('should not default refetchOnReconnect to true when networkMode is always', () => {
+      const queryKey = createKey()
+      expect(
+        queryClient.defaultQueryOptions({ queryKey }).refetchOnReconnect,
+      ).toBe(true)
+      expect(
+        queryClient.defaultQueryOptions({ queryKey, networkMode: 'always' })
+          .refetchOnReconnect,
+      ).toBe(false)
     })
   })
 
@@ -768,6 +816,18 @@ describe('queryClient', () => {
           },
         }),
       ).rejects.toStrictEqual(new Error('error'))
+    })
+
+    it('should not turn off the retries of an observer when it gets the options of its query', async () => {
+      const key = createKey()
+      const observer = new QueryObserver(queryClient, {
+        queryKey: key,
+        queryFn: () => 'data',
+      })
+
+      await queryClient.query(observer.getCurrentQuery().options as any)
+
+      expect(observer.options.retry).toBeUndefined()
     })
 
     it('should return the cached data on cache hit', async () => {
@@ -2092,6 +2152,18 @@ describe('queryClient', () => {
       expect(queryFn2).toHaveBeenCalledTimes(1)
     })
 
+    it('should refetch the queries that match "type" when "refetchType" is not set', async () => {
+      const key = createKey()
+      const queryFn = vi.fn<() => string>(() => 'data')
+      await queryClient.query({ queryKey: key, queryFn })
+
+      await queryClient.invalidateQueries({ queryKey: key })
+      expect(queryFn).toHaveBeenCalledTimes(1)
+
+      await queryClient.invalidateQueries({ queryKey: key, type: 'inactive' })
+      expect(queryFn).toHaveBeenCalledTimes(2)
+    })
+
     it('should refetch active and inactive queries when "refetch" is "all"', async () => {
       const key1 = createKey()
       const key2 = createKey()
@@ -2396,6 +2468,24 @@ describe('queryClient', () => {
       })
       expect(queryFn).toHaveBeenCalledTimes(2)
       expect(queryClient.getQueryData(key)).toBe('data')
+
+      unsubscribe()
+    })
+
+    it('should reject when a query fails again and throwOnError is true', async () => {
+      const key = createKey()
+      const unsubscribe = new QueryObserver(queryClient, {
+        queryKey: key,
+        queryFn: () => Promise.reject(new Error('failed')),
+        retry: false,
+      }).subscribe(() => undefined)
+
+      await expect(
+        queryClient.resetQueries({ queryKey: key }),
+      ).resolves.toBeUndefined()
+      await expect(
+        queryClient.resetQueries({ queryKey: key }, { throwOnError: true }),
+      ).rejects.toThrow('failed')
 
       unsubscribe()
     })
@@ -2786,7 +2876,7 @@ describe('queryClient', () => {
       onlineManager.setOnline(true)
     })
 
-    it('should not notify queryCache and mutationCache after multiple mounts/unmounts', () => {
+    it('should not notify queryCache and mutationCache after multiple mounts/unmounts', async () => {
       const testClient = new QueryClient()
       testClient.mount()
       testClient.mount()
@@ -2806,11 +2896,14 @@ describe('queryClient', () => {
         'resumePausedMutations',
       )
 
+      onlineManager.setOnline(false)
       onlineManager.setOnline(true)
+      await vi.advanceTimersByTimeAsync(0)
       expect(queryCacheOnOnlineSpy).not.toHaveBeenCalled()
       expect(mutationCacheResumePausedMutationsSpy).not.toHaveBeenCalled()
 
       focusManager.setFocused(true)
+      await vi.advanceTimersByTimeAsync(0)
       expect(queryCacheOnFocusSpy).not.toHaveBeenCalled()
       expect(mutationCacheResumePausedMutationsSpy).not.toHaveBeenCalled()
 

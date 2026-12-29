@@ -1,10 +1,12 @@
 import {
   Mutation,
   MutationCache,
+  QueryCache,
   QueryClient,
   hashKey,
   keepPreviousData,
   matchMutation,
+  matchQuery,
   partialMatchKey,
   replaceEqualDeep,
 } from '@tanstack/query-core'
@@ -440,6 +442,20 @@ describe('core/utils', () => {
 
       expect(replaceEqualDeep(prev, ['a', 'b'])).toStrictEqual(['a', 'b'])
       expect(replaceEqualDeep(new Array(5), [])).toStrictEqual([])
+    })
+  })
+
+  describe('matchQuery', () => {
+    it('should compare keys with the equalityFn of the query cache', () => {
+      const queryCache = new QueryCache({
+        queryKey: { equalityFn: (a, b) => a === b || b === '*' },
+      })
+      const query = queryCache.build(new QueryClient({ queryCache }), {
+        queryKey: ['posts'],
+      })
+
+      expect(matchQuery({ queryKey: ['*'] }, query)).toBe(true)
+      expect(matchQuery({ queryKey: ['users'] }, query)).toBe(false)
     })
   })
 
