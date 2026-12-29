@@ -279,6 +279,49 @@ describe('query', () => {
     expect(count).toBe(0)
   })
 
+  it('should cancel a paused refetch on cached data when the last observer unsubscribes', async () => {
+    const key = createKey()
+    const onlineMock = mockOnlineManagerIsOnline(false)
+    let count = 0
+
+    queryClient.setQueryData(key, 'cached')
+
+    const observer = new QueryObserver(queryClient, {
+      queryKey: key,
+      queryFn: async () => {
+        count++
+        await sleep(10)
+        return `data${count}`
+      },
+    })
+
+    const unsubscribe = observer.subscribe(() => undefined)
+    void queryClient.invalidateQueries({ queryKey: key })
+
+    const query = queryCache.find({ queryKey: key })!
+    expect(query.state).toMatchObject({
+      fetchStatus: 'paused',
+      status: 'success',
+      data: 'cached',
+    })
+
+    unsubscribe()
+    expect(query.state).toMatchObject({
+      fetchStatus: 'idle',
+      status: 'success',
+      data: 'cached',
+    })
+
+    onlineMock.mockReturnValue(true)
+    queryClient.getQueryCache().onOnline()
+
+    await vi.advanceTimersByTimeAsync(11)
+    expect(count).toBe(0)
+
+    await vi.advanceTimersByTimeAsync(5 * 60 * 1000)
+    expect(queryCache.find({ queryKey: key })).toBeUndefined()
+  })
+
   it('should not throw a CancelledError when fetchQuery is in progress and the last observer unsubscribes when AbortSignal is consumed', async () => {
     const key = createKey()
 
