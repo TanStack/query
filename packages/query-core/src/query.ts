@@ -7,7 +7,7 @@ import {
   fetchSignal,
   noop,
   replaceData,
-  resolveQueryValue,
+  resolveValue,
   skipToken,
   timeUntilStale,
 } from './utils'
@@ -483,7 +483,7 @@ export class Query<
    */
   isActive(): boolean {
     return this.observers.some(
-      (observer) => resolveQueryValue(observer.options.enabled, this) !== false,
+      (observer) => resolveValue(observer.options.enabled, this) !== false,
     )
   }
 
@@ -523,7 +523,7 @@ export class Query<
       this.state.data !== undefined &&
       this.observers.some(
         (observer) =>
-          resolveQueryValue(observer.options.staleTime, this) === 'static',
+          resolveValue(observer.options.staleTime, this) === 'static',
       )
     )
   }

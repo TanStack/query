@@ -5,11 +5,10 @@ import { onlineManager } from './onlineManager'
 import { QueryCache } from './queryCache'
 import {
   defaultQueryFn,
-  functionalUpdate,
   hashKeyByOptions,
   noop,
   partialMatchKey,
-  resolveQueryValue,
+  resolveValue,
   skipToken,
 } from './utils'
 import type { QueryState } from './query'
@@ -268,7 +267,7 @@ export class QueryClient {
       InferDataFromTag<NoInfer<TQueryFnData>, TTaggedQueryKey>
     >(defaultedOptions.queryHash)
     const prevData = query?.state.data
-    const data = functionalUpdate(updater, prevData)
+    const data = resolveValue(updater, prevData)
 
     if (data === undefined) {
       return undefined
@@ -631,7 +630,7 @@ export class QueryClient {
       const query = this.#queryCache.build(this, defaultedOptions)
 
       const isStale = query.isStaleByTime(
-        resolveQueryValue(defaultedOptions.staleTime, query),
+        resolveValue(defaultedOptions.staleTime, query),
       )
 
       queryData = isStale

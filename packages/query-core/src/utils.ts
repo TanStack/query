@@ -90,7 +90,7 @@ export interface MutationFilters<
 /**
  * Either a plain value of type `TOutput`, or a function that receives `TInput` and returns `TOutput`.
  * Used for example by `setQueryData`-style updaters, which accept either the new data directly or a
- * function that computes it from the previous data. See {@link functionalUpdate}.
+ * function that computes it from the previous data.
  * @example
  * ```ts
  * queryClient.setQueryData(['posts'], newPosts)
@@ -119,19 +119,19 @@ export function noop(): undefined
 export function noop() {}
 
 /**
- * Resolves an {@link Updater}: calls it with `input` if it is a function, otherwise returns it as
- * is.
- * @param updater - The new value, or a function that receives `input` and returns the new value.
- * @param input - The current value, passed to `updater` if it is a function.
- * @returns The new value.
+ * Resolves a value that can also be given as a function, such as an {@link Updater} or the
+ * `staleTime` option.
+ * @param value - The value, or a function that returns it.
+ * @param args - The arguments passed to `value` if it is a function.
+ * @returns The resolved value.
  */
-export function functionalUpdate<TInput, TOutput>(
-  updater: Updater<TInput, TOutput>,
-  input: TInput,
-): TOutput {
-  return typeof updater === 'function'
-    ? (updater as (_: TInput) => TOutput)(input)
-    : updater
+export function resolveValue<TValue, TArgs extends Array<any>>(
+  value: TValue | ((...args: TArgs) => TValue),
+  ...args: TArgs
+): TValue {
+  return typeof value === 'function'
+    ? (value as (...args: TArgs) => TValue)(...args)
+    : value
 }
 
 /**
@@ -152,35 +152,6 @@ export function isValidTimeout(value: unknown): value is number {
  */
 export function timeUntilStale(updatedAt: number, staleTime?: number): number {
   return Math.max(updatedAt + (staleTime || 0) - Date.now(), 0)
-}
-
-/**
- * Resolves an option that can be given either as a value or as a function of the query, such as
- * `staleTime`.
- * @param value - The option value, or a function that receives `query` and returns the value.
- * @param query - The query passed to `value` if it is a function.
- * @returns The resolved value, or `undefined` if `value` is `undefined`.
- */
-export function resolveQueryValue<
-  TValue,
-  TQueryFnData = unknown,
-  TError = DefaultError,
-  TData = TQueryFnData,
-  TQueryKey extends QueryKey = QueryKey,
->(
-  value:
-    | undefined
-    | TValue
-    | ((query: Query<TQueryFnData, TError, TData, TQueryKey>) => TValue),
-  query: Query<TQueryFnData, TError, TData, TQueryKey>,
-): TValue | undefined {
-  return typeof value === 'function'
-    ? (
-        value as (
-          query: Query<TQueryFnData, TError, TData, TQueryKey>,
-        ) => TValue
-      )(query)
-    : value
 }
 
 /**
@@ -288,36 +259,26 @@ export function hashKey(queryKey: QueryKey | MutationKey): string {
   // An array is an object here too, so the first level is enough.
   for (const part of queryKey) {
     if (typeof part === 'object' && part !== null) {
-      return JSON.stringify(queryKey, sortObjectKeys)
+      return JSON.stringify(queryKey, (_, val) =>
+        isPlainObject(val)
+          ? Object.keys(val)
+              .sort()
+              .reduce((result, key) => {
+                result[key] = val[key]
+                return result
+              }, {} as any)
+          : val,
+      )
     }
   }
   return JSON.stringify(queryKey)
 }
 
 /**
- * `JSON.stringify` replacer that sorts the keys of plain objects.
- * @param _ - The property name, unused.
- * @param val - The value to serialize.
- * @returns A copy of a plain object with sorted keys, or the value itself.
- */
-function sortObjectKeys(_: string, val: unknown): unknown {
-  return isPlainObject(val)
-    ? Object.keys(val)
-        .sort()
-        .reduce((result, key) => {
-          result[key] = val[key]
-          return result
-        }, {} as any)
-    : val
-}
-
-const defaultEqualityFn: EqualityFn = (a, b) => a === b
-
-/**
  * Checks if key `b` partially matches with key `a`.
  * @param a - The key to check, e.g. a query's own key.
  * @param b - The (partial) key to match against `a`.
- * @param equalityFn - Compares individual key values. Defaults to strict equality.
+ * @param equalityFn - Compares individual key values that are not strictly equal.
  * @returns `true` if every array element or object property in `b` matches the one at the same
  * position in `a`.
  */
@@ -334,18 +295,18 @@ export function partialMatchKey(
 export function partialMatchKey(
   a: any,
   b: any,
-  equalityFn: EqualityFn = defaultEqualityFn,
+  equalityFn?: EqualityFn,
 ): boolean {
-  if (equalityFn(a, b)) {
+  if (a === b || equalityFn?.(a, b)) {
     return true
   }
 
-  if (typeof a !== 'object' || typeof b !== 'object') {
+  if (typeof b !== 'object' || typeof a !== 'object') {
     return false
   }
 
   if (Array.isArray(a) && Array.isArray(b)) {
-    if (b.length > a.length) return false
+    if (a.length < b.length) return false
     for (let i = 0; i < b.length; i++) {
       if (!partialMatchKey(a[i], b[i], equalityFn)) {
         return false
@@ -355,8 +316,8 @@ export function partialMatchKey(
   }
 
   if (isPlainObject(a) && isPlainObject(b)) {
-    const bKeys = Object.keys(b)
-    for (const key of bKeys) {
+    // With `for...in`, V8 discards the optimized code again and again for some object shapes.
+    for (const key of Object.keys(b)) {
       if (!partialMatchKey(a[key], b[key], equalityFn)) {
         return false
       }
@@ -374,7 +335,7 @@ export function partialMatchKey(
  * An optional equality function can be used for custom value types.
  * @param a - The previous value, whose deeply equal parts are reused.
  * @param b - The new value.
- * @param equalityFn - Compares values for structural sharing. Defaults to strict equality.
+ * @param equalityFn - Compares values that are not strictly equal.
  * @returns `a` if `b` is deeply equal to it, otherwise `b` with its deeply equal parts replaced by
  * those of `a`.
  */
@@ -386,71 +347,68 @@ export function replaceEqualDeep<T>(
 export function replaceEqualDeep(
   a: any,
   b: any,
-  equalityFn: EqualityFn = defaultEqualityFn,
+  equalityFn?: EqualityFn,
+  depth = 0,
 ): any {
-  return replaceEqualDeepInternal(a, b, equalityFn, 0)
-}
-
-/**
- * Reuses deeply equal values while limiting recursion to 500 levels.
- * @param a - The previous value.
- * @param b - The new value.
- * @param equalityFn - Compares values for structural sharing.
- * @param depth - The current recursion depth.
- * @returns The new value with deeply equal parts of the previous value reused.
- */
-function replaceEqualDeepInternal(
-  a: any,
-  b: any,
-  equalityFn: EqualityFn,
-  depth: number,
-): any {
-  if (equalityFn(a, b)) {
+  if (a === b || equalityFn?.(a, b)) {
     return a
   }
 
-  if (depth > 500) return b
-
-  const array = isPlainArray(a) && isPlainArray(b)
-
-  if (!array && !(isPlainObject(a) && isPlainObject(b))) return b
-
-  const aItems = array ? a : Object.keys(a)
-  const aSize = aItems.length
-  const bItems = array ? b : Object.keys(b)
-  const bSize = bItems.length
-  const copy: any = array ? new Array(bSize) : {}
-
-  let equalItems = 0
-
-  for (let i = 0; i < bSize; i++) {
-    const key: any = array ? i : bItems[i]
-    const aItem = a[key]
-    const bItem = b[key]
-
-    if (equalityFn(aItem, bItem)) {
-      copy[key] = aItem
-      if (array ? i < aSize : Object.hasOwn(a, key)) equalItems++
-      continue
-    }
-
-    if (
-      aItem === null ||
-      bItem === null ||
-      typeof aItem !== 'object' ||
-      typeof bItem !== 'object'
-    ) {
-      copy[key] = bItem
-      continue
-    }
-
-    const v = replaceEqualDeepInternal(aItem, bItem, equalityFn, depth + 1)
-    copy[key] = v
-    if (v === aItem) equalItems++
+  const array = Array.isArray(a) && Array.isArray(b)
+  // Deeper levels are not shared, to limit the recursion.
+  if (depth > 500 || (!array && !(isPlainObject(a) && isPlainObject(b)))) {
+    return b
   }
 
-  return aSize === bSize && equalItems === aSize ? a : copy
+  const keys: Array<any> = Object.keys(b)
+  // New arrays with holes or extra properties are not shared.
+  if (array && keys.length !== b.length) {
+    return b
+  }
+
+  // Only created when needed, because most copies of equal data would be thrown away.
+  let copy: any
+  let equal = !array || a.length === b.length
+
+  for (let i = 0; i < keys.length; i++) {
+    // Safari and Firefox are slow when the index of an array is a string.
+    const key = array ? i : keys[i]
+    const aItem = a[key]
+    const bItem = b[key]
+    // Most items are identical, skipping them here saves most of the calls.
+    if (aItem !== bItem) {
+      const item = (replaceEqualDeep as ReplaceEqualDeep)(
+        aItem,
+        bItem,
+        equalityFn,
+        depth + 1,
+      )
+      if (item !== bItem) {
+        copy ??= array ? [...b] : { ...b }
+        copy[key] = item
+      }
+      // `Object.is`, because the equality function can treat `NaN` as equal.
+      equal &&= Object.is(item, aItem)
+    }
+    // A missing key is also `undefined`.
+    equal &&= aItem !== undefined || key in a
+  }
+
+  // The old value can have more keys, an array too. Checked last, because listing them is slow.
+  if (equal && Object.keys(a).length === keys.length) {
+    return a
+  }
+  copy ??= array ? [...b] : { ...b }
+  return copy
 }
+
+// The implementation of `replaceEqualDeep`, which counts the levels.
+type ReplaceEqualDeep = (
+  a: any,
+  b: any,
+  equalityFn: EqualityFn | undefined,
+  depth: number,
+) => any
 
 /**
  * Shallow compare objects.
@@ -492,35 +450,22 @@ export function shallowEqualObjects<T extends Record<string, any>>(
 }
 
 /**
- * Checks whether a value is an array with no holes and no extra properties.
- * @param value - The value to check.
- * @returns `true` if `value` is an array whose number of own keys equals its `length`.
- */
-export function isPlainArray(value: unknown): value is Array<unknown> {
-  return Array.isArray(value) && value.length === Object.keys(value).length
-}
-
-/**
- * Checks whether a value has the `[object Object]` tag and a prototype of
- * `null`, `Object.prototype`, or an object without a `constructor`.
+ * Checks whether a value is an object with a prototype of `null`,
+ * `Object.prototype`, or an object without a `constructor`.
  * @param value - The value to check.
  * @returns `true` if the value is a plain object.
  */
 export function isPlainObject(
   value: any,
 ): value is Record<PropertyKey, unknown> {
-  if (Object.prototype.toString.call(value) !== '[object Object]') {
+  if (!value || typeof value !== 'object') {
     return false
   }
 
   const prototype = Object.getPrototypeOf(value)
   // Routers and query-string parsers return objects whose prototype is a
   // null-prototype object. Such a prototype has no `constructor`.
-  return (
-    prototype === null ||
-    prototype === Object.prototype ||
-    prototype.constructor === undefined
-  )
+  return prototype === Object.prototype || prototype?.constructor === undefined
 }
 
 /**
