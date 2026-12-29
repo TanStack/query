@@ -1,6 +1,7 @@
 'use client'
 import { skipToken } from '@tanstack/query-core'
-import { defaultThrowOnError, suspenseQueriesPolicy } from './suspense'
+import { useQueryClient } from './QueryClientProvider'
+import { getSuspenseOptions, useReadSuspense } from './suspense'
 import { useBaseQueries } from './useQueries'
 import type {
   DefaultError,
@@ -528,6 +529,8 @@ export function useSuspenseQueries<
 ): TCombinedResult
 
 export function useSuspenseQueries(options: any, queryClient?: QueryClient) {
+  const client = useQueryClient(queryClient)
+
   return useBaseQueries(
     {
       ...options,
@@ -538,14 +541,10 @@ export function useSuspenseQueries(options: any, queryClient?: QueryClient) {
           }
         }
 
-        return {
-          ...query,
-          throwOnError: defaultThrowOnError,
-          enabled: true,
-        }
+        return getSuspenseOptions(query, client)
       }),
     },
-    queryClient,
-    suspenseQueriesPolicy,
+    client,
+    useReadSuspense,
   )
 }

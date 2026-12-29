@@ -510,6 +510,37 @@ describe('useQueries', () => {
     expect(rendered.getByText('query failed')).toBeInTheDocument()
   })
 
+  it('does not bring back a removed query to check its error', async () => {
+    const removedKey = createKey()
+    const key = createKey()
+
+    function Page() {
+      const count = useQueries({
+        queries: [
+          {
+            queryKey: removedKey,
+            queryFn: (): Promise<string> => Promise.reject(new Error('failed')),
+            retry: false,
+          },
+          { queryKey: key, queryFn: () => 'data' },
+        ],
+        combine: (results) => results.filter(({ data }) => data).length,
+      })
+
+      return <div>loaded: {count}</div>
+    }
+
+    const rendered = renderWithClient(queryClient, <Page />)
+    await vi.advanceTimersByTimeAsync(0)
+    expect(rendered.getByText('loaded: 1')).toBeInTheDocument()
+
+    queryClient.removeQueries({ queryKey: removedKey })
+    queryClient.setQueryData(key, 'new data')
+    await vi.advanceTimersByTimeAsync(0)
+    expect(rendered.getByText('loaded: 1')).toBeInTheDocument()
+    expect(queryCache.find({ queryKey: removedKey })).toBeUndefined()
+  })
+
   it('reports the query error before calling combine with a failed result', async () => {
     vi.spyOn(console, 'error').mockReturnValue(undefined)
     const queryKey = createKey()

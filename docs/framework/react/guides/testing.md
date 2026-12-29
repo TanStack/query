@@ -172,6 +172,19 @@ expectation.done()
 
 [//]: # 'NoteWaitFor2'
 [//]: # 'NoteWaitFor2'
+[//]: # 'Suspense'
+
+## Await `act` with Suspense hooks
+
+Suspense hooks such as `useSuspenseQuery` read their data with React's `use()`. When a test updates a component with such a hook, await `act`:
+
+```tsx
+await act(async () => rerender({ search: 'new' }))
+```
+
+Without `await`, React stops early and can skip lower-priority work, for example the new value of `useDeferredValue`.
+
+[//]: # 'Suspense'
 
 ## Further reading
 
