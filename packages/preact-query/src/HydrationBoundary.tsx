@@ -1,6 +1,6 @@
 import { hydrateQueries } from '@tanstack/query-core'
 import { Fragment } from 'preact'
-import { useEffect, useMemo, useRef } from 'preact/hooks'
+import { useEffect, useMemo } from 'preact/hooks'
 import { useQueryClient } from './QueryClientProvider'
 import type {
   DehydratedState,
@@ -84,47 +84,24 @@ export interface HydrationBoundaryProps {
  */
 export const HydrationBoundary = ({
   children,
-  options = {},
+  options,
   state,
   queryClient,
 }: HydrationBoundaryProps) => {
   const client = useQueryClient(queryClient)
 
-  const optionsRef = useRef(options)
-  useEffect(() => {
-    optionsRef.current = options
-  })
-
   // Hydrate new queries during render so children can read their data.
   // Hydrate existing queries after commit so an aborted transition cannot update them.
-  const hydrationQueue = useMemo(() => {
-    const queryCache = client.getQueryCache()
-
-    const newQueries: DehydratedState['queries'] = []
-    const existingQueries: DehydratedState['queries'] = []
-    for (const dehydratedQuery of state.queries) {
-      const existingState = queryCache.get(dehydratedQuery.queryHash)?.state
-
-      if (!existingState) {
-        newQueries.push(dehydratedQuery)
-      } else if (
-        dehydratedQuery.state.dataUpdatedAt > existingState.dataUpdatedAt ||
-        (dehydratedQuery.promise &&
-          existingState.status !== 'pending' &&
-          existingState.fetchStatus !== 'fetching' &&
-          dehydratedQuery.dehydratedAt > existingState.dataUpdatedAt)
-      ) {
-        existingQueries.push(dehydratedQuery)
-      }
-    }
-
-    hydrateQueries(client, newQueries, optionsRef.current)
-    return existingQueries
-  }, [client, state])
+  const existingQueries = useMemo(
+    () => hydrateQueries(client, state.queries, options, true),
+    // oxlint-disable-next-line react/exhaustive-deps -- a new 'options' object must not hydrate again, e.g. it would restore queries that were removed from the cache
+    [client, state],
+  )
 
   useEffect(() => {
-    hydrateQueries(client, hydrationQueue, optionsRef.current)
-  }, [client, hydrationQueue])
+    hydrateQueries(client, existingQueries, options)
+    // oxlint-disable-next-line react/exhaustive-deps -- see above
+  }, [client, existingQueries])
 
   return <Fragment>{children}</Fragment>
 }

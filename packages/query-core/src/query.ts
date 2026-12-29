@@ -132,7 +132,7 @@ export interface FetchMeta {
 /**
  * Options for a single fetch of a query.
  */
-export interface FetchOptions<TData = unknown> {
+export interface FetchOptions {
   /**
    * If `true`, an in-flight fetch is cancelled before starting a new one, when the query already
    * has data. If `false`, the in-flight fetch is reused.
@@ -143,11 +143,6 @@ export interface FetchOptions<TData = unknown> {
    * Metadata of the fetch, stored in the query's `fetchMeta` state.
    */
   meta?: FetchMeta
-  /**
-   * A promise to use for the first attempt instead of calling `fetchFn`, e.g. a pending promise
-   * restored by `hydrate`.
-   */
-  initialPromise?: Promise<TData>
 }
 
 interface FailedAction<TError> {
@@ -707,7 +702,7 @@ export class Query<
    */
   fetch(
     options?: QueryOptions<TQueryFnData, TError, TData, TQueryKey>,
-    fetchOptions?: FetchOptions<TQueryFnData>,
+    fetchOptions?: FetchOptions,
   ): Promise<TData> {
     // A cancelled fetch is always started again
     if (
@@ -748,18 +743,9 @@ export class Query<
     // Store state in case the current fetch needs to be reverted
     this.#revertState = this.state
 
-    // Only the first attempt can use it
-    let initialPromise = fetchOptions?.initialPromise
-
     const retryer: Retryer<TData> = createRetryer<TData, TError>(
       queryOptions,
       () => {
-        if (initialPromise) {
-          const promise = initialPromise
-          initialPromise = undefined
-          return promise as Promise<any>
-        }
-
         // A retry uses the options that an observer may have set since the last attempt. Pages keep
         // the options of the fetch, because that observer may not be infinite.
         const attemptOptions =
@@ -767,10 +753,7 @@ export class Query<
             ? queryOptions
             : this.options
 
-        const queryFn = ensureQueryFn(
-          attemptOptions,
-          fetchOptions as FetchOptions<any>,
-        ) as QueryFunction<any, any>
+        const queryFn = ensureQueryFn(attemptOptions) as QueryFunction<any, any>
         // Every call of a query function gets its own context, because it may keep or change it.
         // The retryer is enumerable here, because a persister or a wrapper may pass on a copy.
         const context = Object.defineProperty(

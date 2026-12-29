@@ -230,29 +230,6 @@ describe('core/utils', () => {
   describe('ensureQueryFn', () => {
     const context = {} as QueryFunctionContext
 
-    it('should return a function that resolves to initialPromise when queryFn is missing and initialPromise is provided', async () => {
-      const initialPromise = Promise.resolve('initial-data')
-
-      const resolved = ensureQueryFn(
-        { queryHash: '["key"]' },
-        { initialPromise },
-      )
-
-      await expect(resolved(context)).resolves.toBe('initial-data')
-    })
-
-    it('should return a function that rejects when initialPromise rejects', async () => {
-      const error = new Error('initial-promise-error')
-      const initialPromise = Promise.reject(error)
-
-      const resolved = ensureQueryFn(
-        { queryHash: '["key"]' },
-        { initialPromise },
-      )
-
-      await expect(resolved(context)).rejects.toBe(error)
-    })
-
     it('should return a function that rejects with missing queryFn error when queryFn is set to skipToken', async () => {
       const consoleErrorMock = vi
         .spyOn(console, 'error')

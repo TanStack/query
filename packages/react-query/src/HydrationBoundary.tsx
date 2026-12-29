@@ -83,48 +83,25 @@ export interface HydrationBoundaryProps {
  */
 export const HydrationBoundary = ({
   children,
-  options = {},
+  options,
   state,
   queryClient,
 }: HydrationBoundaryProps) => {
   const client = useQueryClient(queryClient)
 
-  const optionsRef = React.useRef(options)
-  React.useEffect(() => {
-    optionsRef.current = options
-  })
-
   // Hydrate new queries during render so children can read their data.
   // Hydrate existing queries after commit so an aborted transition cannot update them.
-  const hydrationQueue = React.useMemo(() => {
-    const queryCache = client.getQueryCache()
-
-    const newQueries: DehydratedState['queries'] = []
-    const existingQueries: DehydratedState['queries'] = []
-    for (const dehydratedQuery of state.queries) {
-      const existingState = queryCache.get(dehydratedQuery.queryHash)?.state
-
-      if (!existingState) {
-        newQueries.push(dehydratedQuery)
-      } else if (
-        dehydratedQuery.state.dataUpdatedAt > existingState.dataUpdatedAt ||
-        (dehydratedQuery.promise &&
-          existingState.status !== 'pending' &&
-          existingState.fetchStatus !== 'fetching' &&
-          dehydratedQuery.dehydratedAt > existingState.dataUpdatedAt)
-      ) {
-        existingQueries.push(dehydratedQuery)
-      }
-    }
-
-    // oxlint-disable-next-line react/refs -- new queries are hydrated during render on purpose, and 'options' is read through a ref so that a new 'options' object does not rerun this memo
-    hydrateQueries(client, newQueries, optionsRef.current)
-    return existingQueries
-  }, [client, state])
+  const existingQueries = React.useMemo(
+    () => hydrateQueries(client, state.queries, options, true),
+    // oxlint-disable-next-line react/exhaustive-deps -- a new 'options' object must not hydrate again, e.g. it would restore queries that were removed from the cache
+    [client, state],
+  )
 
   React.useEffect(() => {
-    hydrateQueries(client, hydrationQueue, optionsRef.current)
-  }, [client, hydrationQueue])
+    // Only once: an `Activity` that is shown again runs the effect again, and queries that were
+    // removed in the meantime must not come back
+    hydrateQueries(client, existingQueries?.splice(0), options)
+  })
 
   return children as React.ReactElement
 }

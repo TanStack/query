@@ -110,12 +110,6 @@ describe('ensureQueryFn', () => {
     >()
   })
 
-  it('should accept the fetchOptions argument optionally', () => {
-    expectTypeOf(ensureQueryFn<number, readonly ['key']>({})).toEqualTypeOf<
-      QueryFunction<number, readonly ['key']>
-    >()
-  })
-
   it('should only read queryFn and queryHash from the options', () => {
     expectTypeOf<
       Parameters<typeof ensureQueryFn<number, readonly ['key']>>[0]

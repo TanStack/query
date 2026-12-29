@@ -1,5 +1,5 @@
 import type { Mutation } from './mutation'
-import type { FetchOptions, Query } from './query'
+import type { Query } from './query'
 import type {
   CacheKeyConfig,
   DefaultError,
@@ -539,39 +539,24 @@ export const defaultQueryFn: DefaultQueryFn =
 export type DefaultQueryFn = symbol & { '~type': 'defaultQueryFn' }
 
 /**
- * Returns the function to call for a fetch. If there is no `queryFn` but the fetch was started from
- * an `initialPromise`, that promise is returned instead. If there is no usable `queryFn`, the returned
- * function rejects with a `Missing queryFn` error.
+ * Returns the function to call for a fetch. If there is no usable `queryFn`, the returned function
+ * rejects with a `Missing queryFn` error.
  * @param options - The query options with the `queryFn`, and the `queryHash` used in error messages.
- * @param fetchOptions - The fetch options, which may carry an `initialPromise`.
  * @returns The function to call for the fetch.
  */
 export function ensureQueryFn<
   TQueryFnData = unknown,
   TQueryKey extends QueryKey = QueryKey,
->(
-  options: {
-    queryFn?:
-      | QueryFunction<TQueryFnData, TQueryKey>
-      | SkipToken
-      | DefaultQueryFn
-    queryHash?: string
-  },
-  fetchOptions?: FetchOptions<TQueryFnData>,
-): QueryFunction<TQueryFnData, TQueryKey> {
+>(options: {
+  queryFn?: QueryFunction<TQueryFnData, TQueryKey> | SkipToken | DefaultQueryFn
+  queryHash?: string
+}): QueryFunction<TQueryFnData, TQueryKey> {
   if (process.env.NODE_ENV !== 'production') {
     if (options.queryFn === skipToken) {
       console.error(
         `Attempted to invoke queryFn when set to skipToken. This is likely a configuration error. Query hash: '${options.queryHash}'`,
       )
     }
-  }
-
-  // if we attempt to retry a fetch that was triggered from an initialPromise
-  // when we don't have a queryFn yet, we can't retry, so we just return the already rejected initialPromise
-  // if an observer has already mounted, we will be able to retry with that queryFn
-  if (!options.queryFn && fetchOptions?.initialPromise) {
-    return () => fetchOptions.initialPromise!
   }
 
   if (typeof options.queryFn !== 'function') {

@@ -1,11 +1,14 @@
 import {
+  InfiniteQueryObserver,
   MutationCache,
   MutationObserver,
   QueryCache,
   QueryClient,
+  QueryObserver,
   dehydrate,
   dehydrateQuery,
   hydrate,
+  hydrateQueries,
   noop,
 } from '@tanstack/query-core'
 import { createKey, sleep } from '@tanstack/query-test-utils'
@@ -14,6 +17,8 @@ import { executeMutation, mockOnlineManagerIsOnline } from './utils'
 import type {
   MutationFunction,
   MutationFunctionContext,
+  QueryFunction,
+  QueryKey,
 } from '@tanstack/query-core'
 
 describe('dehydration and rehydration', () => {
@@ -23,6 +28,45 @@ describe('dehydration and rehydration', () => {
 
   afterEach(() => {
     vi.useRealTimers()
+  })
+
+  describe('hydrateQueries', () => {
+    it('should leave existing queries alone and return them if skipExisting is true', () => {
+      const existingKey = createKey()
+      const newKey = createKey()
+      const serverClient = new QueryClient()
+      serverClient.setQueryData(existingKey, 'server', { updatedAt: 2 })
+      serverClient.setQueryData(newKey, 'server', { updatedAt: 2 })
+      const { queries } = dehydrate(serverClient)
+      const client = new QueryClient()
+      client.setQueryData(existingKey, 'client', { updatedAt: 1 })
+
+      const skippedQueries = hydrateQueries(client, queries, undefined, true)
+
+      expect(skippedQueries).toStrictEqual([queries[0]])
+      expect(client.getQueryData(existingKey)).toBe('client')
+      expect(client.getQueryData(newKey)).toBe('server')
+
+      hydrateQueries(client, skippedQueries)
+
+      expect(client.getQueryData(existingKey)).toBe('server')
+    })
+
+    it('should add a new query with its data, so that cache listeners can read it', () => {
+      const key = createKey()
+      const serverClient = new QueryClient()
+      serverClient.setQueryData(key, 'server')
+
+      const client = new QueryClient()
+      const events: Array<[string, unknown]> = []
+      client.getQueryCache().subscribe(({ type, query }) => {
+        events.push([type, query.state.data])
+      })
+
+      hydrateQueries(client, dehydrate(serverClient).queries)
+
+      expect(events).toStrictEqual([['added', 'server']])
+    })
   })
 
   describe('dehydrateQuery', () => {
@@ -578,6 +622,35 @@ describe('dehydration and rehydration', () => {
 
     queryClient.clear()
     hydrationClient.clear()
+  })
+
+  it('should not cause an unhandled rejection if a query fails after it was dehydrated', async () => {
+    const consoleErrorMock = vi
+      .spyOn(console, 'error')
+      .mockReturnValue(undefined)
+    const onUnhandledRejection = vi.fn<NodeJS.UnhandledRejectionListener>()
+    process.on('unhandledRejection', onUnhandledRejection)
+    try {
+      const queryClient = new QueryClient()
+      queryClient
+        .query({
+          queryKey: createKey(),
+          queryFn: () => sleep(10).then(() => Promise.reject(new Error())),
+        })
+        .catch(noop)
+      const { queries } = dehydrate(queryClient, {
+        shouldDehydrateQuery: () => true,
+      })
+      expect(queries[0]?.promise).toBeInstanceOf(Promise)
+
+      await vi.advanceTimersByTimeAsync(10)
+      vi.useRealTimers()
+      await sleep(0)
+      expect(onUnhandledRejection).not.toHaveBeenCalled()
+    } finally {
+      process.off('unhandledRejection', onUnhandledRejection)
+      consoleErrorMock.mockRestore()
+    }
   })
 
   it('should keep data that was hydrated during a fetch when the fetch is cancelled', async () => {
@@ -1480,6 +1553,89 @@ describe('dehydration and rehydration', () => {
     serverQueryClient.clear()
   })
 
+  it('should use a streamed promise for an existing pending query that is not fetching', async () => {
+    const key = createKey()
+    // --- server ---
+    const serverQueryClient = new QueryClient({
+      defaultOptions: {
+        dehydrate: { shouldDehydrateQuery: () => true },
+      },
+    })
+    void serverQueryClient
+      .query({
+        queryKey: key,
+        queryFn: () => sleep(10).then(() => 'server data'),
+      })
+      .catch(noop)
+    const dehydrated = dehydrate(serverQueryClient)
+
+    // --- client ---
+    const clientQueryClient = new QueryClient()
+    // e.g. created by a disabled observer
+    const query = clientQueryClient
+      .getQueryCache()
+      .build(clientQueryClient, { queryKey: key })
+    expect(query.state).toMatchObject({
+      status: 'pending',
+      fetchStatus: 'idle',
+    })
+
+    hydrate(clientQueryClient, dehydrated)
+    expect(query.state.fetchStatus).toBe('fetching')
+
+    await vi.advanceTimersByTimeAsync(10)
+    expect(query.state).toMatchObject({
+      status: 'success',
+      fetchStatus: 'idle',
+      data: 'server data',
+    })
+
+    clientQueryClient.clear()
+    serverQueryClient.clear()
+  })
+
+  it('should keep an existing query paused when hydrating an already resolved promise', () => {
+    const key = createKey()
+    // --- server ---
+    const serverQueryClient = new QueryClient({
+      defaultOptions: {
+        dehydrate: { shouldDehydrateQuery: () => true },
+      },
+    })
+    void serverQueryClient
+      .query({
+        queryKey: key,
+        queryFn: () => sleep(10).then(() => 'server data'),
+      })
+      .catch(noop)
+    const dehydrated = dehydrate(serverQueryClient)
+    // Simulate a synchronous thenable
+    // @ts-expect-error
+    dehydrated.queries[0].promise.then = (cb) => {
+      cb?.('server data')
+      return Promise.resolve('server data')
+    }
+
+    // --- client ---
+    const onlineMock = mockOnlineManagerIsOnline(false)
+    const clientQueryClient = new QueryClient()
+    void clientQueryClient
+      .query({ queryKey: key, queryFn: () => 'client data' })
+      .catch(noop)
+    expect(clientQueryClient.getQueryState(key)?.fetchStatus).toBe('paused')
+
+    hydrate(clientQueryClient, dehydrated)
+    expect(clientQueryClient.getQueryState(key)).toMatchObject({
+      status: 'success',
+      fetchStatus: 'paused',
+      data: 'server data',
+    })
+
+    onlineMock.mockRestore()
+    clientQueryClient.clear()
+    serverQueryClient.clear()
+  })
+
   it('should not redact errors when shouldRedactErrors returns false', async () => {
     const key = createKey()
     const queryCache = new QueryCache()
@@ -2085,6 +2241,145 @@ describe('dehydration and rehydration', () => {
     serverQueryClient.clear()
   })
 
+  it('should not set status to success when a synchronously resolved promise has no data', () => {
+    const key = createKey()
+    // --- server ---
+    const serverQueryClient = new QueryClient({
+      defaultOptions: {
+        dehydrate: { shouldDehydrateQuery: () => true },
+      },
+    })
+    void serverQueryClient
+      .query({
+        queryKey: key,
+        queryFn: () => sleep(10).then(() => 'server data'),
+      })
+      .catch(noop)
+    const dehydrated = dehydrate(serverQueryClient)
+
+    // Simulate a synchronous thenable that resolved to undefined
+    // @ts-expect-error
+    dehydrated.queries[0].promise.then = (cb) => {
+      cb?.(undefined)
+      return Promise.resolve()
+    }
+
+    // --- client ---
+    const clientQueryClient = new QueryClient()
+    hydrate(clientQueryClient, dehydrated)
+
+    expect(clientQueryClient.getQueryState(key)?.status).toBe('pending')
+
+    clientQueryClient.clear()
+    serverQueryClient.clear()
+  })
+
+  it('should fail with the error of a streamed promise when there is no query function to retry with', async () => {
+    const key = createKey()
+    const error = new Error('server error')
+    const serverClient = new QueryClient()
+    void serverClient
+      .query({
+        queryKey: key,
+        queryFn: () => sleep(5).then(() => Promise.reject(error)),
+      })
+      .catch(noop)
+    const dehydrated = dehydrate(serverClient, {
+      shouldDehydrateQuery: () => true,
+      shouldRedactErrors: () => false,
+    })
+    const hydrationClient = new QueryClient({
+      defaultOptions: { queries: { retry: 1, retryDelay: 20 } },
+    })
+
+    hydrate(hydrationClient, dehydrated)
+    await vi.advanceTimersByTimeAsync(30)
+
+    expect(hydrationClient.getQueryState(key)).toMatchObject({
+      error,
+      fetchFailureCount: 2,
+      fetchStatus: 'idle',
+      status: 'error',
+    })
+    hydrationClient.clear()
+    serverClient.clear()
+  })
+
+  it('should not return the data of a streamed promise again when the query is fetched later', async () => {
+    const key = createKey()
+    const serverClient = new QueryClient()
+    void serverClient.query({
+      queryKey: key,
+      queryFn: () => sleep(5).then(() => 'server data'),
+    })
+    const dehydrated = dehydrate(serverClient, {
+      shouldDehydrateQuery: () => true,
+    })
+    const hydrationClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    })
+
+    hydrate(hydrationClient, dehydrated)
+    await vi.advanceTimersByTimeAsync(5)
+    expect(hydrationClient.getQueryData(key)).toBe('server data')
+
+    await expect(
+      hydrationClient.getQueryCache().find({ queryKey: key })?.fetch(),
+    ).rejects.toThrow('Missing queryFn')
+    hydrationClient.clear()
+    serverClient.clear()
+  })
+
+  it('should retry a hydrated infinite query with the options of an observer that mounts later', async () => {
+    const key = createKey()
+    const serverClient = new QueryClient({
+      defaultOptions: { dehydrate: { shouldDehydrateQuery: () => true } },
+    })
+    void serverClient
+      .infiniteQuery({
+        queryKey: key,
+        queryFn: () =>
+          sleep(5).then(() => Promise.reject(new Error('server error'))),
+        initialPageParam: 0,
+        getNextPageParam: () => undefined,
+      })
+      .catch(noop)
+    const dehydrated = dehydrate(serverClient, {
+      shouldRedactErrors: () => false,
+    })
+
+    const hydrationClient = new QueryClient({
+      defaultOptions: { queries: { retry: 1, retryDelay: 20 } },
+    })
+    hydrationClient.mount()
+    hydrate(hydrationClient, dehydrated)
+    await vi.advanceTimersByTimeAsync(10)
+
+    // Mounts while the hydrated query, which has no options yet, waits for its retry
+    const queryFn = vi
+      .fn<QueryFunction<string, QueryKey, number>>()
+      .mockImplementation(({ pageParam }) =>
+        Promise.resolve(`page-${pageParam}`),
+      )
+    const observer = new InfiniteQueryObserver(hydrationClient, {
+      queryKey: key,
+      queryFn,
+      initialPageParam: 0,
+      getNextPageParam: () => undefined,
+    })
+    const unsubscribe = observer.subscribe(noop)
+    await vi.advanceTimersByTimeAsync(20)
+    expect(queryFn).toHaveBeenCalledTimes(1)
+    expect(observer.getCurrentResult().data).toStrictEqual({
+      pages: ['page-0'],
+      pageParams: [0],
+    })
+
+    unsubscribe()
+    hydrationClient.clear()
+    serverClient.clear()
+  })
+
   it('should not transition to a fetching/pending state when hydrating an already resolved promise into a new query', async () => {
     const key = createKey()
     // --- server ---
@@ -2294,5 +2589,56 @@ describe('dehydration and rehydration', () => {
 
     clientQueryClient.clear()
     serverQueryClient.clear()
+  })
+
+  it('should call the filters of dehydrate with nothing but the query or mutation', () => {
+    const queryClient = new QueryClient()
+    queryClient.setQueryData(createKey(), 'data')
+    executeMutation(
+      queryClient,
+      { mutationFn: () => Promise.resolve('data') },
+      undefined,
+    )
+    const filter = vi.fn<(...args: Array<unknown>) => boolean>(() => false)
+
+    dehydrate(queryClient, {
+      shouldDehydrateQuery: filter,
+      shouldDehydrateMutation: filter,
+    })
+
+    expect(filter.mock.calls).toStrictEqual([
+      [queryClient.getMutationCache().getAll()[0]],
+      [queryClient.getQueryCache().getAll()[0]],
+    ])
+    queryClient.clear()
+  })
+
+  it('should keep the configured retries of an unused query when a promise is hydrated', async () => {
+    const key = createKey()
+    const serverClient = new QueryClient()
+    serverClient
+      .query({ queryKey: key, queryFn: () => sleep(10).then(() => 'server') })
+      .catch(noop)
+    const dehydrated = dehydrate(serverClient, {
+      shouldDehydrateQuery: () => true,
+    })
+    const queryClient = new QueryClient()
+    const queryFn = vi.fn<() => Promise<string>>(() =>
+      sleep(10).then(() => Promise.reject(new Error('client'))),
+    )
+    const observer = new QueryObserver(queryClient, {
+      queryKey: key,
+      queryFn,
+      retry: 2,
+      retryDelay: 10,
+    })
+    observer.subscribe(noop)()
+
+    hydrate(queryClient, dehydrated)
+    await vi.advanceTimersByTimeAsync(1000)
+
+    expect(queryFn).toHaveBeenCalledTimes(3)
+    queryClient.clear()
+    serverClient.clear()
   })
 })
