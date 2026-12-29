@@ -4,6 +4,7 @@ import {
   focusManager,
   keepPreviousData,
   noop,
+  experimental_streamedQuery as streamedQuery,
   timeoutManager,
 } from '@tanstack/query-core'
 import { createKey, sleep } from '@tanstack/query-test-utils'
@@ -2094,6 +2095,158 @@ describe('queryObserver', () => {
       isPlaceholderData: false,
       data: undefined,
     })
+
+    unsubscribe()
+  })
+
+  it('should set isFetchedAfterMount to true after resetQueries refetches a previously fetched query', async () => {
+    const key = createKey()
+    let count = 0
+    const queryFn = vi.fn<() => Promise<string>>(() =>
+      Promise.resolve(`data-${++count}`),
+    )
+
+    await queryClient.query({ queryKey: key, queryFn })
+    await queryClient.query({ queryKey: key, queryFn })
+
+    const observer = new QueryObserver(queryClient, {
+      queryKey: key,
+      queryFn,
+      staleTime: Infinity,
+    })
+    const unsubscribe = observer.subscribe(() => undefined)
+
+    expect(observer.getCurrentResult().isFetched).toBe(true)
+    expect(observer.getCurrentResult().isFetchedAfterMount).toBe(false)
+
+    await queryClient.resetQueries({ queryKey: key })
+
+    expect(queryFn).toHaveBeenCalledTimes(3)
+    expect(observer.getCurrentResult().data).toBe('data-3')
+    expect(observer.getCurrentResult().isFetched).toBe(true)
+    expect(observer.getCurrentResult().isFetchedAfterMount).toBe(true)
+
+    unsubscribe()
+  })
+
+  it('should set isFetchedAfterMount to true after resetQueries when pre-mount fetches errored', async () => {
+    const key = createKey()
+    let count = 0
+    const queryFn = vi.fn<() => Promise<string>>(() =>
+      Promise.reject(new Error(`err-${++count}`)),
+    )
+
+    await expect(
+      queryClient.query({ queryKey: key, queryFn, retry: false }),
+    ).rejects.toThrow('err-1')
+    await expect(
+      queryClient.query({ queryKey: key, queryFn, retry: false }),
+    ).rejects.toThrow('err-2')
+
+    const observer = new QueryObserver(queryClient, {
+      queryKey: key,
+      queryFn,
+      retry: false,
+      retryOnMount: false,
+    })
+    const unsubscribe = observer.subscribe(() => undefined)
+
+    expect(observer.getCurrentResult().isFetchedAfterMount).toBe(false)
+
+    await queryClient.resetQueries({ queryKey: key })
+
+    expect(queryFn).toHaveBeenCalledTimes(3)
+    expect(observer.getCurrentResult().isError).toBe(true)
+    expect(observer.getCurrentResult().isFetchedAfterMount).toBe(true)
+
+    unsubscribe()
+  })
+
+  it('should keep isFetchedAfterMount false when a streamedQuery reset-refetch is cancelled before the first chunk', async () => {
+    const key = createKey()
+    let releaseSecondStream: (() => void) | undefined
+    let attempt = 0
+
+    const queryFn = streamedQuery({
+      streamFn: async function* () {
+        attempt++
+        if (attempt === 1) {
+          yield 'chunk-1'
+          yield 'chunk-2'
+          return
+        }
+        await new Promise<void>((resolve) => {
+          releaseSecondStream = resolve
+        })
+        yield 'chunk-3'
+      },
+    })
+
+    await queryClient.query({ queryKey: key, queryFn })
+
+    const observer = new QueryObserver(queryClient, {
+      queryKey: key,
+      queryFn,
+      staleTime: Infinity,
+      retry: false,
+    })
+    const unsubscribe = observer.subscribe(() => undefined)
+
+    expect(observer.getCurrentResult().data).toStrictEqual([
+      'chunk-1',
+      'chunk-2',
+    ])
+    expect(observer.getCurrentResult().isFetchedAfterMount).toBe(false)
+
+    const refetchPromise = observer.refetch()
+    await Promise.resolve()
+    expect(releaseSecondStream).toBeDefined()
+    await queryClient.cancelQueries({ queryKey: key })
+    releaseSecondStream!()
+    await refetchPromise
+
+    expect(observer.getCurrentResult().data).toStrictEqual([
+      'chunk-1',
+      'chunk-2',
+    ])
+    expect(observer.getCurrentResult().isFetchedAfterMount).toBe(false)
+
+    unsubscribe()
+  })
+
+  it('should set isFetchedAfterMount to true when a streamedQuery reset-refetch errors after mount', async () => {
+    const key = createKey()
+    let attempt = 0
+
+    const queryFn = streamedQuery({
+      streamFn: async function* () {
+        attempt++
+        if (attempt === 1) {
+          yield 'chunk-1'
+          yield 'chunk-2'
+          return
+        }
+        await Promise.resolve()
+        throw new Error('stream-failed')
+      },
+    })
+
+    await queryClient.query({ queryKey: key, queryFn })
+
+    const observer = new QueryObserver(queryClient, {
+      queryKey: key,
+      queryFn,
+      staleTime: Infinity,
+      retry: false,
+    })
+    const unsubscribe = observer.subscribe(() => undefined)
+
+    expect(observer.getCurrentResult().isFetchedAfterMount).toBe(false)
+
+    await observer.refetch()
+
+    expect(observer.getCurrentResult().isError).toBe(true)
+    expect(observer.getCurrentResult().isFetchedAfterMount).toBe(true)
 
     unsubscribe()
   })
