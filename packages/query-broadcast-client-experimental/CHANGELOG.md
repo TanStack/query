@@ -1,5 +1,22 @@
 # @tanstack/query-broadcast-client-experimental
 
+## 5.109.0
+
+### Patch Changes
+
+- [#12840](https://github.com/TanStack/query/pull/12840) [`9d54a1a`](https://github.com/TanStack/query/commit/9d54a1af8a41d3c30b7691b2cc9330694d8ba86b) - Prevent duplicate requests in `broadcastQueryClient` when another tab adds a query that is already fetching locally.
+
+- [#12563](https://github.com/TanStack/query/pull/12563) [`d3482f4`](https://github.com/TanStack/query/commit/d3482f4fe6067b306d9206ec8551578a1de778e9) - Keep a local query error when another tab adds the same query without newer data.
+- Updated dependencies []:
+  - @tanstack/query-core@5.109.0
+
+## 5.108.11
+
+### Patch Changes
+
+- Updated dependencies [[`0e6b624`](https://github.com/TanStack/query/commit/0e6b6246e72db1f9e5dad11f49234c5c85bb103a), [`afb2305`](https://github.com/TanStack/query/commit/afb2305b6c06855f89e4affd9fc30579e4d2369a), [`0de1673`](https://github.com/TanStack/query/commit/0de1673499a2cfa7e58b3c18a426cb768432dce0)]:
+  - @tanstack/query-core@5.108.11
+
 ## 5.108.10
 
 ### Patch Changes

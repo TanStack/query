@@ -120,48 +120,40 @@ html`
 
 ## Side Effects
 
-Mutation options support `onMutate`, `onError`, `onSuccess`, and `onSettled`. The pagination example passes an explicit `queryClient` to the controller and uses the same in-scope client for optimistic updates and rollback. Its `mutationKey` and `mutationFn` come from the example's `projectsMutations.updateFavorite()`:
+Mutation options support `onMutate`, `onError`, `onSuccess`, and `onSettled`. Each callback receives a context whose `client` is the controller's `QueryClient`. The optimistic updates example uses it to write the new todo to the cache before the mutation finishes, and to roll back on failure. Its `mutationFn` comes from the example's `todosMutations.create()`:
 
 ```ts
-private readonly favoriteMutation = createMutationController(
-  this,
-  {
-    ...projectsMutations.updateFavorite(),
-    onMutate: async (variables) => {
-      await queryClient.cancelQueries({ queryKey: projectsQueries.all() })
-      const snapshots = queryClient.getQueriesData<ProjectsPageResponse>({
-        queryKey: projectsQueries.all(),
-      })
+private readonly addTodoMutation = createMutationController<
+  Todo,
+  Error,
+  string,
+  { previousTodos: Array<Todo> | undefined }
+>(this, () => ({
+  ...todosMutations.create(),
+  onMutate: async (text, { client }) => {
+    await client.cancelQueries({ queryKey: todosQueries.list().queryKey })
 
-      for (const [key, existing] of snapshots) {
-        if (!existing) continue
+    const previousTodos = client.getQueryData(todosQueries.list().queryKey)
 
-        queryClient.setQueryData<ProjectsPageResponse>(key, {
-          ...existing,
-          projects: existing.projects.map((project) =>
-            project.id === variables.id
-              ? { ...project, isFavorite: variables.isFavorite }
-              : project,
-          ),
-        })
-      }
+    client.setQueryData(todosQueries.list().queryKey, (old = []) => [
+      ...old,
+      { id: `optimistic-${Date.now()}`, text, createdAt: Date.now() },
+    ])
 
-      return { snapshots }
-    },
-    onError: (_error, _variables, onMutateResult) => {
-      for (const [key, snapshot] of onMutateResult?.snapshots ?? []) {
-        queryClient.setQueryData(key, snapshot)
-      }
-    },
-    onSettled: async () => {
-      await queryClient.invalidateQueries({ queryKey: projectsQueries.all() })
-    },
+    return { previousTodos }
   },
-  queryClient,
-)
+  onError: (_error, _text, onMutateResult, { client }) => {
+    client.setQueryData(
+      todosQueries.list().queryKey,
+      onMutateResult?.previousTodos,
+    )
+  },
+  onSettled: (_data, _error, _text, _onMutateResult, { client }) =>
+    client.invalidateQueries({ queryKey: todosQueries.list().queryKey }),
+}))
 ```
 
-For the exact runnable flow, see the [Pagination example](../examples/pagination).
+For the exact runnable flow, see the [Optimistic Updates example](../examples/optimistic-updates).
 
 ## Rendering
 

@@ -1,6 +1,6 @@
 import { createKey } from '@tanstack/query-test-utils'
+import { createQuery, queryOptions } from '@tanstack/svelte-query'
 import { describe, expectTypeOf, it } from 'vitest'
-import { createQuery, queryOptions } from '../../src/index.js'
 import type {
   Query,
   QueryFunctionContext,

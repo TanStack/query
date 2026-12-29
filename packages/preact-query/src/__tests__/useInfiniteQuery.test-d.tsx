@@ -1,9 +1,9 @@
+import { useInfiniteQuery } from '@tanstack/preact-query'
 import { QueryClient } from '@tanstack/query-core'
 import { createKey } from '@tanstack/query-test-utils'
 import { describe, expectTypeOf, it } from 'vitest'
-import { useInfiniteQuery } from '../useInfiniteQuery'
+import type { UseInfiniteQueryOptions } from '@tanstack/preact-query'
 import type { InfiniteData } from '@tanstack/query-core'
-import type { UseInfiniteQueryOptions } from '../types'
 
 describe('pageParam', () => {
   it('should define type of param passed to queryFunctionContext with initialPageParam', () => {
@@ -42,7 +42,7 @@ describe('pageParam', () => {
 
   it('should define type of param passed to queryFunctionContext with initialPageParam for fetchInfiniteQuery', () => {
     const queryClient = new QueryClient()
-    // oxlint-disable-next-line tanstack-query/no-restricted-syntax -- grandfathered direct test
+    // oxlint-disable-next-line eslint-js/no-restricted-syntax -- grandfathered direct test
     queryClient.fetchInfiniteQuery({
       queryKey: createKey(),
       queryFn: ({ pageParam }) => {
@@ -68,7 +68,7 @@ describe('pageParam', () => {
 
   it('should define type of param passed to queryFunctionContext with initialPageParam for prefetchInfiniteQuery', () => {
     const queryClient = new QueryClient()
-    // oxlint-disable-next-line tanstack-query/no-restricted-syntax -- grandfathered direct test
+    // oxlint-disable-next-line eslint-js/no-restricted-syntax -- grandfathered direct test
     queryClient.prefetchInfiniteQuery({
       queryKey: createKey(),
       queryFn: ({ pageParam }) => {

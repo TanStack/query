@@ -1,10 +1,18 @@
+import {
+  MutationCache,
+  MutationObserver,
+  QueryClient,
+  focusManager,
+  onlineManager,
+} from '@tanstack/query-core'
 import { createKey, sleep } from '@tanstack/query-test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { MutationCache, QueryClient, focusManager, onlineManager } from '..'
-import { MutationObserver } from '../mutationObserver'
 import { executeMutation, mockOnlineManagerIsOnline } from './utils'
-import type { MutationCacheNotifyEvent, MutationFunctionContext } from '..'
-import type { MutationState } from '../mutation'
+import type {
+  MutationCacheNotifyEvent,
+  MutationFunctionContext,
+  MutationState,
+} from '@tanstack/query-core'
 
 describe('mutation', () => {
   let queryClient: QueryClient

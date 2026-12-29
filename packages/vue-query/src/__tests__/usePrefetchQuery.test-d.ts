@@ -1,8 +1,8 @@
 import { skipToken } from '@tanstack/query-core'
 import { createKey } from '@tanstack/query-test-utils'
+import { usePrefetchQuery } from '@tanstack/vue-query'
 import { assertType, describe, expectTypeOf, it } from 'vitest'
 import { ref } from 'vue-demi'
-import { usePrefetchQuery } from '..'
 
 describe('usePrefetchQuery', () => {
   it('should return nothing', () => {

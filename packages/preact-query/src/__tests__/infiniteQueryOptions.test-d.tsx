@@ -1,10 +1,12 @@
+import {
+  infiniteQueryOptions,
+  useInfiniteQuery,
+  useQuery,
+  useSuspenseInfiniteQuery,
+} from '@tanstack/preact-query'
 import { QueryClient, dataTagSymbol, skipToken } from '@tanstack/query-core'
 import { createKey } from '@tanstack/query-test-utils'
 import { assertType, describe, expectTypeOf, it } from 'vitest'
-import { infiniteQueryOptions } from '../infiniteQueryOptions'
-import { useInfiniteQuery } from '../useInfiniteQuery'
-import { useQuery } from '../useQuery'
-import { useSuspenseInfiniteQuery } from '../useSuspenseInfiniteQuery'
 import type {
   DataTag,
   InfiniteData,
@@ -135,7 +137,7 @@ describe('infiniteQueryOptions', () => {
       initialPageParam: 1,
     })
 
-    // oxlint-disable-next-line tanstack-query/no-restricted-syntax -- grandfathered direct test
+    // oxlint-disable-next-line eslint-js/no-restricted-syntax -- grandfathered direct test
     const data = await new QueryClient().fetchInfiniteQuery(options)
 
     expectTypeOf(data).toEqualTypeOf<InfiniteData<string, number>>()
@@ -246,23 +248,6 @@ describe('infiniteQueryOptions', () => {
     assertType(
       // @ts-expect-error cannot pass infinite options to non-infinite query functions
       queryClient.query(options),
-    )
-
-    // deprecated methods below to be removed next major version
-    assertType(
-      // @ts-expect-error cannot pass infinite options to non-infinite query functions
-      // oxlint-disable-next-line tanstack-query/no-restricted-syntax -- grandfathered direct test
-      queryClient.ensureQueryData(options),
-    )
-    assertType(
-      // @ts-expect-error cannot pass infinite options to non-infinite query functions
-      // oxlint-disable-next-line tanstack-query/no-restricted-syntax -- grandfathered direct test
-      queryClient.fetchQuery(options),
-    )
-    assertType(
-      // @ts-expect-error cannot pass infinite options to non-infinite query functions
-      // oxlint-disable-next-line tanstack-query/no-restricted-syntax -- grandfathered direct test
-      queryClient.prefetchQuery(options),
     )
   })
 

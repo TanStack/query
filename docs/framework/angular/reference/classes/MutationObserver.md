@@ -70,11 +70,7 @@ Defined in: [packages/query-core/src/mutationObserver.ts:57](https://github.com/
 
 #### Overrides
 
-```ts
-Subscribable<
-  MutationObserverListener<TData, TError, TVariables, TOnMutateResult>
->.constructor
-```
+`Subscribable<MutationObserverListener<TData, TError, TVariables, TOnMutateResult>>.constructor`
 
 ## Properties
 
@@ -126,9 +122,7 @@ Returns `true` while at least one listener is registered, `false` once they have
 
 #### Inherited from
 
-```ts
-Subscribable.hasListeners
-```
+`Subscribable.hasListeners`
 
 ***
 
@@ -288,6 +282,4 @@ unsubscribe()
 
 #### Inherited from
 
-```ts
-Subscribable.subscribe
-```
+`Subscribable.subscribe`

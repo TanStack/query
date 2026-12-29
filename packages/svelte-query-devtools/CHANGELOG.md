@@ -1,5 +1,21 @@
 # @tanstack/svelte-query-devtools
 
+## 6.4.15
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @tanstack/query-devtools@5.109.0
+  - @tanstack/svelte-query@6.4.15
+
+## 6.4.14
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @tanstack/query-devtools@5.108.11
+  - @tanstack/svelte-query@6.4.14
+
 ## 6.4.13
 
 ### Patch Changes

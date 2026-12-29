@@ -1,5 +1,5 @@
+import { useMutationState } from '@tanstack/svelte-query'
 import { describe, expectTypeOf, it } from 'vitest'
-import { useMutationState } from '../../src/index.js'
 import type { MutationState, MutationStatus } from '@tanstack/query-core'
 
 describe('useMutationState', () => {

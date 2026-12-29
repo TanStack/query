@@ -1,13 +1,15 @@
+import {
+  createMutationController,
+  mutationOptions,
+  useIsMutating,
+  useMutationState,
+} from '@tanstack/lit-query'
 import { QueryClient } from '@tanstack/query-core'
 import { createKey, sleep } from '@tanstack/query-test-utils'
 import { LitElement } from 'lit'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { createMutationController } from '../createMutationController.js'
-import { mutationOptions } from '../mutationOptions.js'
-import { useIsMutating } from '../useIsMutating.js'
-import { useMutationState } from '../useMutationState.js'
 import { generateElementName } from './utils.js'
-import type { CreateMutationOptions } from '../createMutationController.js'
+import type { CreateMutationOptions } from '@tanstack/lit-query'
 
 describe('mutationOptions', () => {
   let queryClient: QueryClient

@@ -1,5 +1,21 @@
 # @tanstack/solid-query-persist-client
 
+## 5.109.0
+
+### Patch Changes
+
+- Updated dependencies [[`23767d4`](https://github.com/TanStack/query/commit/23767d4409405e7c648434aae88f9a686b0f4ef6), [`b3b0bd3`](https://github.com/TanStack/query/commit/b3b0bd37cc1e4c82a98b918e48f599f042a5a151), [`227d976`](https://github.com/TanStack/query/commit/227d97631abefcf48f7f1df575e10e4d3fc36ca4)]:
+  - @tanstack/query-persist-client-core@5.109.0
+  - @tanstack/solid-query@5.109.0
+
+## 5.108.11
+
+### Patch Changes
+
+- Updated dependencies [[`0de1673`](https://github.com/TanStack/query/commit/0de1673499a2cfa7e58b3c18a426cb768432dce0), [`93928f3`](https://github.com/TanStack/query/commit/93928f33f3047c897f295c2e27b0354ed6aeec9f)]:
+  - @tanstack/query-persist-client-core@5.108.11
+  - @tanstack/solid-query@5.108.11
+
 ## 5.108.10
 
 ### Patch Changes

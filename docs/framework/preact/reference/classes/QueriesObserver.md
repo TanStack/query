@@ -70,9 +70,7 @@ Defined in: [packages/query-core/src/queriesObserver.ts:83](https://github.com/T
 
 #### Overrides
 
-```ts
-Subscribable<QueriesObserverListener>.constructor
-```
+`Subscribable<QueriesObserverListener>.constructor`
 
 ## Methods
 
@@ -216,9 +214,7 @@ Returns `true` while at least one listener is registered, `false` once they have
 
 #### Inherited from
 
-```ts
-Subscribable.hasListeners
-```
+`Subscribable.hasListeners`
 
 ***
 
@@ -302,6 +298,4 @@ unsubscribe()
 
 #### Inherited from
 
-```ts
-Subscribable.subscribe
-```
+`Subscribable.subscribe`

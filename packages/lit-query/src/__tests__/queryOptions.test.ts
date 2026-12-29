@@ -1,6 +1,6 @@
+import { queryOptions } from '@tanstack/lit-query'
 import { describe, expect, it } from 'vitest'
-import { queryOptions } from '../queryOptions.js'
-import type { CreateQueryOptions } from '../createQueryController.js'
+import type { CreateQueryOptions } from '@tanstack/lit-query'
 
 describe('queryOptions', () => {
   it('should return the object received as a parameter without any modification.', () => {

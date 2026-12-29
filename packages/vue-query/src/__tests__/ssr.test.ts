@@ -1,11 +1,11 @@
 import { createKey, sleep } from '@tanstack/query-test-utils'
+import { useQuery } from '@tanstack/vue-query'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createSSRApp, defineComponent, h, onServerPrefetch } from 'vue'
 import { computed, isVue3 } from 'vue-demi'
 import { renderToString } from 'vue/server-renderer'
-import { useQuery } from '../useQuery'
 
-vi.mock(import('../useQueryClient'))
+vi.mock('../useQueryClient')
 
 describe('Server Side Rendering', () => {
   beforeEach(() => {
