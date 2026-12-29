@@ -123,12 +123,14 @@ type MutationCacheListener = (event: MutationCacheNotifyEvent) => void
 export class MutationCache extends Subscribable<MutationCacheListener> {
   #mutations: Set<Mutation<any, any, any, any>>
   #scopes: Map<string, Array<Mutation<any, any, any, any>>>
+  #mutationScopes: WeakMap<Mutation<any, any, any, any>, string | undefined>
   #mutationId: number
 
   constructor(public config: MutationCacheConfig = {}) {
     super()
     this.#mutations = new Set()
     this.#scopes = new Map()
+    this.#mutationScopes = new WeakMap()
     this.#mutationId = 0
   }
 
@@ -165,14 +167,17 @@ export class MutationCache extends Subscribable<MutationCacheListener> {
    * @param mutation - The mutation to add. If it has a `scope`, it is queued in that scope.
    */
   add(mutation: Mutation<any, any, any, any>): void {
-    this.#mutations.add(mutation)
-    const scope = scopeFor(mutation)
-    if (typeof scope === 'string') {
-      const scopedMutations = this.#scopes.get(scope)
-      if (scopedMutations) {
-        scopedMutations.push(mutation)
-      } else {
-        this.#scopes.set(scope, [mutation])
+    if (!this.#mutations.has(mutation)) {
+      this.#mutations.add(mutation)
+      const scope = scopeFor(mutation)
+      this.#mutationScopes.set(mutation, scope)
+      if (typeof scope === 'string') {
+        const scopedMutations = this.#scopes.get(scope)
+        if (scopedMutations) {
+          scopedMutations.push(mutation)
+        } else {
+          this.#scopes.set(scope, [mutation])
+        }
       }
     }
     this.notify({ type: 'added', mutation })
@@ -186,7 +191,7 @@ export class MutationCache extends Subscribable<MutationCacheListener> {
   remove(mutation: Mutation<any, any, any, any>): void {
     if (this.#mutations.delete(mutation)) {
       mutation.destroy()
-      const scope = scopeFor(mutation)
+      const scope = this.#scopeFor(mutation)
       if (typeof scope === 'string') {
         const scopedMutations = this.#scopes.get(scope)
         if (scopedMutations) {
@@ -225,7 +230,7 @@ export class MutationCache extends Subscribable<MutationCacheListener> {
    * ahead of it.
    */
   canRun(mutation: Mutation<any, any, any, any>): boolean {
-    const scope = scopeFor(mutation)
+    const scope = this.#scopeFor(mutation)
     if (typeof scope === 'string') {
       const mutationsWithSameScope = this.#scopes.get(scope)
       const firstPendingMutation = mutationsWithSameScope?.find(
@@ -249,7 +254,7 @@ export class MutationCache extends Subscribable<MutationCacheListener> {
    * or immediately if there is none.
    */
   runNext(mutation: Mutation<any, any, any, any>): Promise<unknown> {
-    const scope = scopeFor(mutation)
+    const scope = this.#scopeFor(mutation)
     if (typeof scope === 'string') {
       const foundMutation = this.#scopes
         .get(scope)
@@ -377,6 +382,12 @@ export class MutationCache extends Subscribable<MutationCacheListener> {
         pausedMutations.map((mutation) => mutation.continue().catch(noop)),
       ),
     )
+  }
+
+  #scopeFor(mutation: Mutation<any, any, any, any>): string | undefined {
+    return this.#mutationScopes.has(mutation)
+      ? this.#mutationScopes.get(mutation)
+      : scopeFor(mutation)
   }
 }
 

@@ -10,6 +10,7 @@ import type {
   MutationFunctionContext,
   MutationMeta,
   MutationOptions,
+  MutationScope,
   MutationStatus,
 } from './types'
 
@@ -151,6 +152,7 @@ export class Mutation<
   >
   #mutationCache: MutationCache
   #retryer?: Retryer<TData>
+  #scope: MutationScope | undefined
 
   constructor(
     config: MutationConfig<TData, TError, TVariables, TOnMutateResult>,
@@ -162,20 +164,24 @@ export class Mutation<
     this.#mutationCache = config.mutationCache
     this.#observers = []
     this.state = config.state || getDefaultState()
+    this.#scope = config.options.scope ? { ...config.options.scope } : undefined
 
     this.setOptions(config.options)
     this.scheduleGc()
   }
 
   /**
-   * Replaces the mutation's options and applies their `gcTime`.
+   * Replaces the mutation's options (preserving its initial `scope`) and applies their `gcTime`.
    * @internal
    * @param options - The new mutation options.
    */
   setOptions(
     options: MutationOptions<TData, TError, TVariables, TOnMutateResult>,
   ): void {
-    this.options = options
+    this.options =
+      options.scope === this.#scope
+        ? options
+        : { ...options, scope: this.#scope }
 
     this.updateGcTime(this.options.gcTime)
   }

@@ -2,6 +2,7 @@ import {
   MutationCache,
   MutationObserver,
   QueryClient,
+  dehydrate,
   focusManager,
   onlineManager,
 } from '@tanstack/query-core'
@@ -815,6 +816,512 @@ describe('mutation', () => {
       expect(isPaused).not.toContain(false)
 
       unsubscribe()
+    })
+
+    it('should wake queued followers, clean up the original scope on GC, and apply the new scope to subsequent mutations when observer setOptions changes scope.id while pending', async () => {
+      const results: Array<string> = []
+      const updatedOnSuccess = vi.fn<(data: string) => void>()
+
+      const observer1 = new MutationObserver(queryClient, {
+        gcTime: 10,
+        scope: { id: 'scope-1' },
+        mutationFn: async () => {
+          results.push('start-1')
+          await sleep(20)
+          results.push('finish-1')
+          return 'one'
+        },
+      })
+      const observer2 = new MutationObserver(queryClient, {
+        gcTime: 10,
+        scope: { id: 'scope-1' },
+        mutationFn: async () => {
+          results.push('start-2')
+          await sleep(10)
+          results.push('finish-2')
+          return 'two'
+        },
+      })
+
+      const firstPromise = observer1.mutate()
+      const secondPromise = observer2.mutate()
+
+      await vi.advanceTimersByTimeAsync(5)
+      const firstMutation = queryClient.getMutationCache().getAll()[0]!
+      expect(results).toStrictEqual(['start-1'])
+      expect(observer2.getCurrentResult().isPaused).toBe(true)
+
+      observer1.setOptions({
+        gcTime: 10,
+        scope: { id: 'scope-2' },
+        onSuccess: (data) => {
+          updatedOnSuccess(data)
+        },
+        mutationFn: async () => {
+          results.push('start-next-scope-2')
+          await sleep(10)
+          results.push('finish-next-scope-2')
+          return 'next'
+        },
+      })
+
+      expect(firstMutation.options.scope).toStrictEqual({ id: 'scope-1' })
+
+      await vi.advanceTimersByTimeAsync(25)
+      await expect(firstPromise).resolves.toBe('one')
+      await expect(secondPromise).resolves.toBe('two')
+      expect(updatedOnSuccess).toHaveBeenCalledTimes(1)
+      expect(updatedOnSuccess).toHaveBeenCalledWith('one')
+      expect(observer2.getCurrentResult().isPaused).toBe(false)
+      expect(results).toStrictEqual([
+        'start-1',
+        'finish-1',
+        'start-2',
+        'finish-2',
+      ])
+
+      const scope2Blocker = executeMutation(
+        queryClient,
+        {
+          gcTime: 10,
+          scope: { id: 'scope-2' },
+          mutationFn: async () => {
+            results.push('start-blocker-2')
+            await sleep(10)
+            results.push('finish-blocker-2')
+            return 'blocker'
+          },
+        },
+        'vars',
+      )
+      const thirdPromise = observer1.mutate()
+      expect(observer1.getCurrentResult().isPaused).toBe(true)
+
+      await vi.advanceTimersByTimeAsync(20)
+      await expect(scope2Blocker).resolves.toBe('blocker')
+      await expect(thirdPromise).resolves.toBe('next')
+      expect(results).toStrictEqual([
+        'start-1',
+        'finish-1',
+        'start-2',
+        'finish-2',
+        'start-blocker-2',
+        'finish-blocker-2',
+        'start-next-scope-2',
+        'finish-next-scope-2',
+      ])
+
+      observer1.reset()
+      observer2.reset()
+      await vi.advanceTimersByTimeAsync(10)
+      expect(queryClient.getMutationCache().getAll()).toHaveLength(0)
+
+      // Verify firstMutation was removed from the 'scope-1' bucket on GC
+      firstMutation.state.status = 'pending'
+      const freshScope1 = executeMutation(
+        queryClient,
+        {
+          gcTime: 10,
+          scope: { id: 'scope-1' },
+          mutationFn: () => sleep(10).then(() => 'fresh'),
+        },
+        'vars',
+      )
+      await vi.advanceTimersByTimeAsync(10)
+      await expect(freshScope1).resolves.toBe('fresh')
+    })
+
+    it('should wake queued followers and clean up the scope when observer setOptions removes scope while pending', async () => {
+      const results: Array<string> = []
+
+      const observer1 = new MutationObserver(queryClient, {
+        gcTime: 10,
+        scope: { id: 'scope-1' },
+        mutationFn: async () => {
+          results.push('start-1')
+          await sleep(20)
+          results.push('finish-1')
+          return 'one'
+        },
+      })
+      const observer2 = new MutationObserver(queryClient, {
+        gcTime: 10,
+        scope: { id: 'scope-1' },
+        mutationFn: async () => {
+          results.push('start-2')
+          await sleep(10)
+          results.push('finish-2')
+          return 'two'
+        },
+      })
+
+      const firstPromise = observer1.mutate()
+      const secondPromise = observer2.mutate()
+
+      await vi.advanceTimersByTimeAsync(5)
+      const firstMutation = queryClient.getMutationCache().getAll()[0]!
+
+      observer1.setOptions({
+        gcTime: 10,
+        mutationFn: async () => {
+          results.push('start-unscoped')
+          await sleep(5)
+          results.push('finish-unscoped')
+          return 'unscoped'
+        },
+      })
+
+      expect(firstMutation.options.scope).toStrictEqual({ id: 'scope-1' })
+
+      await vi.advanceTimersByTimeAsync(25)
+      await expect(firstPromise).resolves.toBe('one')
+      await expect(secondPromise).resolves.toBe('two')
+      expect(results).toStrictEqual([
+        'start-1',
+        'finish-1',
+        'start-2',
+        'finish-2',
+      ])
+
+      // Subsequent mutate() on observer1 should now run unscoped in parallel with 'scope-1'
+      const scope1Blocker = executeMutation(
+        queryClient,
+        {
+          gcTime: 10,
+          scope: { id: 'scope-1' },
+          mutationFn: async () => {
+            results.push('start-blocker-1')
+            await sleep(20)
+            results.push('finish-blocker-1')
+            return 'blocker'
+          },
+        },
+        'vars',
+      )
+      const unscopedPromise = observer1.mutate()
+      expect(observer1.getCurrentResult().isPaused).toBe(false)
+
+      await vi.advanceTimersByTimeAsync(20)
+      await expect(unscopedPromise).resolves.toBe('unscoped')
+      await expect(scope1Blocker).resolves.toBe('blocker')
+      expect(results).toStrictEqual([
+        'start-1',
+        'finish-1',
+        'start-2',
+        'finish-2',
+        'start-blocker-1',
+        'start-unscoped',
+        'finish-unscoped',
+        'finish-blocker-1',
+      ])
+
+      observer1.reset()
+      observer2.reset()
+      await vi.advanceTimersByTimeAsync(10)
+      expect(queryClient.getMutationCache().getAll()).toHaveLength(0)
+
+      firstMutation.state.status = 'pending'
+      const freshScope1 = executeMutation(
+        queryClient,
+        {
+          gcTime: 10,
+          scope: { id: 'scope-1' },
+          mutationFn: () => sleep(10).then(() => 'fresh'),
+        },
+        'vars',
+      )
+      await vi.advanceTimersByTimeAsync(10)
+      await expect(freshScope1).resolves.toBe('fresh')
+    })
+
+    it('should not deadlock or interfere with an active scope when observer setOptions adds a scope to an already created unscoped mutation', async () => {
+      const results: Array<string> = []
+      const onlineMock = mockOnlineManagerIsOnline(false)
+
+      try {
+        const unscopedObserver = new MutationObserver(queryClient, {
+          mutationFn: async () => {
+            results.push('start-unscoped')
+            await sleep(10)
+            results.push('finish-unscoped')
+            return 'unscoped'
+          },
+        })
+
+        const unscopedPromise = unscopedObserver.mutate()
+        const unscopedMutation = queryClient.getMutationCache().getAll()[0]!
+        expect(unscopedObserver.getCurrentResult().isPaused).toBe(true)
+
+        const scopedLeader = executeMutation(
+          queryClient,
+          {
+            networkMode: 'always',
+            scope: { id: 'scope-1' },
+            mutationFn: async () => {
+              results.push('start-scope-leader')
+              await sleep(30)
+              results.push('finish-scope-leader')
+              return 'leader'
+            },
+          },
+          'vars1',
+        )
+        const scopedFollowerKey = createKey()
+        const scopedFollower = executeMutation(
+          queryClient,
+          {
+            mutationKey: scopedFollowerKey,
+            networkMode: 'always',
+            scope: { id: 'scope-1' },
+            mutationFn: async () => {
+              results.push('start-scope-follower')
+              await sleep(10)
+              results.push('finish-scope-follower')
+              return 'follower'
+            },
+          },
+          'vars2',
+        )
+
+        unscopedObserver.setOptions({
+          scope: { id: 'scope-1' },
+          mutationFn: async () => {
+            results.push('start-unscoped')
+            await sleep(10)
+            results.push('finish-unscoped')
+            return 'unscoped'
+          },
+        })
+
+        expect(unscopedMutation.options.scope).toBeUndefined()
+
+        await vi.advanceTimersByTimeAsync(5)
+        onlineMock.mockReturnValue(true)
+        void queryClient.resumePausedMutations()
+
+        // Unscoped mutation finishes at t=15ms while scopedLeader is still running until t=30ms
+        await vi.advanceTimersByTimeAsync(10)
+        await expect(unscopedPromise).resolves.toBe('unscoped')
+        expect(
+          queryClient
+            .getMutationCache()
+            .find({ mutationKey: scopedFollowerKey })?.state.isPaused,
+        ).toBe(true)
+
+        await vi.advanceTimersByTimeAsync(25)
+        await expect(scopedLeader).resolves.toBe('leader')
+        await expect(scopedFollower).resolves.toBe('follower')
+        expect(results).toStrictEqual([
+          'start-scope-leader',
+          'start-unscoped',
+          'finish-unscoped',
+          'finish-scope-leader',
+          'start-scope-follower',
+          'finish-scope-follower',
+        ])
+      } finally {
+        onlineMock.mockRestore()
+      }
+    })
+
+    it('should keep a paused follower serialized in its original scope when its observer removes scope while paused', async () => {
+      const results: Array<string> = []
+
+      const observer1 = new MutationObserver(queryClient, {
+        scope: { id: 'scope-1' },
+        mutationFn: async () => {
+          results.push('start-1')
+          await sleep(20)
+          results.push('finish-1')
+          return 'one'
+        },
+      })
+      const observer2 = new MutationObserver(queryClient, {
+        scope: { id: 'scope-1' },
+        mutationFn: async () => {
+          results.push('start-2')
+          await sleep(10)
+          results.push('finish-2')
+          return 'two'
+        },
+      })
+
+      const firstPromise = observer1.mutate()
+      const secondPromise = observer2.mutate()
+
+      await vi.advanceTimersByTimeAsync(5)
+      expect(results).toStrictEqual(['start-1'])
+      expect(observer2.getCurrentResult().isPaused).toBe(true)
+
+      observer2.setOptions({
+        scope: undefined,
+        mutationFn: async () => {
+          results.push('start-2')
+          await sleep(10)
+          results.push('finish-2')
+          return 'two'
+        },
+      })
+
+      // Resuming paused mutations while observer1 is still running in 'scope-1' must not allow M2 to bypass 'scope-1'
+      void queryClient.resumePausedMutations()
+      await vi.advanceTimersByTimeAsync(5)
+      expect(observer2.getCurrentResult().isPaused).toBe(true)
+      expect(results).toStrictEqual(['start-1'])
+
+      await vi.advanceTimersByTimeAsync(20)
+      await expect(firstPromise).resolves.toBe('one')
+      await expect(secondPromise).resolves.toBe('two')
+      expect(results).toStrictEqual([
+        'start-1',
+        'finish-1',
+        'start-2',
+        'finish-2',
+      ])
+    })
+
+    it('should wake a paused follower in its original scope even when its observer switches to another active scope while paused', async () => {
+      const results: Array<string> = []
+
+      const observer1 = new MutationObserver(queryClient, {
+        scope: { id: 'scope-1' },
+        mutationFn: async () => {
+          results.push('start-1')
+          await sleep(10)
+          results.push('finish-1')
+          return 'one'
+        },
+      })
+      const otherScopePromise = executeMutation(
+        queryClient,
+        {
+          scope: { id: 'scope-2' },
+          mutationFn: async () => {
+            results.push('start-other-scope-2')
+            await sleep(50)
+            results.push('finish-other-scope-2')
+            return 'other'
+          },
+        },
+        'vars',
+      )
+      const observer2 = new MutationObserver(queryClient, {
+        scope: { id: 'scope-1' },
+        mutationFn: async () => {
+          results.push('start-2')
+          await sleep(10)
+          results.push('finish-2')
+          return 'two'
+        },
+      })
+
+      const firstPromise = observer1.mutate()
+      const secondPromise = observer2.mutate()
+
+      await vi.advanceTimersByTimeAsync(5)
+      expect(observer2.getCurrentResult().isPaused).toBe(true)
+
+      observer2.setOptions({
+        scope: { id: 'scope-2' },
+        mutationFn: async () => {
+          results.push('start-2')
+          await sleep(10)
+          results.push('finish-2')
+          return 'two'
+        },
+      })
+
+      const dehydrated = dehydrate(queryClient)
+      expect(dehydrated.mutations[0]?.scope).toStrictEqual({ id: 'scope-1' })
+
+      // At t=20ms, observer1 finished at t=10ms so observer2 must finish by t=20ms even though 'scope-2' runs until t=50ms
+      await vi.advanceTimersByTimeAsync(15)
+      await expect(firstPromise).resolves.toBe('one')
+      await expect(secondPromise).resolves.toBe('two')
+
+      await vi.advanceTimersByTimeAsync(30)
+      await expect(otherScopePromise).resolves.toBe('other')
+      expect(results).toStrictEqual([
+        'start-other-scope-2',
+        'start-1',
+        'finish-1',
+        'start-2',
+        'finish-2',
+        'finish-other-scope-2',
+      ])
+    })
+
+    it('should preserve registered scope queuing and removal in MutationCache even if mutation.options or scope.id is mutated directly', async () => {
+      const results: Array<string> = []
+      const mutableScope = { id: 'scope-1' }
+
+      const firstPromise = executeMutation(
+        queryClient,
+        {
+          gcTime: 10,
+          scope: mutableScope,
+          mutationFn: async () => {
+            results.push('start-1')
+            await sleep(20)
+            results.push('finish-1')
+            return 'one'
+          },
+        },
+        'vars1',
+      )
+      const secondPromise = executeMutation(
+        queryClient,
+        {
+          gcTime: 10,
+          scope: mutableScope,
+          mutationFn: async () => {
+            results.push('start-2')
+            await sleep(10)
+            results.push('finish-2')
+            return 'two'
+          },
+        },
+        'vars2',
+      )
+
+      await vi.advanceTimersByTimeAsync(5)
+      const firstMutation = queryClient.getMutationCache().getAll()[0]!
+
+      // Mutate caller scope object in place and overwrite options directly bypassing setOptions
+      mutableScope.id = 'scope-2'
+      expect(dehydrate(queryClient).mutations[0]?.scope).toStrictEqual({
+        id: 'scope-1',
+      })
+      firstMutation.options = {
+        ...firstMutation.options,
+        scope: { id: 'scope-2' },
+      }
+
+      await vi.advanceTimersByTimeAsync(25)
+      await expect(firstPromise).resolves.toBe('one')
+      await expect(secondPromise).resolves.toBe('two')
+      expect(results).toStrictEqual([
+        'start-1',
+        'finish-1',
+        'start-2',
+        'finish-2',
+      ])
+
+      await vi.advanceTimersByTimeAsync(10)
+      expect(queryClient.getMutationCache().getAll()).toHaveLength(0)
+
+      firstMutation.state.status = 'pending'
+      const freshScope1 = executeMutation(
+        queryClient,
+        {
+          gcTime: 10,
+          scope: { id: 'scope-1' },
+          mutationFn: () => sleep(10).then(() => 'fresh'),
+        },
+        'vars3',
+      )
+      await vi.advanceTimersByTimeAsync(10)
+      await expect(freshScope1).resolves.toBe('fresh')
     })
   })
 
