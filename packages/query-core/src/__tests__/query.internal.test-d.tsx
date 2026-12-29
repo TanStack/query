@@ -60,18 +60,11 @@ describe('query', () => {
   })
 
   describe('FetchOptions', () => {
-    it('should type its initialPromise from its data type', () => {
-      expectTypeOf<FetchOptions<{ value: string }>>().toEqualTypeOf<{
+    it('should have an optional cancelRefetch flag and optional metadata', () => {
+      expectTypeOf<FetchOptions>().toEqualTypeOf<{
         cancelRefetch?: boolean
         meta?: FetchMeta
-        initialPromise?: Promise<{ value: string }>
       }>()
-    })
-
-    it('should default its data type to unknown', () => {
-      expectTypeOf<FetchOptions['initialPromise']>().toEqualTypeOf<
-        Promise<unknown> | undefined
-      >()
     })
   })
 
@@ -182,7 +175,7 @@ describe('query', () => {
             number,
             ReadonlyArray<unknown>
           >,
-          fetchOptions?: FetchOptions<{ value: string }>,
+          fetchOptions?: FetchOptions,
         ]
       >()
     })

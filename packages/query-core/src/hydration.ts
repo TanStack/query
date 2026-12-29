@@ -18,32 +18,6 @@ import type {
 type TransformerFn = (data: any) => any
 
 /**
- * Reads the value of a promise synchronously if it has already resolved, e.g. a thenable that
- * resolves within its `then` call.
- * @param promise - The promise to read.
- * @returns An object with the resolved `data`, or `undefined` if the promise hasn't resolved
- * synchronously (or resolved with `undefined`).
- */
-function tryResolveSync(promise: PromiseLike<unknown>) {
-  let data: unknown
-
-  const thenResult = promise.then((result) => {
-    data = result
-    return result
-  }, noop) as Promise<unknown> | undefined
-
-  // .catch can be unavailable on certain kinds of thenable's
-  // oxlint-disable-next-line typescript/no-unnecessary-condition
-  thenResult?.catch?.(noop)
-
-  if (data !== undefined) {
-    return { data }
-  }
-
-  return undefined
-}
-
-/**
  * Options for `dehydrate`, controlling which queries/mutations are included in the resulting `DehydratedState` and
  * how their data/errors are transformed before being serialized (e.g. for embedding in server-rendered markup).
  */
@@ -116,20 +90,6 @@ export interface DehydratedState {
 // FUNCTIONS
 
 /**
- * Dehydrates a single `Mutation` into a serializable snapshot of its key, state, scope, and meta.
- * @param mutation - The mutation to dehydrate.
- * @returns The dehydrated mutation.
- */
-function dehydrateMutation(mutation: Mutation): DehydratedMutation {
-  return {
-    mutationKey: mutation.options.mutationKey,
-    state: mutation.state,
-    ...(mutation.options.scope && { scope: mutation.options.scope }),
-    ...(mutation.meta && { meta: mutation.meta }),
-  }
-}
-
-/**
  * Prepares the in-flight promise of a pending query for dehydration: applies `serializeData` to its
  * result, and redacts its rejection error unless `shouldRedactErrors` returns `false` for it.
  * @param query - The pending query whose promise is dehydrated.
@@ -145,17 +105,16 @@ function dehydratePromise(
   shouldRedactErrors?: (error: unknown) => boolean,
 ): Promise<unknown> | undefined {
   const promise = query.promise?.then(serializeData).catch((error) => {
-    if (shouldRedactErrors?.(error) === false) {
-      // Reject original error if it should not be redacted
-      return Promise.reject(error)
+    if (shouldRedactErrors?.(error) !== false) {
+      // If not in production, log original error before rejecting redacted error
+      if (process.env.NODE_ENV !== 'production') {
+        console.error(
+          `A query that was dehydrated as pending ended up rejecting. [${query.queryHash}]: ${error}; The error will be redacted in production builds`,
+        )
+      }
+      error = new Error('redacted')
     }
-    // If not in production, log original error before rejecting redacted error
-    if (process.env.NODE_ENV !== 'production') {
-      console.error(
-        `A query that was dehydrated as pending ended up rejecting. [${query.queryHash}]: ${error}; The error will be redacted in production builds`,
-      )
-    }
-    return Promise.reject(new Error('redacted'))
+    throw error
   })
 
   // Avoid unhandled promise rejections
@@ -185,14 +144,15 @@ export function dehydrateQuery(
   shouldRedactErrors?: (error: unknown) => boolean,
 ): DehydratedQuery {
   return {
+    queryKey: query.queryKey,
+    queryHash: query.queryHash,
     dehydratedAt: Date.now(),
     state: {
       ...query.state,
-      ...(query.state.data !== undefined && {
-        data: serializeData
+      data:
+        serializeData && query.state.data !== undefined
           ? serializeData(query.state.data)
           : query.state.data,
-      }),
       // A query in error status is only included by choice, so its errors are kept
       ...(query.state.status !== 'error' &&
         query.state.fetchFailureReason &&
@@ -200,8 +160,6 @@ export function dehydrateQuery(
           fetchFailureReason: new Error('redacted'),
         }),
     },
-    queryKey: query.queryKey,
-    queryHash: query.queryHash,
     ...(query.state.status === 'pending' && {
       promise: dehydratePromise(query, serializeData, shouldRedactErrors),
     }),
@@ -258,38 +216,41 @@ export function dehydrate(
 ): DehydratedState {
   const defaultOptions = client.getDefaultOptions().dehydrate
 
-  const filterMutation =
-    options.shouldDehydrateMutation ??
-    defaultOptions?.shouldDehydrateMutation ??
-    defaultShouldDehydrateMutation
-
-  const mutations = client
-    .getMutationCache()
-    .getAll()
-    .flatMap((mutation) =>
-      filterMutation(mutation) ? [dehydrateMutation(mutation)] : [],
-    )
-
-  const filterQuery =
-    options.shouldDehydrateQuery ??
-    defaultOptions?.shouldDehydrateQuery ??
-    defaultShouldDehydrateQuery
-
-  const shouldRedactErrors =
-    options.shouldRedactErrors ?? defaultOptions?.shouldRedactErrors
-
-  const serializeData = options.serializeData ?? defaultOptions?.serializeData
-
-  const queries = client
-    .getQueryCache()
-    .getAll()
-    .flatMap((query) =>
-      filterQuery(query)
-        ? [dehydrateQuery(query, serializeData, shouldRedactErrors)]
-        : [],
-    )
-
-  return { mutations, queries }
+  return {
+    mutations: client
+      .getMutationCache()
+      .getAll()
+      .filter((mutation) =>
+        (
+          options.shouldDehydrateMutation ??
+          defaultOptions?.shouldDehydrateMutation ??
+          defaultShouldDehydrateMutation
+        )(mutation),
+      )
+      .map((mutation) => ({
+        mutationKey: mutation.options.mutationKey,
+        state: mutation.state,
+        ...(mutation.options.scope && { scope: mutation.options.scope }),
+        ...(mutation.meta && { meta: mutation.meta }),
+      })),
+    queries: client
+      .getQueryCache()
+      .getAll()
+      .filter((query) =>
+        (
+          options.shouldDehydrateQuery ??
+          defaultOptions?.shouldDehydrateQuery ??
+          defaultShouldDehydrateQuery
+        )(query),
+      )
+      .map((query) =>
+        dehydrateQuery(
+          query,
+          options.serializeData ?? defaultOptions?.serializeData,
+          options.shouldRedactErrors ?? defaultOptions?.shouldRedactErrors,
+        ),
+      ),
+  }
 }
 
 /**
@@ -298,8 +259,7 @@ export function dehydrate(
  * Queries not yet in the cache are built from the dehydrated snapshot; queries that already exist are only updated
  * when the dehydrated data is newer than what's already cached. Newly built queries have their `fetchStatus` reset
  * to `'idle'` so they don't hydrate stuck in a fetching state. If a dehydrated query still had an in-flight
- * promise, it is resumed via `query.fetch()` (reusing that promise as `initialPromise`) rather than re-invoking
- * `queryFn`.
+ * promise, the query waits for that promise rather than invoking `queryFn`.
  * @param client - The client whose cache is restored into.
  * @param dehydratedState - The dehydrated state, e.g. produced by `dehydrate` on the server.
  * @param options - `defaultOptions` merged into every restored query and mutation (on top of the
@@ -338,109 +298,102 @@ export function hydrate(
  * @param client - The client whose query cache is restored into.
  * @param queries - The dehydrated queries, for example `dehydrate(client).queries`.
  * @param options - Query defaults and the data deserializer. Mutation options do not apply.
+ * @param skipExisting - If `true`, queries that are already in the cache are left alone.
+ * @returns The skipped queries, so that they can be restored later.
  */
 export function hydrateQueries(
   client: QueryClient,
   queries: ReadonlyArray<DehydratedQuery> | undefined,
   options?: HydrateOptions,
-): void {
-  const queryCache = client.getQueryCache()
+  skipExisting?: boolean,
+): Array<DehydratedQuery> | undefined {
   const deserializeData =
     options?.defaultOptions?.deserializeData ??
-    client.getDefaultOptions().hydrate?.deserializeData
+    client.getDefaultOptions().hydrate?.deserializeData ??
+    ((data: unknown) => data)
 
-  queries?.forEach(
+  return queries?.filter(
     ({
-      queryKey,
       state,
-      queryHash,
-      meta,
       promise,
       dehydratedAt,
+      queryKey,
+      queryHash,
+      meta,
       queryType,
     }) => {
-      const syncData = promise ? tryResolveSync(promise) : undefined
-      const rawData = state.data === undefined ? syncData?.data : state.data
-      const data =
-        rawData === undefined
-          ? rawData
-          : deserializeData
-            ? deserializeData(rawData)
-            : rawData
-
-      // If the query was pending at the moment of dehydration, but resolved to have data
-      // before hydration, we can assume the query should be hydrated as successful.
-      //
-      // Since you can opt into dehydrating failed queries, and those can have data from
-      // previous successful fetches, we make sure we only do this for pending queries.
-      const isResolved = state.status === 'pending' && data !== undefined
-
-      let query = queryCache.get(queryHash)
-      const existingState = query?.state
-      const fetchStatus = existingState?.fetchStatus ?? 'idle'
-      const restoredState = {
-        ...state,
-        data,
-        // Ignore the dehydrated fetchStatus, so that a new query isn't stuck in fetching state.
-        // An existing query keeps its own, but is no longer paused once it has data.
-        fetchStatus:
-          isResolved && fetchStatus === 'paused'
-            ? ('idle' as const)
-            : fetchStatus,
-        ...(isResolved && {
-          status: 'success' as const,
-          dataUpdatedAt: dehydratedAt,
-        }),
+      let query = client.getQueryCache().get(queryHash)
+      if (query && skipExisting) {
+        return true
       }
+
+      // A promise that has already resolved can call back synchronously, e.g. one streamed by React.
+      // The query is then restored as if it had been dehydrated with this data.
+      promise?.then((data) => {
+        if (data !== undefined) {
+          state = {
+            ...state,
+            data,
+            status: 'success',
+            dataUpdatedAt: dehydratedAt,
+          }
+        }
+      }, noop)
 
       // Do not hydrate if an existing query exists with newer data
-      if (query) {
-        const hasNewerSyncData =
-          syncData && dehydratedAt > query.state.dataUpdatedAt
-        if (
-          state.dataUpdatedAt > query.state.dataUpdatedAt ||
-          hasNewerSyncData
-        ) {
-          query.setState(restoredState)
+      if (!query || state.dataUpdatedAt > query.state.dataUpdatedAt) {
+        state = {
+          ...state,
+          data:
+            state.data === undefined ? undefined : deserializeData(state.data),
+          // Ignore the dehydrated fetchStatus, so that a new query isn't stuck in fetching state
+          fetchStatus: query?.state.fetchStatus ?? 'idle',
         }
-      } else {
-        // Restore query
-        query = queryCache.build(
-          client,
-          {
-            ...client.getDefaultOptions().hydrate?.queries,
-            ...options?.defaultOptions?.queries,
-            queryKey,
-            queryHash,
-            meta,
-            queryType,
-          },
-          restoredState,
-        )
+
+        if (query) {
+          query.setState(state)
+        } else {
+          // Cache listeners read the state when the query is added, so it has its data from the start
+          query = client.getQueryCache().build(
+            client,
+            {
+              ...client.getDefaultOptions().hydrate?.queries,
+              ...options?.defaultOptions?.queries,
+              queryKey,
+              queryHash,
+              meta,
+              queryType,
+            },
+            state,
+          )
+        }
       }
 
+      // Only hydrate if dehydration is newer than any existing data. This is always true for new
+      // queries, and never if the data was synchronously available.
       if (
         promise &&
-        // If the data was synchronously available, there is no need to set up
-        // a retryer and thus no reason to call fetch
-        !syncData &&
-        existingState?.status !== 'pending' &&
-        fetchStatus !== 'fetching' &&
-        // Only hydrate if dehydration is newer than any existing data,
-        // this is always true for new queries
+        query.state.fetchStatus === 'idle' &&
         dehydratedAt > query.state.dataUpdatedAt
       ) {
-        // This doesn't actually fetch - it just creates a retryer
-        // which will re-use the passed `initialPromise`
+        const currentOptions = query.options
+        // This doesn't actually fetch, it only waits for the promise. A persister can return the
+        // data of any query, also all pages of an infinite one.
         query
-          .fetch(undefined, {
-            cancelRefetch: false,
+          .fetch({
+            ...currentOptions,
+            queryType: undefined,
+            queryFn: noop,
             // RSC transformed promises are not thenable
-            initialPromise: Promise.resolve(promise).then(deserializeData),
+            persister: () => Promise.resolve(promise).then(deserializeData),
           })
           // Avoid unhandled promise rejections
           .catch(noop)
+        // A retry and later fetches call the `queryFn`, as soon as an observer has set one
+        query.options = currentOptions
       }
+
+      return false
     },
   )
 }

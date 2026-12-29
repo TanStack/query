@@ -511,7 +511,7 @@ export class QueryObserver<
   }
 
   #executeFetch(
-    fetchOptions?: Omit<ObserverFetchOptions, 'initialPromise'>,
+    fetchOptions?: ObserverFetchOptions,
   ): Promise<TQueryData | undefined> {
     // Make sure we reference the latest query as the current one might have been removed
     this.#updateQuery()
