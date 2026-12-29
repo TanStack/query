@@ -32,6 +32,7 @@ describe('queriesObserver', () => {
         | 'subscribe'
         | 'hasListeners'
         | 'notify'
+        | 'client'
         | 'destroy'
         | 'setQueries'
         | 'getCurrentResult'

@@ -1,47 +1,14 @@
+import { schedule } from './notifyManager'
 import { QueryObserver } from './queryObserver'
 import { Subscribable } from './subscribable'
-import { replaceEqualDeep, shallowEqualObjects } from './utils'
+import { replaceEqualDeep } from './utils'
 import type { QueryClient } from './queryClient'
 import type {
   CanFetchOnQueryChange,
   ObserverOptionsInput,
   QueryObserverResultReader,
 } from './queryObserver'
-import type {
-  DefaultedQueryObserverOptions,
-  QueryObserverResult,
-} from './types'
-
-/**
- * Returns the items of `array1` that are not in `array2`.
- * @param array1 - The items to filter.
- * @param array2 - The items to exclude.
- * @returns A new array with the items of `array1` that are not in `array2`.
- */
-function difference<T>(array1: Array<T>, array2: Array<T>): Array<T> {
-  const excludeSet = new Set(array2)
-  return array1.filter((x) => !excludeSet.has(x))
-}
-
-/**
- * Compares two arrays of results by position and field value.
- * @param result - The new results.
- * @param previous - The previous results, if available.
- * @returns Whether the results match.
- */
-function equalResults(
-  result: Array<QueryObserverResult>,
-  previous: Array<QueryObserverResult> | undefined,
-): boolean {
-  return (
-    result.length === previous?.length &&
-    result.every(
-      (value, index) =>
-        value === previous[index] ||
-        shallowEqualObjects(value, previous[index]!),
-    )
-  )
-}
+import type { QueryObserverResult } from './types'
 
 type QueriesObserverListener = (result: Array<QueryObserverResult>) => void
 
@@ -57,13 +24,13 @@ export interface QueriesObserverResultReader<
   combineResult: (result: Array<QueryObserverResult>) => TCombinedResult
 }
 
-/** A combined value, together with everything it was computed from. */
-type CombineContext<TCombinedResult> = {
-  readonly result?: Array<QueryObserverResult>
-  readonly combine?: CombineFn<TCombinedResult>
-  readonly value?: TCombinedResult
-  readonly queryHashes?: Array<string>
-}
+/** The results that a reader knows, and the last value that it combined. */
+type QueriesState<TCombinedResult> = [
+  result: Array<QueryObserverResult>,
+  value?: TCombinedResult,
+  // The function that combined `result` into `value`. It is missing if `value` is outdated.
+  combined?: CombineFn<TCombinedResult>,
+]
 
 /**
  * Options for a `QueriesObserver` that apply to all of its queries at once.
@@ -74,23 +41,15 @@ export interface QueriesObserverOptions<
   /**
    * A function that combines the array of `QueryObserverResult`s (one per
    * observed query) into a single value. The combined value is memoized and
-   * only recomputed when one of the underlying results, the query hashes, or
-   * the `combine` function itself changes.
+   * only recomputed when one of the underlying results or the `combine`
+   * function itself changes.
+   *
+   * With this function, all queries that change before the notify manager
+   * flushes (by default in a microtask) are one update for the listeners.
    *
    * Defaults to returning the array of `QueryObserverResult`s unchanged.
    */
   combine?: CombineFn<TCombinedResult>
-}
-
-/**
- * Controls automatic fetches and combining for a group of queries.
- * @internal
- */
-export interface QueriesObserverReaderPolicy {
-  /** Controls automatic fetches when switching or enabling a query. */
-  canFetchOnQueryChange?: CanFetchOnQueryChange
-  /** Return false to notify with raw results and keep the last combined value. */
-  canCombine?: (results: Array<QueryObserverResult>) => boolean
 }
 
 /**
@@ -114,14 +73,14 @@ export interface QueriesObserverReaderPolicy {
 export class QueriesObserver<
   TCombinedResult = Array<QueryObserverResult>,
 > extends Subscribable<QueriesObserverListener> {
-  #client: QueryClient
-  #result: Array<QueryObserverResult> = []
-  #options?: QueriesObserverOptions<TCombinedResult>
-  #observers: Array<QueryObserver> = []
-  #combinedResult?: TCombinedResult
-  #combineContext: CombineContext<TCombinedResult> = {}
-  #updatingQueries = false
-  #canCombine?: QueriesObserverReaderPolicy['canCombine']
+  /** @internal */
+  client: QueryClient
+  // By query hash. The key of a duplicate query is the observer of the same query before it.
+  #observers = new Map<string | QueryObserver, QueryObserver>()
+  // The state of the committed reader. Readers start with a copy of it.
+  #state: QueriesState<TCombinedResult> = [[]]
+  // Notifies about the changed result of an observer with the options of the committed reader.
+  #update!: (observer: QueryObserver) => void
 
   constructor(
     client: QueryClient,
@@ -130,13 +89,21 @@ export class QueriesObserver<
   ) {
     super()
 
-    this.#client = client
+    this.client = client
 
     this.setQueries(queries, options)
   }
 
   protected override onSubscribe(): void {
-    this.#observers.forEach((observer) => this.#subscribeTo(observer))
+    this.#observers.forEach((observer) => {
+      if (this.hasListeners() && !observer.hasListeners()) {
+        // The listener must not refer to a list of observers, because that would keep
+        // replaced observers and their queries alive (#12656).
+        observer.subscribe(() => {
+          this.#update(observer)
+        })
+      }
+    })
   }
 
   /**
@@ -170,77 +137,14 @@ export class QueriesObserver<
     queries: Array<ObserverOptionsInput>,
     options?: QueriesObserverOptions<TCombinedResult>,
   ): void {
-    this.#setQueries(this.#findMatchingObservers(queries), options)
-  }
-
-  #setQueries(
-    newObserverMatches: Array<QueryObserverMatch>,
-    options?: QueriesObserverOptions<TCombinedResult>,
-    policy?: QueriesObserverReaderPolicy,
-  ): void {
-    this.#options = options
-    this.#canCombine = policy?.canCombine
-
-    if (process.env.NODE_ENV !== 'production') {
-      const queryHashes = newObserverMatches.map(
-        (match) => match.defaultedQueryOptions.queryHash,
-      )
-      if (new Set(queryHashes).size !== queryHashes.length) {
-        console.warn(
-          '[QueriesObserver]: Duplicate Queries found. This might result in unexpected behavior.',
-        )
-      }
-    }
-
-    const prevObservers = this.#observers
-
-    // Apply all options before combining or notifying with the new results.
-    this.#updatingQueries = true
-    try {
-      newObserverMatches.forEach((match) => {
-        if (match.reader) {
-          match.reader.commit()
-        } else {
-          match.observer.setOptions(
-            match.defaultedQueryOptions,
-            policy?.canFetchOnQueryChange,
-          )
-        }
-      })
-    } finally {
-      this.#updatingQueries = false
-    }
-
-    const newObservers = newObserverMatches.map((match) => match.observer)
-    const newResult = newObservers.map((observer) =>
-      observer.getCurrentResult(),
-    )
-
-    const hasStructuralChange =
-      prevObservers.length !== newObservers.length ||
-      newObservers.some((observer, index) => observer !== prevObservers[index])
-
-    if (!hasStructuralChange && equalResults(newResult, this.#result)) return
-
-    this.#observers = newObservers
-    this.#result = newResult
-
-    if (hasStructuralChange && this.hasListeners()) {
-      difference(prevObservers, newObservers).forEach((observer) => {
-        observer.destroy()
-      })
-      difference(newObservers, prevObservers).forEach((observer) =>
-        this.#subscribeTo(observer),
-      )
-    }
-
-    this.#notify()
+    this.createResultReader(queries, options).commit()
   }
 
   /**
    * Returns the most recently computed array of `QueryObserverResult`s, one
    * per observed query, in the same order as the queries passed to the
-   * constructor or `setQueries`.
+   * constructor or `setQueries`. With `combine`, it includes a change as soon
+   * as the notify manager has flushed.
    * @returns The current results.
    * @example
    * ```ts
@@ -249,7 +153,7 @@ export class QueriesObserver<
    * ```
    */
   getCurrentResult(): Array<QueryObserverResult> {
-    return this.#result
+    return this.#state[0]
   }
 
   /**
@@ -258,7 +162,7 @@ export class QueriesObserver<
    * @returns The observed queries.
    */
   getQueries() {
-    return this.#observers.map((observer) => observer.getCurrentQuery())
+    return this.getObservers().map((observer) => observer.getCurrentQuery())
   }
 
   /**
@@ -268,7 +172,7 @@ export class QueriesObserver<
    * @returns The managed query observers.
    */
   getObservers() {
-    return this.#observers
+    return [...this.#observers.values()]
   }
 
   /**
@@ -277,182 +181,146 @@ export class QueriesObserver<
    * their computation state. Abandoned readers do not change active observers.
    * @param queries - The options of the queries to read and commit.
    * @param options - The combine function used for this reader.
-   * @param policy - The fetch and combine policy for this read and commit.
+   * @param skipCombine - Returns a truthy value for results that `combine` can't be called with. The
+   * listeners are then notified without comparing the combined value.
+   * @param canFetch - The fetch predicate for this read and commit.
    * @returns A reader with local snapshot and combine caches.
    */
   createResultReader(
     queries: Array<ObserverOptionsInput<any, any, any, any, any>>,
     options?: QueriesObserverOptions<TCombinedResult>,
-    policy?: QueriesObserverReaderPolicy,
+    skipCombine?: (results: Array<QueryObserverResult>) => unknown,
+    canFetch?: CanFetchOnQueryChange,
   ): QueriesObserverResultReader<TCombinedResult> {
-    const matches = this.#findMatchingObservers(queries)
     const combine = options?.combine
-    let context = this.#combineContext
-    let result = this.#result
+    const defaultedQueries = queries.map((query) =>
+      this.client.defaultQueryOptions(query),
+    )
+    const lastByHash = new Map<string, QueryObserver>()
+    const observersByKey = new Map<string | QueryObserver, QueryObserver>()
+    const observers = defaultedQueries.map((query) => {
+      const key = lastByHash.get(query.queryHash) ?? query.queryHash
+      const observer =
+        this.#observers.get(key) ?? new QueryObserver(this.client, query)
+      lastByHash.set(query.queryHash, observer)
+      observersByKey.set(key, observer)
+      return observer
+    })
+    let readers:
+      | Array<QueryObserverResultReader<QueryObserverResult>>
+      | undefined
+    let [result, value, combined] = this.#state
+    // The same as `observersByKey`, but only after a commit.
+    let committedObservers: typeof observersByKey | undefined
+
+    // Stores results. Equal results keep their reference and their combined value.
+    const setResult = (
+      next = observers.map((observer) => observer.getCurrentResult()),
+    ) => {
+      if (
+        next.length !== result.length ||
+        next.some((entry, index) => entry !== result[index])
+      ) {
+        result = next
+        combined = undefined
+      }
+      return result
+    }
+
+    const trackResult = (input: Array<QueryObserverResult>) =>
+      observers.map((observer, index) => observer.trackResult(input[index]!))
+
+    const combineResult = (input: Array<QueryObserverResult>) => {
+      if (!combine) {
+        return trackResult(input) as any
+      }
+      if (combine !== combined) {
+        value = replaceEqualDeep(value, combine(trackResult(input)))
+        combined = combine
+      }
+      return value
+    }
+
+    // Without `changed`, it reads all results, because an observer does not notify about untracked
+    // changes.
+    const update = (changed?: QueryObserver) => {
+      // A commit is still running, or another reader was committed before the flush.
+      if (this.#observers !== committedObservers) {
+        return
+      }
+      const [knownResult, knownValue] = this.#state
+      if (changed) {
+        result = [...result]
+        result[observers.indexOf(changed)] = changed.getCurrentResult()
+        combined = undefined
+      } else {
+        setResult()
+      }
+      const isChanged =
+        this.hasListeners() &&
+        result !== knownResult &&
+        !(
+          combine &&
+          !skipCombine?.(result) &&
+          value === knownValue &&
+          combineResult(result) === knownValue
+        )
+      this.#state = [result, value, combined]
+
+      if (isChanged) {
+        for (const listener of this.listeners) {
+          listener(this.#state[0])
+        }
+      }
+    }
 
     return {
       getSnapshot: () => {
-        const nextResult = matches.map((match) =>
-          (match.reader ??= match.observer.createResultReader(
-            match.defaultedQueryOptions,
-            policy?.canFetchOnQueryChange,
-          )).getSnapshot(),
+        readers ??= observers.map((observer, index) =>
+          observer.createResultReader(defaultedQueries[index]!, canFetch),
         )
-        if (!shallowEqualObjects(nextResult, result)) {
-          result = nextResult
-        }
-        return result
+        return setResult(readers.map((reader) => reader.getSnapshot()))
       },
-      combineResult: (input) => {
-        if (!combine) {
-          return this.#trackResult(input, matches) as any
-        }
-        // Notifications may have already combined these results.
-        context = this.#combineResult(input, matches, combine, [
-          this.#combineContext,
-          context,
-        ])
-        return context.value
-      },
+      combineResult,
       commit: () => {
-        this.#combineContext = context
-        this.#setQueries(matches, { combine }, policy)
-        if (
-          this.#options?.combine === combine &&
-          equalResults(this.#result, context.result)
-        ) {
-          this.#combinedResult = context.value
+        if (process.env.NODE_ENV !== 'production') {
+          const queryHashes = defaultedQueries.map((query) => query.queryHash)
+          if (new Set(queryHashes).size !== queryHashes.length) {
+            console.warn(
+              '[QueriesObserver]: Duplicate Queries found. This might result in unexpected behavior.',
+            )
+          }
         }
-      },
-    }
-  }
 
-  #trackResult(
-    result: Array<QueryObserverResult>,
-    matches: Array<QueryObserverMatch>,
-  ) {
-    const trackedProps = new Set<keyof QueryObserverResult>()
-
-    return matches.map((match, index) => {
-      const observerResult = result[index]!
-      return !match.defaultedQueryOptions.notifyOnChangeProps
-        ? match.observer.trackResult(observerResult, (accessedProp) => {
-            // track property on all observers to ensure proper (synchronized) tracking (#7000)
-            if (!trackedProps.has(accessedProp)) {
-              trackedProps.add(accessedProp)
-              matches.forEach((m) => {
-                m.observer.trackProp(accessedProp)
-              })
+        // Apply everything before combining or notifying with the new results. From here on, the
+        // previous reader does not update anymore. A listener can commit another reader in between,
+        // so nothing after this may replace what that reader has set.
+        const previousObservers = this.#observers
+        committedObservers = undefined
+        this.#observers = observersByKey
+        // `combine` gets all results, so it runs once for all queries that change before a flush.
+        // Otherwise every change is an update and replaces only one result, because reading all of
+        // them takes too long when many queries load at once.
+        this.#update = combine ? () => schedule(update) : update
+        try {
+          previousObservers.forEach((observer, key) => {
+            if (observersByKey.get(key) !== observer) {
+              observer.destroy()
             }
           })
-        : observerResult
-    })
-  }
-
-  // Returns the first cached context that is still current, or combines the results.
-  #combineResult(
-    result: Array<QueryObserverResult>,
-    matches: Array<QueryObserverMatch>,
-    combine: CombineFn<TCombinedResult>,
-    cached: Array<CombineContext<TCombinedResult>>,
-  ): CombineContext<TCombinedResult> {
-    const queryHashes = matches.map(
-      (match) => match.defaultedQueryOptions.queryHash,
-    )
-    return (
-      cached.find(
-        (context) =>
-          combine === context.combine &&
-          equalResults(result, context.result) &&
-          shallowEqualObjects(queryHashes, context.queryHashes!),
-      ) ?? {
-        result,
-        combine,
-        value: replaceEqualDeep(
-          cached.at(-1)!.value,
-          combine(this.#trackResult(result, matches)),
-        ),
-        queryHashes,
-      }
-    )
-  }
-
-  #findMatchingObservers(
-    queries: Array<ObserverOptionsInput>,
-  ): Array<QueryObserverMatch> {
-    const prevObserversMap = new Map<string | undefined, Array<QueryObserver>>()
-
-    this.#observers.forEach((observer) => {
-      const key = observer.options.queryHash
-      const previousObservers = prevObserversMap.get(key)
-
-      if (previousObservers) {
-        previousObservers.push(observer)
-      } else {
-        prevObserversMap.set(key, [observer])
-      }
-    })
-
-    return queries.map((options) => {
-      const defaultedQueryOptions = this.#client.defaultQueryOptions(options)
-      return {
-        defaultedQueryOptions,
-        observer:
-          prevObserversMap.get(defaultedQueryOptions.queryHash)?.shift() ??
-          new QueryObserver(this.#client, defaultedQueryOptions),
-      }
-    })
-  }
-
-  #subscribeTo(observer: QueryObserver): void {
-    // Create the listener here, not in `setQueries`: a listener created there
-    // keeps the previous observers, and their queries, alive (#12656)
-    observer.subscribe((result) => {
-      if (this.#updatingQueries) return
-
-      const index = this.#observers.indexOf(observer)
-      if (index !== -1) {
-        if (this.#options?.combine) {
-          // combine can read a property that it skipped on the previous call.
-          this.#result = this.#observers.map((child) =>
-            child.getCurrentResult(),
-          )
-        } else {
-          this.#result = this.#result.slice()
-          this.#result[index] = result
+          observers.forEach((observer, index) => {
+            if (readers) {
+              readers[index]!.commit()
+            } else {
+              observer.setOptions(defaultedQueries[index]!, canFetch)
+            }
+          })
+          this.onSubscribe()
+        } finally {
+          committedObservers = observersByKey
         }
-        this.#notify()
-      }
-    })
-  }
-
-  #notify(): void {
-    if (!this.hasListeners()) return
-
-    const combine = this.#options?.combine
-    if (combine && this.#canCombine?.(this.#result) !== false) {
-      const { value } = (this.#combineContext = this.#combineResult(
-        this.#result,
-        this.#observers.map((observer) => ({
-          defaultedQueryOptions:
-            observer.options as DefaultedQueryObserverOptions,
-          observer,
-        })),
-        combine,
-        [this.#combineContext],
-      ))
-      if (value === this.#combinedResult) return
-      this.#combinedResult = value
+        update()
+      },
     }
-
-    this.listeners.forEach((listener) => {
-      listener(this.#result)
-    })
   }
-}
-
-type QueryObserverMatch = {
-  defaultedQueryOptions: DefaultedQueryObserverOptions
-  observer: QueryObserver
-  reader?: QueryObserverResultReader<QueryObserverResult>
 }
