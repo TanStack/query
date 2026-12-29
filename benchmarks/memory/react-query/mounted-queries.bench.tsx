@@ -24,12 +24,14 @@ function List() {
   )
 }
 
+const client = new QueryClient()
+const app = createApp(client)
+
 // A long list is open and every row has loaded its own query. The number grows
 // if a mounted `useQuery` or its query needs more memory.
 memoryBenchmark('mount 1,000 rows that load a query each', () => {
-  const client = new QueryClient()
-  const app = createApp(client)
   app.render(null)
+  client.clear()
 
   return {
     async run() {

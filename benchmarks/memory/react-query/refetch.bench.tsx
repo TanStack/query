@@ -17,14 +17,17 @@ function Widget({ row }: { row: number }) {
   return data?.[row]?.title
 }
 
+const client = new QueryClient()
+const app = createApp(client)
+
 // A dashboard stays open and refetches a list, which has new issues every time.
 // The number grows if a query, an observer or a hook keeps old ones.
 memoryBenchmark(
   'refetch 200 issues 6 times, shown by 4 components',
   async () => {
+    app.render(null)
+    client.clear()
     fetches = 0
-    const client = new QueryClient()
-    const app = createApp(client)
     app.render(range(4, (row) => <Widget key={row} row={row} />))
     await flushMicrotasks()
 

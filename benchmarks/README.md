@@ -24,6 +24,7 @@ NODE_OPTIONS=--disable-wasm-trap-handler codspeed run --mode simulation -- node 
 - Write one file with one benchmark. CodSpeed identifies it by its path and name, so its history starts again after a change of either.
 - `prepare` creates new state for every call, `run` is measured, and `verify` throws if `run` did not do its work.
 - Time only passes in `flushMicrotasks`, and timers never fire.
+- In `memory/`, `prepare` empties the client of the last call instead of creating another one. V8 stores equal `Map` keys only once, so the query hashes would not count while the last client is still alive.
 - In `cpu/`, let one call take about 1 ms on your machine and create less than 4 MB of objects. V8 collects garbage after that, and a small change could move the collection into the measurement or out of it.
 
 ## Read a result
