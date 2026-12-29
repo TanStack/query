@@ -4,11 +4,7 @@ import * as React from 'react'
 import { IsRestoringContext } from './IsRestoringProvider'
 import { useQueryClient } from './QueryClientProvider'
 import { QueryErrorResetBoundaryContext } from './QueryErrorResetBoundary'
-import {
-  getHasError,
-  prepareErrorBoundaryOptions,
-  useClearResetErrorBoundary,
-} from './errorBoundaryUtils'
+import { getHasError } from './errorBoundaryUtils'
 import { useObserver } from './useObserver'
 import { useSnapshot } from './utils'
 import type {
@@ -21,7 +17,7 @@ import type {
   QueryKey,
   QueryObserverResult,
 } from '@tanstack/query-core'
-import type { suspenseQueriesPolicy } from './suspense'
+import type { useReadSuspense } from './suspense'
 import type {
   DefaultedQueryOptions,
   DefinedUseQueryResult,
@@ -383,7 +379,7 @@ export function useQueries<
 export function useQueries<T extends Array<any>, TCombinedResult>(
   options: UseQueriesInput<T, TCombinedResult>,
   queryClient?: QueryClient,
-  suspense?: typeof suspenseQueriesPolicy,
+  readSuspense?: typeof useReadSuspense,
 ): TCombinedResult {
   const client = useQueryClient(queryClient)
   const errorResetBoundary = React.use(QueryErrorResetBoundaryContext)
@@ -399,23 +395,15 @@ export function useQueries<T extends Array<any>, TCombinedResult>(
           _subscribed: !isPassive,
         }
 
-        suspense?.prepare(defaultedOptions)
+        // Prevent retrying a failed query on mount if the error boundary has not been reset yet
+        if (getHasError(errorResetBoundary, defaultedOptions, client)) {
+          defaultedOptions.retryOnMount = false
+        }
+
         return defaultedOptions
       }),
-    [options.queries, client, isPassive, suspense],
+    [options.queries, client, isPassive, errorResetBoundary],
   )
-
-  defaultedQueries.forEach((queryOptions) => {
-    const query = client.getQueryCache().get(queryOptions.queryHash)
-    prepareErrorBoundaryOptions(
-      queryOptions,
-      errorResetBoundary,
-      query,
-      suspense,
-    )
-  })
-
-  useClearResetErrorBoundary(errorResetBoundary)
 
   const observer = useObserver(
     () =>
@@ -427,49 +415,42 @@ export function useQueries<T extends Array<any>, TCombinedResult>(
     client,
   )
 
-  const findErrorResult = (results: Array<QueryObserverResult>) =>
-    results.find((result, index) => {
-      const query = defaultedQueries[index]
-      return (
-        query &&
-        getHasError(
-          result,
-          errorResetBoundary,
-          query.throwOnError,
-          client.getQueryCache().get(query.queryHash),
-          suspense,
-        )
-      )
-    })
+  // The first result that suspends or throws. `combine` can't be called with it.
+  const findBlockingResult = (results: Array<QueryObserverResult>) =>
+    results.find((result, index) =>
+      readSuspense
+        ? result.data === undefined
+        : getHasError(
+            errorResetBoundary,
+            defaultedQueries[index]!,
+            client,
+            result,
+          ),
+    )
 
   const reader = observer.createResultReader(
     defaultedQueries,
     options as QueriesObserverOptions<TCombinedResult>,
-    (results) =>
-      suspense?.canCombine(results) === false || findErrorResult(results),
-    suspense?.canFetchOnQueryChange,
+    findBlockingResult,
   )
 
   React.useEffect(() => {
+    // A component that starts to listen ends the reset, so the error boundary gets later errors again.
+    // oxlint-disable-next-line react/immutability -- the boundary shares this object so that the hooks can clear the flag
+    errorResetBoundary.isReset &&= isPassive || observer.hasListeners()
     // Commit the combine cache before subscription can start a fetch.
     reader.commit()
   })
 
   const results = useSnapshot(observer, reader.getSnapshot, isPassive)
 
-  // Read after useSyncExternalStore, so that use() can wait for the snapshot React chose to render.
-  // It makes no difference yet, but it will when the server has a snapshot of its own.
-  suspense?.read(
-    results,
-    defaultedQueries,
-    client,
-    errorResetBoundary,
-    observer,
-  )
-
-  const firstErrorResult = findErrorResult(results)
-  if (firstErrorResult) {
-    throw firstErrorResult.error
+  if (readSuspense) {
+    readSuspense(results, defaultedQueries, client, observer)
+  } else {
+    const errorResult = findBlockingResult(results)
+    if (errorResult) {
+      throw errorResult.error
+    }
   }
 
   return reader.combineResult(results)
@@ -479,7 +460,7 @@ export function useQueries<T extends Array<any>, TCombinedResult>(
  * `useQueries` with its internal third parameter.
  * @param options - The queries, combiner, and subscription setting.
  * @param queryClient - The client to use in place of the nearest provider.
- * @param suspense - The policy that prepares and reads queries during render. Used by the dedicated Suspense hook.
+ * @param readSuspense - Suspends or throws an error. Used by the dedicated Suspense hook.
  * @returns The individual query results or the combined result.
  * @throws {Error} The first query error configured to reach the error boundary.
  */
@@ -489,5 +470,5 @@ export const useBaseQueries: <
 >(
   options: UseQueriesInput<T, TCombinedResult>,
   queryClient?: QueryClient,
-  suspense?: typeof suspenseQueriesPolicy,
+  readSuspense?: typeof useReadSuspense,
 ) => TCombinedResult = useQueries

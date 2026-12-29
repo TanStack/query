@@ -2771,9 +2771,7 @@ describe('useQuery', () => {
       vi.spyOn(console, 'error').mockReturnValue(undefined)
       const key = createKey()
       const throwOnError = vi.fn<() => boolean>(() => true)
-      const queryFn = async () => {
-        throw new Error('Error test')
-      }
+      const queryFn = () => Promise.reject(new Error('Error test'))
       queryClient.setQueryDefaults(key, { throwOnError })
       await expect(
         queryClient.query({ queryKey: key, queryFn, retry: false }),
@@ -2827,6 +2825,38 @@ describe('useQuery', () => {
 
     await vi.advanceTimersByTimeAsync(0)
     expect(rendered.getByText('error boundary')).toBeInTheDocument()
+  })
+
+  it('should throw on the first render if select fails and throwOnError is in use', () => {
+    vi.spyOn(console, 'error').mockReturnValue(undefined)
+    const key = createKey()
+    const states: Array<UseQueryResult<string>> = []
+
+    function Page() {
+      const state = useQuery({
+        queryKey: key,
+        queryFn: () => sleep(10).then(() => 'data'),
+        initialData: 'initial',
+        staleTime: Infinity,
+        select: (): string => {
+          throw new Error('Select error')
+        },
+        throwOnError: true,
+      })
+      states.push(state)
+
+      return <h1>{state.status}</h1>
+    }
+
+    const rendered = renderWithClient(
+      queryClient,
+      <ErrorBoundary fallbackRender={() => <div>error boundary</div>}>
+        <Page />
+      </ErrorBoundary>,
+    )
+
+    expect(rendered.getByText('error boundary')).toBeInTheDocument()
+    expect(states).toHaveLength(0)
   })
 
   it('should update with data if we observe no properties and throwOnError', async () => {

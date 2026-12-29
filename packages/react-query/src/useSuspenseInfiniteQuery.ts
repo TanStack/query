@@ -1,6 +1,7 @@
 'use client'
-import { InfiniteQueryObserver, skipToken } from '@tanstack/query-core'
-import { defaultThrowOnError, suspenseQueryPolicy } from './suspense'
+import { InfiniteQueryObserver } from '@tanstack/query-core'
+import { useQueryClient } from './QueryClientProvider'
+import { getSuspenseOptions, useReadSuspense } from './suspense'
 import { useBaseQuery } from './useBaseQuery'
 import type {
   DefaultError,
@@ -211,16 +212,15 @@ export function useSuspenseInfiniteQuery<
   >,
   queryClient?: QueryClient,
 ): UseInfiniteQueryResult<TData, TError> {
-  const skipped = options.queryFn === skipToken
+  const client = useQueryClient(queryClient)
 
-  return useBaseQuery(
-    {
-      ...options,
-      enabled: !skipped,
-      throwOnError: defaultThrowOnError,
-    },
-    queryClient,
+  const suspenseOptions = getSuspenseOptions(options, client)
+  const result = useBaseQuery(
+    suspenseOptions,
+    client,
     InfiniteQueryObserver as typeof QueryObserver,
-    skipped ? undefined : suspenseQueryPolicy,
   ) as UseInfiniteQueryResult<TData, TError>
+  useReadSuspense([result], [suspenseOptions as any], client)
+
+  return result
 }

@@ -33,14 +33,12 @@ describe('getSuspensePromise', () => {
       options,
       queryClient,
       errorResetBoundary,
-      observer,
     )
     const secondPromise = getSuspensePromise(
       observer.createResultReader(options).getSnapshot(),
       options,
       queryClient,
       errorResetBoundary,
-      observer,
     )
 
     expect(firstPromise).toBeInstanceOf(Promise)
@@ -64,7 +62,6 @@ describe('getSuspensePromise', () => {
       options,
       queryClient,
       errorResetBoundary,
-      observer,
     )
 
     await vi.advanceTimersByTimeAsync(10)
@@ -76,7 +73,6 @@ describe('getSuspensePromise', () => {
       options,
       queryClient,
       errorResetBoundary,
-      observer,
     )
 
     expect(secondPromise).toBeInstanceOf(Promise)

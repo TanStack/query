@@ -4,11 +4,7 @@ import * as React from 'react'
 import { IsRestoringContext } from './IsRestoringProvider'
 import { useQueryClient } from './QueryClientProvider'
 import { QueryErrorResetBoundaryContext } from './QueryErrorResetBoundary'
-import {
-  getHasError,
-  prepareErrorBoundaryOptions,
-  useClearResetErrorBoundary,
-} from './errorBoundaryUtils'
+import { getHasError } from './errorBoundaryUtils'
 import { useObserver } from './useObserver'
 import { useSnapshot } from './utils'
 import type {
@@ -21,7 +17,6 @@ import type {
   DefinedInitialDataOptions,
   UndefinedInitialDataOptions,
 } from './queryOptions'
-import type { suspenseQueryPolicy } from './suspense'
 import type {
   DefaultedQueryOptions,
   DefinedUseQueryResult,
@@ -311,12 +306,11 @@ export function useQuery<
 ): UseQueryResult<TData, TError>
 
 // This is also the implementation of the other hooks for a single query. They call it as `useBaseQuery`,
-// which is the same function with the types of the internal parameters.
+// which is the same function with the type of the internal third parameter.
 export function useQuery(
   options: UseBaseQueryOptions,
   queryClient?: QueryClient,
   Observer: typeof QueryObserver = QueryObserver,
-  suspense?: typeof suspenseQueryPolicy,
 ): QueryObserverResult {
   if (process.env.NODE_ENV !== 'production') {
     if (typeof options !== 'object' || Array.isArray(options)) {
@@ -335,7 +329,6 @@ export function useQuery(
     // Make sure results are optimistically set in fetching state before subscribing or updating options
     _subscribed: !isPassive,
   }
-  const query = client.getQueryCache().get(defaultedOptions.queryHash)
 
   if (process.env.NODE_ENV !== 'production') {
     if (!defaultedOptions.queryFn) {
@@ -345,44 +338,28 @@ export function useQuery(
     }
   }
 
-  suspense?.prepare(defaultedOptions)
-  prepareErrorBoundaryOptions(
-    defaultedOptions,
-    errorResetBoundary,
-    query,
-    suspense,
-  )
-  useClearResetErrorBoundary(errorResetBoundary)
-
+  // Prevent retrying a failed query on mount if the error boundary has not been reset yet
+  if (getHasError(errorResetBoundary, defaultedOptions, client)) {
+    defaultedOptions.retryOnMount = false
+  }
   const observer = useObserver(
     () => new Observer(client, defaultedOptions),
     client,
   )
 
-  const reader = observer.createResultReader(
-    defaultedOptions,
-    suspense?.canFetchOnQueryChange,
-  )
+  const reader = observer.createResultReader(defaultedOptions)
 
   React.useEffect(() => {
+    // A component that starts to listen ends the reset, so the error boundary gets later errors again.
+    // oxlint-disable-next-line react/immutability -- the boundary shares this object so that the hooks can clear the flag
+    errorResetBoundary.isReset &&= isPassive || observer.hasListeners()
     reader.commit()
   })
 
   const result = useSnapshot(observer, reader.getSnapshot, isPassive)
 
-  // Read after useSyncExternalStore, so that use() can wait for the snapshot React chose to render.
-  suspense?.read(result, defaultedOptions, client, errorResetBoundary, observer)
-
   // Handle error boundary
-  if (
-    getHasError(
-      result,
-      errorResetBoundary,
-      defaultedOptions.throwOnError,
-      query ?? client.getQueryCache().get(defaultedOptions.queryHash),
-      suspense,
-    )
-  ) {
+  if (getHasError(errorResetBoundary, defaultedOptions, client, result)) {
     throw result.error
   }
 
