@@ -1,16 +1,15 @@
 import { useEffect } from 'preact/hooks'
 import { shouldThrowError } from './utils'
-import type { Query, QueryKey, QueryObserverResult } from '@tanstack/query-core'
+import type { Query, QueryKey, QueryState } from '@tanstack/query-core'
 import type { QueryErrorResetBoundaryState } from './QueryErrorResetBoundary'
-import type { DefaultedQueryOptions, ThrowOnError } from './types'
+import type { DefaultedQueryOptions } from './types'
 
 /**
- * Turns off `retryOnMount` for a query that throws its errors (with `suspense` or `throwOnError`),
- * unless the error boundary has been reset, so a remount doesn't retry the failed query before the
- * user resets the boundary. Mutates the options.
+ * Prevents that a mount retries a failed query before the user resets the error boundary, by turning
+ * off `retryOnMount`. Mutates the options.
+ * @param query - The query to read.
  * @param options - The defaulted query options to adjust.
  * @param errorResetBoundary - The state of the nearest `QueryErrorResetBoundary`.
- * @param query - The query, used to evaluate a `throwOnError` function against its error.
  * @param suspense - Whether the hook uses Suspense.
  */
 export const prepareErrorBoundaryOptions = <
@@ -20,6 +19,7 @@ export const prepareErrorBoundaryOptions = <
   TQueryData,
   TQueryKey extends QueryKey,
 >(
+  query: Query<TQueryFnData, TError, TQueryData, TQueryKey> | undefined,
   options: DefaultedQueryOptions<
     TQueryFnData,
     TError,
@@ -28,74 +28,69 @@ export const prepareErrorBoundaryOptions = <
     TQueryKey
   >,
   errorResetBoundary: QueryErrorResetBoundaryState,
-  query: Query<TQueryFnData, TError, TQueryData, TQueryKey> | undefined,
   suspense: object | undefined,
 ) => {
-  if (options.notifyOnChangeProps === 'none') {
-    options.throwOnError = false
-  }
-
-  // Prevent retrying failed query if the error boundary has not been reset yet
   if (
-    !errorResetBoundary.isReset &&
-    (suspense ||
-      (query?.state.status === 'error'
-        ? shouldThrowError(
-            options.throwOnError,
-            query.state.error as TError,
-            query,
-          )
-        : options.throwOnError))
+    query &&
+    getHasError(query.state, query, options, errorResetBoundary, suspense)
   ) {
     options.retryOnMount = false
   }
 }
 
 /**
- * Clears the reset state of the error boundary after the component mounts, so later errors are
+ * Clears the reset state of the error boundary once the component subscribes, so later errors are
  * thrown to the boundary again.
  * @param errorResetBoundary - The state of the nearest `QueryErrorResetBoundary`.
+ * @param shouldSubscribe - Whether the component subscribes to its queries.
  */
 export const useClearResetErrorBoundary = (
   errorResetBoundary: QueryErrorResetBoundaryState,
+  shouldSubscribe: boolean,
 ) => {
   useEffect(() => {
-    errorResetBoundary.isReset = false
-  }, [errorResetBoundary])
+    if (shouldSubscribe) {
+      errorResetBoundary.isReset = false
+    }
+  }, [errorResetBoundary, shouldSubscribe])
 }
 
 /**
- * Checks whether the query error should be thrown to the nearest error boundary: the query errored
- * and isn't fetching, the boundary hasn't been reset, and either `suspense` is enabled with no data
- * or `throwOnError` says so.
- * @param result - The observer result.
+ * Checks whether an error should be thrown to the nearest error boundary: the query errored and isn't
+ * fetching, the boundary hasn't been reset, and either `suspense` is enabled with no data or
+ * `throwOnError` says so. With `notifyOnChangeProps: 'none'`, the hook never throws by `throwOnError`.
+ * @param state - The state of the query or the observer result.
+ * @param query - The query that produced the state.
+ * @param options - The defaulted query options.
  * @param errorResetBoundary - The state of the nearest `QueryErrorResetBoundary`.
- * @param throwOnError - The rule for throwing query errors.
- * @param query - The query that produced the result, if present.
- * @param suspense - Whether Suspense is active.
+ * @param suspense - Whether the hook uses Suspense.
  * @returns `true` if the error should be thrown.
  */
 export const getHasError = <
-  TData,
-  TError,
   TQueryFnData,
+  TError,
+  TData,
   TQueryData,
   TQueryKey extends QueryKey,
 >(
-  result: QueryObserverResult<TData, TError>,
+  state: Pick<
+    QueryState<unknown, TError>,
+    'data' | 'error' | 'fetchStatus' | 'status'
+  >,
+  query: Query<TQueryFnData, TError, TQueryData, TQueryKey>,
+  options: DefaultedQueryOptions<
+    TQueryFnData,
+    TError,
+    TData,
+    TQueryData,
+    TQueryKey
+  >,
   errorResetBoundary: QueryErrorResetBoundaryState,
-  throwOnError:
-    | ThrowOnError<TQueryFnData, TError, TQueryData, TQueryKey>
-    | undefined,
-  query: Query<TQueryFnData, TError, TQueryData, TQueryKey> | undefined,
   suspense: object | undefined,
-) => {
-  return (
-    result.isError &&
-    !errorResetBoundary.isReset &&
-    !result.isFetching &&
-    query &&
-    ((suspense && result.data === undefined) ||
-      shouldThrowError(throwOnError, result.error, query))
-  )
-}
+) =>
+  state.status === 'error' &&
+  state.fetchStatus !== 'fetching' &&
+  !errorResetBoundary.isReset &&
+  ((suspense && state.data === undefined) ||
+    (options.notifyOnChangeProps !== 'none' &&
+      shouldThrowError(options.throwOnError, state.error as TError, query)))

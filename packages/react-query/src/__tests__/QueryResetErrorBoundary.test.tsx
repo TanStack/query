@@ -5,10 +5,11 @@ import {
   QueryErrorResetBoundary,
   useQueries,
   useQuery,
+  useQueryErrorResetBoundary,
   useSuspenseQueries,
   useSuspenseQuery,
 } from '@tanstack/react-query'
-import { act, fireEvent } from '@testing-library/react'
+import { act, fireEvent, renderHook } from '@testing-library/react'
 import * as React from 'react'
 import { ErrorBoundary } from 'react-error-boundary'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -479,6 +480,188 @@ describe('QueryErrorResetBoundary', () => {
       expect(rendered.getByText('data')).toBeInTheDocument()
     })
 
+    it('should keep a reset until the failed component mounts, even if others update', async () => {
+      vi.spyOn(console, 'error').mockReturnValue(undefined)
+      const key = createKey()
+      const headerKey = createKey()
+      let succeed = false
+      queryClient.setQueryData(headerKey, 'header')
+
+      function Header() {
+        const { data } = useQuery({
+          queryKey: headerKey,
+          queryFn: () => 'data',
+          enabled: false,
+        })
+        return <div>{data}</div>
+      }
+
+      function Page() {
+        const { data } = useQuery({
+          queryKey: key,
+          queryFn: () =>
+            sleep(10).then(() => {
+              if (!succeed) throw new Error('Error')
+              return 'data'
+            }),
+          retry: false,
+          throwOnError: true,
+        })
+
+        return <div>{data}</div>
+      }
+
+      const rendered = renderWithClient(
+        queryClient,
+        <QueryErrorResetBoundary>
+          {({ reset }) => (
+            <>
+              <button onClick={reset}>reset</button>
+              <Header />
+              <ErrorBoundary
+                fallbackRender={({ resetErrorBoundary }) => (
+                  <button onClick={() => resetErrorBoundary()}>retry</button>
+                )}
+              >
+                <Page />
+              </ErrorBoundary>
+            </>
+          )}
+        </QueryErrorResetBoundary>,
+      )
+      await vi.advanceTimersByTimeAsync(11)
+      expect(rendered.getByText('retry')).toBeInTheDocument()
+
+      succeed = true
+      fireEvent.click(rendered.getByText('reset'))
+      queryClient.setQueryData(headerKey, 'new header')
+      await vi.advanceTimersByTimeAsync(0)
+      expect(rendered.getByText('new header')).toBeInTheDocument()
+
+      fireEvent.click(rendered.getByText('retry'))
+      await vi.advanceTimersByTimeAsync(11)
+      expect(rendered.getByText('data')).toBeInTheDocument()
+    })
+
+    it('should keep a reset until the failed component mounts, even if one without a subscription renders again', async () => {
+      vi.spyOn(console, 'error').mockReturnValue(undefined)
+      const key = createKey()
+      const headerKey = createKey()
+      let succeed = false
+
+      function Header() {
+        const [count, setCount] = React.useState(0)
+        useQuery({
+          queryKey: headerKey,
+          queryFn: () => 'data',
+          subscribed: false,
+        })
+        return (
+          <button onClick={() => setCount(count + 1)}>count: {count}</button>
+        )
+      }
+
+      function Page() {
+        const { data } = useQuery({
+          queryKey: key,
+          queryFn: () =>
+            sleep(10).then(() => {
+              if (!succeed) throw new Error('Error')
+              return 'data'
+            }),
+          retry: false,
+          throwOnError: true,
+        })
+
+        return <div>{data}</div>
+      }
+
+      const rendered = renderWithClient(
+        queryClient,
+        <QueryErrorResetBoundary>
+          {({ reset }) => (
+            <>
+              <button onClick={reset}>reset</button>
+              <Header />
+              <ErrorBoundary
+                fallbackRender={({ resetErrorBoundary }) => (
+                  <button onClick={() => resetErrorBoundary()}>retry</button>
+                )}
+              >
+                <Page />
+              </ErrorBoundary>
+            </>
+          )}
+        </QueryErrorResetBoundary>,
+      )
+      await vi.advanceTimersByTimeAsync(11)
+      expect(rendered.getByText('retry')).toBeInTheDocument()
+
+      succeed = true
+      fireEvent.click(rendered.getByText('reset'))
+      fireEvent.click(rendered.getByText('count: 0'))
+      expect(rendered.getByText('count: 1')).toBeInTheDocument()
+
+      fireEvent.click(rendered.getByText('retry'))
+      await vi.advanceTimersByTimeAsync(11)
+      expect(rendered.getByText('data')).toBeInTheDocument()
+    })
+
+    it('should keep a reset until the failed component subscribes', async () => {
+      vi.spyOn(console, 'error').mockReturnValue(undefined)
+      const key = createKey()
+      let succeed = false
+
+      function Page({ subscribed }: { subscribed: boolean }) {
+        const { data, status } = useQuery({
+          queryKey: key,
+          queryFn: () =>
+            sleep(10).then(() => {
+              if (!succeed) throw new Error('Error')
+              return 'data'
+            }),
+          retry: false,
+          throwOnError: true,
+          subscribed,
+        })
+
+        return (
+          <div>
+            <div>status: {status}</div>
+            <div>{data}</div>
+          </div>
+        )
+      }
+
+      const app = (subscribed: boolean) => (
+        <QueryErrorResetBoundary>
+          {({ reset }) => (
+            <ErrorBoundary
+              onReset={reset}
+              fallbackRender={({ resetErrorBoundary }) => (
+                <button onClick={() => resetErrorBoundary()}>retry</button>
+              )}
+            >
+              <Page subscribed={subscribed} />
+            </ErrorBoundary>
+          )}
+        </QueryErrorResetBoundary>
+      )
+
+      const rendered = renderWithClient(queryClient, app(true))
+      await vi.advanceTimersByTimeAsync(11)
+      expect(rendered.getByText('retry')).toBeInTheDocument()
+
+      succeed = true
+      rendered.rerender(app(false))
+      fireEvent.click(rendered.getByText('retry'))
+      expect(rendered.getByText('status: error')).toBeInTheDocument()
+
+      rendered.rerender(app(true))
+      await vi.advanceTimersByTimeAsync(11)
+      expect(rendered.getByText('data')).toBeInTheDocument()
+    })
+
     it('should throw again on error after the reset error boundary has been reset', async () => {
       vi.spyOn(console, 'error').mockReturnValue(undefined)
 
@@ -774,6 +957,21 @@ describe('QueryErrorResetBoundary', () => {
     })
   })
 
+  describe('useQueryErrorResetBoundary', () => {
+    it('should tell whether the boundary was reset', () => {
+      const { result } = renderHook(() => useQueryErrorResetBoundary(), {
+        wrapper: QueryErrorResetBoundary,
+      })
+      expect(result.current.isReset()).toBe(false)
+
+      result.current.reset()
+      expect(result.current.isReset()).toBe(true)
+
+      result.current.clearReset()
+      expect(result.current.isReset()).toBe(false)
+    })
+  })
+
   describe('useQueries', () => {
     it('should retry fetch if the reset error boundary has been reset', async () => {
       vi.spyOn(console, 'error').mockReturnValue(undefined)
@@ -835,6 +1033,243 @@ describe('QueryErrorResetBoundary', () => {
       fireEvent.click(rendered.getByText('retry'))
       await vi.advanceTimersByTimeAsync(11)
       expect(rendered.getByText('data')).toBeInTheDocument()
+    })
+
+    it('should keep a reset until the failed component mounts, even if one without a subscription renders again', async () => {
+      vi.spyOn(console, 'error').mockReturnValue(undefined)
+      const key = createKey()
+      const headerKey = createKey()
+      let succeed = false
+
+      function Header() {
+        const [count, setCount] = React.useState(0)
+        useQueries({
+          queries: [{ queryKey: headerKey, queryFn: () => 'data' }],
+          subscribed: false,
+        })
+        return (
+          <button onClick={() => setCount(count + 1)}>count: {count}</button>
+        )
+      }
+
+      function Page() {
+        const [{ data }] = useQueries({
+          queries: [
+            {
+              queryKey: key,
+              queryFn: () =>
+                sleep(10).then(() => {
+                  if (!succeed) throw new Error('Error')
+                  return 'data'
+                }),
+              retry: false,
+              throwOnError: true,
+            },
+          ],
+        })
+
+        return <div>{data}</div>
+      }
+
+      const rendered = renderWithClient(
+        queryClient,
+        <QueryErrorResetBoundary>
+          {({ reset }) => (
+            <>
+              <button onClick={reset}>reset</button>
+              <Header />
+              <ErrorBoundary
+                fallbackRender={({ resetErrorBoundary }) => (
+                  <button onClick={() => resetErrorBoundary()}>retry</button>
+                )}
+              >
+                <Page />
+              </ErrorBoundary>
+            </>
+          )}
+        </QueryErrorResetBoundary>,
+      )
+      await vi.advanceTimersByTimeAsync(11)
+      expect(rendered.getByText('retry')).toBeInTheDocument()
+
+      succeed = true
+      fireEvent.click(rendered.getByText('reset'))
+      fireEvent.click(rendered.getByText('count: 0'))
+      expect(rendered.getByText('count: 1')).toBeInTheDocument()
+
+      fireEvent.click(rendered.getByText('retry'))
+      await vi.advanceTimersByTimeAsync(11)
+      expect(rendered.getByText('data')).toBeInTheDocument()
+    })
+
+    it('should keep a reset until the failed component subscribes', async () => {
+      vi.spyOn(console, 'error').mockReturnValue(undefined)
+      const key = createKey()
+      let succeed = false
+
+      function Page({ subscribed }: { subscribed: boolean }) {
+        const [{ data, status }] = useQueries({
+          queries: [
+            {
+              queryKey: key,
+              queryFn: () =>
+                sleep(10).then(() => {
+                  if (!succeed) throw new Error('Error')
+                  return 'data'
+                }),
+              retry: false,
+              throwOnError: true,
+            },
+          ],
+          subscribed,
+        })
+
+        return (
+          <div>
+            <div>status: {status}</div>
+            <div>{data}</div>
+          </div>
+        )
+      }
+
+      const app = (subscribed: boolean) => (
+        <QueryErrorResetBoundary>
+          {({ reset }) => (
+            <ErrorBoundary
+              onReset={reset}
+              fallbackRender={({ resetErrorBoundary }) => (
+                <button onClick={() => resetErrorBoundary()}>retry</button>
+              )}
+            >
+              <Page subscribed={subscribed} />
+            </ErrorBoundary>
+          )}
+        </QueryErrorResetBoundary>
+      )
+
+      const rendered = renderWithClient(queryClient, app(true))
+      await vi.advanceTimersByTimeAsync(11)
+      expect(rendered.getByText('retry')).toBeInTheDocument()
+
+      succeed = true
+      rendered.rerender(app(false))
+      fireEvent.click(rendered.getByText('retry'))
+      expect(rendered.getByText('status: error')).toBeInTheDocument()
+
+      rendered.rerender(app(true))
+      await vi.advanceTimersByTimeAsync(11)
+      expect(rendered.getByText('data')).toBeInTheDocument()
+    })
+
+    it('should not retry fetch if the reset error boundary has not been reset', async () => {
+      vi.spyOn(console, 'error').mockReturnValue(undefined)
+      const key = createKey()
+      const queryFn = vi.fn<() => Promise<string>>(() =>
+        sleep(10).then(() => Promise.reject(new Error('Error'))),
+      )
+
+      function Page() {
+        const [{ data }] = useQueries({
+          queries: [
+            {
+              queryKey: key,
+              queryFn,
+              retry: false,
+              throwOnError: true,
+            },
+          ],
+        })
+
+        return <div>{data}</div>
+      }
+
+      const rendered = renderWithClient(
+        queryClient,
+        <QueryErrorResetBoundary>
+          {() => (
+            <ErrorBoundary
+              fallbackRender={({ resetErrorBoundary }) => (
+                <div>
+                  <div>error boundary</div>
+                  <button
+                    onClick={() => {
+                      resetErrorBoundary()
+                    }}
+                  >
+                    retry
+                  </button>
+                </div>
+              )}
+            >
+              <Page />
+            </ErrorBoundary>
+          )}
+        </QueryErrorResetBoundary>,
+      )
+
+      await vi.advanceTimersByTimeAsync(11)
+      expect(rendered.getByText('error boundary')).toBeInTheDocument()
+
+      fireEvent.click(rendered.getByText('retry'))
+      await vi.advanceTimersByTimeAsync(11)
+      expect(rendered.getByText('error boundary')).toBeInTheDocument()
+      expect(queryFn).toHaveBeenCalledTimes(1)
+    })
+
+    it('should throw again on error after the reset error boundary has been reset', async () => {
+      vi.spyOn(console, 'error').mockReturnValue(undefined)
+      const key = createKey()
+      const queryFn = vi.fn<() => Promise<string>>(() =>
+        sleep(10).then(() => Promise.reject(new Error('Error'))),
+      )
+
+      function Page() {
+        const [{ data }] = useQueries({
+          queries: [
+            {
+              queryKey: key,
+              queryFn,
+              retry: false,
+              throwOnError: true,
+            },
+          ],
+        })
+
+        return <div>{data}</div>
+      }
+
+      const rendered = renderWithClient(
+        queryClient,
+        <QueryErrorResetBoundary>
+          {({ reset }) => (
+            <ErrorBoundary
+              onReset={reset}
+              fallbackRender={({ resetErrorBoundary }) => (
+                <div>
+                  <div>error boundary</div>
+                  <button
+                    onClick={() => {
+                      resetErrorBoundary()
+                    }}
+                  >
+                    retry
+                  </button>
+                </div>
+              )}
+            >
+              <Page />
+            </ErrorBoundary>
+          )}
+        </QueryErrorResetBoundary>,
+      )
+
+      await vi.advanceTimersByTimeAsync(11)
+      expect(rendered.getByText('error boundary')).toBeInTheDocument()
+
+      fireEvent.click(rendered.getByText('retry'))
+      await vi.advanceTimersByTimeAsync(11)
+      expect(rendered.getByText('error boundary')).toBeInTheDocument()
+      expect(queryFn).toHaveBeenCalledTimes(2)
     })
 
     it('should retry fetch with suspense if the reset error boundary has been reset', async () => {
@@ -900,6 +1335,64 @@ describe('QueryErrorResetBoundary', () => {
       expect(rendered.getByText('loading')).toBeInTheDocument()
       await act(() => vi.advanceTimersByTimeAsync(10))
       expect(rendered.getByText('data')).toBeInTheDocument()
+    })
+  })
+
+  describe('useSuspenseQuery', () => {
+    it('should retry a failed query only once when two boundaries are reset', async () => {
+      vi.spyOn(console, 'error').mockReturnValue(undefined)
+      const key = createKey()
+      const queryFn = vi.fn<() => Promise<string>>(() =>
+        sleep(10).then(() => {
+          throw new Error('Error')
+        }),
+      )
+
+      function Page() {
+        const { data } = useSuspenseQuery({
+          queryKey: key,
+          queryFn,
+          retry: false,
+        })
+
+        return <div>{data}</div>
+      }
+
+      function PageWithBoundary() {
+        return (
+          <QueryErrorResetBoundary>
+            {({ reset }) => (
+              <ErrorBoundary
+                onReset={reset}
+                fallbackRender={({ resetErrorBoundary }) => (
+                  <button onClick={() => resetErrorBoundary()}>retry</button>
+                )}
+              >
+                <Page />
+              </ErrorBoundary>
+            )}
+          </QueryErrorResetBoundary>
+        )
+      }
+
+      const rendered = await renderWithSuspense(
+        queryClient,
+        <>
+          <PageWithBoundary />
+          <PageWithBoundary />
+        </>,
+      )
+      await act(() => vi.advanceTimersByTimeAsync(10))
+      expect(queryFn).toHaveBeenCalledTimes(1)
+
+      await act(() => {
+        rendered.getAllByText('retry').forEach((button) => {
+          fireEvent.click(button)
+        })
+      })
+      await act(() => vi.advanceTimersByTimeAsync(30))
+      expect(rendered.getAllByText('retry')).toHaveLength(2)
+      expect(queryFn).toHaveBeenCalledTimes(2)
     })
   })
 })

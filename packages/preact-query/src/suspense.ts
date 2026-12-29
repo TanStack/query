@@ -1,5 +1,6 @@
 import { QueryObserver, fetchOptimistic } from '@tanstack/query-core'
 import { use } from 'preact/compat'
+import { getHasError } from './errorBoundaryUtils'
 import type {
   DefaultError,
   DefaultedQueryObserverOptions,
@@ -67,6 +68,7 @@ export const prepareSuspenseOptions = (defaultedOptions: SuspenseOptions) => {
  * @param errorResetBoundary - The state of the nearest `QueryErrorResetBoundary`.
  * @param observer - The observer that starts the fetch. By default, a new one is created.
  * @returns A promise to suspend on until the fetch settles, or `undefined` if there is data to show.
+ * @throws {Error} The error of a failed query without data, unless the error boundary has been reset.
  */
 export function getSuspensePromise(
   result: SuspenseResult,
@@ -77,6 +79,19 @@ export function getSuspensePromise(
 ): Promise<void> | undefined {
   const query = client.getQueryCache().build(client, defaultedOptions)
   const { isPending } = result
+
+  // The observer has applied `initialData`, so a query that failed before may have data now.
+  if (
+    getHasError(
+      query.state,
+      query,
+      defaultedOptions,
+      errorResetBoundary,
+      suspenseQueryPolicy,
+    )
+  ) {
+    throw query.state.error
+  }
 
   if (!isPending && !(result.isFetching && result.isPlaceholderData)) {
     return undefined
@@ -145,20 +160,15 @@ const useReadSuspenseQueries = (
   }
 }
 
-const canFetchOnQueryChange = (query: Query<any, any, any, any>) =>
-  query.state.status !== 'error'
-
 /** Supplies Suspense behavior for one query. */
 export const suspenseQueryPolicy = {
   prepare: prepareSuspenseOptions,
-  canFetchOnQueryChange,
   read: useReadSuspenseQuery,
 }
 
 /** Supplies Suspense behavior for parallel queries. */
 export const suspenseQueriesPolicy = {
   prepare: prepareSuspenseOptions,
-  canFetchOnQueryChange,
   read: useReadSuspenseQueries,
   canCombine: (results: Array<SuspenseResult>) =>
     results.every((result) => result.data !== undefined),

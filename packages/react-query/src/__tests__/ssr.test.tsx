@@ -1,3 +1,4 @@
+import { text } from 'node:stream/consumers'
 import { createKey, sleep } from '@tanstack/query-test-utils'
 import {
   QueryCache,
@@ -15,6 +16,7 @@ import {
 } from '@tanstack/react-query'
 import * as React from 'react'
 import { renderToString } from 'react-dom/server'
+import { prerenderToNodeStream } from 'react-dom/static.node'
 import {
   afterAll,
   afterEach,
@@ -425,5 +427,98 @@ describe('Server Side Rendering', () => {
 
       expect(page.container.innerHTML).toBe('<p>Post: post 2</p>')
     })
+  })
+
+  it('should wait for the data of every useSuspenseQuery hook in a component', async () => {
+    const key = createKey()
+
+    function Page() {
+      const first = useSuspenseQuery({
+        queryKey: [key, 1],
+        queryFn: () => sleep(10).then(() => 'first'),
+      })
+      const second = useSuspenseQuery({
+        queryKey: [key, 2],
+        queryFn: () => sleep(20).then(() => 'second'),
+      })
+
+      return <div>{`data: ${first.data}, ${second.data}`}</div>
+    }
+
+    const result = prerenderToNodeStream(
+      <QueryClientProvider client={queryClient}>
+        <React.Suspense fallback="loading">
+          <Page />
+        </React.Suspense>
+      </QueryClientProvider>,
+    )
+    await vi.advanceTimersByTimeAsync(50)
+    const { prelude } = await result
+
+    await expect(text(prelude)).resolves.toContain('data: first, second')
+  })
+
+  it('should wait for the next fetch of a suspended query when a fetch is cancelled', async () => {
+    // React warns that the promise of the next fetch is a different one.
+    const consoleMock = vi.spyOn(console, 'error').mockReturnValue(undefined)
+    const key = createKey()
+
+    function Page() {
+      const { data } = useSuspenseQuery({
+        queryKey: key,
+        queryFn: () => sleep(10).then(() => ({ id: 1 })),
+      })
+
+      return <div>{`data: ${data.id}`}</div>
+    }
+
+    const result = prerenderToNodeStream(
+      <QueryClientProvider client={queryClient}>
+        <React.Suspense fallback="loading">
+          <Page />
+        </React.Suspense>
+      </QueryClientProvider>,
+    )
+    await vi.advanceTimersByTimeAsync(5)
+    await queryClient.cancelQueries({ queryKey: key })
+    await vi.advanceTimersByTimeAsync(50)
+    const { prelude } = await result
+
+    await expect(text(prelude)).resolves.toContain('data: 1')
+
+    consoleMock.mockRestore()
+  })
+
+  it('should wait for the data of every query of useSuspenseQueries', async () => {
+    const key = createKey()
+
+    function Page() {
+      const [first, second] = useSuspenseQueries({
+        queries: [
+          {
+            queryKey: [key, 1],
+            queryFn: () => sleep(10).then(() => 'first'),
+          },
+          {
+            queryKey: [key, 2],
+            queryFn: () => sleep(20).then(() => 'second'),
+          },
+        ],
+      })
+
+      return <div>{`data: ${first.data}, ${second.data}`}</div>
+    }
+
+    const result = prerenderToNodeStream(
+      <QueryClientProvider client={queryClient}>
+        <React.Suspense fallback="loading">
+          <Page />
+        </React.Suspense>
+      </QueryClientProvider>,
+    )
+    await vi.advanceTimersByTimeAsync(50)
+    const { prelude } = await result
+
+    await expect(text(prelude)).resolves.toContain('data: first, second')
   })
 })

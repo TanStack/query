@@ -69,12 +69,6 @@ export function useBaseQuery<
     TQueryKey
   > = client.defaultQueryOptions({ ...options })
 
-  const query = client
-    .getQueryCache()
-    .get<TQueryFnData, TError, TQueryData, TQueryKey>(
-      defaultedOptions.queryHash,
-    )
-
   if (process.env.NODE_ENV !== 'production') {
     if (!defaultedOptions.queryFn) {
       console.error(
@@ -89,13 +83,18 @@ export function useBaseQuery<
   defaultedOptions._subscribed = shouldSubscribe
 
   suspense?.prepare(defaultedOptions)
+  const query = client
+    .getQueryCache()
+    .get<TQueryFnData, TError, TQueryData, TQueryKey>(
+      defaultedOptions.queryHash,
+    )
   prepareErrorBoundaryOptions(
+    query,
     defaultedOptions,
     errorResetBoundary,
-    query,
     suspense,
   )
-  useClearResetErrorBoundary(errorResetBoundary)
+  useClearResetErrorBoundary(errorResetBoundary, shouldSubscribe)
 
   const [observer] = useState(
     () =>
@@ -105,10 +104,7 @@ export function useBaseQuery<
       ),
   )
 
-  const reader = observer.createResultReader(
-    defaultedOptions,
-    suspense?.canFetchOnQueryChange,
-  )
+  const reader = observer.createResultReader(defaultedOptions)
 
   suspense?.read(reader, defaultedOptions, client, errorResetBoundary, observer)
 
@@ -127,18 +123,23 @@ export function useBaseQuery<
     reader.getSnapshot,
   )
 
+  // The observer creates the query if there was none
+  const observedQuery =
+    query ??
+    client
+      .getQueryCache()
+      .get<TQueryFnData, TError, TQueryData, TQueryKey>(
+        defaultedOptions.queryHash,
+      )
+
   // Handle error boundary
   if (
+    observedQuery &&
     getHasError(
       result,
+      observedQuery,
+      defaultedOptions,
       errorResetBoundary,
-      defaultedOptions.throwOnError,
-      query ??
-        client
-          .getQueryCache()
-          .get<TQueryFnData, TError, TQueryData, TQueryKey>(
-            defaultedOptions.queryHash,
-          ),
       suspense,
     )
   ) {
