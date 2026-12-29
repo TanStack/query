@@ -1,5 +1,3 @@
-/* istanbul ignore file */
-
 export { focusManager } from './focusManager'
 export type { FocusManager } from './focusManager'
 export { environmentManager } from './environmentManager'

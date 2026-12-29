@@ -26,7 +26,7 @@ export default defineConfig({
       enabled: !!process.env.CI,
       provider: 'istanbul',
       include: ['src/**/*'],
-      exclude: ['src/__tests__/**'],
+      exclude: ['src/__tests__/**', 'src/index.ts', 'src/types.ts'],
     },
     typecheck: { enabled: true },
     restoreMocks: true,
