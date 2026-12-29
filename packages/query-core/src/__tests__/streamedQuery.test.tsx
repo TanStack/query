@@ -28,6 +28,17 @@ describe('streamedQuery', () => {
     }
   }
 
+  it('should wait for a streamFn that returns a promise', async () => {
+    await expect(
+      queryClient.query({
+        queryKey: createKey(),
+        queryFn: streamedQuery({
+          streamFn: () => Promise.resolve([1, 2]) as Promise<any>,
+        }),
+      }),
+    ).resolves.toStrictEqual([1, 2])
+  })
+
   it('should stream data from an AsyncIterable', async () => {
     const key = createKey()
     const observer = new QueryObserver(queryClient, {
@@ -537,6 +548,153 @@ describe('streamedQuery', () => {
     },
   )
 
+  it('should not stream for a replaced fetch whose persister calls it late', async () => {
+    const key = createKey()
+    let fetches = 0
+    const streamFn = vi.fn<() => ReturnType<typeof createAsyncNumberGenerator>>(
+      () => createAsyncNumberGenerator(2),
+    )
+    const observer = new QueryObserver<Array<number>>(queryClient, {
+      queryKey: key,
+      queryFn: streamedQuery({ streamFn, refetchMode: 'append' }),
+      // The first call takes longer, so that the second fetch is running when it calls the stream
+      persister: async (queryFn, context) => {
+        await sleep(fetches++ ? 10 : 20)
+        return queryFn(context)
+      },
+      initialData: [],
+      staleTime: Infinity,
+    })
+    const unsubscribe = observer.subscribe(vi.fn())
+
+    void observer.refetch()
+    await vi.advanceTimersByTimeAsync(5)
+    void observer.refetch()
+    await vi.advanceTimersByTimeAsync(200)
+
+    expect(streamFn).toHaveBeenCalledTimes(1)
+    expect(observer.getCurrentResult().data).toStrictEqual([0, 1])
+
+    unsubscribe()
+  })
+
+  it('should keep streaming when the persister has already returned restored data', async () => {
+    const key = createKey()
+    let refreshed: Promise<unknown> | undefined
+
+    void queryClient.query<Array<number>>({
+      queryKey: key,
+      queryFn: streamedQuery({
+        streamFn: () => createAsyncNumberGenerator(3),
+        refetchMode: 'append',
+      }),
+      persister: (queryFn, context) => {
+        refreshed = Promise.resolve(queryFn(context))
+        return [-1]
+      },
+    })
+    await vi.advanceTimersByTimeAsync(200)
+
+    await expect(refreshed).resolves.toStrictEqual([-1, 0, 1, 2])
+  })
+
+  it('should not give a persister the incomplete data of a cancelled stream', async () => {
+    const key = createKey()
+    const store = vi.fn<(data: Array<number>) => void>()
+    const promise = queryClient.query<Array<number>>({
+      queryKey: key,
+      queryFn: streamedQuery({
+        streamFn: () => createAsyncNumberGenerator(3),
+      }),
+      persister: async (queryFn, context) => {
+        const data = await queryFn(context)
+        store(data)
+        return data
+      },
+    })
+    promise.catch(() => undefined)
+    await vi.advanceTimersByTimeAsync(75)
+
+    await queryClient.cancelQueries({ queryKey: key })
+    await vi.advanceTimersByTimeAsync(200)
+
+    expect(store).not.toHaveBeenCalled()
+  })
+
+  it('should not give a persister the data of a stream that ends because it is aborted', async () => {
+    const key = createKey()
+    const store = vi.fn<(data: Array<number>) => void>()
+    queryClient.setQueryData(key, [0, 1, 2])
+    const promise = queryClient.query<Array<number>>({
+      queryKey: key,
+      queryFn: streamedQuery({
+        async *streamFn({ signal }) {
+          for (let num = 0; !signal.aborted; num++) {
+            yield num
+            await sleep(50)
+          }
+        },
+        refetchMode: 'replace',
+      }),
+      persister: async (queryFn, context) => {
+        const data = await queryFn(context)
+        store(data)
+        return data
+      },
+    })
+    await vi.advanceTimersByTimeAsync(75)
+
+    await queryClient.cancelQueries({ queryKey: key })
+    await vi.advanceTimersByTimeAsync(200)
+
+    await expect(promise).resolves.toStrictEqual([0, 1, 2])
+    expect(store).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    { refetchMode: 'append', expected: [-1, 0, 1] },
+    { refetchMode: 'replace', expected: [0, 1] },
+  ] as const)(
+    'should $refetchMode the data of a cached query with a context of the application',
+    async ({ refetchMode, expected }) => {
+      const key = createKey()
+      queryClient.setQueryData(key, [-1])
+
+      const result = streamedQuery({
+        streamFn: () => createAsyncNumberGenerator(2),
+        refetchMode,
+      })({
+        client: queryClient,
+        queryKey: key,
+        meta: undefined,
+        signal: new AbortController().signal,
+      })
+      await vi.advanceTimersByTimeAsync(200)
+
+      await expect(result).resolves.toStrictEqual(expected)
+      expect(queryClient.getQueryData(key)).toStrictEqual(expected)
+    },
+  )
+
+  it('should stop a stream into another query when its own fetch is cancelled', async () => {
+    const key = createKey()
+    const streamKey = createKey()
+    const queryFn = streamedQuery({
+      streamFn: () => createAsyncNumberGenerator(3),
+    })
+    const promise = queryClient.query({
+      queryKey: key,
+      queryFn: (context) => queryFn({ ...context, queryKey: streamKey }),
+    })
+    promise.catch(() => undefined)
+    await vi.advanceTimersByTimeAsync(75)
+
+    await queryClient.cancelQueries({ queryKey: key })
+    await vi.advanceTimersByTimeAsync(200)
+
+    expect(queryClient.getQueryData(streamKey)).toStrictEqual([0])
+  })
+
   it('should keep a custom signal getter lazy', async () => {
     const key = createKey()
     const controller = new AbortController()
@@ -829,6 +987,57 @@ describe('streamedQuery', () => {
     await vi.advanceTimersByTimeAsync(0)
     expect(arr).toStrictEqual([1, 2, 3, 1, 2, 3])
     expect(observer.getCurrentResult().data).toStrictEqual([1, 2, 3])
+
+    unsubscribe()
+  })
+
+  it('should restore the data when a refetch is cancelled before its first chunk', async () => {
+    const key = createKey()
+    const observer = new QueryObserver(queryClient, {
+      queryKey: key,
+      queryFn: streamedQuery({ streamFn: () => createAsyncNumberGenerator(2) }),
+    })
+    const unsubscribe = observer.subscribe(vi.fn())
+    await vi.advanceTimersByTimeAsync(100)
+    expect(observer.getCurrentResult().data).toStrictEqual([0, 1])
+
+    void observer.refetch()
+    expect(observer.getCurrentResult()).toMatchObject({
+      status: 'pending',
+      data: undefined,
+    })
+    await vi.advanceTimersByTimeAsync(10)
+    await queryClient.cancelQueries({ queryKey: key })
+
+    expect(observer.getCurrentResult()).toMatchObject({
+      status: 'success',
+      fetchStatus: 'idle',
+      data: [0, 1],
+    })
+
+    unsubscribe()
+  })
+
+  it('should keep the chunks and manual updates since the start of a cancelled refetch', async () => {
+    const key = createKey()
+    const observer = new QueryObserver(queryClient, {
+      queryKey: key,
+      queryFn: streamedQuery({
+        streamFn: () => createAsyncNumberGenerator(3),
+      }),
+    })
+    const unsubscribe = observer.subscribe(vi.fn())
+    await vi.advanceTimersByTimeAsync(150)
+
+    void observer.refetch()
+    await vi.advanceTimersByTimeAsync(110)
+    await queryClient.cancelQueries({ queryKey: key })
+    expect(observer.getCurrentResult().data).toStrictEqual([0, 1])
+
+    void observer.refetch()
+    queryClient.setQueryData(key, [42])
+    await queryClient.cancelQueries({ queryKey: key })
+    expect(observer.getCurrentResult().data).toStrictEqual([42])
 
     unsubscribe()
   })

@@ -475,7 +475,7 @@ export interface QueryOptions<
   /** @internal */
   _defaulted?: boolean
   /** @internal */
-  _type?: 'infinite'
+  queryType?: 'infinite'
   /**
    * Additional payload to be stored on each query.
    * Use this property to pass information that can be used in other places.

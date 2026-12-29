@@ -413,7 +413,7 @@ export function hydrateQueries(
             queryKey,
             queryHash,
             meta,
-            _type: queryType,
+            queryType,
           },
           restoredState,
         )

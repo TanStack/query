@@ -1,133 +1,75 @@
-import {
-  addConsumeAwareSignal,
-  addToArray,
-  ensureQueryFn,
-  fetchSignal,
-} from './utils'
-import type { FetchContext, Query } from './query'
-import type {
-  InfiniteData,
-  InfiniteQueryPageParamsOptions,
-  QueryKey,
-} from './types'
-import type { FetchSignalContext } from './utils'
+import type { FetchDirection } from './query'
+import type { InfiniteData, InfiniteQueryPageParamsOptions } from './types'
+
+/** The query options that decide which pages are loaded. */
+export type PageLoaderOptions = InfiniteQueryPageParamsOptions<any, any> & {
+  maxPages?: number
+  pages?: number
+}
 
 /**
- * Creates the fetch function for an infinite query. It fetches the next or previous page for
- * `fetchNextPage` or `fetchPreviousPage`. Otherwise it starts from the first page.
- * @param context - The query state, fetch options, and cancellation signal.
- * @param query - The query passed to the persister, if configured.
- * @param pages - The number of pages to fetch from the start. Defaults to the cached page count.
- * @param setDataUpdatedAt - Passed to the persister, if configured.
- * @returns The function that fetches the pages.
+ * Creates the function that loads the pages of an infinite query. With a `direction`, it adds one
+ * page to the cached ones. Otherwise, it loads all pages again, starting with the first one.
+ * @param options - The options of the query. `pages` is the number of pages to load from the start.
+ * It defaults to the number of cached pages.
+ * @param data - The cached pages and page params, if any.
+ * @param direction - The end to which `fetchNextPage` or `fetchPreviousPage` adds a page.
+ * @returns A function that loads the pages with a callback for a single page. When a retry calls it
+ * again, it continues with the page that failed, and keeps the pages that are already loaded.
  */
-export function createInfiniteFetch<
-  TQueryFnData,
-  TError,
-  TData,
-  TQueryKey extends QueryKey,
->(
-  context: FetchContext<TQueryFnData, TError, TData, TQueryKey>,
-  query: Query,
-  pages: number | undefined,
-  setDataUpdatedAt: (dataUpdatedAt: number) => void,
-): () => unknown {
-  const options = context.options as InfiniteQueryPageParamsOptions<unknown>
-  const direction = context.fetchOptions?.meta?.fetchMore?.direction
-  const data = context.state.data as InfiniteData<unknown> | undefined
-  const oldPages = data?.pages || []
-  const oldPageParams = data?.pageParams || []
-  let result: InfiniteData<unknown> = { pages: [], pageParams: [] }
-  let currentPage = 0
+export function createPageLoader(
+  options: PageLoaderOptions,
+  data: Partial<InfiniteData<unknown>> | undefined,
+  direction: FetchDirection | undefined,
+): (
+  fetchPage: (pageParam: unknown) => unknown,
+) => Promise<InfiniteData<unknown>> {
+  const maxPages = options.maxPages || Infinity
+  let { pages = [], pageParams = [] } = data ?? {}
+  const previous = direction === 'backward'
+  // `null` is a valid page param, so only a missing one falls back to the option
+  let [pageParam = options.initialPageParam] = pageParams
+  let remainingPages = 1
+  const addItem = <T>(items: Array<T>, item: T) =>
+    previous
+      ? [item, ...items].slice(0, maxPages)
+      : [...items, item].slice(-maxPages)
 
-  const fetchFn = async () => {
-    let cancelled = false
-    const queryFn = ensureQueryFn(context.options, context.fetchOptions)
+  if (!direction) {
+    remainingPages = (options.pages ?? pages.length) || 1
+    pages = []
+    pageParams = []
+  }
 
-    // Create function to fetch a page
-    const fetchPage = async (
-      data: InfiniteData<unknown>,
-      param: unknown,
-      previous?: boolean,
-    ): Promise<InfiniteData<unknown>> => {
-      if (cancelled) {
-        throw context.signal.reason
-      }
-
-      if (param == null && data.pages.length) {
-        return data
-      }
-
-      const queryFnContext = addConsumeAwareSignal(
-        {
-          client: context.client,
-          queryKey: context.queryKey,
-          pageParam: param,
-          meta: context.options.meta,
-        },
-        () => context.signal,
-        () => (cancelled = true),
-        (context as FetchSignalContext)[fetchSignal],
-      )
-
-      const page = await queryFn(queryFnContext)
-
-      const { maxPages } = context.options
-      return {
-        pages: addToArray(data.pages, page, maxPages, previous),
-        pageParams: addToArray(data.pageParams, param, maxPages, previous),
-      }
-    }
-
-    // fetch next / previous page?
-    if (direction && oldPages.length) {
-      const previous = direction === 'backward'
-      const pageParamFn = previous ? getPreviousPageParam : getNextPageParam
-      const oldData = {
-        pages: oldPages,
-        pageParams: oldPageParams,
-      }
-      const param = pageParamFn(options, oldData)
-
-      result = await fetchPage(oldData, param, previous)
-    } else {
-      const remainingPages = pages ?? oldPages.length
-
-      // Fetch all pages
-      do {
-        const param =
-          currentPage === 0
-            ? oldPageParams[0] === undefined
-              ? options.initialPageParam
-              : oldPageParams[0]
-            : getNextPageParam(options, result)
-        if (currentPage > 0 && param == null) {
+  return async (fetchPage) => {
+    while (remainingPages > 0) {
+      if (pages.length) {
+        pageParam = previous
+          ? options.getPreviousPageParam?.(
+              pages[0],
+              pages,
+              pageParams[0],
+              pageParams,
+            )
+          : options.getNextPageParam(
+              pages.at(-1),
+              pages,
+              pageParams.at(-1),
+              pageParams,
+            )
+        if (pageParam == null) {
           break
         }
-        result = await fetchPage(result, param)
-        currentPage++
-      } while (currentPage < remainingPages)
+      }
+
+      const page = await fetchPage(pageParam)
+      pages = addItem(pages, page)
+      pageParams = addItem(pageParams, pageParam)
+      remainingPages--
     }
 
-    return result
+    return { pages, pageParams }
   }
-  if (context.options.persister) {
-    return () => {
-      return context.options.persister?.(
-        fetchFn as any,
-        {
-          client: context.client,
-          queryKey: context.queryKey,
-          meta: context.options.meta,
-          signal: context.signal,
-        },
-        query,
-        setDataUpdatedAt,
-      )
-    }
-  }
-
-  return fetchFn
 }
 
 /**

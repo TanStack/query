@@ -511,28 +511,6 @@ export function keepPreviousData<T>(
 }
 
 /**
- * Adds an item to one end of a new array. If the result exceeds `max`, removes
- * excess items from the opposite end.
- * @param items - The current items.
- * @param item - The value to add.
- * @param max - The maximum number of items to keep. Omit it or use `0` for no limit.
- * @param prepend - Pass `true` to add at the start. The default is to add at the end.
- * @returns A new array with `item` added.
- */
-export function addToArray<T>(
-  items: Array<T>,
-  item: T,
-  max?: number,
-  prepend?: boolean,
-): Array<T> {
-  const newItems = prepend ? [item, ...items] : [...items, item]
-  if (max) {
-    return prepend ? newItems.slice(0, max) : newItems.slice(-max)
-  }
-  return newItems
-}
-
-/**
  * Sentinel value that can be passed as a query's `queryFn` to conditionally disable the query (equivalent
  * to `enabled: false`) while preserving full type inference for the query's data. Unlike `enabled: false`,
  * a query disabled via `skipToken` cannot be triggered with `refetch`.
@@ -602,54 +580,4 @@ export function ensureQueryFn<
   }
 
   return options.queryFn
-}
-
-export const fetchSignal = Symbol()
-
-/** Internal view of a context that can expose its signal without consuming it. */
-export type FetchSignalContext = {
-  /** The public signal, whose getter can mark it consumed. */
-  readonly signal: AbortSignal
-  /** The original fetch signal, absent on application-created contexts. */
-  readonly [fetchSignal]?: AbortSignal
-}
-
-/**
- * Adds a lazy `signal` getter to an object, such as a query function context. The first time
- * `signal` is read, `onCancelled` is registered for the signal's `abort` event (or called right
- * away if it is already aborted), so cancellation is only tracked when the signal is actually used.
- * @param object - The object to add the `signal` property to.
- * @param getSignal - Returns the `AbortSignal`. Called once, when `signal` is first read.
- * @param onCancelled - Called when the signal is aborted, if `signal` was read.
- * @param internalSignal - The fetch signal to forward without consuming the getter.
- * @returns The same object, with the `signal` property added.
- */
-export function addConsumeAwareSignal<T extends object>(
-  object: T,
-  getSignal: () => AbortSignal,
-  onCancelled: () => void,
-  internalSignal?: AbortSignal,
-): T & { signal: AbortSignal } {
-  let signal: AbortSignal | undefined
-
-  Object.defineProperties(object, {
-    [fetchSignal]: { value: internalSignal },
-    signal: {
-      enumerable: true,
-      get: () => {
-        if (!signal) {
-          signal = getSignal()
-          if (signal.aborted) {
-            onCancelled()
-          } else {
-            signal.addEventListener('abort', onCancelled, { once: true })
-          }
-        }
-
-        return signal
-      },
-    },
-  })
-
-  return object as T & { signal: AbortSignal }
 }

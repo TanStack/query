@@ -1,15 +1,15 @@
-import { createInfiniteFetch } from './infiniteQueryBehavior'
+import { createPageLoader } from './infiniteQueryBehavior'
 import { onlineManager } from './onlineManager'
 import { Removable } from './removable'
-import { CancelledError, createRetryer } from './retryer'
+import { CancelledError, contextRetryer, createRetryer } from './retryer'
 import {
   ensureQueryFn,
-  fetchSignal,
   replaceData,
   resolveValue,
   skipToken,
   timeUntilStale,
 } from './utils'
+import type { PageLoaderOptions } from './infiniteQueryBehavior'
 import type { QueryCache } from './queryCache'
 import type { QueryClient } from './queryClient'
 import type { QueryObserver } from './queryObserver'
@@ -18,7 +18,10 @@ import type {
   CancelOptions,
   DefaultError,
   FetchStatus,
+  InfiniteData,
   InitialDataFunction,
+  QueryFunction,
+  QueryFunctionContext,
   QueryKey,
   QueryMeta,
   QueryOptions,
@@ -111,42 +114,6 @@ export interface QueryState<TData = unknown, TError = DefaultError> {
 }
 
 /**
- * The query state and options needed to set up a fetch of infinite query pages.
- * @internal
- */
-export interface FetchContext<
-  TQueryFnData,
-  TError,
-  TData,
-  TQueryKey extends QueryKey = QueryKey,
-> {
-  /**
-   * The options of this fetch.
-   */
-  fetchOptions?: FetchOptions
-  /**
-   * The `AbortSignal` that aborts when the fetch is cancelled.
-   */
-  signal: AbortSignal
-  /**
-   * The options of the query.
-   */
-  options: QueryOptions<TQueryFnData, TError, TData, any>
-  /**
-   * The `QueryClient` the query belongs to.
-   */
-  client: QueryClient
-  /**
-   * The key of the query.
-   */
-  queryKey: TQueryKey
-  /**
-   * The state of the query when the fetch starts.
-   */
-  state: QueryState<TData, TError>
-}
-
-/**
  * The direction an infinite query fetches in: `'forward'` for the next page, `'backward'` for the
  * previous one.
  */
@@ -236,6 +203,16 @@ export type Action<TData, TError> =
   | SetStateAction<TData, TError>
   | SuccessAction<TData>
 
+// The `signal` of every query function context. Reading it creates the controller, which marks the
+// signal as used. V8 stores objects with a getter of their own in a much slower way.
+const signalProperty = {
+  enumerable: true,
+  get(this: { [contextRetryer]: Retryer }) {
+    return (this[contextRetryer].abortController ??= new AbortController())
+      .signal
+  },
+}
+
 type QueryPatch<TData, TError> = {
   continue: { fetchStatus: 'fetching' }
   pause: { fetchStatus: 'paused' }
@@ -287,12 +264,16 @@ export class Query<
   options!: QueryOptions<TQueryFnData, TError, TData, TQueryKey>
   state: QueryState<TData, TError>
   /**
+   * `'infinite'` for an infinite query, otherwise `undefined`. Set from the option with the same
+   * name, and kept when later options have none.
+   * @internal
+   */
+  queryType?: 'infinite'
+  /**
    * Shared with the persister so its scheduled save can read the state produced by this fetch.
    * @internal
    */
   fetchSnapshot?: { state?: QueryState<TData, TError> }
-  #queryType?: 'infinite'
-
   #initialState: QueryState<TData, TError>
   #revertState?: QueryState<TData, TError>
   #cache: QueryCache
@@ -301,12 +282,10 @@ export class Query<
   #fetchPromise?: Promise<TData>
   observers: Array<QueryObserver<any, any, any, any, any>>
   #defaultOptions?: QueryOptions<TQueryFnData, TError, TData, TQueryKey>
-  #abortSignalConsumed: boolean
 
   constructor(config: QueryConfig<TQueryFnData, TError, TData, TQueryKey>) {
     super()
 
-    this.#abortSignalConsumed = false
     this.#defaultOptions = config.defaultOptions
     this.setOptions(config.options)
     this.observers = []
@@ -317,15 +296,6 @@ export class Query<
     this.#initialState = getDefaultState(this.options)
     this.state = config.state ?? this.#initialState
     this.scheduleGc()
-  }
-
-  /**
-   * `'infinite'` for an infinite query, otherwise `undefined`.
-   * @internal
-   * @returns The type of the query, set from the `_type` option (e.g. `'infinite'`).
-   */
-  get queryType() {
-    return this.#queryType
   }
 
   /**
@@ -348,9 +318,7 @@ export class Query<
   ): void {
     this.options = { ...this.#defaultOptions, ...options }
 
-    if (options?._type) {
-      this.#queryType = options._type
-    }
+    this.queryType ||= options?.queryType
 
     // oxlint-disable-next-line typescript/no-unnecessary-condition -- the constructor calls 'setOptions' before it assigns 'state'
     if (this.state && this.state.data === undefined) {
@@ -646,7 +614,7 @@ export class Query<
       if (
         !this.observers.length &&
         this.#fetchPromise &&
-        (this.#abortSignalConsumed ||
+        (this.#retryer!.abortController ||
           (this.state.fetchStatus === 'paused' &&
             this.state.status === 'pending' &&
             this.state.fetchFailureCount === 0))
@@ -735,69 +703,14 @@ export class Query<
       }
     }
 
-    const abortController = new AbortController()
-
-    const addSignalProperty: (
-      object: object,
-    ) => asserts object is { signal: AbortSignal } = (object) => {
-      Object.defineProperties(object, {
-        [fetchSignal]: { value: abortController.signal, enumerable: true },
-        signal: {
-          enumerable: true,
-          get: () => {
-            this.#abortSignalConsumed = true
-            return abortController.signal
-          },
-        },
-      })
-    }
+    // Observer notifications can change the options
+    const queryOptions = this.options
+    // Lives as long as the fetch, so that a retry does not load the finished pages again
+    let pageLoader: ReturnType<typeof createPageLoader> | undefined
 
     let updatedAt: number | undefined
     const setDataUpdatedAt = (value: number) => {
       updatedAt = value
-    }
-
-    // Create fetch function
-    let fetchFn: () => unknown = () => {
-      const queryFn = ensureQueryFn(this.options, fetchOptions)
-
-      const queryFnContext = {
-        client: this.#client,
-        queryKey: this.queryKey,
-        meta: this.meta,
-      }
-      addSignalProperty(queryFnContext)
-
-      this.#abortSignalConsumed = false
-      if (this.options.persister) {
-        return this.options.persister(
-          queryFn,
-          queryFnContext,
-          this as unknown as Query,
-          setDataUpdatedAt,
-        )
-      }
-
-      return queryFn(queryFnContext)
-    }
-
-    // Observer notifications can change the options before the retryer is created.
-    const queryOptions = this.options
-    if (this.#queryType === 'infinite') {
-      const context = {
-        fetchOptions,
-        options: queryOptions,
-        queryKey: this.queryKey,
-        client: this.#client,
-        state: this.state,
-      }
-      addSignalProperty(context)
-      fetchFn = createInfiniteFetch(
-        context,
-        this as unknown as Query,
-        (queryOptions as { pages?: number }).pages,
-        setDataUpdatedAt,
-      )
     }
 
     // Store state in case the current fetch needs to be reverted
@@ -823,12 +736,79 @@ export class Query<
     let initialPromise = fetchOptions?.initialPromise
 
     // Try to fetch the data
-    const retryer = (this.#retryer = createRetryer<TData, TError>(
+    const retryer: Retryer<TData> = (this.#retryer = createRetryer<
+      TData,
+      TError
+    >(
       queryOptions,
       () => {
-        const promise = initialPromise
-        initialPromise = undefined
-        return (promise ?? fetchFn()) as Promise<TData>
+        if (initialPromise) {
+          const promise = initialPromise
+          initialPromise = undefined
+          return promise as Promise<any>
+        }
+
+        // A retry uses the options that an observer may have set since the last attempt. Pages keep
+        // the options of the fetch, because that observer may not be infinite.
+        const attemptOptions =
+          queryOptions.queryType || !this.options.queryFn
+            ? queryOptions
+            : this.options
+
+        const queryFn = ensureQueryFn(
+          attemptOptions,
+          fetchOptions as FetchOptions<any>,
+        ) as QueryFunction<any, any>
+        // Every call of a query function gets its own context, because it may keep or change it.
+        // The retryer is enumerable here, because a persister or a wrapper may pass on a copy.
+        const context = Object.defineProperty(
+          {
+            client: this.#client,
+            queryKey: this.queryKey,
+            meta: attemptOptions.meta,
+            [contextRetryer]: retryer,
+          },
+          'signal',
+          signalProperty,
+        ) as unknown as QueryFunctionContext<any>
+        const fetchFn = this.queryType
+          ? () =>
+              (pageLoader ??= createPageLoader(
+                attemptOptions as PageLoaderOptions,
+                this.state.data as InfiniteData<unknown> | undefined,
+                fetchOptions?.meta?.fetchMore?.direction,
+              ))((pageParam) => {
+                if (retryer.cancelled) {
+                  throw context.signal.reason
+                }
+                // Two calls, because `Object.defineProperties` is much slower
+                return queryFn(
+                  Object.defineProperty(
+                    Object.defineProperty(
+                      {
+                        client: this.#client,
+                        queryKey: this.queryKey,
+                        meta: attemptOptions.meta,
+                        pageParam,
+                      },
+                      contextRetryer,
+                      { value: retryer },
+                    ),
+                    'signal',
+                    signalProperty,
+                  ) as QueryFunctionContext<any>,
+                )
+              })
+          : queryFn
+
+        return attemptOptions.persister
+          ? attemptOptions.persister(
+              fetchFn,
+              context,
+              this as unknown as Query,
+              setDataUpdatedAt,
+            )
+          : fetchFn(context)
       },
       (failureCount, error) => {
         this.#dispatch(
@@ -848,7 +828,6 @@ export class Query<
       },
       () => true,
     ))
-    retryer.abortController = abortController
 
     const fetchPromise = (async () => {
       try {

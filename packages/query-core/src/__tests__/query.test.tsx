@@ -472,6 +472,20 @@ describe('query', () => {
     expect(args.client).toBe(queryClient)
   })
 
+  it('should abort a signal that is read for the first time after a cancellation', async () => {
+    const key = createKey()
+    const queryFn = vi.fn<(context: QueryFunctionContext) => Promise<string>>(
+      () => sleep(10).then(() => 'data'),
+    )
+
+    const promise = queryClient.query({ queryKey: key, queryFn })
+    promise.catch(noop)
+    await queryClient.cancelQueries({ queryKey: key })
+
+    expect(queryFn.mock.calls[0]![0].signal.aborted).toBe(true)
+    await expect(promise).rejects.toBeInstanceOf(CancelledError)
+  })
+
   it.each(['pause', 'continue'] as const)(
     'should not run a fetch that a cache listener cancels on "%s"',
     async (type) => {

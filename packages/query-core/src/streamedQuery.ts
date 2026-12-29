@@ -1,11 +1,6 @@
-import { addConsumeAwareSignal, fetchSignal } from './utils'
-import type {
-  OmitKeyof,
-  QueryFunction,
-  QueryFunctionContext,
-  QueryKey,
-} from './types'
-import type { FetchSignalContext } from './utils'
+import { contextRetryer } from './retryer'
+import type { Retryer } from './retryer'
+import type { QueryFunction, QueryFunctionContext, QueryKey } from './types'
 
 type BaseStreamedQueryParams<TQueryFnData, TQueryKey extends QueryKey> = {
   /** Returns an `AsyncIterable` or a promise that resolves to one. */
@@ -86,16 +81,19 @@ export function streamedQuery<
   TQueryKey
 > {
   return async (context) => {
-    const signalContext: FetchSignalContext = context
-    const signal = signalContext[fetchSignal]
-    if (signal?.aborted) {
-      return initialValue
+    // Reading `context.signal` instead would mark it as used, which is up to `streamFn`
+    const retryer = (context as { [contextRetryer]?: Retryer })[contextRetryer]
+    const throwIfCancelled = () => {
+      if (retryer?.cancelled) {
+        throw retryer.cancelled
+      }
     }
+    throwIfCancelled()
 
-    const query = context.client
-      .getQueryCache()
-      .find({ queryKey: context.queryKey })
-    const isRefetch = !!query && query.isFetched()
+    const query = context.client.getQueryCache().build<TData>(context.client, {
+      queryKey: context.queryKey,
+    })
+    const isRefetch = query.isFetched()
     if (isRefetch && refetchMode === 'reset') {
       query.setState({
         ...query.resetState,
@@ -103,49 +101,29 @@ export function streamedQuery<
       })
     }
 
+    const isReplaceRefetch = isRefetch && refetchMode === 'replace'
     let result = initialValue
 
-    let cancelled = false as boolean
-    const streamFnContext = addConsumeAwareSignal<
-      OmitKeyof<typeof context, 'signal'>
-    >(
-      {
-        client: context.client,
-        meta: context.meta,
-        queryKey: context.queryKey,
-        pageParam: context.pageParam,
-      },
-      () => context.signal,
-      () => (cancelled = true),
-      signal,
-    )
-
-    const isStreamInactive = () => cancelled || signal?.aborted
-    const stream = await streamFn(streamFnContext)
-
-    const isReplaceRefetch = isRefetch && refetchMode === 'replace'
-
-    for await (const chunk of stream) {
-      if (isStreamInactive()) {
-        break
-      }
+    for await (const chunk of await streamFn(context)) {
+      throwIfCancelled()
 
       if (isReplaceRefetch) {
         // don't append to the cache directly when replace-refetching
         result = reducer(result, chunk)
       } else {
-        context.client.setQueryData<TData>(context.queryKey, (prev) =>
-          reducer(prev === undefined ? initialValue : prev, chunk),
+        context.client.setQueryData<TData>(
+          query.queryKey,
+          (data = initialValue) => reducer(data, chunk),
         )
       }
     }
+    // The stream can have ended because of the cancellation
+    throwIfCancelled()
 
-    // finalize result: replace-refetching needs to write to the cache
-    if (isReplaceRefetch && !isStreamInactive()) {
-      context.client.setQueryData<TData>(context.queryKey, result)
+    if (isReplaceRefetch) {
+      context.client.setQueryData<TData>(query.queryKey, result)
     }
-
-    const data = context.client.getQueryData<TData>(context.queryKey)
+    const data = context.client.getQueryData<TData>(query.queryKey)
     return data === undefined ? initialValue : data
   }
 }

@@ -27,8 +27,8 @@ export interface Retryer<TData = unknown> {
    */
   promise: Promise<TData>
   /**
-   * Aborted when the run is cancelled. The owner can set one before, for the `signal` of a query
-   * function context.
+   * Aborted when the run is cancelled. Before that, it only exists if something has read the
+   * `signal` of a query function context.
    */
   abortController?: AbortController
   /** The error that the run was cancelled with, if any. */
@@ -97,6 +97,12 @@ export class CancelledError extends Error {
     Object.assign(this, options)
   }
 }
+
+/**
+ * The key of the retryer in the context of a query function. It tells whether the fetch was
+ * cancelled without reading `signal`, which would mark the signal as used.
+ */
+export const contextRetryer = Symbol()
 
 /**
  * Creates a retryer, which runs a function and retries it on failure according to the `retry` and

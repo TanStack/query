@@ -144,7 +144,7 @@ export class InfiniteQueryObserver<
     >,
     canFetch?: CanFetchOnQueryChange,
   ): void {
-    options._type = 'infinite'
+    options.queryType = 'infinite'
     super.setOptions(options, canFetch)
   }
 
@@ -167,7 +167,7 @@ export class InfiniteQueryObserver<
     return super.createResultReader(
       {
         ...options,
-        _type: 'infinite',
+        queryType: 'infinite',
       },
       canFetch,
     ) as QueryObserverResultReader<InfiniteQueryObserverResult<TData, TError>>
