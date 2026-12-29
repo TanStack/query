@@ -1,5 +1,3 @@
-/* istanbul ignore file */
-
 import type { DehydrateOptions, HydrateOptions } from './hydration'
 import type { MutationState } from './mutation'
 import type { MutationCache } from './mutationCache'
