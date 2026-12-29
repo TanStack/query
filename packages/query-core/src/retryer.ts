@@ -1,22 +1,19 @@
 import { focusManager } from './focusManager'
 import { onlineManager } from './onlineManager'
 import { getTimers } from './timeoutManager'
-import { noop } from './utils'
+import { resolveValue } from './utils'
 import type { CancelOptions, DefaultError, NetworkMode } from './types'
 
 // TYPES
 
-interface RetryerConfig<TData = unknown, TError = DefaultError> {
-  fn: () => TData | Promise<TData>
-  initialPromise?: Promise<TData>
-  onCancel?: (error: TError) => void
-  onFail?: (failureCount: number, error: TError) => void
-  onPause?: () => void
-  onContinue?: () => void
+/** The options of a query or mutation that control when an attempt runs and is repeated. */
+export interface RetryOptions<TError> {
+  /** Whether, or how often, a failed attempt is repeated. Defaults to 3 retries. */
   retry?: RetryValue<TError>
+  /** The delay in milliseconds before a retry. Defaults to an exponential backoff with jitter. */
   retryDelay?: RetryDelayValue<TError>
-  networkMode: NetworkMode | undefined
-  canRun: () => boolean
+  /** Whether attempts need a network connection. Defaults to `'online'`. */
+  networkMode?: NetworkMode
 }
 
 /**
@@ -30,36 +27,34 @@ export interface Retryer<TData = unknown> {
    */
   promise: Promise<TData>
   /**
-   * Cancels the run, rejecting `promise` with a `CancelledError`.
+   * Aborted when the run is cancelled. The owner can set one before, for the `signal` of a query
+   * function context.
    */
-  cancel: (cancelOptions?: CancelOptions) => void
+  abortController?: AbortController
   /**
-   * Resumes a paused run, and returns `promise`.
+   * The error that the run was cancelled with, if any. While it is `null`, failed attempts are not
+   * retried, but the current attempt still finishes.
+   */
+  cancelled?: CancelledError | null
+  /**
+   * Stops the run, rejects `promise` with the error in `cancelled` unless it is already settled, and
+   * aborts the signal.
+   */
+  cancel: () => void
+  /**
+   * Resumes a paused run if it can start now, and returns `promise`.
    */
   continue: () => Promise<unknown>
-  /**
-   * Stops further retries. The current attempt still finishes.
-   */
-  cancelRetry: () => void
-  /**
-   * Allows retries again after `cancelRetry`.
-   */
-  continueRetry: () => void
   /**
    * Returns whether the run can start now, based on the network mode and `canRun`.
    */
   canStart: () => boolean
   /**
-   * Starts the run, or waits until it can start, and returns `promise`.
+   * Starts the run, or waits until it can start, and returns `promise`. `isPaused` tells whether
+   * the owner already counts as paused, so that only a change is reported.
    */
-  start: () => Promise<TData>
-  /**
-   * Returns whether `promise` is still pending, resolved, or rejected.
-   */
-  status: () => 'pending' | 'resolved' | 'rejected'
+  start: (isPaused?: boolean) => Promise<TData>
 }
-
-type RetryerStatus = 'pending' | 'resolved' | 'rejected'
 
 /** @inline */
 export type RetryValue<TError> = boolean | number | ShouldRetryFunction<TError>
@@ -78,29 +73,6 @@ type RetryDelayFunction<TError = DefaultError> = (
   failureCount: number,
   error: TError,
 ) => number
-
-/**
- * Applies exponential backoff with jitter. The base delay starts at 1 second
- * and doubles for each retry, up to 30 seconds.
- * @param failureCount - The number of previous failures. Starts at 0 for the first retry.
- * @returns A random delay from 80% to 100% of the base delay, in milliseconds.
- */
-function defaultRetryDelay(failureCount: number) {
-  const baseDelay = Math.min(1000 * 2 ** failureCount, 30000)
-  const maxJitter = baseDelay * 0.2
-  return baseDelay - Math.floor(Math.random() * (maxJitter + 1))
-}
-
-/**
- * Checks whether a fetch can run for the given network mode.
- * @param networkMode - The `networkMode` option. Defaults to `'online'`.
- * @returns `true` if the network mode is not `'online'`, or if it is and the client is online.
- */
-export function canFetch(networkMode: NetworkMode | undefined): boolean {
-  return (networkMode ?? 'online') === 'online'
-    ? onlineManager.isOnline()
-    : true
-}
 
 /**
  * The error thrown by a `Retryer` (and surfaced to `query.promise`/`mutation`) when a fetch is cancelled, e.g. via
@@ -125,8 +97,7 @@ export class CancelledError extends Error {
   silent?: boolean
   constructor(options?: CancelOptions) {
     super('CancelledError')
-    this.revert = options?.revert
-    this.silent = options?.silent
+    Object.assign(this, options)
   }
 }
 
@@ -135,172 +106,112 @@ export class CancelledError extends Error {
  * `retryDelay` options. It pauses while the network mode doesn't allow fetching or `canRun` returns
  * `false`, and can be cancelled. Queries and mutations use it to run their `queryFn` and
  * `mutationFn`.
- * @param config - The function to run, the retry options, and the callbacks for failures, pausing,
- * continuing, and cancellation.
- * @returns The retryer, whose `promise` settles with the result of the function.
+ * @param options - The retry options and the network mode.
+ * @param fn - The function to run.
+ * @param onFail - Called after each failure that is retried.
+ * @param onPause - Called with `true` when the run pauses, and with `false` when it continues.
+ * @param canRun - Whether the owner allows an attempt to run now.
+ * @returns The retryer, whose `promise` settles with the result of the function. The caller has to
+ * handle its rejection.
  */
 export function createRetryer<TData = unknown, TError = DefaultError>(
-  config: RetryerConfig<TData, TError>,
+  options: RetryOptions<TError>,
+  fn: () => TData | Promise<TData>,
+  onFail: (failureCount: number, error: TError) => void,
+  onPause: (isPaused: boolean) => void,
+  canRun: () => boolean,
 ): Retryer<TData> {
-  let isRetryCancelled = false
   let failureCount = 0
-  let continueFn: ((value?: unknown) => void) | undefined
-  let status: RetryerStatus = 'pending'
-  const {
-    promise,
-    resolve: promiseResolve,
-    reject: promiseReject,
-  } = Promise.withResolvers<TData>()
-  promise.catch(noop)
+  // Holds the error after a cancellation, so that the run never pauses or continues again
+  let isPaused: boolean | CancelledError | null
+  let resume: (() => void) | undefined
 
-  const isResolved = () => status !== 'pending'
+  const deferred = Promise.withResolvers<TData>()
 
-  const cancel = (cancelOptions?: CancelOptions): void => {
-    if (!isResolved()) {
-      const error = new CancelledError(cancelOptions) as TError
-      reject(error)
+  // A retry also waits for focus, and needs the network in `offlineFirst` mode
+  const canStart = () =>
+    canRun() &&
+    (!failureCount || focusManager.isFocused()) &&
+    (options.networkMode === 'always' ||
+      (options.networkMode === 'offlineFirst' && !failureCount) ||
+      // An app can set any value, like `null`, but `attempt` compares the result with a boolean
+      !!onlineManager.isOnline())
 
-      config.onCancel?.(error)
+  // Called to start, when a retry delay is over, and when a paused run continues
+  const attempt = async () => {
+    const canStartNow = canStart()
+    if (!canStartNow) {
+      // Waits for a promise, so that the run continues in the async context that started it and not
+      // in the one of the event that resumes it. Two microtasks, so that the code which awaits a
+      // mutation runs before the next mutation of the same scope.
+      void new Promise<void>((resolveWait) => {
+        resume = resolveWait
+      })
+        .then()
+        .then(attempt)
     }
-  }
-  const cancelRetry = () => {
-    isRetryCancelled = true
-  }
 
-  const continueRetry = () => {
-    isRetryCancelled = false
-  }
-
-  const canContinue = () =>
-    focusManager.isFocused() &&
-    (config.networkMode === 'always' || onlineManager.isOnline()) &&
-    config.canRun()
-
-  const canStart = () => canFetch(config.networkMode) && config.canRun()
-
-  const resolve = (value: any) => {
-    if (!isResolved()) {
-      continueFn?.()
-      status = 'resolved'
-      promiseResolve(value)
+    if (isPaused === canStartNow) {
+      onPause((isPaused = !isPaused))
     }
-  }
 
-  const reject = (value: any) => {
-    if (!isResolved()) {
-      continueFn?.()
-      status = 'rejected'
-      promiseReject(value)
-    }
-  }
-
-  const pause = (canResume: () => boolean) => {
-    return new Promise((continueResolve) => {
-      continueFn = (value) => {
-        if (isResolved() || canResume()) {
-          continueResolve(value)
-        }
-      }
-      config.onPause?.()
-    }).then(() => {
-      continueFn = undefined
-      if (!isResolved()) {
-        config.onContinue?.()
-      }
-    })
-  }
-
-  // Create loop function
-  const run = () => {
-    // Do nothing if already resolved
-    if (isResolved()) {
+    if (isPaused) {
       return
     }
 
-    let promiseOrValue: any
-
-    // Execute query
     try {
-      // we can re-use config.initialPromise on the first call of run()
-      promiseOrValue =
-        (failureCount === 0 && config.initialPromise) || config.fn()
+      deferred.resolve(await fn())
     } catch (error) {
-      promiseOrValue = Promise.reject(error)
-    }
-
-    Promise.resolve(promiseOrValue)
-      .then(resolve)
-      .catch((error) => {
-        // Stop if the fetch is already resolved
-        if (isResolved()) {
-          return
-        }
-
-        // Do we need to retry the request?
-        const retry = config.retry ?? 3
-        const retryDelay = config.retryDelay ?? defaultRetryDelay
-        const delay =
-          typeof retryDelay === 'function'
-            ? retryDelay(failureCount, error)
-            : retryDelay
-        const shouldRetry =
-          retry === true ||
-          (typeof retry === 'number' && failureCount < retry) ||
-          (typeof retry === 'function' && retry(failureCount, error))
-
-        const retryWait =
-          !isRetryCancelled && shouldRetry && Promise.withResolvers<void>()
-        if (
-          !retryWait ||
-          getTimers()?.setTimeout(retryWait.resolve, delay) === undefined
-        ) {
-          reject(error)
-          return
-        }
-
-        failureCount++
-
-        // Notify on fail
-        config.onFail?.(failureCount, error)
-
-        retryWait.promise
-          // Pause if the document is not visible or when the device is offline
-          .then(() => {
-            return isResolved() || canContinue()
-              ? undefined
-              : pause(canContinue)
-          })
-          .then(() => {
-            if (isRetryCancelled) {
-              reject(error)
-            } else {
-              run()
-            }
-          })
-      })
-  }
-
-  return {
-    promise,
-    status: () => status,
-    cancel,
-    continue: () => {
-      continueFn?.()
-      return promise
-    },
-    cancelRetry,
-    continueRetry,
-    canStart,
-    start: () => {
-      // Start loop
-      if (canStart()) {
-        run()
+      // Do we need to retry the request?
+      const retry = options.retry ?? 3
+      if (
+        retryer.cancelled === undefined &&
+        (typeof retry === 'function'
+          ? retry(failureCount, error as TError)
+          : retry === true || failureCount < (retry as number)) &&
+        getTimers()?.setTimeout(
+          // Without observers there is no retry, but a fetch only fails when it could run again. So
+          // a component that comes back while the app is offline gets the data and not this error.
+          () =>
+            canStart() && retryer.cancelled !== undefined
+              ? deferred.reject(error)
+              : attempt(),
+          resolveValue(options.retryDelay, failureCount, error as TError) ??
+            // By default, 1 second that doubles for each retry, up to 30 seconds. The random factor
+            // from 80% to 100% spreads the retries of many clients.
+            Math.min(1000 * 2 ** failureCount, 30000) *
+              (1 - Math.random() * 0.2),
+        ) !== undefined
+      ) {
+        onFail(++failureCount, error as TError)
       } else {
-        // Waiting to start (e.g. queued behind a scope) does not depend on focus,
-        // only on the same conditions that allow starting in the first place
-        pause(canStart).then(run)
+        deferred.reject(error)
       }
-      return promise
-    },
+    }
   }
+
+  const retryer: Retryer<TData> = {
+    promise: deferred.promise,
+    start(paused = false) {
+      isPaused = paused
+      attempt()
+      return deferred.promise
+    },
+    cancel() {
+      isPaused = retryer.cancelled!
+      deferred.reject(isPaused)
+      // Also when nothing has read the signal yet, because it can still be read later
+      ;(retryer.abortController ??= new AbortController()).abort()
+    },
+    continue() {
+      // Checked now, so that a mutation which waits for its scope never runs after `clear()`
+      if (canStart()) {
+        resume?.()
+      }
+      return deferred.promise
+    },
+    canStart,
+  }
+
+  return retryer
 }

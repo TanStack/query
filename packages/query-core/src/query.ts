@@ -1,10 +1,10 @@
 import { createInfiniteFetch } from './infiniteQueryBehavior'
+import { onlineManager } from './onlineManager'
 import { Removable } from './removable'
-import { CancelledError, canFetch, createRetryer } from './retryer'
+import { CancelledError, createRetryer } from './retryer'
 import {
   ensureQueryFn,
   fetchSignal,
-  noop,
   replaceData,
   resolveValue,
   skipToken,
@@ -430,9 +430,17 @@ export class Query<
    * ```
    */
   cancel(options?: CancelOptions): Promise<void> {
-    const promise = this.#retryer?.promise
-    this.#retryer?.cancel(options)
-    return promise ? promise.then(noop, noop) : Promise.resolve()
+    const retryer = this.#retryer
+    // A listener can call this again while the fetch is being cancelled
+    if (this.#fetchPromise && !retryer!.cancelled) {
+      retryer!.cancelled = new CancelledError(options)
+      if (options?.revert) {
+        this.setState({ ...this.#revertState, fetchStatus: 'idle' })
+      }
+      retryer!.cancel()
+    }
+    // The rejected fetch settles first
+    return Promise.resolve()
   }
 
   /**
@@ -634,19 +642,21 @@ export class Query<
     if (index !== -1) {
       this.observers.splice(index, 1)
 
-      if (!this.observers.length) {
-        // If the transport layer does not support cancellation
-        // we'll let the query continue so the result can be cached
-        if (this.#retryer) {
-          if (
-            this.#abortSignalConsumed ||
-            (this.state.fetchStatus === 'paused' &&
-              this.state.status === 'pending')
-          ) {
-            this.#retryer.cancel({ revert: true })
-          } else {
-            this.#retryer.cancelRetry()
-          }
+      // If the transport layer does not support cancellation
+      // we'll let the query continue so the result can be cached
+      if (
+        !this.observers.length &&
+        this.#fetchPromise &&
+        !this.#retryer!.cancelled
+      ) {
+        if (
+          this.#abortSignalConsumed ||
+          (this.state.fetchStatus === 'paused' &&
+            this.state.status === 'pending')
+        ) {
+          this.cancel({ revert: true })
+        } else {
+          this.#retryer!.cancelled = null
         }
       }
 
@@ -706,19 +716,14 @@ export class Query<
     options?: QueryOptions<TQueryFnData, TError, TData, TQueryKey>,
     fetchOptions?: FetchOptions<TQueryFnData>,
   ): Promise<TData> {
-    if (
-      this.state.fetchStatus !== 'idle' &&
-      // If the promise in the retryer is already rejected, we have to definitely
-      // re-start the fetch; there is a chance that the query is still in a
-      // pending state when that happens
-      this.#retryer?.status() !== 'rejected'
-    ) {
+    // A cancelled fetch is always started again
+    if (this.#fetchPromise && !this.#retryer!.cancelled) {
       if (this.state.data !== undefined && fetchOptions?.cancelRefetch) {
         // Silently cancel current fetch if the user wants to cancel refetch
         this.cancel({ silent: true })
-      } else if (this.#retryer && this.#fetchPromise) {
+      } else {
         // make sure that retries that were potentially cancelled due to unmounts can continue
-        this.#retryer.continueRetry()
+        this.#retryer!.cancelled = undefined
         // Return current promise if we are already fetching
         return this.#fetchPromise
       }
@@ -822,22 +827,18 @@ export class Query<
 
     this.fetchSnapshot = {}
 
+    // Only the first attempt can use it
+    let initialPromise = fetchOptions?.initialPromise
+
     // Try to fetch the data
-    const retryer = (this.#retryer = createRetryer({
-      initialPromise: fetchOptions?.initialPromise as
-        | Promise<TData>
-        | undefined,
-      fn: fetchFn as () => Promise<TData>,
-      onCancel: (error) => {
-        if ((error as CancelledError).revert) {
-          this.setState({
-            ...this.#revertState,
-            fetchStatus: 'idle' as const,
-          })
-        }
-        abortController.abort()
+    const retryer = (this.#retryer = createRetryer<TData, TError>(
+      queryOptions,
+      () => {
+        const promise = initialPromise
+        initialPromise = undefined
+        return (promise ?? fetchFn()) as Promise<TData>
       },
-      onFail: (failureCount, error) => {
+      (failureCount, error) => {
         this.#dispatch(
           { type: 'failed', failureCount, error },
           {
@@ -846,21 +847,28 @@ export class Query<
           },
         )
       },
-      onPause: () => {
-        this.#dispatch({ type: 'pause' }, { fetchStatus: 'paused' })
+      (isPaused) => {
+        if (isPaused) {
+          this.#dispatch({ type: 'pause' }, { fetchStatus: 'paused' })
+        } else {
+          this.#dispatch({ type: 'continue' }, { fetchStatus: 'fetching' })
+        }
       },
-      onContinue: () => {
-        this.#dispatch({ type: 'continue' }, { fetchStatus: 'fetching' })
-      },
-      retry: queryOptions.retry,
-      retryDelay: queryOptions.retryDelay,
-      networkMode: queryOptions.networkMode,
-      canRun: () => true,
-    }))
+      () => true,
+    ))
+    retryer.abortController = abortController
 
     const fetchPromise = (async () => {
       try {
-        const data = await retryer.promise
+        let data
+        try {
+          data = await retryer.promise
+        } finally {
+          // Before anything is notified, so that a listener can't cancel the settled fetch
+          if (this.#retryer === retryer) {
+            this.#fetchPromise = this.#revertState = undefined
+          }
+        }
         // this is more of a runtime guard
         if (data === undefined) {
           if (process.env.NODE_ENV !== 'production') {
@@ -881,33 +889,27 @@ export class Query<
           this as Query<any, any, any, any>,
         )
         return data
-      } catch (error) {
-        if (error instanceof CancelledError) {
-          if (error.silent) {
-            if (this.#retryer !== retryer && this.#fetchPromise) {
-              // A new fetch replaced the silently cancelled one,
-              // so we piggyback onto that promise.
-              return this.#fetchPromise
-            }
-            throw error
-          } else if (error.revert) {
-            // transform error into reverted state data
-            // if the initial fetch was cancelled, we have no data, so we have
-            // to get reject with a CancelledError
-            if (this.state.data === undefined) {
-              throw error
-            }
-            return this.state.data
+      } catch (error: any) {
+        // Not the error itself: the query function can throw before the cancellation in the same
+        // tick, or reject with the `CancelledError` of another query
+        const cancelled = retryer.cancelled
+        if (cancelled?.silent || cancelled?.revert) {
+          // A silently cancelled fetch follows the one that replaced it, and a reverted one
+          // resolves with the restored data. Without either, it rejects.
+          const result = cancelled.silent ? this.#fetchPromise : this.state.data
+          if (result === undefined) {
+            throw cancelled
           }
+          return result
         }
         this.#dispatch(
-          { type: 'error', error: error as TError },
+          { type: 'error', error },
           {
-            error: error as TError,
+            error,
             errorUpdateCount: this.state.errorUpdateCount + 1,
             errorUpdatedAt: Date.now(),
             fetchFailureCount: this.state.fetchFailureCount + 1,
-            fetchFailureReason: error as TError,
+            fetchFailureReason: error,
             fetchStatus: 'idle',
             status: 'error',
             // flag existing data as invalidated if we get a background error
@@ -917,13 +919,10 @@ export class Query<
         )
 
         // Notify cache callback
-        this.#cache.config.onError?.(
-          error as any,
-          this as Query<any, any, any, any>,
-        )
+        this.#cache.config.onError?.(error, this as Query<any, any, any, any>)
         this.#cache.config.onSettled?.(
           this.state.data,
-          error as any,
+          error,
           this as Query<any, any, any, any>,
         )
 
@@ -933,8 +932,6 @@ export class Query<
         // result (a second copy after structural sharing) for the query's lifetime
         if (this.#retryer === retryer) {
           this.#retryer = undefined
-          this.#fetchPromise = undefined
-          this.#revertState = undefined
           this.fetchSnapshot = undefined
         }
         this.scheduleGc()
@@ -981,7 +978,12 @@ export function fetchState<
   return {
     fetchFailureCount: 0,
     fetchFailureReason: null,
-    fetchStatus: canFetch(options.networkMode) ? 'fetching' : 'paused',
+    fetchStatus:
+      options.networkMode === 'always' ||
+      options.networkMode === 'offlineFirst' ||
+      onlineManager.isOnline()
+        ? 'fetching'
+        : 'paused',
     ...(data === undefined &&
       ({
         error: null,

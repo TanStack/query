@@ -383,34 +383,35 @@ export class Mutation<
       mutationKey: this.options.mutationKey,
     } satisfies MutationFunctionContext
 
-    const retryer = (this.#retryer = createRetryer({
-      fn: () => {
+    const retryer = (this.#retryer = createRetryer<TData, TError>(
+      { ...this.options, retry: this.options.retry ?? 0 },
+      () => {
         if (!this.options.mutationFn) {
-          return Promise.reject(new Error('No mutationFn found'))
+          throw new Error('No mutationFn found')
         }
 
         return this.options.mutationFn(variables, mutationFnContext)
       },
-      onFail: (failureCount, error) => {
+      (failureCount, error) => {
         this.#dispatch(
           { type: 'failed', failureCount, error },
           { failureCount, failureReason: error },
         )
       },
-      onPause: () => {
-        this.#dispatch({ type: 'pause' }, { isPaused: true })
+      (isPaused) => {
+        if (isPaused) {
+          this.#dispatch({ type: 'pause' }, { isPaused: true })
+        } else {
+          onContinue()
+        }
       },
-      onContinue,
-      retry: this.options.retry ?? 0,
-      retryDelay: this.options.retryDelay,
-      networkMode: this.options.networkMode,
-      canRun: () => {
+      () => {
         const firstPendingMutation = this.#scopedMutations()?.find(
           (mutation) => mutation.state.status === 'pending',
         )
         return !firstPendingMutation || firstPendingMutation === this
       },
-    }))
+    ))
 
     const restored = this.state.status === 'pending'
     const isPaused = !retryer.canStart()
@@ -451,10 +452,9 @@ export class Mutation<
         }
       }
       // Unpause a mutation that became able to start while onMutate was running
-      if (this.state.isPaused && retryer.canStart()) {
-        onContinue()
-      }
-      const data = await retryer.start()
+      const data = await retryer.start(
+        this.state.isPaused && retryer.canStart(),
+      )
 
       // Notify cache callback
       await this.#mutationCache.config.onSuccess?.(

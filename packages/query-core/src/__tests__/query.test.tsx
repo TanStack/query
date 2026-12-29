@@ -12,6 +12,7 @@ import {
   hashKey,
   hydrate,
   noop,
+  onlineManager,
 } from '@tanstack/query-core'
 import {
   createKey,
@@ -347,6 +348,39 @@ describe('query', () => {
     await expect(promise).rejects.toBeInstanceOf(CancelledError)
   })
 
+  it('should continue a fetch that was paused while the online state was unknown', async () => {
+    const key = createKey()
+    // Like `isConnected` of NetInfo in React Native
+    onlineManager.setOnline(null as unknown as boolean)
+    const promise = queryClient.query({ queryKey: key, queryFn: () => 'data' })
+    expect(queryCache.find({ queryKey: key })!.state.fetchStatus).toBe('paused')
+
+    onlineManager.setOnline(true)
+
+    await expect(promise).resolves.toBe('data')
+  })
+
+  it.each([
+    ['online', 'paused'],
+    ['always', 'fetching'],
+    ['offlineFirst', 'fetching'],
+  ] as const)(
+    'should start with networkMode %s as %s if the app is offline',
+    async (networkMode, fetchStatus) => {
+      onlineManager.setOnline(false)
+      const promise = queryClient.query({
+        queryKey: createKey(),
+        queryFn: () => 'data',
+        networkMode,
+      })
+      const states = queryCache.getAll().map((query) => query.state.fetchStatus)
+      onlineManager.setOnline(true)
+
+      expect(states).toStrictEqual([fetchStatus])
+      await expect(promise).resolves.toBe('data')
+    },
+  )
+
   it('should cancel a paused initial fetch when the last observer unsubscribes', async () => {
     const key = createKey()
     const onlineMock = mockOnlineManagerIsOnline(false)
@@ -438,6 +472,116 @@ describe('query', () => {
     expect(args.client).toBe(queryClient)
   })
 
+  it.each(['pause', 'continue'] as const)(
+    'should not run a fetch that a cache listener cancels on "%s"',
+    async (type) => {
+      const key = createKey()
+      const onlineMock = mockOnlineManagerIsOnline(false)
+      const queryFn = vi.fn<() => string>(() => 'data')
+      const unsubscribe = queryCache.subscribe((event) => {
+        if (event.type === 'updated' && event.action.type === type) {
+          event.query.cancel().catch(noop)
+        }
+      })
+
+      const promise = queryClient.query({ queryKey: key, queryFn })
+      promise.catch(noop)
+      await vi.advanceTimersByTimeAsync(0)
+      onlineMock.mockReturnValue(true)
+      queryCache.onOnline()
+      await vi.advanceTimersByTimeAsync(0)
+
+      expect(queryFn).not.toHaveBeenCalled()
+      await expect(promise).rejects.toBeInstanceOf(CancelledError)
+
+      unsubscribe()
+      onlineMock.mockRestore()
+    },
+  )
+
+  it('should not retry a fetch that a cache listener cancels when the retry pauses', async () => {
+    const key = createKey()
+    const queryFn = vi.fn<() => Promise<string>>(() =>
+      Promise.reject(new Error('failed')),
+    )
+    const unsubscribe = queryCache.subscribe((event) => {
+      if (event.type === 'updated' && event.action.type === 'pause') {
+        event.query.cancel().catch(noop)
+      }
+    })
+
+    const promise = queryClient.query({
+      queryKey: key,
+      queryFn,
+      retry: 3,
+      retryDelay: 10,
+    })
+    promise.catch(noop)
+    await vi.advanceTimersByTimeAsync(5)
+    const onlineMock = mockOnlineManagerIsOnline(false)
+    await vi.advanceTimersByTimeAsync(100)
+
+    expect(queryFn).toHaveBeenCalledTimes(1)
+    await expect(promise).rejects.toBeInstanceOf(CancelledError)
+
+    unsubscribe()
+    onlineMock.mockRestore()
+  })
+
+  it('should reject its promise with the CancelledError after a cancellation', async () => {
+    const key = createKey()
+    void queryClient
+      .query({ queryKey: key, queryFn: () => sleep(10).then(() => 'data') })
+      .catch(noop)
+    const query = queryCache.find({ queryKey: key })!
+
+    void query.cancel()
+
+    await expect(query.promise).rejects.toBeInstanceOf(CancelledError)
+  })
+
+  it('should fail when the query function rejects with the CancelledError of another query', async () => {
+    const key = createKey()
+    const innerKey = createKey()
+    const observer = new QueryObserver(queryClient, {
+      queryKey: key,
+      queryFn: () =>
+        queryClient.query({
+          queryKey: innerKey,
+          queryFn: () => sleep(100).then(() => 'data'),
+        }),
+      retry: false,
+    })
+    const unsubscribe = observer.subscribe(noop)
+    await vi.advanceTimersByTimeAsync(10)
+
+    await queryClient.cancelQueries({ queryKey: innerKey })
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(observer.getCurrentResult()).toMatchObject({
+      status: 'error',
+      fetchStatus: 'idle',
+      error: expect.any(CancelledError),
+    })
+
+    unsubscribe()
+  })
+
+  it('should fail when the query function rejects without a reason', async () => {
+    const key = createKey()
+    const promise = queryClient.query({
+      queryKey: key,
+      // oxlint-disable-next-line typescript/prefer-promise-reject-errors
+      queryFn: () => Promise.reject(),
+    })
+
+    await expect(promise).rejects.toBeUndefined()
+    expect(queryClient.getQueryState(key)).toMatchObject({
+      status: 'error',
+      fetchStatus: 'idle',
+    })
+  })
+
   it('should continue if cancellation is not supported and signal is not consumed', async () => {
     const key = createKey()
 
@@ -497,6 +641,23 @@ describe('query', () => {
       status: 'pending',
       fetchStatus: 'idle',
     })
+  })
+
+  it('should continue when one of two observers unsubscribed even if the signal was consumed', async () => {
+    const key = createKey()
+    const options = {
+      queryKey: key,
+      queryFn: ({ signal }: { signal: AbortSignal }) =>
+        sleep(100).then(() => (signal.aborted ? 'aborted' : 'data')),
+    }
+    const unsubscribe = new QueryObserver(queryClient, options).subscribe(noop)
+    new QueryObserver(queryClient, options).subscribe(noop)
+    await vi.advanceTimersByTimeAsync(10)
+
+    unsubscribe()
+    await vi.advanceTimersByTimeAsync(90)
+
+    expect(queryClient.getQueryData(key)).toBe('data')
   })
 
   it('should provide an AbortSignal to the queryFn that provides info about the cancellation state', async () => {
@@ -664,6 +825,122 @@ describe('query', () => {
     await expect(result).resolves.toBe('data')
     expect(query.state.error).toBeNull()
     expect(queryFn).toHaveBeenCalledTimes(2)
+  })
+
+  it('should restore the error when the refetch of a failed query is cancelled', async () => {
+    const key = createKey()
+    await expect(
+      queryClient.query({
+        queryKey: key,
+        queryFn: () => Promise.reject(new Error('first')),
+      }),
+    ).rejects.toThrow('first')
+    const query = queryCache.find({ queryKey: key })!
+    const failedState = query.state
+    expect(failedState).toMatchObject({ status: 'error', fetchFailureCount: 1 })
+
+    query.fetch({ queryKey: key, queryFn: () => sleep(10) }).catch(noop)
+    expect(query.state).toMatchObject({
+      status: 'pending',
+      error: null,
+      fetchFailureCount: 0,
+      fetchFailureReason: null,
+    })
+
+    await queryClient.cancelQueries({ queryKey: key })
+    expect(query.state).toStrictEqual(failedState)
+  })
+
+  it('should still restore the state when a listener removes the last observer during the cancellation', async () => {
+    const key = createKey()
+    queryClient.setQueryData(key, 'data')
+    const observer = new QueryObserver(queryClient, {
+      queryKey: key,
+      queryFn: () => sleep(10).then(() => 'new data'),
+      enabled: false,
+    })
+    const unsubscribe = observer.subscribe(noop)
+    const refetch = observer.refetch({ throwOnError: true })
+    queryCache.subscribe(unsubscribe)
+
+    await queryClient.cancelQueries({ queryKey: key })
+
+    await expect(refetch).resolves.toMatchObject({ data: 'data' })
+    expect(observer.getCurrentQuery().state.status).toBe('success')
+  })
+
+  it('should retry again after an observer joins a fetch without observers', async () => {
+    const queryFn = vi.fn<() => Promise<never>>(() =>
+      Promise.reject(new Error('fail')),
+    )
+    const observer = new QueryObserver(queryClient, {
+      queryKey: createKey(),
+      queryFn,
+      retry: 2,
+      retryDelay: 10,
+    })
+
+    const unsubscribe = observer.subscribe(noop)
+    await vi.advanceTimersByTimeAsync(5)
+    unsubscribe()
+    observer.subscribe(noop)
+    await vi.advanceTimersByTimeAsync(100)
+
+    expect(queryFn).toHaveBeenCalledTimes(3)
+  })
+
+  it.each([
+    ['offline', (value: boolean) => onlineManager.setOnline(value)],
+    ['in the background', (value: boolean) => focusManager.setFocused(value)],
+  ] as const)(
+    'should keep its data when the last observer leaves before a retry and the app is %s',
+    async (_, setAvailable) => {
+      const key = createKey()
+      queryClient.setQueryData(key, 'data')
+      const queryFn = vi
+        .fn<() => Promise<string>>(() => Promise.resolve('new data'))
+        .mockRejectedValueOnce(new Error('failed'))
+      const observer = new QueryObserver(queryClient, {
+        queryKey: key,
+        queryFn,
+        retryDelay: 10,
+      })
+      const query = observer.getCurrentQuery()
+
+      const unsubscribe = observer.subscribe(noop)
+      await vi.advanceTimersByTimeAsync(5)
+      setAvailable(false)
+      unsubscribe()
+      await vi.advanceTimersByTimeAsync(10)
+      expect(query.state).toMatchObject({
+        data: 'data',
+        status: 'success',
+        fetchStatus: 'paused',
+      })
+
+      setAvailable(true)
+      await vi.advanceTimersByTimeAsync(0)
+      expect(query.state).toMatchObject({
+        data: 'new data',
+        status: 'success',
+        fetchStatus: 'idle',
+      })
+      focusManager.setFocused(undefined)
+    },
+  )
+
+  it('should retry until the query function succeeds when "retry" is true', async () => {
+    let count = 0
+    const promise = queryClient.query({
+      queryKey: createKey(),
+      queryFn: () => (++count < 6 ? Promise.reject(new Error('fail')) : 'data'),
+      retry: true,
+      retryDelay: 1,
+    })
+    await vi.advanceTimersByTimeAsync(10)
+
+    await expect(promise).resolves.toBe('data')
+    expect(count).toBe(6)
   })
 
   it('should not have any effect when cancelling a resolved query', async () => {
@@ -1665,6 +1942,51 @@ describe('query', () => {
     // And isFetchedAfterMount should now be true
     const updatedResult = observer.getCurrentResult()
     expect(updatedResult.isFetchedAfterMount).toBe(true)
+  })
+
+  it('should not report an error that a query function throws right before its cancellation', async () => {
+    const key = createKey()
+    const onError = vi.fn<(error: Error) => void>()
+    queryCache.config.onError = onError
+    const queryFn = () => {
+      throw new Error('synchronous')
+    }
+
+    const promise = queryClient.query({ queryKey: key, queryFn })
+    void queryClient.cancelQueries({ queryKey: key })
+
+    await expect(promise).rejects.toBeInstanceOf(CancelledError)
+    expect(onError).not.toHaveBeenCalled()
+
+    // The second fetch replaces the first one before its error has arrived
+    const observer = new QueryObserver(queryClient, {
+      queryKey: key,
+      queryFn,
+      enabled: false,
+      retry: false,
+    })
+    queryClient.setQueryData(key, 'data')
+    void observer.refetch()
+    await observer.refetch()
+
+    expect(onError).toHaveBeenCalledTimes(1)
+  })
+
+  it('should resolve a replaced fetch with the restored data when the new fetch is cancelled', async () => {
+    const key = createKey()
+    queryClient.setQueryData(key, 'data')
+    const observer = new QueryObserver(queryClient, {
+      queryKey: key,
+      queryFn: () => sleep(10).then(() => 'new data'),
+      enabled: false,
+    })
+
+    const replaced = observer.refetch({ throwOnError: true })
+    const cancelled = observer.refetch({ throwOnError: true })
+    void queryClient.cancelQueries({ queryKey: key })
+
+    await expect(cancelled).resolves.toMatchObject({ data: 'data' })
+    await expect(replaced).resolves.toMatchObject({ data: 'data' })
   })
 
   it('should not retain reverted state data after a failed refetch is reset', async () => {

@@ -1,7 +1,12 @@
 import { describe, expectTypeOf, it } from 'vitest'
-import { canFetch, createRetryer } from '../retryer'
+import { createRetryer } from '../retryer'
 import type { DefaultError, NetworkMode } from '..'
-import type { RetryDelayValue, RetryValue, Retryer } from '../retryer'
+import type {
+  CancelledError,
+  RetryDelayValue,
+  RetryValue,
+  Retryer,
+} from '../retryer'
 
 class CustomError extends Error {
   override name = 'CustomError' as const
@@ -9,423 +14,146 @@ class CustomError extends Error {
 
 describe('retryer', () => {
   describe('createRetryer', () => {
-    it('should infer TData from the config fn', () => {
+    const onFail = () => {}
+    const onPause = () => {}
+    const canRun = () => true
+
+    it('should infer TData from the function', () => {
       expectTypeOf(
-        createRetryer({
-          fn: () => ({ value: 'data' }),
-          networkMode: 'online',
-          canRun: () => true,
-        }),
+        createRetryer({}, () => ({ value: 'data' }), onFail, onPause, canRun),
       ).toEqualTypeOf<Retryer<{ value: string }>>()
     })
 
-    it('should infer TData from a promise returned by the config fn', () => {
+    it('should infer TData from a promise returned by the function', () => {
       expectTypeOf(
-        createRetryer({
-          fn: () => Promise.resolve({ value: 'data' }),
-          networkMode: 'online',
-          canRun: () => true,
-        }),
+        createRetryer(
+          {},
+          () => Promise.resolve({ value: 'data' }),
+          onFail,
+          onPause,
+          canRun,
+        ),
       ).toEqualTypeOf<Retryer<{ value: string }>>()
     })
 
     it('should default TData to unknown', () => {
       expectTypeOf(
-        createRetryer({
+        createRetryer(
+          {},
           // oxlint-disable-next-line typescript/no-unnecessary-type-assertion -- the assertion makes 'fn' return 'unknown', which is what this test checks
-          fn: () => ({}) as unknown,
-          networkMode: undefined,
-          canRun: () => true,
-        }),
+          () => ({}) as unknown,
+          onFail,
+          onPause,
+          canRun,
+        ),
       ).toEqualTypeOf<Retryer<unknown>>()
     })
 
     it('should default TError to DefaultError', () => {
-      // The default is only observable at a call site: going through
-      // `Parameters<typeof createRetryer>` instantiates the generic first, so
-      // the callbacks come back already widened.
-      createRetryer({
-        fn: () => 'data',
-        networkMode: 'online',
-        canRun: () => true,
-        onCancel: (error) => {
-          expectTypeOf(error).toEqualTypeOf<DefaultError>()
+      createRetryer(
+        {
+          retry: (failureCount, error) => {
+            expectTypeOf(failureCount).toEqualTypeOf<number>()
+            expectTypeOf(error).toEqualTypeOf<DefaultError>()
+            return false
+          },
+          retryDelay: (failureCount, error) => {
+            expectTypeOf(failureCount).toEqualTypeOf<number>()
+            expectTypeOf(error).toEqualTypeOf<DefaultError>()
+            return 0
+          },
         },
-        onFail: (failureCount, error) => {
+        () => 'data',
+        (failureCount, error) => {
           expectTypeOf(failureCount).toEqualTypeOf<number>()
           expectTypeOf(error).toEqualTypeOf<DefaultError>()
         },
-        retry: (failureCount, error) => {
-          expectTypeOf(failureCount).toEqualTypeOf<number>()
-          expectTypeOf(error).toEqualTypeOf<DefaultError>()
-          return false
+        (isPaused) => {
+          expectTypeOf(isPaused).toEqualTypeOf<boolean>()
         },
-        retryDelay: (failureCount, error) => {
-          expectTypeOf(failureCount).toEqualTypeOf<number>()
-          expectTypeOf(error).toEqualTypeOf<DefaultError>()
-          return 0
-        },
-      })
+        canRun,
+      )
     })
 
-    it('should infer TError from an explicit type argument', () => {
-      createRetryer<string, CustomError>({
-        fn: () => 'data',
-        networkMode: 'online',
-        canRun: () => true,
-        onCancel: (error) => {
+    it('should take TError from an explicit type argument', () => {
+      createRetryer<string, CustomError>(
+        {
+          retry: (_failureCount, error) => {
+            expectTypeOf(error).toEqualTypeOf<CustomError>()
+            return true
+          },
+          retryDelay: (_failureCount, error) => {
+            expectTypeOf(error).toEqualTypeOf<CustomError>()
+            return 1000
+          },
+        },
+        () => 'data',
+        (_failureCount, error) => {
           expectTypeOf(error).toEqualTypeOf<CustomError>()
         },
-        onFail: (_failureCount, error) => {
-          expectTypeOf(error).toEqualTypeOf<CustomError>()
-        },
-      })
+        onPause,
+        canRun,
+      )
     })
 
     it('should not carry TError into the returned Retryer', () => {
       expectTypeOf(
-        createRetryer<{ value: string }, CustomError>({
-          fn: () => ({ value: 'data' }),
-          networkMode: 'online',
-          canRun: () => true,
-        }),
+        createRetryer<{ value: string }, CustomError>(
+          {},
+          () => ({ value: 'data' }),
+          onFail,
+          onPause,
+          canRun,
+        ),
       ).toEqualTypeOf<Retryer<{ value: string }>>()
     })
 
-    it('should take the config as its only parameter', () => {
-      createRetryer(
-        { fn: () => 'data', networkMode: 'online', canRun: () => true },
-        // @ts-expect-error there is no second parameter
-        'extra',
-      )
-
+    it('should only read the retry options and the network mode', () => {
       expectTypeOf<
-        Parameters<typeof createRetryer<string, CustomError>>['length']
-      >().toEqualTypeOf<1>()
-    })
-  })
-
-  describe('RetryerConfig', () => {
-    it('should keep every option writable', () => {
-      type Config = Parameters<typeof createRetryer<string, CustomError>>[0]
-
-      expectTypeOf<Config>().toEqualTypeOf<{
-        -readonly [K in keyof Config]: Config[K]
+        Parameters<typeof createRetryer<string, CustomError>>[0]
+      >().toEqualTypeOf<{
+        retry?: RetryValue<CustomError>
+        retryDelay?: RetryDelayValue<CustomError>
+        networkMode?: NetworkMode
       }>()
     })
 
-    it('should only expose its documented options', () => {
-      expectTypeOf<
-        keyof Parameters<typeof createRetryer<string, CustomError>>[0]
-      >().toEqualTypeOf<
-        | 'fn'
-        | 'initialPromise'
-        | 'onCancel'
-        | 'onFail'
-        | 'onPause'
-        | 'onContinue'
-        | 'retry'
-        | 'retryDelay'
-        | 'networkMode'
-        | 'canRun'
-      >()
-    })
+    it('should reject options of the wrong type', () => {
+      const create = createRetryer<string, CustomError>
+      const fn = () => 'data'
 
-    describe('fn', () => {
-      it('should be required', () => {
-        // @ts-expect-error fn is required
-        createRetryer({ networkMode: 'online', canRun: () => true })
+      // @ts-expect-error 'sometimes' is not a network mode
+      create({ networkMode: 'sometimes' }, fn, onFail, onPause, canRun)
+      // @ts-expect-error a should-retry function must return a boolean
+      create({ retry: () => 'yes' }, fn, onFail, onPause, canRun)
+      // @ts-expect-error a retry value cannot be a string
+      create({ retry: 'three' }, fn, onFail, onPause, canRun)
+      // @ts-expect-error a retry delay cannot be a boolean
+      create({ retryDelay: true }, fn, onFail, onPause, canRun)
+      // @ts-expect-error a retry delay function must return a number
+      create({ retryDelay: () => '1000' }, fn, onFail, onPause, canRun)
 
-        expectTypeOf(
-          createRetryer({
-            fn: () => 'data',
-            networkMode: 'online',
-            canRun: () => true,
-          }),
-        ).toEqualTypeOf<Retryer<string>>()
-      })
-
-      it('should take no argument and return the data or a promise of it', () => {
-        expectTypeOf(createRetryer<{ value: string }, CustomError>)
-          .parameter(0)
-          .toHaveProperty('fn')
-          .toEqualTypeOf<() => { value: string } | Promise<{ value: string }>>()
-      })
-    })
-
-    describe('networkMode', () => {
-      it('should be required but accept undefined', () => {
-        // @ts-expect-error networkMode is required
-        createRetryer({ fn: () => 'data', canRun: () => true })
-
-        expectTypeOf(
-          createRetryer({
-            fn: () => 'data',
-            networkMode: undefined,
-            canRun: () => true,
-          }),
-        ).toEqualTypeOf<Retryer<string>>()
-      })
-
-      it('should only accept a network mode', () => {
-        createRetryer({
-          fn: () => 'data',
-          // @ts-expect-error 'sometimes' is not a network mode
-          networkMode: 'sometimes',
-          canRun: () => true,
-        })
-
-        expectTypeOf(createRetryer<string, CustomError>)
-          .parameter(0)
-          .toHaveProperty('networkMode')
-          .toEqualTypeOf<'online' | 'always' | 'offlineFirst' | undefined>()
-      })
-    })
-
-    describe('canRun', () => {
-      it('should be required', () => {
-        // @ts-expect-error canRun is required
-        createRetryer({ fn: () => 'data', networkMode: 'online' })
-
-        expectTypeOf(
-          createRetryer({
-            fn: () => 'data',
-            networkMode: 'online',
-            canRun: () => true,
-          }),
-        ).toEqualTypeOf<Retryer<string>>()
-      })
-
-      it('should take no argument and return a boolean', () => {
-        expectTypeOf(createRetryer<string, CustomError>)
-          .parameter(0)
-          .toHaveProperty('canRun')
-          .toEqualTypeOf<() => boolean>()
-      })
-    })
-
-    describe('initialPromise', () => {
-      it('should be an optional promise of the data', () => {
-        expectTypeOf(createRetryer<{ value: string }, CustomError>)
-          .parameter(0)
-          .toHaveProperty('initialPromise')
-          .toEqualTypeOf<Promise<{ value: string }> | undefined>()
-      })
-
-      it('should reject a promise of a different type', () => {
-        createRetryer<{ value: string }, CustomError>({
-          fn: () => ({ value: 'data' }),
-          // @ts-expect-error the initial promise must resolve to the data type
-          initialPromise: Promise.resolve('data'),
-          networkMode: 'online',
-          canRun: () => true,
-        })
-
-        expectTypeOf(
-          createRetryer<{ value: string }, CustomError>({
-            fn: () => ({ value: 'data' }),
-            initialPromise: Promise.resolve({ value: 'data' }),
-            networkMode: 'online',
-            canRun: () => true,
-          }),
-        ).toEqualTypeOf<Retryer<{ value: string }>>()
-      })
-    })
-
-    describe('onCancel', () => {
-      it('should take the error and return void', () => {
-        expectTypeOf(createRetryer<string, CustomError>)
-          .parameter(0)
-          .toHaveProperty('onCancel')
-          .toEqualTypeOf<((error: CustomError) => void) | undefined>()
-      })
-
-      it('should type the error it receives', () => {
-        createRetryer<string, CustomError>({
-          fn: () => 'data',
-          networkMode: 'online',
-          canRun: () => true,
-          onCancel: (error) => {
-            expectTypeOf(error).toEqualTypeOf<CustomError>()
-          },
-        })
-      })
-    })
-
-    describe('onFail', () => {
-      it('should take the failure count and the error and return void', () => {
-        expectTypeOf(createRetryer<string, CustomError>)
-          .parameter(0)
-          .toHaveProperty('onFail')
-          .toEqualTypeOf<
-            ((failureCount: number, error: CustomError) => void) | undefined
-          >()
-      })
-
-      it('should type the arguments it receives', () => {
-        createRetryer<string, CustomError>({
-          fn: () => 'data',
-          networkMode: 'online',
-          canRun: () => true,
-          onFail: (failureCount, error) => {
-            expectTypeOf(failureCount).toEqualTypeOf<number>()
-            expectTypeOf(error).toEqualTypeOf<CustomError>()
-          },
-        })
-      })
-    })
-
-    describe('onPause', () => {
-      it('should take no argument and return void', () => {
-        expectTypeOf(createRetryer<string, CustomError>)
-          .parameter(0)
-          .toHaveProperty('onPause')
-          .toEqualTypeOf<(() => void) | undefined>()
-      })
-    })
-
-    describe('onContinue', () => {
-      it('should take no argument and return void', () => {
-        expectTypeOf(createRetryer<string, CustomError>)
-          .parameter(0)
-          .toHaveProperty('onContinue')
-          .toEqualTypeOf<(() => void) | undefined>()
-      })
-    })
-
-    describe('retry', () => {
-      it('should be an optional retry value carrying the error type', () => {
-        expectTypeOf(createRetryer<string, CustomError>)
-          .parameter(0)
-          .toHaveProperty('retry')
-          .toEqualTypeOf<RetryValue<CustomError> | undefined>()
-      })
-
-      it('should type the arguments given to a retry function', () => {
-        createRetryer<string, CustomError>({
-          fn: () => 'data',
-          networkMode: 'online',
-          canRun: () => true,
-          retry: (failureCount, error) => {
-            expectTypeOf(failureCount).toEqualTypeOf<number>()
-            expectTypeOf(error).toEqualTypeOf<CustomError>()
-            return true
-          },
-        })
-      })
-    })
-
-    describe('retryDelay', () => {
-      it('should be an optional retry delay value carrying the error type', () => {
-        expectTypeOf(createRetryer<string, CustomError>)
-          .parameter(0)
-          .toHaveProperty('retryDelay')
-          .toEqualTypeOf<RetryDelayValue<CustomError> | undefined>()
-      })
-
-      it('should type the arguments given to a retry delay function', () => {
-        createRetryer<string, CustomError>({
-          fn: () => 'data',
-          networkMode: 'online',
-          canRun: () => true,
-          retryDelay: (failureCount, error) => {
-            expectTypeOf(failureCount).toEqualTypeOf<number>()
-            expectTypeOf(error).toEqualTypeOf<CustomError>()
-            return 1000
-          },
-        })
-      })
+      expectTypeOf(
+        create({ networkMode: undefined }, fn, onFail, onPause, canRun),
+      ).toEqualTypeOf<Retryer<string>>()
     })
   })
 
   describe('Retryer', () => {
-    it('should keep every member writable', () => {
-      type Members = Retryer<{ value: string }>
-
-      expectTypeOf<Members>().toEqualTypeOf<{
-        -readonly [K in keyof Members]: Members[K]
-      }>()
-    })
-
-    describe('promise', () => {
-      it('should be a promise of the data', () => {
-        expectTypeOf<Retryer<{ value: string }>['promise']>().toEqualTypeOf<
-          Promise<{ value: string }>
-        >()
-      })
-    })
-
-    describe('start', () => {
-      it('should take no argument and return a promise of the data', () => {
-        expectTypeOf<Retryer<{ value: string }>['start']>().toEqualTypeOf<
-          () => Promise<{ value: string }>
-        >()
-      })
-    })
-
-    describe('continue', () => {
-      it('should return a promise of unknown rather than of the data', () => {
-        expectTypeOf<Retryer<{ value: string }>['continue']>().toEqualTypeOf<
-          () => Promise<unknown>
-        >()
-      })
-    })
-
-    describe('cancel', () => {
-      it('should take optional cancel options and return void', () => {
-        expectTypeOf<Retryer<{ value: string }>['cancel']>().toEqualTypeOf<
-          (cancelOptions?: { revert?: boolean; silent?: boolean }) => void
-        >()
-      })
-    })
-
-    describe('cancelRetry', () => {
-      it('should take no argument and return void', () => {
-        expectTypeOf<Retryer<{ value: string }>['cancelRetry']>().toEqualTypeOf<
-          () => void
-        >()
-      })
-    })
-
-    describe('continueRetry', () => {
-      it('should take no argument and return void', () => {
-        expectTypeOf<
-          Retryer<{ value: string }>['continueRetry']
-        >().toEqualTypeOf<() => void>()
-      })
-    })
-
-    describe('canStart', () => {
-      it('should take no argument and return a boolean', () => {
-        expectTypeOf<Retryer<{ value: string }>['canStart']>().toEqualTypeOf<
-          () => boolean
-        >()
-      })
-    })
-
-    describe('status', () => {
-      it('should return one of pending, resolved or rejected', () => {
-        expectTypeOf<Retryer<{ value: string }>['status']>().toEqualTypeOf<
-          () => 'pending' | 'resolved' | 'rejected'
-        >()
-      })
-    })
-
     it('should default TData to unknown', () => {
       expectTypeOf<Retryer>().toEqualTypeOf<Retryer<unknown>>()
     })
 
     it('should only expose its documented members', () => {
-      expectTypeOf<keyof Retryer<string>>().toEqualTypeOf<
-        | 'promise'
-        | 'cancel'
-        | 'continue'
-        | 'cancelRetry'
-        | 'continueRetry'
-        | 'canStart'
-        | 'start'
-        | 'status'
-      >()
+      expectTypeOf<Retryer<{ value: string }>>().toEqualTypeOf<{
+        promise: Promise<{ value: string }>
+        abortController?: AbortController
+        cancelled?: CancelledError | null
+        cancel: () => void
+        continue: () => Promise<unknown>
+        canStart: () => boolean
+        start: (isPaused?: boolean) => Promise<{ value: string }>
+      }>()
     })
   })
 
@@ -447,40 +175,10 @@ describe('retryer', () => {
       >()
     })
 
-    it('should reject a should-retry function that does not return a boolean', () => {
-      createRetryer<string, CustomError>({
-        fn: () => 'data',
-        networkMode: 'online',
-        canRun: () => true,
-        // @ts-expect-error a should-retry function must return a boolean
-        retry: () => 'yes',
-      })
-
-      expectTypeOf<
-        ReturnType<
-          Extract<RetryValue<CustomError>, (...args: never) => unknown>
-        >
-      >().toEqualTypeOf<boolean>()
-    })
-
     it('should accept a boolean or a number without a function', () => {
-      createRetryer<string, CustomError>({
-        fn: () => 'data',
-        networkMode: 'online',
-        canRun: () => true,
-        // @ts-expect-error a retry value cannot be a string
-        retry: 'three',
-      })
-
       expectTypeOf<
-        Extract<RetryValue<CustomError>, boolean>
-      >().toEqualTypeOf<boolean>()
-      expectTypeOf<
-        Extract<RetryValue<CustomError>, number>
-      >().toEqualTypeOf<number>()
-      expectTypeOf<
-        Extract<RetryValue<CustomError>, string>
-      >().toEqualTypeOf<never>()
+        Exclude<RetryValue<CustomError>, (...args: never) => unknown>
+      >().toEqualTypeOf<boolean | number>()
     })
   })
 
@@ -489,59 +187,6 @@ describe('retryer', () => {
       expectTypeOf<RetryDelayValue<CustomError>>().toEqualTypeOf<
         number | ((failureCount: number, error: CustomError) => number)
       >()
-    })
-
-    it('should not accept a boolean', () => {
-      createRetryer<string, CustomError>({
-        fn: () => 'data',
-        networkMode: 'online',
-        canRun: () => true,
-        // @ts-expect-error a retry delay cannot be a boolean
-        retryDelay: true,
-      })
-
-      expectTypeOf<
-        Extract<RetryDelayValue<CustomError>, boolean>
-      >().toEqualTypeOf<never>()
-    })
-
-    it('should reject a retry delay function that does not return a number', () => {
-      createRetryer<string, CustomError>({
-        fn: () => 'data',
-        networkMode: 'online',
-        canRun: () => true,
-        // @ts-expect-error a retry delay function must return a number
-        retryDelay: () => '1000',
-      })
-
-      expectTypeOf<
-        ReturnType<
-          Extract<RetryDelayValue<CustomError>, (...args: never) => unknown>
-        >
-      >().toEqualTypeOf<number>()
-    })
-  })
-
-  describe('canFetch', () => {
-    it('should take a network mode or undefined and return a boolean', () => {
-      expectTypeOf(canFetch).toEqualTypeOf<
-        (networkMode: NetworkMode | undefined) => boolean
-      >()
-    })
-
-    it('should require its argument', () => {
-      // @ts-expect-error the network mode argument is required
-      canFetch()
-
-      expectTypeOf(canFetch(undefined)).toEqualTypeOf<boolean>()
-      expectTypeOf(canFetch('always')).toEqualTypeOf<boolean>()
-    })
-
-    it('should reject a value that is not a network mode', () => {
-      // @ts-expect-error 'sometimes' is not a network mode
-      canFetch('sometimes')
-
-      expectTypeOf(canFetch('offlineFirst')).toEqualTypeOf<boolean>()
     })
   })
 })

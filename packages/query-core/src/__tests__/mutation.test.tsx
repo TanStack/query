@@ -1,9 +1,11 @@
+import { AsyncLocalStorage } from 'node:async_hooks'
 import {
   Mutation,
   MutationCache,
   MutationObserver,
   QueryClient,
   focusManager,
+  noop,
   onlineManager,
 } from '@tanstack/query-core'
 import { createKey, sleep } from '@tanstack/query-test-utils'
@@ -815,6 +817,86 @@ describe('mutation', () => {
 
       unsubscribe()
     })
+
+    it.each(['succeeds', 'fails'])(
+      'should run the code that awaits a mutation before the next one in the same scope when it %s',
+      async (outcome) => {
+        const scope = { id: 'scope' }
+        let id = 'none'
+        const updatedIds: Array<string> = []
+        const create = new MutationObserver(queryClient, {
+          scope,
+          mutationFn: async () => {
+            await sleep(10)
+            if (outcome === 'fails') {
+              throw new Error('failed')
+            }
+            return 'created'
+          },
+        })
+        const update = new MutationObserver(queryClient, {
+          scope,
+          mutationFn: () => {
+            updatedIds.push(id)
+            return Promise.resolve()
+          },
+        })
+
+        const save = async () => {
+          try {
+            id = await create.mutate()
+          } catch {
+            id = 'fallback'
+          }
+        }
+        void save()
+        void update.mutate()
+        await vi.advanceTimersByTimeAsync(10)
+
+        expect(updatedIds).toStrictEqual([
+          outcome === 'fails' ? 'fallback' : 'created',
+        ])
+      },
+    )
+
+    it('should run a mutation that waited in the async context of its caller', async () => {
+      const user = new AsyncLocalStorage<string>()
+      const save = () =>
+        new MutationObserver(queryClient, {
+          scope: { id: 'scope' },
+          mutationFn: () => sleep(10).then(() => user.getStore()),
+        }).mutate()
+
+      const users = Promise.all([user.run('Ann', save), user.run('Bob', save)])
+      await vi.advanceTimersByTimeAsync(20)
+
+      await expect(users).resolves.toStrictEqual(['Ann', 'Bob'])
+    })
+
+    it('should not run a waiting mutation when the cache is cleared after paused mutations are resumed', async () => {
+      const started: Array<string> = []
+      const save = (variables: string) =>
+        executeMutation(
+          queryClient,
+          {
+            scope: { id: 'scope' },
+            mutationFn: (value: string) => {
+              started.push(value)
+              return sleep(10)
+            },
+          },
+          variables,
+        )
+      void save('first')
+      void save('second')
+      await vi.advanceTimersByTimeAsync(0)
+
+      void queryClient.resumePausedMutations()
+      queryClient.clear()
+      await vi.advanceTimersByTimeAsync(20)
+
+      expect(started).toStrictEqual(['first'])
+    })
   })
 
   it('should unpause a mutation that goes back online while its onMutate runs', async () => {
@@ -1623,5 +1705,85 @@ describe('mutation', () => {
     await continued
     expect(mutationFn).toHaveBeenCalledTimes(1)
     expect(mutation.state.status).toBe('success')
+  })
+
+  it('should run the code after setOnline before a resumed mutation', async () => {
+    let token = 'expired'
+    const usedTokens: Array<string> = []
+    onlineManager.setOnline(false)
+    void new MutationObserver(queryClient, {
+      mutationFn: () => {
+        usedTokens.push(token)
+        return Promise.resolve()
+      },
+    }).mutate()
+    await vi.advanceTimersByTimeAsync(0)
+
+    onlineManager.setOnline(true)
+    token = 'new'
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(usedTokens).toStrictEqual(['new'])
+  })
+
+  it('should not leave an unhandled rejection when a continued mutation fails', async () => {
+    const onUnhandled = vi.fn<() => void>()
+    process.on('unhandledRejection', onUnhandled)
+    const onlineMock = mockOnlineManagerIsOnline(false)
+    executeMutation(
+      queryClient,
+      { mutationFn: () => Promise.reject(new Error('failed')) },
+      undefined,
+    ).catch(noop)
+    const mutation = queryClient.getMutationCache().getAll()[0]!
+    await vi.advanceTimersByTimeAsync(0)
+
+    onlineMock.mockReturnValue(true)
+    void mutation.continue()
+    vi.useRealTimers()
+    await sleep(0)
+    process.off('unhandledRejection', onUnhandled)
+    onlineMock.mockRestore()
+
+    expect(mutation.state.status).toBe('error')
+    expect(onUnhandled).not.toHaveBeenCalled()
+  })
+
+  it('should let every call of resumePausedMutations wait for the resumed mutations', async () => {
+    const finished: Array<string> = []
+    onlineManager.setOnline(false)
+    void new MutationObserver(queryClient, {
+      mutationFn: () => sleep(10).then(() => finished.push('mutation')),
+    }).mutate()
+    await vi.advanceTimersByTimeAsync(0)
+
+    // This already resumes the mutation
+    onlineManager.setOnline(true)
+    void queryClient
+      .resumePausedMutations()
+      .then(() => finished.push('resumePausedMutations'))
+    await vi.advanceTimersByTimeAsync(10)
+
+    expect(finished).toStrictEqual(['mutation', 'resumePausedMutations'])
+  })
+
+  it('should notify about the pause of a mutation that starts offline', async () => {
+    const actions: Array<string> = []
+    const unsubscribe = queryClient.getMutationCache().subscribe((event) => {
+      if (event.type === 'updated') {
+        actions.push(event.action.type)
+      }
+    })
+    onlineManager.setOnline(false)
+
+    void new MutationObserver(queryClient, {
+      mutationFn: () => sleep(5),
+    }).mutate()
+    await vi.advanceTimersByTimeAsync(0)
+    onlineManager.setOnline(true)
+    await vi.advanceTimersByTimeAsync(5)
+
+    expect(actions).toStrictEqual(['pending', 'pause', 'continue', 'success'])
+    unsubscribe()
   })
 })
