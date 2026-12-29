@@ -325,7 +325,7 @@ export interface CacheKeyConfig<
 > {
   /**
    * Function used to compare values while partially matching keys.
-   * Defaults to strict equality.
+   * It is only called for values that are not strictly equal.
    */
   equalityFn?: EqualityFn
   /**

@@ -1,6 +1,6 @@
 import { Query } from './query'
 import { Subscribable } from './subscribable'
-import { hashKeyByOptions, matchQuery } from './utils'
+import { hashKeyByOptions } from './utils'
 import type { Action, QueryState } from './query'
 import type { QueryClient } from './queryClient'
 import type { QueryObserver } from './queryObserver'
@@ -25,7 +25,7 @@ import type { QueryFilters } from './utils'
 export interface QueryCacheConfig {
   /**
    * Configures query key comparison and hashing globally.
-   * `equalityFn` compares individual values during partial matching and defaults to strict equality.
+   * `equalityFn` compares individual values that are not strictly equal during partial matching.
    * `hashFn` hashes query keys and defaults to `hashKey`.
    */
   queryKey?: CacheKeyConfig<QueryKey>
@@ -196,7 +196,6 @@ export class QueryCache extends Subscribable<QueryCacheListener> {
         queryHash,
         options: client.defaultQueryOptions(options),
         state,
-        defaultOptions: client.getQueryDefaults(queryKey),
       })
       this.add(query)
     }
@@ -207,18 +206,11 @@ export class QueryCache extends Subscribable<QueryCacheListener> {
   /**
    * Adds a query to the cache.
    * @internal
-   * @param query - The query to add. If a query with the same hash is already cached, nothing
-   * happens.
+   * @param query - The query to add. It replaces a cached query with the same hash.
    */
   add(query: Query<any, any, any, any>): void {
-    if (!this.#queries.has(query.queryHash)) {
-      this.#queries.set(query.queryHash, query)
-
-      this.notify({
-        type: 'added',
-        query,
-      })
-    }
+    this.#queries.set(query.queryHash, query)
+    this.notify({ type: 'added', query })
   }
 
   /**
@@ -328,19 +320,9 @@ export class QueryCache extends Subscribable<QueryCacheListener> {
   find<TQueryFnData = unknown, TError = DefaultError, TData = TQueryFnData>(
     filters: WithRequired<QueryFilters, 'queryKey'>,
   ): Query<TQueryFnData, TError, TData> | undefined {
-    const defaultedFilters = { exact: true, ...filters }
-
-    if (defaultedFilters.exact) {
-      const { queryKey, ...rest } = defaultedFilters
-      const query = this.get<TQueryFnData, TError, TData>(
-        hashKeyByOptions(queryKey, this.config.queryKey),
-      )
-      return query && matchQuery(rest, query) ? query : undefined
-    }
-
-    return this.getAll().find((query) =>
-      matchQuery(defaultedFilters, query, this.config.queryKey),
-    ) as Query<TQueryFnData, TError, TData> | undefined
+    return this.findAll({ exact: true, ...filters })[0] as
+      | Query<any, any, any>
+      | undefined
   }
 
   /**
@@ -360,37 +342,41 @@ export class QueryCache extends Subscribable<QueryCacheListener> {
    * const queries = queryCache.findAll({ queryKey: ['posts'] })
    * ```
    */
-  findAll(filters: QueryFilters<any> = {}): Array<Query> {
-    if (filters.exact && filters.queryKey) {
-      const query = this.find({ ...filters, queryKey: filters.queryKey })
-      return query ? [query] : []
-    }
-
-    const queries = this.getAll()
-    return Object.keys(filters).length > 0
-      ? queries.filter((query) =>
-          matchQuery(filters, query, this.config.queryKey),
-        )
-      : queries
+  findAll(filters?: QueryFilters<any>): Array<Query> {
+    const queries =
+      filters?.exact && filters.queryKey
+        ? [this.get(hashKeyByOptions(filters.queryKey, this.config.queryKey))]
+        : this.getAll()
+    return (
+      filters ? queries.filter((query) => query?.matches(filters)) : queries
+    ) as Array<Query>
   }
 
   /**
-   * Calls {@link Query#onFocus} on every cached query.
+   * Refetches the queries whose observers want that when the window regains focus, and continues
+   * paused fetches.
    * @internal
    */
   onFocus(): void {
     this.getAll().forEach((query) => {
-      query.onFocus()
+      query.observers
+        .find((x) => x.shouldFetchOnWindowFocus())
+        ?.refetch({ cancelRefetch: false })
+      query.continue()
     })
   }
 
   /**
-   * Calls {@link Query#onOnline} on every cached query.
+   * Refetches the queries whose observers want that when the app reconnects, and continues paused
+   * fetches.
    * @internal
    */
   onOnline(): void {
     this.getAll().forEach((query) => {
-      query.onOnline()
+      query.observers
+        .find((x) => x.shouldFetchOnReconnect())
+        ?.refetch({ cancelRefetch: false })
+      query.continue()
     })
   }
 }

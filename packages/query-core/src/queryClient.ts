@@ -3,14 +3,13 @@ import { MutationCache } from './mutationCache'
 import { onlineManager } from './onlineManager'
 import { QueryCache } from './queryCache'
 import {
-  defaultQueryFn,
   hashKeyByOptions,
   noop,
   partialMatchKey,
   resolveValue,
   skipToken,
 } from './utils'
-import type { QueryState } from './query'
+import type { Query, QueryState } from './query'
 import type {
   CancelOptions,
   DefaultError,
@@ -47,15 +46,15 @@ type WithoutSkipToken<T extends { queryFn?: unknown }> = Omit<T, 'queryFn'> & {
 // Apply NoInfer to each member so TypeScript can check object literals against nullable data.
 type DistributiveNoInfer<T> = T extends unknown ? NoInfer<T> : never
 
-interface QueryDefaults {
-  queryKey: QueryKey
-  defaultOptions: OmitKeyof<QueryOptions<any, any, any>, 'queryKey'>
-}
+type QueryDefaults = [
+  queryKey: QueryKey,
+  options: OmitKeyof<QueryOptions<any, any, any>, 'queryKey'>,
+]
 
-interface MutationDefaults {
-  mutationKey: MutationKey
-  defaultOptions: MutationOptions<any, any, any, any>
-}
+type MutationDefaults = [
+  mutationKey: MutationKey,
+  options: MutationOptions<any, any, any, any>,
+]
 
 // CLASS
 
@@ -83,8 +82,8 @@ export class QueryClient {
   #queryDefaults = new Map<string, QueryDefaults>()
   #mutationDefaults = new Map<string, MutationDefaults>()
   #mountCount = 0
-  #unsubscribeFocus?: () => void
-  #unsubscribeOnline?: () => void
+  #unsubscribeFocus!: () => void
+  #unsubscribeOnline!: () => void
 
   constructor(config: QueryClientConfig = {}) {
     this.#queryCache = config.queryCache || new QueryCache()
@@ -99,8 +98,7 @@ export class QueryClient {
    * the shared listeners until the last one unmounts.
    */
   mount(): void {
-    this.#mountCount++
-    if (this.#mountCount !== 1) return
+    if (this.#mountCount++) return
 
     this.#unsubscribeFocus = focusManager.subscribe(async (focused) => {
       if (focused) {
@@ -122,11 +120,10 @@ export class QueryClient {
    * listeners once the mount count returns to `0`.
    */
   unmount(): void {
-    this.#mountCount--
-    if (this.#mountCount !== 0) return
+    if (--this.#mountCount) return
 
-    this.#unsubscribeFocus?.()
-    this.#unsubscribeOnline?.()
+    this.#unsubscribeFocus()
+    this.#unsubscribeOnline()
   }
 
   /**
@@ -185,10 +182,9 @@ export class QueryClient {
     TTaggedQueryKey extends QueryKey = QueryKey,
     TInferredQueryFnData = InferDataFromTag<TQueryFnData, TTaggedQueryKey>,
   >(queryKey: TTaggedQueryKey): TInferredQueryFnData | undefined {
-    const options = this.defaultQueryOptions({ queryKey })
-
-    return this.#queryCache.get<TInferredQueryFnData>(options.queryHash)?.state
-      .data
+    return this.#queryCache.get<TInferredQueryFnData>(
+      hashKeyByOptions(queryKey, this.#queryCache.config.queryKey),
+    )?.state.data
   }
 
   /**
@@ -213,10 +209,12 @@ export class QueryClient {
     TQueryFnData = unknown,
     TQueryFilters extends QueryFilters<any> = QueryFilters,
   >(filters: TQueryFilters): Array<[QueryKey, TQueryFnData | undefined]> {
-    return this.#queryCache.findAll(filters).map(({ queryKey, state }) => {
-      const data = state.data as TQueryFnData | undefined
-      return [queryKey, data]
-    })
+    return this.#queryCache
+      .findAll(filters)
+      .map((query) => [
+        query.queryKey,
+        query.state.data as TQueryFnData | undefined,
+      ])
   }
 
   /**
@@ -254,26 +252,24 @@ export class QueryClient {
     >,
     options?: SetDataOptions,
   ): NoInfer<TInferredQueryFnData> | undefined {
-    const defaultedOptions = this.defaultQueryOptions<
-      any,
-      any,
-      unknown,
-      any,
-      QueryKey
-    >({ queryKey })
-
-    const query = this.#queryCache.get<
-      InferDataFromTag<NoInfer<TQueryFnData>, TTaggedQueryKey>
-    >(defaultedOptions.queryHash)
-    const prevData = query?.state.data
-    const data = resolveValue(updater, prevData)
+    // Only a new query needs the default options, and `build` applies them
+    const queryHash = hashKeyByOptions(
+      queryKey,
+      this.#queryCache.config.queryKey,
+    )
+    const data = resolveValue(
+      updater,
+      this.#queryCache.get<
+        InferDataFromTag<NoInfer<TQueryFnData>, TTaggedQueryKey>
+      >(queryHash)?.state.data,
+    )
 
     if (data === undefined) {
       return undefined
     }
 
     return this.#queryCache
-      .build(this, defaultedOptions)
+      .build<any, any, any, QueryKey>(this, { queryKey, queryHash })
       .setData(data, { ...options, manual: true })
   }
 
@@ -308,9 +304,9 @@ export class QueryClient {
   ): Array<[QueryKey, TQueryFnData | undefined]> {
     return this.#queryCache
       .findAll(filters)
-      .map(({ queryKey }) => [
-        queryKey,
-        this.setQueryData<TQueryFnData>(queryKey, updater, options),
+      .map((query) => [
+        query.queryKey,
+        this.setQueryData<TQueryFnData>(query.queryKey, updater, options),
       ])
   }
 
@@ -334,9 +330,8 @@ export class QueryClient {
   >(
     queryKey: TTaggedQueryKey,
   ): QueryState<TInferredQueryFnData, TInferredError> | undefined {
-    const options = this.defaultQueryOptions({ queryKey })
     return this.#queryCache.get<TInferredQueryFnData, TInferredError>(
-      options.queryHash,
+      hashKeyByOptions(queryKey, this.#queryCache.config.queryKey),
     )?.state
   }
 
@@ -355,10 +350,9 @@ export class QueryClient {
   removeQueries<TTaggedQueryKey extends QueryKey = QueryKey>(
     filters?: QueryFilters<TTaggedQueryKey>,
   ): void {
-    const queryCache = this.#queryCache
-    queryCache.findAll(filters).forEach((query) => {
-      queryCache.remove(query)
-    })
+    for (const query of this.#queryCache.findAll(filters)) {
+      this.#queryCache.remove(query)
+    }
   }
 
   /**
@@ -379,20 +373,13 @@ export class QueryClient {
     filters?: QueryFilters<TTaggedQueryKey>,
     options?: ResetOptions,
   ): Promise<void> {
-    const queryCache = this.#queryCache
-
-    const matched = queryCache.findAll(filters)
-    const queriesToRefetch = new Set(matched)
-    matched.forEach((query) => {
+    const queries = this.#queryCache.findAll(filters)
+    for (const query of queries) {
       query.reset()
-    })
-    return this.refetchQueries(
-      {
-        type: 'active',
-        predicate: (query) => queriesToRefetch.has(query),
-      },
-      options,
-    )
+    }
+    // This only refetches the active queries. Every other query counts as disabled, because
+    // after the reset it has never been fetched.
+    return this.#refetch(queries, options)
   }
 
   /**
@@ -417,13 +404,11 @@ export class QueryClient {
     filters?: QueryFilters<TTaggedQueryKey>,
     cancelOptions?: CancelOptions,
   ): Promise<void> {
-    const defaultedCancelOptions = { revert: true, ...cancelOptions }
-
     const promises = this.#queryCache
       .findAll(filters)
-      .map((query) => query.cancel(defaultedCancelOptions))
+      .map((query) => query.cancel({ revert: true, ...cancelOptions }))
 
-    return Promise.all(promises).then(noop, noop)
+    return Promise.all(promises).then(noop)
   }
 
   /**
@@ -448,20 +433,14 @@ export class QueryClient {
     filters?: InvalidateQueryFilters<TTaggedQueryKey>,
     options?: InvalidateOptions,
   ): Promise<void> {
-    this.#queryCache.findAll(filters).forEach((query) => {
+    for (const query of this.#queryCache.findAll(filters)) {
       query.invalidate()
-    })
-
-    if (filters?.refetchType === 'none') {
-      return Promise.resolve()
     }
-    return this.refetchQueries(
-      {
-        ...filters,
-        type: filters?.refetchType ?? filters?.type ?? 'active',
-      },
-      options,
-    )
+
+    const type = filters?.refetchType ?? filters?.type ?? 'active'
+    return type === 'none'
+      ? Promise.resolve()
+      : this.refetchQueries({ ...filters, type }, options)
   }
 
   /**
@@ -491,20 +470,18 @@ export class QueryClient {
     filters?: RefetchQueryFilters<TTaggedQueryKey>,
     options?: RefetchOptions,
   ): Promise<void> {
-    const fetchOptions = {
-      ...options,
-      cancelRefetch: options?.cancelRefetch ?? true,
-    }
-    const promises = this.#queryCache
-      .findAll(filters)
+    return this.#refetch(this.#queryCache.findAll(filters), options)
+  }
+
+  #refetch(queries: Array<Query>, options: RefetchOptions = {}): Promise<void> {
+    const promises = queries
       .filter((query) => !query.isDisabled() && !query.isStatic())
       .map((query) => {
-        let promise = query.fetch(undefined, fetchOptions)
-        const isPaused = query.state.fetchStatus === 'paused'
-        if (!fetchOptions.throwOnError || isPaused) {
-          promise = promise.catch(noop)
-        }
-        return isPaused ? Promise.resolve() : promise
+        const promise = query.fetch(undefined, options)
+        // Always handle the error, because nobody waits for a paused fetch
+        const settled = promise.catch(noop)
+        if (query.state.fetchStatus === 'paused') return undefined
+        return options.throwOnError ? promise : settled
       })
 
     return Promise.all(promises).then(noop)
@@ -598,18 +575,17 @@ export class QueryClient {
       TPageParam
     >,
   ): Promise<TData | undefined> {
-    const defaultedOptions = this.defaultQueryOptions(options)
-    let queryData: TQueryData
+    // A copy, because `retry` is set below and an observer can use the same options
+    const defaultedOptions = this.defaultQueryOptions({ ...options })
+    let queryData: TQueryData | undefined
 
     if (options.queryFn === skipToken) {
-      const cachedData = this.#queryCache.get<
+      queryData = this.#queryCache.get<
         TQueryFnData,
         TError,
         TQueryData,
         TQueryKey
       >(defaultedOptions.queryHash)?.state.data
-      if (cachedData === undefined) return undefined
-      queryData = cachedData
     } else {
       // https://github.com/tannerlinsley/react-query/issues/652
       defaultedOptions.retry ??= false
@@ -625,13 +601,9 @@ export class QueryClient {
         : (query.state.data as TQueryData)
     }
 
-    const select = defaultedOptions.select
-
-    if (select) {
-      return select(queryData)
-    }
-
-    return queryData as unknown as TData
+    return defaultedOptions.select && queryData !== undefined
+      ? defaultedOptions.select(queryData)
+      : (queryData as unknown as TData | undefined)
   }
 
   /**
@@ -846,10 +818,7 @@ export class QueryClient {
   ): void {
     this.#queryDefaults.set(
       hashKeyByOptions(queryKey, this.#queryCache.config.queryKey),
-      {
-        queryKey,
-        defaultOptions: options,
-      },
+      [queryKey, options],
     )
   }
 
@@ -873,15 +842,15 @@ export class QueryClient {
       'queryKey'
     > = {}
 
-    for (const queryDefault of this.#queryDefaults.values()) {
+    for (const [defaultKey, options] of this.#queryDefaults.values()) {
       if (
         partialMatchKey(
           queryKey,
-          queryDefault.queryKey,
+          defaultKey,
           this.#queryCache.config.queryKey?.equalityFn,
         )
       ) {
-        Object.assign(result, queryDefault.defaultOptions)
+        Object.assign(result, options)
       }
     }
     return result
@@ -913,10 +882,7 @@ export class QueryClient {
   ): void {
     this.#mutationDefaults.set(
       hashKeyByOptions(mutationKey, this.#mutationCache.config.mutationKey),
-      {
-        mutationKey,
-        defaultOptions: options,
-      },
+      [mutationKey, options],
     )
   }
 
@@ -940,15 +906,15 @@ export class QueryClient {
       'mutationKey'
     > = {}
 
-    for (const queryDefault of this.#mutationDefaults.values()) {
+    for (const [defaultKey, options] of this.#mutationDefaults.values()) {
       if (
         partialMatchKey(
           mutationKey,
-          queryDefault.mutationKey,
+          defaultKey,
           this.#mutationCache.config.mutationKey?.equalityFn,
         )
       ) {
-        Object.assign(result, queryDefault.defaultOptions)
+        Object.assign(result, options)
       }
     }
 
@@ -959,7 +925,7 @@ export class QueryClient {
    * Called by framework adapters (e.g. inside `useQuery`) to resolve the options passed by the
    * caller into their final, defaulted form: merging the client's own `defaultOptions.queries`,
    * then `queryClient.setQueryDefaults` for the given `queryKey`, then the caller's options on
-   * top. A no-op if the options are already defaulted (`_defaulted: true`).
+   * top. A no-op if the options are already defaulted (`_defaulted: true`) and have a `queryHash`.
    * @param options - The query options passed by the caller.
    * @returns The defaulted options, with `queryHash` and dependent defaults (e.g.
    * `refetchOnReconnect`) filled in.
@@ -988,7 +954,8 @@ export class QueryClient {
     TQueryKey,
     TPageParam
   > {
-    if (options._defaulted) {
+    // Defaulted options that were copied for another key can have no hash
+    if (options._defaulted && options.queryHash) {
       return options as DefaultedQueryObserverOptions<
         TQueryFnData,
         TError,
@@ -999,20 +966,17 @@ export class QueryClient {
       >
     }
 
-    const queryDefaults = this.getQueryDefaults(options.queryKey)
     const defaultedOptions = {
       ...this.#defaultOptions.queries,
-      ...queryDefaults,
+      ...this.getQueryDefaults(options.queryKey),
       ...options,
-      _defaulted: true,
     }
 
-    if (defaultedOptions.queryFn === defaultQueryFn) {
-      defaultedOptions.queryFn =
-        'queryFn' in queryDefaults
-          ? queryDefaults.queryFn
-          : this.#defaultOptions.queries?.queryFn
-    }
+    // `defaultQueryFn` is undefined, so it has overwritten the configured function
+    defaultedOptions.queryFn ??= {
+      ...this.#defaultOptions.queries,
+      ...this.getQueryDefaults(options.queryKey),
+    }.queryFn
 
     defaultedOptions.queryHash ||= hashKeyByOptions(
       defaultedOptions.queryKey,
@@ -1020,10 +984,8 @@ export class QueryClient {
     )
 
     // dependent default values
-    if (defaultedOptions.refetchOnReconnect === undefined) {
-      defaultedOptions.refetchOnReconnect =
-        defaultedOptions.networkMode !== 'always'
-    }
+    defaultedOptions.refetchOnReconnect ??=
+      defaultedOptions.networkMode !== 'always'
 
     if (defaultedOptions.persister) {
       defaultedOptions.networkMode ||= 'offlineFirst'
@@ -1032,6 +994,9 @@ export class QueryClient {
     if (defaultedOptions.queryFn === skipToken) {
       defaultedOptions.enabled = false
     }
+
+    // Not part of the literal above, V8 is slow with properties that follow several spreads
+    defaultedOptions._defaulted = true
 
     return defaultedOptions as DefaultedQueryObserverOptions<
       TQueryFnData,

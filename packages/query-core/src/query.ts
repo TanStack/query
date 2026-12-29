@@ -4,6 +4,7 @@ import { Removable } from './removable'
 import { CancelledError, contextRetryer, createRetryer } from './retryer'
 import {
   ensureQueryFn,
+  partialMatchKey,
   replaceData,
   resolveValue,
   skipToken,
@@ -28,6 +29,7 @@ import type {
   SetDataOptions,
   StaleTime,
 } from './types'
+import type { QueryFilters } from './utils'
 
 // TYPES
 
@@ -41,7 +43,6 @@ interface QueryConfig<
   queryKey: TQueryKey
   queryHash: string
   options?: QueryOptions<TQueryFnData, TError, TData, TQueryKey>
-  defaultOptions?: QueryOptions<TQueryFnData, TError, TData, TQueryKey>
   state?: QueryState<TData, TError>
 }
 
@@ -290,12 +291,10 @@ export class Query<
   #fetchPromise?: Promise<TData>
   #revertState?: QueryState<TData, TError>
   observers: Array<QueryObserver<any, any, any, any, any>>
-  #defaultOptions?: QueryOptions<TQueryFnData, TError, TData, TQueryKey>
 
   constructor(config: QueryConfig<TQueryFnData, TError, TData, TQueryKey>) {
     super()
 
-    this.#defaultOptions = config.defaultOptions
     this.setOptions(config.options)
     this.observers = []
     this.#client = config.client
@@ -305,6 +304,38 @@ export class Query<
     this.resetState = getDefaultState(this.options)
     this.state = config.state ?? this.resetState
     this.scheduleGc()
+  }
+
+  /**
+   * Checks whether the query matches the filters. An `exact` key is not compared, because
+   * the caller has already found the query by its hash.
+   * @internal
+   * @param filters - The filters to match. Filters that are left out are ignored.
+   * @returns Whether the query matches every given filter.
+   */
+  matches({
+    exact,
+    fetchStatus,
+    predicate,
+    queryKey,
+    stale,
+    type,
+  }: QueryFilters): boolean {
+    return (
+      (!fetchStatus || this.state.fetchStatus === fetchStatus) &&
+      (!queryKey ||
+        exact ||
+        partialMatchKey(
+          this.queryKey,
+          queryKey,
+          this.#cache.config.queryKey?.equalityFn,
+        )) &&
+      (!type ||
+        type === 'all' ||
+        type === (this.isActive() ? 'active' : 'inactive')) &&
+      (stale == null || this.isStale() === stale) &&
+      (!predicate || predicate(this as Query<any, any, any, any>))
+    )
   }
 
   /**
@@ -322,14 +353,14 @@ export class Query<
    * Replaces the query's options. If the query has no data yet, it gets the `initialData` from the
    * new options, if any.
    * @internal
-   * @param options - The new query options, merged on top of the query's default options.
+   * @param options - The new query options, with the client's defaults already applied.
    */
   setOptions(
-    options?: QueryOptions<TQueryFnData, TError, TData, TQueryKey>,
+    options: QueryOptions<TQueryFnData, TError, TData, TQueryKey> = {},
   ): void {
-    this.options = { ...this.#defaultOptions, ...options }
+    this.options = options
 
-    this.queryType ||= options?.queryType
+    this.queryType ||= options.queryType
 
     // oxlint-disable-next-line typescript/no-unnecessary-condition -- the constructor calls 'setOptions' before it assigns 'state'
     if (this.state && this.state.data === undefined) {
@@ -580,30 +611,10 @@ export class Query<
   }
 
   /**
-   * Refetches the query when the window regains focus, if an observer wants that, and continues a
-   * paused fetch.
+   * Continues the current fetch if it is paused.
    * @internal
    */
-  onFocus(): void {
-    const observer = this.observers.find((x) => x.shouldFetchOnWindowFocus())
-
-    observer?.refetch({ cancelRefetch: false })
-
-    // Continue fetch if currently paused
-    this.#retryer?.continue()
-  }
-
-  /**
-   * Refetches the query when the app reconnects, if an observer wants that, and continues a paused
-   * fetch.
-   * @internal
-   */
-  onOnline(): void {
-    const observer = this.observers.find((x) => x.shouldFetchOnReconnect())
-
-    observer?.refetch({ cancelRefetch: false })
-
-    // Continue fetch if currently paused
+  continue(): void {
     this.#retryer?.continue()
   }
 
