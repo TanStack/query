@@ -993,6 +993,87 @@ describe('useSuspenseQuery', () => {
     expect(queryFn).toHaveBeenCalledTimes(1)
   })
 
+  it('should show initialData that was not there yet when the query failed', async () => {
+    vi.spyOn(console, 'error').mockReturnValue(undefined)
+    const key = createKey()
+    const listKey = createKey()
+
+    function Page() {
+      const { data } = useSuspenseQuery({
+        queryKey: key,
+        queryFn: () =>
+          sleep(10).then((): string => {
+            throw new Error('Error')
+          }),
+        retry: false,
+        staleTime: Infinity,
+        initialData: () => queryClient.getQueryData<string>(listKey),
+      })
+      return <div>{data}</div>
+    }
+
+    const open = () =>
+      renderWithClient(
+        queryClient,
+        <ErrorBoundary fallbackRender={() => <div>error boundary</div>}>
+          <Suspense fallback="loading">
+            <Page />
+          </Suspense>
+        </ErrorBoundary>,
+      )
+
+    const failed = open()
+    await vi.advanceTimersByTimeAsync(11)
+    expect(failed.getByText('error boundary')).toBeInTheDocument()
+    failed.unmount()
+
+    queryClient.setQueryData(listKey, 'data from the list')
+
+    const rendered = open()
+    expect(rendered.getByText('data from the list')).toBeInTheDocument()
+  })
+
+  it('should throw a cached error without a new fetch when the key changes to a failed query', async () => {
+    vi.spyOn(console, 'error').mockReturnValue(undefined)
+    const key = createKey()
+    const queryFn = vi.fn<(id: number) => Promise<string>>((id) =>
+      sleep(10).then(() => {
+        if (id === 2) throw new Error('Error')
+        return 'data'
+      }),
+    )
+    const getOptions = (id: number) => ({
+      queryKey: [...key, id],
+      queryFn: () => queryFn(id),
+      retry: false,
+    })
+
+    queryClient.query(getOptions(2)).catch(() => undefined)
+    await vi.advanceTimersByTimeAsync(11)
+
+    function Page() {
+      const [id, setId] = useState(1)
+      const { data } = useSuspenseQuery(getOptions(id))
+      return <button onClick={() => setId(2)}>{data}</button>
+    }
+
+    const rendered = renderWithClient(
+      queryClient,
+      <ErrorBoundary fallbackRender={() => <div>error boundary</div>}>
+        <Suspense fallback="loading">
+          <Page />
+        </Suspense>
+      </ErrorBoundary>,
+    )
+    await vi.advanceTimersByTimeAsync(11)
+    expect(queryFn).toHaveBeenCalledTimes(2)
+
+    fireEvent.click(rendered.getByText('data'))
+    await vi.advanceTimersByTimeAsync(11)
+    expect(rendered.getByText('error boundary')).toBeInTheDocument()
+    expect(queryFn).toHaveBeenCalledTimes(2)
+  })
+
   it('should throw a cached error without data when queryFn is skipToken', async () => {
     vi.spyOn(console, 'error').mockReturnValue(undefined)
     const queryKey = createKey()

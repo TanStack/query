@@ -18,14 +18,6 @@ import type {
 } from './types'
 import type { Identity } from './utils'
 
-/**
- * Controls fetches caused by changes to the observed query.
- * @internal
- */
-export type CanFetchOnQueryChange = (
-  query: Query<any, any, any, any>,
-) => boolean
-
 type QueryObserverListener<TData, TError> = (
   result: QueryObserverResult<TData, TError>,
 ) => void
@@ -213,7 +205,6 @@ export class QueryObserver<
    * refetch-interval timers as needed.
    * @param options - The new observer options. They are defaulted with {@link
    * QueryClient#defaultQueryOptions} before being applied.
-   * @param canFetch - The fetch predicate for the options update.
    * @throws {Error} In development, if `enabled` is defined and is neither a boolean nor a function.
    * @example
    * ```ts
@@ -230,7 +221,6 @@ export class QueryObserver<
       TQueryData,
       TQueryKey
     >,
-    canFetch?: CanFetchOnQueryChange,
   ): void {
     // Both are undefined while the constructor applies the first options.
     const prevOptions = this.options as typeof this.options | undefined
@@ -271,13 +261,7 @@ export class QueryObserver<
     // Fetch if there are subscribers
     if (
       this.hasListeners() &&
-      shouldFetch(
-        this.#currentQuery,
-        this.options,
-        prevQuery,
-        prevOptions,
-        canFetch,
-      )
+      shouldFetch(this.#currentQuery, this.options, prevQuery, prevOptions)
     ) {
       this.#executeFetch()
     }
@@ -294,7 +278,6 @@ export class QueryObserver<
    * Call `commit` after the render commits to apply the options and reuse the
    * reader's computation. An abandoned reader needs no cleanup.
    * @param options - The defaulted options used to read and commit the query result.
-   * @param canFetch - The fetch predicate for this read and commit.
    * @returns A reader with local snapshot and computation caches.
    */
   createResultReader(
@@ -305,7 +288,6 @@ export class QueryObserver<
       TQueryData,
       TQueryKey
     >,
-    canFetch?: CanFetchOnQueryChange,
   ): QueryObserverResultReader<QueryObserverResult<TData, TError>> {
     const view = { ...this.#view }
 
@@ -318,11 +300,10 @@ export class QueryObserver<
               this.client.getQueryCache().build(this.client, options),
               options,
               view,
-              canFetch,
             ),
       commit: () => {
         this.#view = view
-        this.setOptions(options, canFetch)
+        this.setOptions(options)
       },
     }
   }
@@ -337,11 +318,10 @@ export class QueryObserver<
       TQueryKey
     >,
     view: QueryObserverView<TData, TError, TQueryData>,
-    canFetch?: CanFetchOnQueryChange,
   ): QueryObserverResult<TData, TError> {
     return (view.result = keepResult(
       view.result,
-      this.createResult(query, options, view, canFetch),
+      this.createResult(query, options, view),
     ))
   }
 
@@ -498,7 +478,6 @@ export class QueryObserver<
    * @param query - The query to compute the result for.
    * @param options - The observer options to compute the result with.
    * @param view - The view that gets the result, with the selection and placeholder to reuse.
-   * @param canFetch - The fetch predicate for this read.
    * @returns The computed result.
    */
   protected createResult(
@@ -512,7 +491,6 @@ export class QueryObserver<
     > &
       Pick<DefaultedQueryObserverOptions, '_subscribed'>,
     view: QueryObserverView<TData, TError, TQueryData>,
-    canFetch?: CanFetchOnQueryChange,
   ): QueryObserverResult<TData, TError> {
     const prevQuery = this.#currentQuery
     const fetchOptimistically =
@@ -523,7 +501,6 @@ export class QueryObserver<
         options,
         this.hasListeners() && prevQuery,
         this.options,
-        canFetch,
       )
     const state = fetchOptimistically
       ? fetchState(query.state, query.options)
@@ -771,7 +748,6 @@ export function fetchOptimistic<
  * @param options - The observer options.
  * @param prevQuery - The query before the options changed, only for an observer that is mounted.
  * @param prevOptions - The observer options before the change.
- * @param canFetch - The fetch predicate for a change of the options.
  * @returns `true` if the query should fetch.
  */
 function shouldFetch(
@@ -779,13 +755,11 @@ function shouldFetch(
   options: QueryObserverOptionsBase<any, any, any, any, any>,
   prevQuery?: Query<any, any, any, any> | false,
   prevOptions?: QueryObserverOptionsBase<any, any, any, any, any>,
-  canFetch?: CanFetchOnQueryChange,
 ): boolean {
   if (prevQuery) {
     return (
       (query !== prevQuery ||
         resolveValue(prevOptions?.enabled, query) === false) &&
-      canFetch?.(query) !== false &&
       isStale(query, options)
     )
   }

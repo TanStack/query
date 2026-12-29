@@ -6,19 +6,17 @@ import type {
   QueryObserver,
   QueryObserverResult,
 } from '@tanstack/query-core'
-import type { suspenseQueryPolicy } from './suspense'
 import type { UseBaseQueryOptions } from './types'
 
 /**
- * `useQuery` with its internal parameters, for the hooks that are built on it.
+ * `useQuery` with its internal third parameter, for the hooks that are built on it.
  * @param options - The options passed to the calling hook.
  * @param queryClient - Use this to use a custom `QueryClient`. Otherwise, the one from the nearest
  * context will be used.
  * @param Observer - The observer class from query-core. By default, `QueryObserver` is used.
- * @param suspense - Render policy used by the dedicated Suspense hooks.
  * @returns The query result, tracking which properties are read.
  * @throws {Error} If `options` is not an object (outside production), or the query error when it should be
- * thrown to the nearest error boundary (see `throwOnError`). While suspending, it throws a promise instead.
+ * thrown to the nearest error boundary (see `throwOnError`).
  */
 export const useBaseQuery = useQuery as <
   TQueryFnData,
@@ -36,5 +34,4 @@ export const useBaseQuery = useQuery as <
   >,
   queryClient?: QueryClient,
   Observer?: typeof QueryObserver,
-  suspense?: typeof suspenseQueryPolicy,
 ) => QueryObserverResult<TData, TError>

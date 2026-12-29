@@ -11,7 +11,11 @@ import * as React from 'react'
 import { ErrorBoundary } from 'react-error-boundary'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { renderWithClient } from './utils'
-import type { QueryObserverResult, UseQueryResult } from '@tanstack/react-query'
+import type {
+  Query,
+  QueryObserverResult,
+  UseQueryResult,
+} from '@tanstack/react-query'
 
 describe('useQueries', () => {
   let queryCache: QueryCache
@@ -412,6 +416,40 @@ describe('useQueries', () => {
     expect(rendered.getByText('single query error')).toBeInTheDocument()
   })
 
+  it('should throw the error of a select function if throwOnError is in use', async () => {
+    vi.spyOn(console, 'error').mockReturnValue(undefined)
+    const key = createKey()
+
+    function Page() {
+      useQueries({
+        queries: [
+          {
+            queryKey: key,
+            queryFn: () => 'data',
+            select: () => {
+              throw new Error('select error')
+            },
+            throwOnError: true,
+          },
+        ],
+      })
+
+      return null
+    }
+
+    const rendered = renderWithClient(
+      queryClient,
+      <ErrorBoundary
+        fallbackRender={({ error }) => <div>{(error as Error).message}</div>}
+      >
+        <Page />
+      </ErrorBoundary>,
+    )
+
+    await vi.advanceTimersByTimeAsync(0)
+    expect(rendered.getByText('select error')).toBeInTheDocument()
+  })
+
   it("should throw error if in one of queries' queryFn rejects with a falsy error and throwOnError is in use", async () => {
     vi.spyOn(console, 'error').mockReturnValue(undefined)
     const key = createKey()
@@ -474,6 +512,39 @@ describe('useQueries', () => {
     expect(rendered.getByText('data: undefined')).toBeInTheDocument()
     await vi.advanceTimersByTimeAsync(10)
     expect(rendered.getByText('query failed')).toBeInTheDocument()
+  })
+
+  it('does not bring back a removed query to check its error', async () => {
+    const removedKey = createKey()
+    const key = createKey()
+
+    function Page() {
+      const count = useQueries({
+        queries: [
+          {
+            queryKey: removedKey,
+            queryFn: (): Promise<string> => Promise.reject(new Error('failed')),
+            retry: false,
+            throwOnError: (_error, query: Query<any, any, any, any>) =>
+              query.state.errorUpdateCount > 1,
+          },
+          { queryKey: key, queryFn: () => 'data' },
+        ],
+        combine: (results) => results.filter(({ data }) => data).length,
+      })
+
+      return <div>loaded: {count}</div>
+    }
+
+    const rendered = renderWithClient(queryClient, <Page />)
+    await vi.advanceTimersByTimeAsync(0)
+    expect(rendered.getByText('loaded: 1')).toBeInTheDocument()
+
+    queryClient.removeQueries({ queryKey: removedKey })
+    queryClient.setQueryData(key, 'new data')
+    await vi.advanceTimersByTimeAsync(0)
+    expect(rendered.getByText('loaded: 1')).toBeInTheDocument()
+    expect(queryCache.find({ queryKey: removedKey })).toBeUndefined()
   })
 
   it('reports the query error before calling combine with a failed result', async () => {

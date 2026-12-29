@@ -4,6 +4,7 @@ import {
   QueryClient,
   QueryErrorResetBoundary,
   keepPreviousData,
+  queryOptions,
   skipToken,
   streamedQuery,
   useQueryErrorResetBoundary,
@@ -165,6 +166,47 @@ describe('useSuspenseQuery', () => {
     })
 
     expect(rendered.getByText('data: 1')).toBeInTheDocument()
+    expect(
+      consoleMock.mock.calls.some((call) =>
+        call.some(
+          (value) =>
+            typeof value === 'string' && value.includes('uncached promise'),
+        ),
+      ),
+    ).toBe(false)
+
+    consoleMock.mockRestore()
+  })
+
+  it('should not warn when two queries of a component settle at once', async () => {
+    const consoleMock = vi.spyOn(console, 'error').mockReturnValue(undefined)
+    const key = createKey()
+
+    function Page() {
+      const [id, setId] = React.useState(0)
+      const first = useSuspenseQuery({
+        queryKey: [key, 'first', id],
+        queryFn: () => Promise.resolve('first'),
+      })
+      const second = useSuspenseQuery({
+        queryKey: [key, 'second', id],
+        queryFn: () => Promise.resolve('second'),
+      })
+
+      return (
+        <button onClick={() => setId(id + 1)}>
+          {first.data} {second.data} {id}
+        </button>
+      )
+    }
+
+    const rendered = await renderWithSuspense(queryClient, <Page />)
+
+    await act(() => {
+      fireEvent.click(rendered.getByText('first second 0'))
+    })
+
+    expect(rendered.getByText('first second 1')).toBeInTheDocument()
     expect(
       consoleMock.mock.calls.some((call) =>
         call.some(
@@ -470,6 +512,31 @@ describe('useSuspenseQuery', () => {
     ).toBeTypeOf('function')
   })
 
+  it('should not update the options of the observer when nothing changed', async () => {
+    const options = queryOptions({
+      queryKey: createKey(),
+      queryFn: () => 'data',
+      staleTime: 2000,
+    })
+    const events: Array<string> = []
+
+    function Page() {
+      return <div>{useSuspenseQuery(options).data}</div>
+    }
+
+    const rendered = await renderWithSuspense(queryClient, <Page />)
+    expect(rendered.getByText('data')).toBeInTheDocument()
+
+    queryCache.subscribe((event) => events.push(event.type))
+    rendered.rerender(
+      <React.Suspense fallback="loading">
+        <Page />
+      </React.Suspense>,
+    )
+
+    expect(events).toStrictEqual([])
+  })
+
   it('should suspend when switching to a new query', async () => {
     const key1 = createKey()
     const key2 = createKey()
@@ -659,6 +726,77 @@ describe('useSuspenseQuery', () => {
     expect(rendered.getByText('error boundary')).toBeInTheDocument()
   })
 
+  it('should render when select returns undefined', async () => {
+    const key = createKey()
+
+    function Page() {
+      const { data, status } = useSuspenseQuery({
+        queryKey: key,
+        queryFn: () => sleep(10).then(() => ({ name: undefined })),
+        select: (value) => value.name,
+      })
+
+      return (
+        <div>
+          {status}: {String(data)}
+        </div>
+      )
+    }
+
+    const rendered = await renderWithSuspense(queryClient, <Page />)
+
+    expect(rendered.getByText('loading')).toBeInTheDocument()
+    await act(() => vi.advanceTimersByTimeAsync(11))
+    expect(rendered.getByText('success: undefined')).toBeInTheDocument()
+  })
+
+  it('should not render without data when select fails after a reset', async () => {
+    const consoleMock = vi.spyOn(console, 'error').mockReturnValue(undefined)
+    const key = createKey()
+    let selectFails = true
+
+    function Page() {
+      const { data } = useSuspenseQuery({
+        queryKey: key,
+        queryFn: () => sleep(10).then(() => 'data'),
+        select: (value) => {
+          if (selectFails) {
+            throw new Error('select failed')
+          }
+          return value.toUpperCase()
+        },
+      })
+
+      return <div>data: {data}</div>
+    }
+
+    const rendered = await renderWithSuspense(
+      queryClient,
+      <QueryErrorResetBoundary>
+        {({ reset }) => (
+          <ErrorBoundary
+            onReset={reset}
+            fallbackRender={({ resetErrorBoundary }) => (
+              <button onClick={resetErrorBoundary}>retry</button>
+            )}
+          >
+            <Page />
+          </ErrorBoundary>
+        )}
+      </QueryErrorResetBoundary>,
+    )
+    await act(() => vi.advanceTimersByTimeAsync(11))
+
+    fireEvent.click(rendered.getByText('retry'))
+    expect(rendered.getByText('retry')).toBeInTheDocument()
+
+    selectFails = false
+    fireEvent.click(rendered.getByText('retry'))
+    expect(rendered.getByText('data: DATA')).toBeInTheDocument()
+
+    consoleMock.mockRestore()
+  })
+
   it('should error caught in error boundary without infinite loop', async () => {
     const consoleErrorMock = vi
       .spyOn(console, 'error')
@@ -837,6 +975,81 @@ describe('useSuspenseQuery', () => {
     expect(renders).toBe(3)
   })
 
+  it('should keep the data of a query with gcTime 0 until its siblings are ready', async () => {
+    const key = createKey()
+    const queryFn = vi.fn<() => Promise<string>>(() =>
+      sleep(10).then(() => 'fast'),
+    )
+
+    function Fast() {
+      const { data } = useSuspenseQuery({
+        queryKey: [...key, 'fast'],
+        queryFn,
+        gcTime: 0,
+      })
+      return <div>{data}</div>
+    }
+
+    function Slow() {
+      const { data } = useSuspenseQuery({
+        queryKey: [...key, 'slow'],
+        queryFn: () => sleep(100).then(() => 'slow'),
+      })
+      return <div>{data}</div>
+    }
+
+    const rendered = await renderWithSuspense(
+      queryClient,
+      <>
+        <Fast />
+        <Slow />
+      </>,
+    )
+
+    expect(rendered.getByText('loading')).toBeInTheDocument()
+    await act(() => vi.advanceTimersByTimeAsync(110))
+    expect(rendered.getByText('fast')).toBeInTheDocument()
+    expect(rendered.getByText('slow')).toBeInTheDocument()
+    expect(queryFn).toHaveBeenCalledTimes(1)
+  })
+
+  it('should ignore enabled and throwOnError from the default options', async () => {
+    const key = createKey()
+    queryClient.setDefaultOptions({
+      queries: { enabled: false, throwOnError: true },
+    })
+    let succeed = true
+
+    function Page() {
+      const { data, status, refetch } = useSuspenseQuery({
+        queryKey: key,
+        queryFn: () =>
+          sleep(10).then(() => {
+            if (!succeed) throw new Error('Suspense Error Bingo')
+            return 'data'
+          }),
+        retry: false,
+      })
+
+      return (
+        <button onClick={() => refetch()}>
+          {data} {status}
+        </button>
+      )
+    }
+
+    const rendered = await renderWithSuspense(queryClient, <Page />)
+
+    expect(rendered.getByText('loading')).toBeInTheDocument()
+    await act(() => vi.advanceTimersByTimeAsync(10))
+    expect(rendered.getByText('data success')).toBeInTheDocument()
+
+    succeed = false
+    fireEvent.click(rendered.getByText('data success'))
+    await act(() => vi.advanceTimersByTimeAsync(11))
+    expect(rendered.getByText('data error')).toBeInTheDocument()
+  })
+
   it('should not throw background errors to the error boundary', async () => {
     vi.spyOn(console, 'error').mockReturnValue(undefined)
     let succeed = true
@@ -895,6 +1108,39 @@ describe('useSuspenseQuery', () => {
     // we are now in error state but still have data to show
     await vi.advanceTimersByTimeAsync(11)
     expect(rendered.getByText('rendered data error')).toBeInTheDocument()
+  })
+
+  it('should refetch when switching to a query with data whose last refetch failed', async () => {
+    const key = createKey()
+    const queryFn = vi
+      .fn<() => Promise<string>>()
+      .mockRejectedValueOnce(new Error('refetch failed'))
+      .mockResolvedValue('fresh')
+    queryClient.setQueryData([key, 1], 'first')
+    queryClient.setQueryData([key, 2], 'cached', {
+      updatedAt: Date.now() - 5000,
+    })
+    await expect(
+      queryClient.query({ queryKey: [key, 2], queryFn, retry: false }),
+    ).rejects.toThrow('refetch failed')
+
+    function Page() {
+      const [id, setId] = React.useState(1)
+      const { data } = useSuspenseQuery({
+        queryKey: [key, id],
+        queryFn,
+        retry: false,
+      })
+
+      return <button onClick={() => setId(2)}>data: {data}</button>
+    }
+
+    const rendered = await renderWithSuspense(queryClient, <Page />)
+
+    fireEvent.click(rendered.getByText('data: first'))
+    expect(rendered.getByText('data: cached')).toBeInTheDocument()
+    await act(() => vi.advanceTimersByTimeAsync(0))
+    expect(rendered.getByText('data: fresh')).toBeInTheDocument()
   })
 
   it('should use cache-derived placeholderData without suspending', async () => {
@@ -1114,6 +1360,27 @@ describe('useSuspenseQuery', () => {
     consoleMock.mockRestore()
   })
 
+  it('should wait for the data when select fails for the placeholderData', async () => {
+    const key = createKey()
+
+    function Page() {
+      const { data } = useSuspenseQuery({
+        queryKey: key,
+        queryFn: () => sleep(10).then(() => ({ name: 'data' })),
+        placeholderData: null as unknown as { name: string },
+        select: (value) => value.name,
+      })
+
+      return <div>data: {data}</div>
+    }
+
+    const rendered = await renderWithSuspense(queryClient, <Page />)
+
+    expect(rendered.getByText('loading')).toBeInTheDocument()
+    await act(() => vi.advanceTimersByTimeAsync(11))
+    expect(rendered.getByText('data: data')).toBeInTheDocument()
+  })
+
   it('should render without fetching until skipToken is replaced by a query function', async () => {
     const key = createKey()
     const queryFn = vi.fn<() => Promise<string>>(() =>
@@ -1149,6 +1416,59 @@ describe('useSuspenseQuery', () => {
     await act(() => vi.advanceTimersByTimeAsync(10))
     expect(rendered.getByText('fetched')).toBeInTheDocument()
     expect(queryFn).toHaveBeenCalledTimes(1)
+  })
+
+  it('should not render for changes that the component does not read', async () => {
+    const queryKey = createKey()
+    let renders = 0
+
+    function Page() {
+      renders++
+      const { isRefetching } = useSuspenseQuery({
+        queryKey,
+        queryFn: () => 'refetched',
+        staleTime: Infinity,
+      })
+
+      return <div>refetching: {String(isRefetching)}</div>
+    }
+
+    queryClient.setQueryData(queryKey, 'first')
+    await renderWithSuspense(queryClient, <Page />)
+    await act(async () => {
+      queryClient.setQueryData(queryKey, 'second')
+      await vi.advanceTimersByTimeAsync(0)
+    })
+
+    expect(renders).toBe(1)
+  })
+
+  it('should not render for the start of a refetch after skipToken was replaced', async () => {
+    const queryKey = createKey()
+    let renders = 0
+
+    function Page() {
+      renders++
+      const [ready, setReady] = React.useState(false)
+      const { data } = useSuspenseQuery({
+        queryKey,
+        queryFn: ready ? () => sleep(10).then(() => 'fetched') : skipToken,
+      })
+
+      return <button onClick={() => setReady(true)}>{data ?? 'start'}</button>
+    }
+
+    const rendered = await renderWithSuspense(queryClient, <Page />)
+    await act(() => {
+      fireEvent.click(rendered.getByRole('button', { name: 'start' }))
+    })
+    await act(() => vi.advanceTimersByTimeAsync(10))
+    expect(rendered.getByText('fetched')).toBeInTheDocument()
+
+    renders = 0
+    queryClient.invalidateQueries({ queryKey })
+    await act(() => vi.advanceTimersByTimeAsync(10))
+    expect(renders).toBe(0)
   })
 
   it('should throw a cached error without data when queryFn is skipToken', async () => {
@@ -1347,8 +1667,7 @@ describe('useSuspenseQuery', () => {
     })
     await act(() => vi.advanceTimersByTimeAsync(0))
 
-    // Suspense should NOT release — setQueryData(undefined) doesn't satisfy
-    // the query.state.data !== undefined guard in fetchOptimistic
+    // Suspense should NOT release, because the query still has no data
     expect(rendered.getByText('loading')).toBeInTheDocument()
   })
 })

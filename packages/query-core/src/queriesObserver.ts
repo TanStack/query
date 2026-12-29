@@ -4,7 +4,6 @@ import { Subscribable } from './subscribable'
 import { replaceEqualDeep } from './utils'
 import type { QueryClient } from './queryClient'
 import type {
-  CanFetchOnQueryChange,
   ObserverOptionsInput,
   QueryObserverResultReader,
 } from './queryObserver'
@@ -183,14 +182,12 @@ export class QueriesObserver<
    * @param options - The combine function used for this reader.
    * @param skipCombine - Returns a truthy value for results that `combine` can't be called with. The
    * listeners are then notified without comparing the combined value.
-   * @param canFetch - The fetch predicate for this read and commit.
    * @returns A reader with local snapshot and combine caches.
    */
   createResultReader(
     queries: Array<ObserverOptionsInput<any, any, any, any, any>>,
     options?: QueriesObserverOptions<TCombinedResult>,
     skipCombine?: (results: Array<QueryObserverResult>) => unknown,
-    canFetch?: CanFetchOnQueryChange,
   ): QueriesObserverResultReader<TCombinedResult> {
     const combine = options?.combine
     const defaultedQueries = queries.map((query) =>
@@ -277,7 +274,7 @@ export class QueriesObserver<
     return {
       getSnapshot: () => {
         readers ??= observers.map((observer, index) =>
-          observer.createResultReader(defaultedQueries[index]!, canFetch),
+          observer.createResultReader(defaultedQueries[index]!),
         )
         return setResult(readers.map((reader) => reader.getSnapshot()))
       },
@@ -312,7 +309,7 @@ export class QueriesObserver<
             if (readers) {
               readers[index]!.commit()
             } else {
-              observer.setOptions(defaultedQueries[index]!, canFetch)
+              observer.setOptions(defaultedQueries[index]!)
             }
           })
           this.onSubscribe()

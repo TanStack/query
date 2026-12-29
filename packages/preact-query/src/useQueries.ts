@@ -362,16 +362,15 @@ export function useBaseQueries<
   )
 
   defaultedQueries.forEach((queryOptions) => {
-    const query = client.getQueryCache().get(queryOptions.queryHash)
     prepareErrorBoundaryOptions(
+      client.getQueryCache().build(client, queryOptions),
       queryOptions,
       errorResetBoundary,
-      query,
       suspense,
     )
   })
 
-  useClearResetErrorBoundary(errorResetBoundary)
+  useClearResetErrorBoundary(errorResetBoundary, shouldSubscribe)
 
   const [observer] = useState(
     () =>
@@ -384,16 +383,12 @@ export function useBaseQueries<
 
   const findErrorResult = (results: Array<QueryObserverResult>) =>
     results.find((result, index) => {
-      const query = defaultedQueries[index]
+      const queryOptions = defaultedQueries[index]
+      const query =
+        queryOptions && client.getQueryCache().get(queryOptions.queryHash)
       return (
         query &&
-        getHasError(
-          result,
-          errorResetBoundary,
-          query.throwOnError,
-          client.getQueryCache().get(query.queryHash),
-          suspense,
-        )
+        getHasError(result, query, queryOptions, errorResetBoundary, suspense)
       )
     })
 
@@ -402,7 +397,6 @@ export function useBaseQueries<
     options as QueriesObserverOptions<TCombinedResult>,
     (results) =>
       suspense?.canCombine(results) === false || findErrorResult(results),
-    suspense?.canFetchOnQueryChange,
   )
   suspense?.read(reader, defaultedQueries, client, errorResetBoundary)
 

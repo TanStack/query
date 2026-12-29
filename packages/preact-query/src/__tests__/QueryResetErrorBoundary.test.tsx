@@ -474,6 +474,61 @@ describe('QueryErrorResetBoundary', () => {
       expect(rendered.getByText('data')).toBeInTheDocument()
     })
 
+    it('should keep a reset until the failed component subscribes', async () => {
+      vi.spyOn(console, 'error').mockReturnValue(undefined)
+      const key = createKey()
+      let succeed = false
+
+      function Page({ subscribed }: { subscribed: boolean }) {
+        const { data, status } = useQuery({
+          queryKey: key,
+          queryFn: () =>
+            sleep(10).then(() => {
+              if (!succeed) throw new Error('Error')
+              return 'data'
+            }),
+          retry: false,
+          throwOnError: true,
+          subscribed,
+        })
+
+        return (
+          <div>
+            <div>status: {status}</div>
+            <div>{data}</div>
+          </div>
+        )
+      }
+
+      const app = (subscribed: boolean) => (
+        <QueryErrorResetBoundary>
+          {({ reset }) => (
+            <ErrorBoundary
+              onReset={reset}
+              fallbackRender={({ resetErrorBoundary }) => (
+                <button onClick={() => resetErrorBoundary()}>retry</button>
+              )}
+            >
+              <Page subscribed={subscribed} />
+            </ErrorBoundary>
+          )}
+        </QueryErrorResetBoundary>
+      )
+
+      const rendered = renderWithClient(queryClient, app(true))
+      await vi.advanceTimersByTimeAsync(11)
+      expect(rendered.getByText('retry')).toBeInTheDocument()
+
+      succeed = true
+      rendered.rerender(app(false))
+      fireEvent.click(rendered.getByText('retry'))
+      expect(rendered.getByText('status: error')).toBeInTheDocument()
+
+      rendered.rerender(app(true))
+      await vi.advanceTimersByTimeAsync(11)
+      expect(rendered.getByText('data')).toBeInTheDocument()
+    })
+
     it('should throw again on error after the reset error boundary has been reset', async () => {
       vi.spyOn(console, 'error').mockReturnValue(undefined)
 
@@ -746,6 +801,65 @@ describe('QueryErrorResetBoundary', () => {
       succeed = true
 
       fireEvent.click(rendered.getByText('retry'))
+      await vi.advanceTimersByTimeAsync(11)
+      expect(rendered.getByText('data')).toBeInTheDocument()
+    })
+
+    it('should keep a reset until the failed component subscribes', async () => {
+      vi.spyOn(console, 'error').mockReturnValue(undefined)
+      const key = createKey()
+      let succeed = false
+
+      function Page({ subscribed }: { subscribed: boolean }) {
+        const [{ data, status }] = useQueries({
+          queries: [
+            {
+              queryKey: key,
+              queryFn: () =>
+                sleep(10).then(() => {
+                  if (!succeed) throw new Error('Error')
+                  return 'data'
+                }),
+              retry: false,
+              throwOnError: true,
+            },
+          ],
+          subscribed,
+        })
+
+        return (
+          <div>
+            <div>status: {status}</div>
+            <div>{data}</div>
+          </div>
+        )
+      }
+
+      const app = (subscribed: boolean) => (
+        <QueryErrorResetBoundary>
+          {({ reset }) => (
+            <ErrorBoundary
+              onReset={reset}
+              fallbackRender={({ resetErrorBoundary }) => (
+                <button onClick={() => resetErrorBoundary()}>retry</button>
+              )}
+            >
+              <Page subscribed={subscribed} />
+            </ErrorBoundary>
+          )}
+        </QueryErrorResetBoundary>
+      )
+
+      const rendered = renderWithClient(queryClient, app(true))
+      await vi.advanceTimersByTimeAsync(11)
+      expect(rendered.getByText('retry')).toBeInTheDocument()
+
+      succeed = true
+      rendered.rerender(app(false))
+      fireEvent.click(rendered.getByText('retry'))
+      expect(rendered.getByText('status: error')).toBeInTheDocument()
+
+      rendered.rerender(app(true))
       await vi.advanceTimersByTimeAsync(11)
       expect(rendered.getByText('data')).toBeInTheDocument()
     })

@@ -101,6 +101,67 @@ describe('Suspense Timer Tests', () => {
     expect(fetchCount.count).toBe(1)
   })
 
+  it.each([
+    ['a number', 10],
+    ['a function', () => 10],
+  ])(
+    'should refetch on a remount only after 1000ms when staleTime is %s below that',
+    async (_, staleTime) => {
+      const TestComponent = createTestQuery({
+        fetchCount,
+        queryKey: createKey(),
+        staleTime,
+      })
+      const rendered = await renderWithSuspense(
+        queryClient,
+        <TestComponent key="first" />,
+      )
+
+      await act(() => vi.advanceTimersByTimeAsync(500))
+      rendered.rerender(
+        <Suspense fallback="loading">
+          <TestComponent key="second" />
+        </Suspense>,
+      )
+      await act(() => vi.advanceTimersByTimeAsync(600))
+      expect(fetchCount.count).toBe(1)
+
+      rendered.rerender(
+        <Suspense fallback="loading">
+          <TestComponent key="third" />
+        </Suspense>,
+      )
+      await act(() => vi.advanceTimersByTimeAsync(10))
+      expect(fetchCount.count).toBe(2)
+    },
+  )
+
+  it('should use the staleTime of the default options', async () => {
+    const key = createKey()
+    const queryFn = vi.fn<() => Promise<string>>(() =>
+      sleep(10).then(() => 'data'),
+    )
+    queryClient.setDefaultOptions({ queries: { staleTime: 5000 } })
+    function TestComponent() {
+      const { data } = useSuspenseQuery({ queryKey: key, queryFn })
+      return <div>data: {data}</div>
+    }
+    const rendered = await renderWithSuspense(
+      queryClient,
+      <TestComponent key="first" />,
+    )
+
+    await act(() => vi.advanceTimersByTimeAsync(2000))
+    rendered.rerender(
+      <Suspense fallback="loading">
+        <TestComponent key="second" />
+      </Suspense>,
+    )
+    await act(() => vi.advanceTimersByTimeAsync(0))
+    expect(rendered.getByText('data: data')).toBeInTheDocument()
+    expect(queryFn).toHaveBeenCalledTimes(1)
+  })
+
   it('should respect staleTime when value is greater than 1000ms', async () => {
     const TestComponent = createTestQuery({
       fetchCount,
