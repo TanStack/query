@@ -175,6 +175,25 @@ const validTestCases = validTestMatrix.map(
   }),
 )
 
+// Reordering across a spread could change which value wins if the spread
+// contains one of the checked properties, so those cases are reported
+// without an autofix (`output: null`).
+function crossesSpread(
+  invalid: Array<Interleaved>,
+  valid: Array<Interleaved>,
+): boolean {
+  return invalid.some((property, spreadIndex) => {
+    if (!property.startsWith('...')) {
+      return false
+    }
+    return invalid.some(
+      (other, originalIndex) =>
+        originalIndex < spreadIndex !==
+        valid.indexOf(other) < valid.indexOf(property),
+    )
+  })
+}
+
 const invalidTestCases = invalidTestMatrix.map(
   ({ infiniteQueryFunction, properties }) => ({
     name: `incorrect property order is detected for ${infiniteQueryFunction} with invalid order: ${properties.invalid.join(', ')}, valid order: ${properties.valid.join(', ')}`,
@@ -183,10 +202,12 @@ const invalidTestCases = invalidTestMatrix.map(
       properties: properties.invalid,
     }),
     errors: [{ messageId: 'invalidOrder' }],
-    output: getCode({
-      infiniteQueryFunction: infiniteQueryFunction,
-      properties: properties.valid,
-    }),
+    output: crossesSpread(properties.invalid, properties.valid)
+      ? null
+      : getCode({
+          infiniteQueryFunction: infiniteQueryFunction,
+          properties: properties.valid,
+        }),
   }),
 )
 
@@ -215,7 +236,36 @@ const regressionTestCases = {
       })`,
     },
   ],
-  invalid: [],
+  invalid: [
+    {
+      name: 'should not autofix infiniteQueryOptions across a spread that may override queryFn',
+      code: normalizeIndent`
+      import { infiniteQueryOptions } from '@tanstack/react-query'
+
+      infiniteQueryOptions({
+        getNextPageParam: () => undefined,
+        ...defaults,
+        queryFn: customQueryFn,
+      })
+      `,
+      errors: [{ messageId: 'invalidOrder' }],
+      output: null,
+    },
+    {
+      name: 'should not autofix useInfiniteQuery across a spread that may override queryFn',
+      code: normalizeIndent`
+      import { useInfiniteQuery } from '@tanstack/react-query'
+
+      useInfiniteQuery({
+        getNextPageParam: () => undefined,
+        ...defaults,
+        queryFn: customQueryFn,
+      })
+      `,
+      errors: [{ messageId: 'invalidOrder' }],
+      output: null,
+    },
+  ],
 }
 
 ruleTester.run(name, rule, regressionTestCases)
