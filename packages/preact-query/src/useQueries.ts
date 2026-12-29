@@ -400,11 +400,9 @@ export function useBaseQueries<
   const reader = observer.createResultReader(
     defaultedQueries,
     options as QueriesObserverOptions<TCombinedResult>,
-    {
-      canFetchOnQueryChange: suspense?.canFetchOnQueryChange,
-      canCombine: (results) =>
-        suspense?.canCombine(results) !== false && !findErrorResult(results),
-    },
+    (results) =>
+      suspense?.canCombine(results) === false || findErrorResult(results),
+    suspense?.canFetchOnQueryChange,
   )
   suspense?.read(reader, defaultedQueries, client, errorResetBoundary)
 

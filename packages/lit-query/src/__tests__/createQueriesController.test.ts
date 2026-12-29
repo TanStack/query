@@ -210,6 +210,40 @@ describe('createQueriesController', () => {
     expect(host.shadowRoot).toHaveTextContent('data: alpha, beta')
   })
 
+  it('should render a change that was already read with combine', async () => {
+    const key = createKey()
+
+    class Host extends LitElement {
+      readonly queries = createQueriesController(
+        this,
+        {
+          queries: [
+            { queryKey: key, queryFn: () => 'fetched', enabled: false },
+          ],
+          combine: (results) => results.map((result) => result.data).join(','),
+        },
+        queryClient,
+      )
+
+      override render() {
+        return html`data: ${this.queries()}`
+      }
+    }
+
+    queryClient.setQueryData(key, 'first')
+    customElements.define(generateElementName(), Host)
+    const host = new Host()
+    container.append(host)
+    await vi.advanceTimersByTimeAsync(0)
+    expect(host.shadowRoot).toHaveTextContent('data: first')
+
+    queryClient.setQueryData(key, 'second')
+    expect(host.queries()).toBe('second')
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(host.shadowRoot).toHaveTextContent('data: second')
+  })
+
   it('should not have stale closures with combine (#6648)', async () => {
     const key = createKey()
 

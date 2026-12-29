@@ -5,6 +5,8 @@ import {
   QueryClient,
   QueryObserver,
   defaultQueryFn,
+  noop,
+  notifyManager,
 } from '@tanstack/query-core'
 import { createKey, sleep } from '@tanstack/query-test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -25,7 +27,7 @@ describe('queriesObserver', () => {
   })
 
   describe('result readers', () => {
-    it('keeps active queries and combine state unchanged until commit', () => {
+    it('keeps active queries and combine state unchanged until commit', async () => {
       const keyA = createKey()
       const keyB = createKey()
       queryClient.setQueryData(keyA, 1)
@@ -71,7 +73,7 @@ describe('queriesObserver', () => {
       expect(readerA.getSnapshot()).toBe(snapshotA)
       expect(readerA.combineResult(snapshotA)).toBe(combinedA)
       expect(observer.getCurrentResult()).toBe(current)
-      expect(observer.getObservers()).toBe(observers)
+      expect(observer.getObservers()[0]).toBe(observers[0])
       expect(
         queryClient
           .getQueryCache()
@@ -80,6 +82,7 @@ describe('queriesObserver', () => {
       ).toBe(0)
 
       queryClient.setQueryData(keyA, 2)
+      await vi.advanceTimersByTimeAsync(0)
       expect(listener).toHaveBeenCalledTimes(1)
       expect(readerA.combineResult(readerA.getSnapshot())).toStrictEqual({
         data: 2,
@@ -92,8 +95,10 @@ describe('queriesObserver', () => {
       expect(observer.getQueries()[0]!.queryKey).toStrictEqual(keyB)
       listener.mockClear()
       queryClient.setQueryData(keyA, 3)
+      await vi.advanceTimersByTimeAsync(0)
       expect(listener).not.toHaveBeenCalled()
       queryClient.setQueryData(keyB, 11)
+      await vi.advanceTimersByTimeAsync(0)
       expect(listener).toHaveBeenCalledTimes(1)
       expect(readerB.combineResult(readerB.getSnapshot())).toStrictEqual({
         data: 11,
@@ -256,7 +261,7 @@ describe('queriesObserver', () => {
     })
   })
 
-  it('should keep the current snapshot during an optimistic read for a different query list', () => {
+  it('should keep the current snapshot during an optimistic read for a different query list', async () => {
     const first = {
       queryKey: createKey(),
       enabled: false,
@@ -297,11 +302,13 @@ describe('queriesObserver', () => {
     )
     expect(reader.combineResult(reader.getSnapshot())).toStrictEqual([5, 3])
     queryClient.setQueryData(second.queryKey, 6)
+    await vi.advanceTimersByTimeAsync(0)
     expect(listener).toHaveBeenCalledWith([
       expect.objectContaining({ data: 1 }),
       expect.objectContaining({ data: 6 }),
     ])
     queryClient.setQueryData(second.queryKey, 7)
+    await vi.advanceTimersByTimeAsync(0)
     expect(listener).toHaveBeenLastCalledWith([
       expect.objectContaining({ data: 1 }),
       expect.objectContaining({ data: 7 }),
@@ -790,10 +797,7 @@ describe('queriesObserver', () => {
     const combinedResultReader = observer.createResultReader(
       [query],
       { combine },
-      {
-        canCombine: (results) =>
-          results.every((result) => result.data !== undefined),
-      },
+      (results) => results.some((result) => result.data === undefined),
     )
     const rawResult = combinedResultReader.getSnapshot()
     const getCombinedResult = combinedResultReader.combineResult
@@ -806,6 +810,7 @@ describe('queriesObserver', () => {
     const unsubscribe = observer.subscribe(listener)
 
     const reset = queryClient.resetQueries({ queryKey: key })
+    await vi.advanceTimersByTimeAsync(0)
     expect(listener).toHaveBeenLastCalledWith([
       expect.objectContaining({ data: undefined }),
     ])
@@ -820,7 +825,7 @@ describe('queriesObserver', () => {
     unsubscribe()
   })
 
-  it('should skip combine notifications after combine readiness is enabled without structural changes', () => {
+  it('should skip combine notifications after combine readiness is enabled without structural changes', async () => {
     const key = createKey()
     const combine = vi.fn<
       (results: Array<QueryObserverResult>) => Array<unknown>
@@ -850,23 +855,19 @@ describe('queriesObserver', () => {
     const unsubscribe = observer.subscribe(() => undefined)
 
     observer
-      .createResultReader(
-        [query],
-        { combine },
-        {
-          canCombine: (results) =>
-            results.every((result) => result.data !== undefined),
-        },
+      .createResultReader([query], { combine }, (results) =>
+        results.some((result) => result.data === undefined),
       )
       .commit()
 
     void queryClient.resetQueries({ queryKey: key })
+    await vi.advanceTimersByTimeAsync(0)
     expect(combine).toHaveBeenCalledTimes(1)
 
     unsubscribe()
   })
 
-  it('keeps subscribers quiet when a selector fails and the combined value stays the same', () => {
+  it('keeps subscribers quiet when a selector fails and the combined value stays the same', async () => {
     const queryKey = createKey()
     const error = new Error('select failed')
     queryClient.setQueryData(queryKey, 'good')
@@ -890,6 +891,7 @@ describe('queriesObserver', () => {
     const unsubscribe = observer.subscribe(listener)
 
     queryClient.setQueryData(queryKey, 'bad')
+    await vi.advanceTimersByTimeAsync(0)
 
     expect(observer.getCurrentResult()[0]).toMatchObject({
       data: 'good',
@@ -995,6 +997,7 @@ describe('queriesObserver', () => {
     )
     const listener = vi.fn<(result: Array<QueryObserverResult>) => void>()
     const unsubscribe = observer.subscribe(listener)
+    await vi.advanceTimersByTimeAsync(0)
     expect(observer.getCurrentResult()[0]?.isRefetching).toBe(true)
     listener.mockClear()
     combine.mockClear()
@@ -1004,6 +1007,7 @@ describe('queriesObserver', () => {
     expect(combine).not.toHaveBeenCalled()
 
     queryClient.setQueryData(otherKey, 'updated')
+    await vi.advanceTimersByTimeAsync(0)
     expect(listener).toHaveBeenCalledWith([
       expect.objectContaining({ data: 'cached', fetchStatus: 'idle' }),
       expect.objectContaining({ data: 'updated' }),
@@ -1029,6 +1033,43 @@ describe('queriesObserver', () => {
     ])
 
     unsubscribe()
+  })
+
+  it('should notify when a fetch finishes that a new subscription started', async () => {
+    const key = createKey()
+    queryClient.setQueryData(key, 'data')
+    const queries = [
+      {
+        queryKey: key,
+        queryFn: () => sleep(10).then(() => 'data'),
+        _subscribed: true,
+      },
+    ]
+    const options = {
+      combine: (results: Array<QueryObserverResult>) =>
+        results.some((result) => result.isFetching),
+    }
+    const observer = new QueriesObserver<boolean>(queryClient, queries, options)
+    const reader = observer.createResultReader(queries, options)
+    const read = () => reader.combineResult(reader.getSnapshot())
+    reader.commit()
+
+    const unsubscribe = observer.subscribe(() => undefined)
+    await vi.advanceTimersByTimeAsync(10)
+    expect(read()).toBe(false)
+    unsubscribe()
+
+    // like an effect that runs again with the same reader
+    reader.commit()
+    const listener = vi.fn<() => void>()
+    const unsubscribeAgain = observer.subscribe(listener)
+    expect(read()).toBe(true)
+
+    await vi.advanceTimersByTimeAsync(10)
+    expect(listener).toHaveBeenCalledTimes(1)
+    expect(read()).toBe(false)
+
+    unsubscribeAgain()
   })
 
   it('should not return a stale combined result when a query updates before setQueries is called with the new queries', async () => {
@@ -1237,7 +1278,7 @@ describe('queriesObserver', () => {
     },
   )
 
-  it('should track properties on all observers when trackResult is called', () => {
+  it('should track the properties that were read on the observer of their result', () => {
     const key1 = createKey()
     const key2 = createKey()
     const queryFn1 = () => 'data1'
@@ -1258,17 +1299,13 @@ describe('queriesObserver', () => {
 
     expect(trackedResults).toHaveLength(2)
 
-    // Accessing a property on the first result should trigger trackProp on all observers
     void trackedResults[0]!.status
 
-    // 1 direct call from the accessed observer's proxy +
-    // 2 synchronized calls from onPropTracked callback (one per observer)
-    expect(trackPropSpy).toHaveBeenCalledWith('status')
-    expect(trackPropSpy).toHaveBeenCalledTimes(3)
+    expect(trackPropSpy).toHaveBeenCalledExactlyOnceWith('status')
 
     void trackedResults[1]!.status
 
-    expect(trackPropSpy).toHaveBeenCalledTimes(4)
+    expect(trackPropSpy).toHaveBeenCalledTimes(2)
   })
 
   it('should subscribe to new observers when a query is added while subscribed', async () => {
@@ -1309,6 +1346,25 @@ describe('queriesObserver', () => {
     ])
   })
 
+  it('should notify once when several fetching queries are added', () => {
+    const queryFn = () => sleep(10).then(() => 'data')
+    const observer = new QueriesObserver(queryClient, [])
+    const listener = vi.fn<(result: Array<QueryObserverResult>) => void>()
+    const unsubscribe = observer.subscribe(listener)
+
+    observer.setQueries([
+      { queryKey: createKey(), queryFn },
+      { queryKey: createKey(), queryFn },
+    ])
+    expect(listener).toHaveBeenCalledTimes(1)
+    expect(listener).toHaveBeenCalledWith([
+      expect.objectContaining({ fetchStatus: 'fetching' }),
+      expect.objectContaining({ fetchStatus: 'fetching' }),
+    ])
+
+    unsubscribe()
+  })
+
   it('should not keep queries it moved off alive after they are removed from the cache (#12656)', async () => {
     setFlagsFromString('--expose-gc')
     const gc = runInNewContext('gc') as () => void
@@ -1329,6 +1385,202 @@ describe('queriesObserver', () => {
     gc()
 
     expect(oldQuery.deref()).toBeUndefined()
+    unsubscribe()
+  })
+
+  it('should not observe removed queries anymore when an update throws', async () => {
+    const queryFn = vi.fn<() => string>(() => 'data')
+    const observer = new QueriesObserver(queryClient, [
+      { queryKey: ['removed'], queryFn, refetchInterval: 1000 },
+    ])
+    const unsubscribe = observer.subscribe(() => undefined)
+
+    expect(() =>
+      observer.setQueries([
+        {
+          queryKey: ['added'],
+          queryFn: () => 'data',
+          refetchInterval: () => {
+            throw new Error('refetchInterval')
+          },
+        },
+      ]),
+    ).toThrow('refetchInterval')
+    unsubscribe()
+    await vi.advanceTimersByTimeAsync(5000)
+
+    expect(queryFn).toHaveBeenCalledTimes(1)
+  })
+
+  it('should combine and notify once for all changes before the next flush', async () => {
+    const keys = [createKey(), createKey(), createKey()]
+    const combine = vi.fn<
+      (results: Array<QueryObserverResult>) => Array<unknown>
+    >((results) => results.map((result) => result.data))
+    const observer = new QueriesObserver(
+      queryClient,
+      keys.map((queryKey) => ({
+        queryKey,
+        queryFn: defaultQueryFn,
+        enabled: false,
+      })),
+      { combine },
+    )
+    const listener = vi.fn<(result: Array<QueryObserverResult>) => void>()
+    const unsubscribe = observer.subscribe(listener)
+
+    keys.forEach((key, index) => {
+      queryClient.setQueryData(key, index)
+    })
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(combine).toHaveBeenCalledTimes(1)
+    expect(combine).toHaveReturnedWith([0, 1, 2])
+    expect(listener).toHaveBeenCalledTimes(1)
+    unsubscribe()
+  })
+
+  it('should not notify about replaced queries that changed before the next flush', async () => {
+    const oldKey = createKey()
+    const newKey = createKey()
+    queryClient.setQueryData(newKey, 'new')
+    const combine = (results: Array<QueryObserverResult>) =>
+      results.map((result) => result.data)
+    const observer = new QueriesObserver(
+      queryClient,
+      [{ queryKey: oldKey, queryFn: defaultQueryFn, enabled: false }],
+      { combine },
+    )
+    const listener = vi.fn<(result: Array<QueryObserverResult>) => void>()
+    const unsubscribe = observer.subscribe(listener)
+
+    queryClient.setQueryData(oldKey, 'old')
+    observer.setQueries(
+      [{ queryKey: newKey, queryFn: defaultQueryFn, enabled: false }],
+      { combine },
+    )
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(listener).toHaveBeenCalledTimes(1)
+    expect(listener).toHaveBeenCalledWith([
+      expect.objectContaining({ data: 'new' }),
+    ])
+    expect(observer.getCurrentResult()[0]?.data).toBe('new')
+    unsubscribe()
+  })
+
+  it('should not turn queries into failed ones when combine throws during an update', async () => {
+    const queryKey = createKey()
+    const error = new Error('combine')
+    const observer = new QueriesObserver(
+      queryClient,
+      [{ queryKey, queryFn: () => 'data' }],
+      {
+        combine: () => {
+          throw error
+        },
+      },
+    )
+    const onError = vi.fn<(caught: unknown) => void>()
+    notifyManager.setNotifyFunction((callback) => {
+      try {
+        callback()
+      } catch (caught) {
+        onError(caught)
+      }
+    })
+    const unsubscribe = observer.subscribe(noop)
+    await vi.advanceTimersByTimeAsync(0)
+    notifyManager.setNotifyFunction((callback) => callback())
+
+    expect(onError).toHaveBeenCalledWith(error)
+    expect(queryClient.getQueryState(queryKey)).toMatchObject({
+      status: 'success',
+      data: 'data',
+      error: null,
+    })
+    unsubscribe()
+  })
+
+  it('should pass the newest results to every listener when the first one changes the data', () => {
+    const queryKey = createKey()
+    const observer = new QueriesObserver(queryClient, [
+      { queryKey, queryFn: defaultQueryFn, enabled: false },
+    ])
+    const results: Array<unknown> = []
+    observer.subscribe(([result]) => {
+      if (result?.data === 'first') {
+        queryClient.setQueryData(queryKey, 'second')
+      }
+    })
+    observer.subscribe(([result]) => results.push(result?.data))
+
+    queryClient.setQueryData(queryKey, 'first')
+
+    expect(results).toStrictEqual(['second', 'second'])
+  })
+
+  it('should keep notifying after a cache listener has called setQueries during setQueries', () => {
+    const queryKey = createKey()
+    const queryCache = queryClient.getQueryCache()
+    // Shows the queries that are used somewhere in the app
+    const observer = new QueriesObserver(queryClient, [])
+    const results: Array<Array<unknown>> = []
+    const unsubscribe = observer.subscribe((result) => {
+      results.push(result.map(({ data }) => data))
+    })
+    const unsubscribeCache = queryCache.subscribe((event) => {
+      if (event.type === 'observerAdded') {
+        observer.setQueries(
+          queryCache
+            .findAll({ type: 'active' })
+            .map(({ queryKey: activeKey }) => ({
+              queryKey: activeKey,
+              queryFn: defaultQueryFn,
+              enabled: false,
+            })),
+        )
+      }
+    })
+    queryClient.setQueryData(queryKey, 1)
+    const unsubscribeQuery = new QueryObserver(queryClient, {
+      queryKey,
+      queryFn: defaultQueryFn,
+      staleTime: Infinity,
+    }).subscribe(noop)
+    results.length = 0
+
+    queryClient.setQueryData(queryKey, 2)
+    queryClient.setQueryData(queryKey, 3)
+
+    expect(results).toStrictEqual([[2], [3]])
+    expect(observer.getCurrentResult()).toMatchObject([{ data: 3 }])
+    unsubscribeQuery()
+    unsubscribeCache()
+    unsubscribe()
+  })
+
+  it('should notify once when a reader is committed again after its queries were removed', () => {
+    const queries = [createKey(), createKey(), createKey()].map((queryKey) => {
+      queryClient.setQueryData(queryKey, 'data')
+      return queryClient.defaultQueryOptions({
+        queryKey,
+        queryFn: () => sleep(10).then(() => 'data'),
+        staleTime: Infinity,
+      })
+    })
+    const observer = new QueriesObserver(queryClient, queries)
+    const statuses: Array<Array<string>> = []
+    const unsubscribe = observer.subscribe((results) => {
+      statuses.push(results.map(({ status }) => status))
+    })
+    const reader = observer.createResultReader(queries)
+    reader.commit()
+
+    queryClient.removeQueries()
+    reader.commit()
+
+    expect(statuses).toStrictEqual([['pending', 'pending', 'pending']])
     unsubscribe()
   })
 })
