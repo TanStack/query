@@ -4,9 +4,11 @@ import {
   QueryClient,
   useIsFetching,
   useQuery,
+  useSuspenseQuery,
 } from '@tanstack/react-query'
-import { fireEvent, render } from '@testing-library/react'
+import { act, fireEvent, render } from '@testing-library/react'
 import * as React from 'react'
+import { ErrorBoundary } from 'react-error-boundary'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { renderWithClient, setActTimeout } from './utils'
 import type { Query } from '@tanstack/react-query'
@@ -236,6 +238,98 @@ describe('useIsFetching', () => {
     expect(rendered.getByText('isFetching: 1')).toBeInTheDocument()
     await vi.advanceTimersByTimeAsync(11)
     expect(rendered.getByText('isFetching: 0')).toBeInTheDocument()
+  })
+
+  it('should not render endlessly when a query throws its error while a transition waits', async () => {
+    const consoleMock = vi.spyOn(console, 'error').mockReturnValue(undefined)
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    })
+    const loadingKey = createKey()
+    const failed = {
+      queryKey: createKey(),
+      queryFn: (): Promise<string> => Promise.reject(new Error('failed')),
+    }
+    const nextPage = Promise.withResolvers<string>()
+    let renders = 0
+
+    function IsFetching() {
+      return <div>isFetching: {useIsFetching()}</div>
+    }
+
+    function Loading() {
+      const { data } = useSuspenseQuery({
+        queryKey: loadingKey,
+        queryFn: () => sleep(10).then(() => 'loaded'),
+      })
+
+      return <div>{data}</div>
+    }
+
+    function Failed() {
+      return <div>{useSuspenseQuery(failed).data}</div>
+    }
+
+    function NextPage() {
+      return <div>{React.use(nextPage.promise)}</div>
+    }
+
+    function Page() {
+      const [isOpen, setIsOpen] = React.useState(false)
+      const [isNextPage, setIsNextPage] = React.useState(false)
+
+      if (++renders > 100) {
+        throw new Error('Page renders endlessly')
+      }
+
+      return (
+        <div>
+          <button onClick={() => setIsOpen(true)}>open</button>
+          <button
+            onClick={() => React.startTransition(() => setIsNextPage(true))}
+          >
+            next
+          </button>
+          <IsFetching />
+          {isOpen && (
+            <>
+              <React.Suspense fallback="loading">
+                <Loading />
+              </React.Suspense>
+              <ErrorBoundary
+                fallbackRender={({ error }) => (
+                  <div>error: {(error as Error).message}</div>
+                )}
+              >
+                <React.Suspense fallback="loading">
+                  <Failed />
+                </React.Suspense>
+              </ErrorBoundary>
+            </>
+          )}
+          {isNextPage && <NextPage />}
+        </div>
+      )
+    }
+
+    await queryClient.query(failed).catch(() => undefined)
+    const rendered = renderWithClient(queryClient, <Page />)
+
+    await act(() =>
+      fireEvent.click(rendered.getByRole('button', { name: 'next' })),
+    )
+    await act(() =>
+      fireEvent.click(rendered.getByRole('button', { name: 'open' })),
+    )
+    await act(() => vi.advanceTimersByTimeAsync(10))
+    await act(() => nextPage.resolve('next page'))
+
+    expect(renders).toBeLessThan(100)
+    expect(rendered.getByText('loaded')).toBeInTheDocument()
+    expect(rendered.getByText('error: failed')).toBeInTheDocument()
+    expect(rendered.getByText('next page')).toBeInTheDocument()
+    expect(rendered.getByText('isFetching: 0')).toBeInTheDocument()
+    consoleMock.mockRestore()
   })
 
   it('should use provided custom queryClient', async () => {

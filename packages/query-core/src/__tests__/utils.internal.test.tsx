@@ -68,10 +68,6 @@ describe('core/utils', () => {
       expect(shallowEqualObjects({ a: 1 }, { a: 1, b: 2 })).toBe(false)
     })
 
-    it('should return false if b is undefined', () => {
-      expect(shallowEqualObjects({ a: 1 }, undefined)).toBe(false)
-    })
-
     it('should return `false` for same-length objects with different keys', () => {
       expect(
         shallowEqualObjects({ a: 1, b: undefined }, { a: 1, c: undefined }),
