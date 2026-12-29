@@ -42,7 +42,7 @@ The options accepted by the `infiniteQueryOptions` overload selected when `initi
 ### initialData?
 
 ```ts
-optional initialData?: 
+initialData?: 
   | NonUndefinedGuard<InfiniteData<TQueryFnData, TPageParam>>
 | InitialDataFunction<NonUndefinedGuard<InfiniteData<TQueryFnData, TPageParam>>>;
 ```

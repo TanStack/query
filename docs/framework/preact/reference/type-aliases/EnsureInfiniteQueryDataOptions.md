@@ -38,7 +38,7 @@ Defined in: [packages/query-core/src/types.ts:794](https://github.com/TanStack/q
 ### ~~revalidateIfStale?~~
 
 ```ts
-optional revalidateIfStale?: boolean;
+revalidateIfStale?: boolean;
 ```
 
 ## Deprecated

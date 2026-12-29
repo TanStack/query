@@ -108,9 +108,7 @@ console.log(result.status, result.data)
 
 #### Overrides
 
-```ts
-QueryObserver.getCurrentResult
-```
+`QueryObserver.getCurrentResult`
 
 ***
 
@@ -166,9 +164,7 @@ unsubscribe()
 
 #### Overrides
 
-```ts
-QueryObserver.subscribe
-```
+`QueryObserver.subscribe`
 
 ## Methods
 
