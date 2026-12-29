@@ -1748,6 +1748,7 @@ describe('createQuery', () => {
 
       // Refetching with identical data only flips isFetching; notifyOnChangeProps suppresses updates
       await query.refetch()
+      await vi.advanceTimersByTimeAsync(0)
       flushSync()
       expect(isFetchingStates).toStrictEqual([true, false])
     }),
