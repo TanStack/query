@@ -70,9 +70,7 @@ Defined in: [packages/query-core/src/query.ts:311](https://github.com/TanStack/q
 
 #### Overrides
 
-```ts
-Removable.constructor
-```
+`Removable.constructor`
 
 ## Properties
 
@@ -86,9 +84,7 @@ Defined in: [packages/query-core/src/removable.ts:11](https://github.com/TanStac
 
 #### Inherited from
 
-```ts
-Removable.gcTime
-```
+`Removable.gcTime`
 
 ***
 
@@ -240,9 +236,7 @@ the cache.
 
 #### Overrides
 
-```ts
-Removable.destroy
-```
+`Removable.destroy`
 
 ***
 

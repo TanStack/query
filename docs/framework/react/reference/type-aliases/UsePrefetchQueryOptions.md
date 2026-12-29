@@ -55,7 +55,7 @@ The type of your `queryKey`.
 ### queryFn?
 
 ```ts
-optional queryFn?: Exclude<QueryExecuteOptions<TQueryFnData, TError, TData, TQueryData, TQueryKey>["queryFn"], SkipToken>;
+queryFn?: Exclude<QueryExecuteOptions<TQueryFnData, TError, TData, TQueryData, TQueryKey>["queryFn"], SkipToken>;
 ```
 
 `skipToken` is not allowed as a value here — a prefetch always needs a query function to actually run,

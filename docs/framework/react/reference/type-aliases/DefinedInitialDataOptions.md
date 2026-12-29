@@ -63,7 +63,7 @@ cache.
 ### queryFn?
 
 ```ts
-optional queryFn?: QueryFunction<TQueryFnData, TQueryKey>;
+queryFn?: QueryFunction<TQueryFnData, TQueryKey>;
 ```
 
 Optional here, but omitting it is only safe when no fetch will be attempted — for example with

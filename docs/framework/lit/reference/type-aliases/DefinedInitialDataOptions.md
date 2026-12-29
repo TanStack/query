@@ -59,5 +59,5 @@ initialData:
 ### queryFn?
 
 ```ts
-optional queryFn?: QueryFunction<TQueryFnData, TQueryKey>;
+queryFn?: QueryFunction<TQueryFnData, TQueryKey>;
 ```

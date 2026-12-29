@@ -49,7 +49,7 @@ The type of your `queryKey`.
 ### initialData?
 
 ```ts
-optional initialData?:
+initialData?:
   | InitialDataFunction<NonUndefinedGuard<TQueryFnData>>
 | NonUndefinedGuard<TQueryFnData>;
 ```

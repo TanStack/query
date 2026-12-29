@@ -46,16 +46,14 @@ Defined in: [packages/vue-query/src/queryClient.ts:71](https://github.com/TanSta
 
 #### Overrides
 
-```ts
-QC.constructor
-```
+`QC.constructor`
 
 ## Properties
 
 ### isRestoring?
 
 ```ts
-optional isRestoring?: Ref<boolean, boolean>;
+isRestoring?: Ref<boolean, boolean>;
 ```
 
 Defined in: [packages/vue-query/src/queryClient.ts:84](https://github.com/TanStack/query/blob/main/packages/vue-query/src/queryClient.ts#L84)
@@ -113,9 +111,7 @@ await queryClient.cancelQueries({ queryKey: ['posts'], exact: true })
 
 #### Overrides
 
-```ts
-QC.cancelQueries
-```
+`QC.cancelQueries`
 
 ***
 
@@ -146,9 +142,7 @@ queryClient.clear()
 
 #### Inherited from
 
-```ts
-QC.clear
-```
+`QC.clear`
 
 ***
 
@@ -187,9 +181,7 @@ The defaulted options.
 
 #### Inherited from
 
-```ts
-QC.defaultMutationOptions
-```
+`QC.defaultMutationOptions`
 
 ***
 
@@ -252,9 +244,7 @@ The defaulted options, with `queryHash` and dependent defaults (e.g.
 
 #### Inherited from
 
-```ts
-QC.defaultQueryOptions
-```
+`QC.defaultQueryOptions`
 
 ***
 
@@ -312,9 +302,7 @@ Use queryClient.infiniteQuery({ ...options, staleTime: 'static' }) instead. This
 
 #### Inherited from
 
-```ts
-QC.ensureInfiniteQueryData
-```
+`QC.ensureInfiniteQueryData`
 
 ***
 
@@ -371,9 +359,7 @@ Use queryClient.query({ ...options, staleTime: 'static' }) instead. This method 
 
 ##### Overrides
 
-```ts
-QC.ensureQueryData
-```
+`QC.ensureQueryData`
 
 #### Call Signature
 
@@ -426,9 +412,7 @@ Use queryClient.query({ ...options, staleTime: 'static' }) instead. This method 
 
 ##### Overrides
 
-```ts
-QC.ensureQueryData
-```
+`QC.ensureQueryData`
 
 ***
 
@@ -487,9 +471,7 @@ Use queryClient.infiniteQuery(options) instead. This method will be removed in t
 
 ##### Overrides
 
-```ts
-QC.fetchInfiniteQuery
-```
+`QC.fetchInfiniteQuery`
 
 #### Call Signature
 
@@ -544,9 +526,7 @@ Use queryClient.infiniteQuery(options) instead. This method will be removed in t
 
 ##### Overrides
 
-```ts
-QC.fetchInfiniteQuery
-```
+`QC.fetchInfiniteQuery`
 
 ***
 
@@ -607,9 +587,7 @@ Use queryClient.query(options) instead. This method will be removed in the next 
 
 ##### Overrides
 
-```ts
-QC.fetchQuery
-```
+`QC.fetchQuery`
 
 #### Call Signature
 
@@ -669,9 +647,7 @@ Use queryClient.query(options) instead. This method will be removed in the next 
 
 ##### Overrides
 
-```ts
-QC.fetchQuery
-```
+`QC.fetchQuery`
 
 ***
 
@@ -703,9 +679,7 @@ const defaultOptions = queryClient.getDefaultOptions()
 
 #### Inherited from
 
-```ts
-QC.getDefaultOptions
-```
+`QC.getDefaultOptions`
 
 ***
 
@@ -737,9 +711,7 @@ const mutations = mutationCache.findAll({ status: 'pending' })
 
 #### Inherited from
 
-```ts
-QC.getMutationCache
-```
+`QC.getMutationCache`
 
 ***
 
@@ -778,9 +750,7 @@ const defaultOptions = queryClient.getMutationDefaults(['addPost'])
 
 #### Overrides
 
-```ts
-QC.getMutationDefaults
-```
+`QC.getMutationDefaults`
 
 ***
 
@@ -834,9 +804,7 @@ const data = queryClient.getQueriesData({ queryKey: ['posts'] })
 
 #### Overrides
 
-```ts
-QC.getQueriesData
-```
+`QC.getQueriesData`
 
 ***
 
@@ -868,9 +836,7 @@ const queries = queryCache.findAll({ queryKey: ['posts'] })
 
 #### Inherited from
 
-```ts
-QC.getQueryCache
-```
+`QC.getQueryCache`
 
 ***
 
@@ -923,9 +889,7 @@ The cached data for the query, or `undefined` if no query with this key has been
 
 ##### Overrides
 
-```ts
-QC.getQueryData
-```
+`QC.getQueryData`
 
 #### Call Signature
 
@@ -963,9 +927,7 @@ The cached data for the query, or `undefined` if no query with this key has been
 
 ##### Overrides
 
-```ts
-QC.getQueryData
-```
+`QC.getQueryData`
 
 ***
 
@@ -1004,9 +966,7 @@ const defaultOptions = queryClient.getQueryDefaults(['posts'])
 
 #### Overrides
 
-```ts
-QC.getQueryDefaults
-```
+`QC.getQueryDefaults`
 
 ***
 
@@ -1071,9 +1031,7 @@ console.log(state?.dataUpdatedAt)
 
 ##### Overrides
 
-```ts
-QC.getQueryState
-```
+`QC.getQueryState`
 
 #### Call Signature
 
@@ -1108,9 +1066,7 @@ Defined in: [packages/vue-query/src/queryClient.ts:236](https://github.com/TanSt
 
 ##### Overrides
 
-```ts
-QC.getQueryState
-```
+`QC.getQueryState`
 
 ***
 
@@ -1189,9 +1145,7 @@ try {
 
 ##### Overrides
 
-```ts
-QC.infiniteQuery
-```
+`QC.infiniteQuery`
 
 #### Call Signature
 
@@ -1250,9 +1204,7 @@ provided. It rejects with the error from the fetch or from `select`.
 
 ##### Overrides
 
-```ts
-QC.infiniteQuery
-```
+`QC.infiniteQuery`
 
 ***
 
@@ -1298,9 +1250,7 @@ A promise that resolves after refetching, or immediately for `refetchType: 'none
 
 #### Overrides
 
-```ts
-QC.invalidateQueries
-```
+`QC.invalidateQueries`
 
 ***
 
@@ -1341,9 +1291,7 @@ if (queryClient.isFetching()) {
 
 #### Overrides
 
-```ts
-QC.isFetching
-```
+`QC.isFetching`
 
 ***
 
@@ -1378,9 +1326,7 @@ a mutation with `unknown` data and `DefaultError` as its error type.
 
 ##### Overrides
 
-```ts
-QC.isMutating
-```
+`QC.isMutating`
 
 #### Call Signature
 
@@ -1404,9 +1350,7 @@ Counts pending mutations and accepts refs in the filters.
 
 ##### Overrides
 
-```ts
-QC.isMutating
-```
+`QC.isMutating`
 
 ***
 
@@ -1429,9 +1373,7 @@ the shared listeners until the last one unmounts.
 
 #### Inherited from
 
-```ts
-QC.mount
-```
+`QC.mount`
 
 ***
 
@@ -1490,9 +1432,7 @@ use void queryClient.infiniteQuery(options) instead. You can swallow errors with
 
 ##### Overrides
 
-```ts
-QC.prefetchInfiniteQuery
-```
+`QC.prefetchInfiniteQuery`
 
 #### Call Signature
 
@@ -1547,9 +1487,7 @@ use void queryClient.infiniteQuery(options) instead. You can swallow errors with
 
 ##### Overrides
 
-```ts
-QC.prefetchInfiniteQuery
-```
+`QC.prefetchInfiniteQuery`
 
 ***
 
@@ -1605,9 +1543,7 @@ Use queryClient.query(options) instead. You can swallow errors with `.catch(noop
 
 ##### Overrides
 
-```ts
-QC.prefetchQuery
-```
+`QC.prefetchQuery`
 
 #### Call Signature
 
@@ -1659,9 +1595,7 @@ Use queryClient.query(options) instead. You can swallow errors with `.catch(noop
 
 ##### Overrides
 
-```ts
-QC.prefetchQuery
-```
+`QC.prefetchQuery`
 
 ***
 
@@ -1750,9 +1684,7 @@ try {
 
 ##### Overrides
 
-```ts
-QC.query
-```
+`QC.query`
 
 #### Call Signature
 
@@ -1827,9 +1759,7 @@ rejects with the error from the fetch or from `select`.
 
 ##### Overrides
 
-```ts
-QC.query
-```
+`QC.query`
 
 ***
 
@@ -1890,9 +1820,7 @@ await queryClient.refetchQueries({ queryKey: ['posts'], type: 'active' })
 
 #### Overrides
 
-```ts
-QC.refetchQueries
-```
+`QC.refetchQueries`
 
 ***
 
@@ -1936,9 +1864,7 @@ queryClient.removeQueries({ queryKey: ['posts'], exact: true })
 
 #### Overrides
 
-```ts
-QC.removeQueries
-```
+`QC.removeQueries`
 
 ***
 
@@ -1990,9 +1916,7 @@ await queryClient.resetQueries({ queryKey: ['posts'], exact: true })
 
 #### Overrides
 
-```ts
-QC.resetQueries
-```
+`QC.resetQueries`
 
 ***
 
@@ -2024,9 +1948,7 @@ await queryClient.resumePausedMutations()
 
 #### Inherited from
 
-```ts
-QC.resumePausedMutations
-```
+`QC.resumePausedMutations`
 
 ***
 
@@ -2072,9 +1994,7 @@ queryClient.setDefaultOptions({
 
 #### Overrides
 
-```ts
-QC.setDefaultOptions
-```
+`QC.setDefaultOptions`
 
 ***
 
@@ -2138,9 +2058,7 @@ queryClient.setMutationDefaults(['addPost'], { mutationFn: addPost })
 
 #### Overrides
 
-```ts
-QC.setMutationDefaults
-```
+`QC.setMutationDefaults`
 
 ***
 
@@ -2205,9 +2123,7 @@ queryClient.setQueriesData({ queryKey: ['posts'] }, (oldPosts) =>
 
 #### Overrides
 
-```ts
-QC.setQueriesData
-```
+`QC.setQueriesData`
 
 ***
 
@@ -2291,9 +2207,7 @@ queryClient.setQueryData(['posts'], (oldPosts) => [...oldPosts, newPost])
 
 ##### Overrides
 
-```ts
-QC.setQueryData
-```
+`QC.setQueryData`
 
 #### Call Signature
 
@@ -2356,9 +2270,7 @@ the write is skipped and the cache is left unchanged.
 
 ##### Overrides
 
-```ts
-QC.setQueryData
-```
+`QC.setQueryData`
 
 ***
 
@@ -2423,9 +2335,7 @@ await queryClient.query({ queryKey: ['posts'] })
 
 #### Overrides
 
-```ts
-QC.setQueryDefaults
-```
+`QC.setQueryDefaults`
 
 ***
 
@@ -2447,6 +2357,4 @@ listeners once the mount count returns to `0`.
 
 #### Inherited from
 
-```ts
-QC.unmount
-```
+`QC.unmount`
