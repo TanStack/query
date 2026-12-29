@@ -1,9 +1,9 @@
 'use client'
-import { MutationObserver, noop, notifyManager } from '@tanstack/query-core'
+import { MutationObserver, noop, resolveValue } from '@tanstack/query-core'
 import * as React from 'react'
 import { useQueryClient } from './QueryClientProvider'
 import { useObserver } from './useObserver'
-import { shouldThrowError } from './utils'
+import { useSnapshot } from './utils'
 import type {
   DefaultError,
   MutateOptions,
@@ -197,28 +197,19 @@ export function useMutation<
   const client = useQueryClient(queryClient)
 
   const observer = useObserver(
-    client,
     () =>
       new MutationObserver<TData, TError, TVariables, TOnMutateResult>(
         client,
         options,
       ),
+    client,
   )
 
   React.useEffect(() => {
     observer.setOptions(options)
-  }, [observer, options])
+  })
 
-  const getSnapshot = () => observer.getCurrentResult()
-  const result = React.useSyncExternalStore(
-    React.useCallback(
-      (onStoreChange) =>
-        observer.subscribe(notifyManager.batchCalls(onStoreChange)),
-      [observer],
-    ),
-    getSnapshot,
-    getSnapshot,
-  )
+  const result = useSnapshot(observer, () => observer.getCurrentResult())
 
   const mutate = React.useCallback<
     UseMutateFunction<TData, TError, TVariables, TOnMutateResult>
@@ -240,7 +231,7 @@ export function useMutation<
   > = observer.options
   if (
     result.error &&
-    shouldThrowError(observerOptions.throwOnError, result.error)
+    resolveValue(observerOptions.throwOnError, result.error)
   ) {
     throw result.error
   }

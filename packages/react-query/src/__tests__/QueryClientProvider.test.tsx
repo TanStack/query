@@ -3,6 +3,8 @@ import {
   QueryCache,
   QueryClient,
   QueryClientProvider,
+  focusManager,
+  onlineManager,
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query'
@@ -141,6 +143,22 @@ describe('QueryClientProvider', () => {
     expect(rendered.getByText('test')).toBeInTheDocument()
 
     expect(queryCache.find({ queryKey: key })?.options.gcTime).toBe(Infinity)
+  })
+
+  it('should stop listening to focus and online events when it unmounts', () => {
+    const queryClient = new QueryClient()
+
+    const rendered = render(
+      <QueryClientProvider client={queryClient}>text</QueryClientProvider>,
+    )
+
+    expect(focusManager.hasListeners()).toBe(true)
+    expect(onlineManager.hasListeners()).toBe(true)
+
+    rendered.unmount()
+
+    expect(focusManager.hasListeners()).toBe(false)
+    expect(onlineManager.hasListeners()).toBe(false)
   })
 
   describe('useQueryClient', () => {

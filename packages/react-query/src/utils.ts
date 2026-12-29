@@ -1,5 +1,5 @@
 'use client'
-import { noop, subscribeToSnapshot } from '@tanstack/query-core'
+import { noop } from '@tanstack/query-core'
 import * as React from 'react'
 
 /**
@@ -7,32 +7,17 @@ import * as React from 'react'
  * flushes lead to one read.
  * @param store - The cache or observer that announces changes.
  * @param getSnapshot - Must return the same value until the store changes.
- * @param enabled - Whether to subscribe to the store.
+ * @param isPassive - Whether to read the snapshot without subscribing to the store.
  * @returns The latest snapshot.
  */
 export const useSnapshot = <T>(
-  store: { subscribe: (listener: () => void) => () => void },
+  store: { listen: (listener: () => void) => () => void },
   getSnapshot: () => T,
-  enabled = true,
+  isPassive?: boolean,
 ): T =>
   React.useSyncExternalStore(
-    React.useCallback(
-      (onStoreChange) =>
-        enabled ? subscribeToSnapshot(store.subscribe, onStoreChange) : noop,
-      [store, enabled],
-    ),
+    // React needs no function for the cleanup when there is nothing to clean up
+    (isPassive ? noop : store.listen) as typeof store.listen,
     getSnapshot,
     getSnapshot,
   )
-
-/**
- * Resolves the adapter's error boundary option.
- * @param throwOnError - A boolean or a predicate.
- * @param params - The arguments passed to the predicate.
- * @returns Whether to throw the error.
- */
-export const shouldThrowError = <T extends (...args: Array<any>) => boolean>(
-  throwOnError: boolean | T | undefined,
-  ...params: Parameters<T>
-): boolean | undefined =>
-  typeof throwOnError === 'function' ? throwOnError(...params) : throwOnError

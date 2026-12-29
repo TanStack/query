@@ -11,6 +11,7 @@ describe('onlineManager', () => {
     it('should only expose its documented members', () => {
       expectTypeOf<keyof OnlineManager>().toEqualTypeOf<
         | 'subscribe'
+        | 'listen'
         | 'hasListeners'
         | 'notify'
         | 'setEventListener'

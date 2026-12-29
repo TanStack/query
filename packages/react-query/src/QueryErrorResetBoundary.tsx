@@ -1,4 +1,5 @@
 'use client'
+import { resolveValue } from '@tanstack/query-core'
 import * as React from 'react'
 
 // CONTEXT
@@ -64,13 +65,13 @@ const getValue = (
     /**
      * Clears the reset state, so queries know not to try again until the boundary is reset again.
      */
-    clearReset: () => {
+    clearReset() {
       state.isReset = false
     },
     /**
      * Resets any query errors within the boundary, so queries know they can try again.
      */
-    reset: () => {
+    reset() {
       state.isReset = true
     },
     /**
@@ -117,7 +118,7 @@ export const QueryErrorResetBoundaryContext =
  * ```
  */
 export const useQueryErrorResetBoundary = () =>
-  getValue(React.useContext(QueryErrorResetBoundaryContext))
+  getValue(React.use(QueryErrorResetBoundaryContext))
 
 // COMPONENT
 
@@ -179,8 +180,8 @@ export const QueryErrorResetBoundary = ({
 }: QueryErrorResetBoundaryProps) => {
   const [state] = React.useState<QueryErrorResetBoundaryState>({})
   return (
-    <QueryErrorResetBoundaryContext.Provider value={state}>
-      {typeof children === 'function' ? children(getValue(state)) : children}
-    </QueryErrorResetBoundaryContext.Provider>
+    <QueryErrorResetBoundaryContext value={state}>
+      {resolveValue(children, getValue(state))}
+    </QueryErrorResetBoundaryContext>
   )
 }
