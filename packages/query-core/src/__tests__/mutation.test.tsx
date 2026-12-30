@@ -2029,4 +2029,24 @@ describe('mutation', () => {
     ).resolves.toBe('data')
     expect(equalityFn).not.toHaveBeenCalled()
   })
+
+  it('should start the next mutation of the scope when retry throws', async () => {
+    const scope = { id: 'scope' }
+    const first = new MutationObserver(queryClient, {
+      scope,
+      mutationFn: () => Promise.reject(new TypeError('Failed to fetch')),
+      retry: (_, error: any) => error.response.status !== 404,
+    })
+    const second = new MutationObserver(queryClient, {
+      scope,
+      mutationFn: () => Promise.resolve('data'),
+    })
+
+    first.mutate().catch(noop)
+    void second.mutate()
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(first.getCurrentResult().status).toBe('error')
+    expect(second.getCurrentResult().status).toBe('success')
+  })
 })
