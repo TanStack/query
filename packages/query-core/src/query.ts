@@ -921,6 +921,8 @@ export class Query<
               throw error
             }
             return this.state.data
+          } else if (this.#retryer !== retryer) {
+            throw error
           }
         }
         this.#dispatch({
