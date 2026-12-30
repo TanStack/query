@@ -1,9 +1,9 @@
 import { skipToken } from '@tanstack/query-core'
 import { createKey } from '@tanstack/query-test-utils'
+import { useSuspenseInfiniteQuery } from '@tanstack/react-query'
 import { assertType, describe, expectTypeOf, it } from 'vitest'
-import { useSuspenseInfiniteQuery } from '../useSuspenseInfiniteQuery'
 import type { InfiniteData } from '@tanstack/query-core'
-import type { UseSuspenseInfiniteQueryOptions } from '../types'
+import type { UseSuspenseInfiniteQueryOptions } from '@tanstack/react-query'
 
 describe('useSuspenseInfiniteQuery', () => {
   it('should always have data defined', () => {
@@ -14,7 +14,7 @@ describe('useSuspenseInfiniteQuery', () => {
       getNextPageParam: () => 1,
     })
 
-    expectTypeOf(data).toEqualTypeOf<InfiniteData<number, unknown>>()
+    expectTypeOf(data).toEqualTypeOf<InfiniteData<number, number>>()
   })
 
   it('should not allow skipToken in queryFn', () => {

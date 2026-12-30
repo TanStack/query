@@ -1,14 +1,14 @@
 import { createKey, sleep } from '@tanstack/query-test-utils'
-import { act } from '@testing-library/react'
-import * as React from 'react'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   QueryClient,
   useQueries,
   useQuery,
   useSuspenseQueries,
   useSuspenseQuery,
-} from '..'
+} from '@tanstack/react-query'
+import { act } from '@testing-library/react'
+import * as React from 'react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { renderWithClient } from './utils'
 
 type Options = {

@@ -1,10 +1,18 @@
+import {
+  MutationCache,
+  MutationObserver,
+  QueryClient,
+  focusManager,
+  onlineManager,
+} from '@tanstack/query-core'
 import { createKey, sleep } from '@tanstack/query-test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { MutationCache, QueryClient, focusManager, onlineManager } from '..'
-import { MutationObserver } from '../mutationObserver'
 import { executeMutation, mockOnlineManagerIsOnline } from './utils'
-import type { MutationCacheNotifyEvent, MutationFunctionContext } from '..'
-import type { MutationState } from '../mutation'
+import type {
+  MutationCacheNotifyEvent,
+  MutationFunctionContext,
+  MutationState,
+} from '@tanstack/query-core'
 
 describe('mutation', () => {
   let queryClient: QueryClient
@@ -59,7 +67,7 @@ describe('mutation', () => {
     await vi.advanceTimersByTimeAsync(0)
     expect(fn).toHaveBeenCalledTimes(1)
     expect(fn).toHaveBeenCalledWith('vars', {
-      client: queryClient,
+      client: expect.toSatisfy((client) => client === queryClient),
       meta: undefined,
       mutationKey: key,
     })
@@ -82,8 +90,8 @@ describe('mutation', () => {
       isPending: false,
       isPaused: false,
       isSuccess: false,
-      mutate: expect.any(Function),
-      reset: expect.any(Function),
+      mutate: mutation.mutate,
+      reset: mutation.reset,
       status: 'idle',
       variables: undefined,
       submittedAt: 0,
@@ -108,8 +116,8 @@ describe('mutation', () => {
       isPending: true,
       isPaused: false,
       isSuccess: false,
-      mutate: expect.any(Function),
-      reset: expect.any(Function),
+      mutate: mutation.mutate,
+      reset: mutation.reset,
       status: 'pending',
       variables: 'todo',
       submittedAt: expect.any(Number),
@@ -126,8 +134,8 @@ describe('mutation', () => {
       isPending: true,
       isPaused: false,
       isSuccess: false,
-      mutate: expect.any(Function),
-      reset: expect.any(Function),
+      mutate: mutation.mutate,
+      reset: mutation.reset,
       status: 'pending',
       variables: 'todo',
       submittedAt: expect.any(Number),
@@ -144,8 +152,8 @@ describe('mutation', () => {
       isPending: false,
       isPaused: false,
       isSuccess: true,
-      mutate: expect.any(Function),
-      reset: expect.any(Function),
+      mutate: mutation.mutate,
+      reset: mutation.reset,
       status: 'success',
       variables: 'todo',
       submittedAt: expect.any(Number),
@@ -180,8 +188,8 @@ describe('mutation', () => {
       isPending: true,
       isPaused: false,
       isSuccess: false,
-      mutate: expect.any(Function),
-      reset: expect.any(Function),
+      mutate: mutation.mutate,
+      reset: mutation.reset,
       status: 'pending',
       variables: 'todo',
       submittedAt: expect.any(Number),
@@ -198,8 +206,8 @@ describe('mutation', () => {
       isPending: true,
       isPaused: false,
       isSuccess: false,
-      mutate: expect.any(Function),
-      reset: expect.any(Function),
+      mutate: mutation.mutate,
+      reset: mutation.reset,
       status: 'pending',
       variables: 'todo',
       submittedAt: expect.any(Number),
@@ -216,8 +224,8 @@ describe('mutation', () => {
       isPending: true,
       isPaused: false,
       isSuccess: false,
-      mutate: expect.any(Function),
-      reset: expect.any(Function),
+      mutate: mutation.mutate,
+      reset: mutation.reset,
       status: 'pending',
       variables: 'todo',
       submittedAt: expect.any(Number),
@@ -234,8 +242,8 @@ describe('mutation', () => {
       isPending: false,
       isPaused: false,
       isSuccess: false,
-      mutate: expect.any(Function),
-      reset: expect.any(Function),
+      mutate: mutation.mutate,
+      reset: mutation.reset,
       status: 'error',
       variables: 'todo',
       submittedAt: expect.any(Number),
@@ -335,12 +343,12 @@ describe('mutation', () => {
 
     expect(onMutate).not.toHaveBeenCalled()
     expect(onSuccess).toHaveBeenCalledWith('todo', 'todo', 'todo', {
-      client: queryClient,
+      client: expect.toSatisfy((client) => client === queryClient),
       meta: undefined,
       mutationKey: key,
     })
     expect(onSettled).toHaveBeenCalledWith('todo', null, 'todo', 'todo', {
-      client: queryClient,
+      client: expect.toSatisfy((client) => client === queryClient),
       meta: undefined,
       mutationKey: key,
     })

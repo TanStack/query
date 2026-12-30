@@ -1,7 +1,11 @@
 import { createKey } from '@tanstack/query-test-utils'
+import { queryOptions, useQuery } from '@tanstack/solid-query'
 import { assertType, describe, expectTypeOf, it } from 'vitest'
-import { queryOptions, useQuery } from '../index'
-import type { OmitKeyof, QueryFunction, UseQueryOptions } from '..'
+import type {
+  OmitKeyof,
+  QueryFunction,
+  UseQueryOptions,
+} from '@tanstack/solid-query'
 
 describe('useQuery', () => {
   const key = createKey()

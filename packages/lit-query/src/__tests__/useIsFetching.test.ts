@@ -1,3 +1,8 @@
+import {
+  QueryClientProvider,
+  createQueryController,
+  useIsFetching,
+} from '@tanstack/lit-query'
 import { QueryClient } from '@tanstack/query-core'
 import { createKey, sleep } from '@tanstack/query-test-utils'
 import { LitElement, html } from 'lit'
@@ -10,11 +15,8 @@ import {
   it,
   vi,
 } from 'vitest'
-import { QueryClientProvider } from '../QueryClientProvider.js'
-import { createQueryController } from '../createQueryController.js'
-import { useIsFetching } from '../useIsFetching.js'
 import { generateElementName } from './utils.js'
-import type { IsFetchingAccessor } from '../useIsFetching.js'
+import type { IsFetchingAccessor } from '@tanstack/lit-query'
 
 const providerTagName = generateElementName()
 
