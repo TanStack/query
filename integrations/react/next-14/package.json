@@ -19,13 +19,6 @@
   },
   "nx": {
     "targets": {
-      "test:types": {
-        "dependsOn": [
-          "^compile",
-          "^build",
-          "build"
-        ]
-      },
       "build": {
         "outputs": [
           "{projectRoot}/.next/types",
