@@ -90,7 +90,7 @@ describe('injectIsMutating', () => {
   })
 
   it('should support signal reads in filter predicates', async () => {
-    const mutation = Mutation.build(queryClient, {
+    const mutation = new Mutation(queryClient, {
       mutationFn: () => sleep(100).then(() => 'data'),
     })
     void mutation.execute(undefined)

@@ -296,7 +296,7 @@ describe('Devtools', () => {
       const mutationCache = queryClient.getMutationCache()
       const buildMutations = (count: number) => {
         for (let index = 0; index < count; index++) {
-          Mutation.build(queryClient, {
+          new Mutation(queryClient, {
             mutationKey: [`mutation-${index}`],
           })
         }
@@ -345,7 +345,7 @@ describe('Devtools', () => {
 
     it('should keep mutation clicks aligned after a same-count sort change', () => {
       for (let index = 0; index < 100; index++) {
-        Mutation.build(queryClient, {
+        new Mutation(queryClient, {
           mutationKey: [`reorder-${index}`],
         })
       }
@@ -365,13 +365,15 @@ describe('Devtools', () => {
     })
 
     it('should bound mutation rows, preserve offscreen details, and filter from a distant offset', async () => {
-      const mutations = Array.from({ length: 2000 }, (_, index) =>
-        Mutation.build(queryClient, {
-          mutationKey: [
-            index === 1999 ? 'mutation-target' : `mutation-${index}`,
-          ],
-          mutationFn: () => Promise.resolve(`result-${index}`),
-        }),
+      const mutations = Array.from(
+        { length: 2000 },
+        (_, index) =>
+          new Mutation(queryClient, {
+            mutationKey: [
+              index === 1999 ? 'mutation-target' : `mutation-${index}`,
+            ],
+            mutationFn: () => Promise.resolve(`result-${index}`),
+          }),
       )
       const selected = mutations[0]
       assert(selected)
@@ -504,11 +506,11 @@ describe('Devtools', () => {
 
       it('should keep mutation selection, notifications, and cleanup independent', async () => {
         const secondClient = new QueryClient()
-        const firstMutation = Mutation.build(queryClient, {
+        const firstMutation = new Mutation(queryClient, {
           mutationKey: ['mutation-a'],
           mutationFn: () => Promise.resolve('first-result'),
         })
-        const secondMutation = Mutation.build(secondClient, {
+        const secondMutation = new Mutation(secondClient, {
           mutationKey: ['mutation-b'],
           mutationFn: () => Promise.resolve('second-result'),
         })
@@ -663,7 +665,7 @@ describe('Devtools', () => {
         fireEvent.click(panel.getByText('Mutations'))
         setClient(secondClient)
 
-        await Mutation.build(secondClient, {
+        await new Mutation(secondClient, {
           mutationKey: ['switch-mutation'],
           mutationFn: () => Promise.resolve('new-result'),
         }).execute({})
@@ -690,7 +692,7 @@ describe('Devtools', () => {
         const panel = within(rendered.container)
         fireEvent.click(panel.getByText('Mutations'))
 
-        void Mutation.build(queryClient, {
+        void new Mutation(queryClient, {
           mutationKey: ['previous-mutation'],
           mutationFn: () => new Promise(noop),
         }).execute({})
@@ -1249,7 +1251,7 @@ describe('Devtools', () => {
 
       fireEvent.click(rendered.getByText('Mutations'))
 
-      const mutation = Mutation.build(queryClient, {
+      const mutation = new Mutation(queryClient, {
         mutationKey: ['add-post'],
         mutationFn: () => Promise.resolve('ok'),
       })
@@ -1265,7 +1267,7 @@ describe('Devtools', () => {
 
       fireEvent.click(rendered.getByText('Mutations'))
 
-      Mutation.build(queryClient, {
+      new Mutation(queryClient, {
         mutationKey: ['idle-mut'],
         mutationFn: () => Promise.resolve('ok'),
       })
@@ -1590,12 +1592,12 @@ describe('Devtools', () => {
     })
 
     it('should search read-only mutation Data and reset search when the selection changes', async () => {
-      const first = Mutation.build(queryClient, {
+      const first = new Mutation(queryClient, {
         mutationKey: ['search-first'],
         mutationFn: () =>
           Promise.resolve({ nested: { name: 'mutation needle' } }),
       })
-      const second = Mutation.build(queryClient, {
+      const second = new Mutation(queryClient, {
         mutationKey: ['search-second'],
         mutationFn: () => Promise.resolve({ nested: { name: 'other' } }),
       })
@@ -1664,7 +1666,7 @@ describe('Devtools', () => {
       'should initialize matching mutation explorers from the %s scope',
       async (scope) => {
         for (const source of ['data', 'variables', 'both']) {
-          await Mutation.build(queryClient, {
+          await new Mutation(queryClient, {
             mutationKey: ['needle', source],
             mutationFn: () =>
               Promise.resolve({
@@ -1881,7 +1883,7 @@ describe('Devtools', () => {
 
       fireEvent.click(rendered.getByText('Mutations'))
 
-      const mutation = Mutation.build(queryClient, {
+      const mutation = new Mutation(queryClient, {
         mutationKey: ['mutation-detail'],
         mutationFn: () => Promise.resolve('ok'),
       })
@@ -1918,7 +1920,7 @@ describe('Devtools', () => {
       async (scope) => {
         let resolve!: () => void
         const variables = { name: 'before' }
-        const mutation = Mutation.build(queryClient, {
+        const mutation = new Mutation(queryClient, {
           mutationKey: ['update-variables'],
           mutationFn: async (input: typeof variables) => {
             await new Promise<void>((done) => {
@@ -1973,11 +1975,11 @@ describe('Devtools', () => {
       const rendered = renderDevtools({ initialIsOpen: true })
       fireEvent.click(rendered.getByText('Mutations'))
 
-      const matching = Mutation.build(queryClient, {
+      const matching = new Mutation(queryClient, {
         mutationKey: ['filter-match'],
         mutationFn: () => Promise.resolve('ok'),
       })
-      const other = Mutation.build(queryClient, {
+      const other = new Mutation(queryClient, {
         mutationKey: ['filter-other'],
         mutationFn: () => Promise.resolve('ok'),
       })
@@ -2004,7 +2006,7 @@ describe('Devtools', () => {
       )
       fireEvent.click(rendered.getByText('Mutations'))
       const execute = (key: string, variables: unknown, data: unknown) =>
-        Mutation.build(queryClient, {
+        new Mutation(queryClient, {
           mutationKey: [key],
           mutationFn: () => Promise.resolve(data),
         }).execute(variables)

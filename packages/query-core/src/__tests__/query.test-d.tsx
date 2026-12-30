@@ -537,7 +537,7 @@ describe('query', () => {
   })
 
   describe('setOptions', () => {
-    it('should accept the query options or nothing', () => {
+    it('should accept the query options', () => {
       const query = queryClient
         .getQueryCache()
         .build<{ value: string }, CustomError>(queryClient, {
@@ -545,7 +545,6 @@ describe('query', () => {
           queryFn: () => Promise.resolve({ value: 'data' }),
         })
 
-      query.setOptions()
       query.setOptions({
         queryKey: createKey(),
         queryFn: () => Promise.resolve({ value: 'data' }),

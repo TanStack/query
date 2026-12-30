@@ -11,11 +11,11 @@ benchmark(
   () => {
     const client = new QueryClient()
     const cache = client.getMutationCache()
-    const firstUpdates = keys.map((mutationKey) =>
-      Mutation.build(client, { mutationKey }),
+    const firstUpdates = keys.map(
+      (mutationKey) => new Mutation(client, { mutationKey }),
     )
     for (const mutationKey of keys) {
-      Mutation.build(client, { mutationKey })
+      new Mutation(client, { mutationKey })
     }
     let matches: Array<Mutation | undefined>
 

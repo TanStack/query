@@ -26,7 +26,7 @@ describe('garbage collection after cache removal', () => {
 
   it('should clear an existing mutation timer on clear', () => {
     const cache = client.getMutationCache()
-    Mutation.build(client, {})
+    new Mutation(client, {})
     expect(vi.getTimerCount()).toBe(1)
 
     cache.clear()
@@ -37,7 +37,7 @@ describe('garbage collection after cache removal', () => {
 
   it('should clear an existing mutation timer on remove', () => {
     const cache = client.getMutationCache()
-    const mutation = Mutation.build(client, {})
+    const mutation = new Mutation(client, {})
     expect(vi.getTimerCount()).toBe(1)
 
     cache.remove(mutation)

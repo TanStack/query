@@ -214,7 +214,7 @@ describe('useIsMutating', () => {
 
     const rendered = render(() => <Page />)
 
-    const firstMutation = Mutation.build(queryClient1, {
+    const firstMutation = new Mutation(queryClient1, {
       mutationFn: () => sleep(20).then(() => 'data1'),
     })
     const firstMutationPromise = firstMutation.execute(undefined)
@@ -225,7 +225,7 @@ describe('useIsMutating', () => {
     expect(unsubscribe1).toHaveBeenCalledTimes(1)
     expect(rendered.getByText('mutating: 0')).toBeInTheDocument()
 
-    const secondMutation = Mutation.build(queryClient2, {
+    const secondMutation = new Mutation(queryClient2, {
       mutationFn: () => sleep(20).then(() => 'data2'),
     })
     const secondMutationPromise = secondMutation.execute(undefined)

@@ -1977,11 +1977,7 @@ describe('query', () => {
       queryFn: queryFn,
     })
 
-    const query = new Query({
-      client: queryClient,
-      queryKey: key,
-      queryHash: hashKey(key),
-    })
+    const query = new Query(queryClient, { queryKey: key })
 
     query.addObserver(observer)
 
@@ -1991,18 +1987,28 @@ describe('query', () => {
     expect(query.options.queryFn).toBe(queryFn)
   })
 
+  it('should apply the defaults and add itself to the cache when it is created', () => {
+    const key = createKey()
+    queryClient.setQueryDefaults(key, { meta: { page: 1 } })
+    const onEvent = vi.fn<(event: QueryCacheNotifyEvent) => void>()
+    const unsubscribe = queryCache.subscribe(onEvent)
+
+    const query = new Query(queryClient, { queryKey: key })
+
+    expect(query.meta).toStrictEqual({ page: 1 })
+    expect(queryCache.find({ queryKey: key })).toBe(query)
+    expect(onEvent.mock.calls).toStrictEqual([[{ type: 'added', query }]])
+    unsubscribe()
+  })
+
   it('should call initialData function when it is a function', () => {
     const key = createKey()
     const initialDataFn = vi.fn<() => string>(() => 'initial data')
 
-    const query = new Query({
-      client: queryClient,
+    const query = new Query(queryClient, {
       queryKey: key,
-      queryHash: hashKey(key),
-      options: {
-        queryFn: () => 'data',
-        initialData: initialDataFn,
-      },
+      queryFn: () => 'data',
+      initialData: initialDataFn,
     })
 
     expect(initialDataFn).toHaveBeenCalledTimes(1)
@@ -2106,12 +2112,7 @@ describe('query', () => {
       },
     )
 
-    const query = new Query({
-      client: queryClient,
-      queryKey: key,
-      queryHash: hashKey(key),
-      options: { queryFn },
-    })
+    const query = new Query(queryClient, { queryKey: key, queryFn })
 
     const observer1 = new QueryObserver(queryClient, {
       queryKey: key,

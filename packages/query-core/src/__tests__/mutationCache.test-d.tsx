@@ -263,9 +263,9 @@ describe('mutationCache', () => {
     })
   })
 
-  describe('Mutation.build', () => {
-    it('should carry its type parameters into the mutation it returns', () => {
-      const mutation = Mutation.build<
+  describe('new Mutation', () => {
+    it('should carry its type parameters into the mutation', () => {
+      const mutation = new Mutation<
         { value: string },
         CustomError,
         number,
@@ -286,14 +286,14 @@ describe('mutationCache', () => {
     })
 
     it('should accept an optional initial state', () => {
-      expectTypeOf(
-        Mutation.build<{ value: string }, CustomError, number, string>,
-      )
-        .parameter(2)
-        .toEqualTypeOf<
-          | MutationState<{ value: string }, CustomError, number, string>
-          | undefined
-        >()
+      expectTypeOf<
+        ConstructorParameters<
+          typeof Mutation<{ value: string }, CustomError, number, string>
+        >[2]
+      >().toEqualTypeOf<
+        | MutationState<{ value: string }, CustomError, number, string>
+        | undefined
+      >()
     })
   })
 
