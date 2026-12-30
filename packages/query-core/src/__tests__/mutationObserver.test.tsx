@@ -21,7 +21,7 @@ describe('mutationObserver', () => {
     vi.useRealTimers()
   })
 
-  it('should not remove the current mutation observer on onUnsubscribe if there is still a subscription', async () => {
+  it('should not remove the current mutation observer on unsubscribe if there is still a subscription', async () => {
     const mutation = new MutationObserver(queryClient, {
       mutationFn: (text: string) => sleep(20).then(() => text),
     })
@@ -185,6 +185,27 @@ describe('mutationObserver', () => {
     expect(mutation.getCurrentResult()).toMatchObject({
       status: 'idle',
     })
+
+    unsubscribe()
+  })
+
+  it('should keep the result when the first mutation key is set and reset it when the key changes', async () => {
+    const mutation = new MutationObserver(queryClient, {
+      mutationFn: (text: string) => sleep(5).then(() => text),
+    })
+    const unsubscribe = mutation.subscribe(() => undefined)
+
+    mutation.mutate('input')
+    await vi.advanceTimersByTimeAsync(5)
+    expect(mutation.getCurrentResult().status).toBe('success')
+
+    const mutationKey = createKey()
+    mutation.setOptions({ mutationKey })
+    mutation.setOptions({ mutationKey: [...mutationKey] })
+    expect(mutation.getCurrentResult().status).toBe('success')
+
+    mutation.setOptions({ mutationKey: createKey() })
+    expect(mutation.getCurrentResult().status).toBe('idle')
 
     unsubscribe()
   })
@@ -792,5 +813,64 @@ describe('mutationObserver', () => {
     )
 
     unsubscribe()
+  })
+
+  it('should call the mutate callbacks once when a listener subscribes again', async () => {
+    const observer = new MutationObserver(queryClient, {
+      mutationFn: () => sleep(10).then(() => 'data'),
+    })
+    const onSuccess = vi.fn<() => void>()
+
+    const unsubscribe = observer.subscribe(({ isSuccess }) => {
+      if (isSuccess) {
+        unsubscribe()
+        observer.subscribe(() => {})
+      }
+    })
+    void observer.mutate(undefined, { onSuccess })
+    await vi.advanceTimersByTimeAsync(10)
+
+    expect(onSuccess).toHaveBeenCalledTimes(1)
+  })
+
+  it('should not call the callbacks of mutate for an event of another mutation', async () => {
+    const observer = new MutationObserver(queryClient, {
+      mutationFn: (text: string) => sleep(10).then(() => text),
+    })
+    const unsubscribeObserver = observer.subscribe(noop)
+    void observer.mutate('first')
+
+    // This listener starts the second mutation while `mutate` starts the third one, so the
+    // observer stays subscribed to the second one
+    const unsubscribe = queryClient.getMutationCache().subscribe(({ type }) => {
+      if (type === 'observerRemoved') {
+        unsubscribe()
+        void observer.mutate('second')
+      }
+    })
+    void observer.mutate('third')
+    const onSettled = vi.fn<(data: string | undefined) => void>()
+    void observer.mutate('fourth', { onSettled })
+    await vi.advanceTimersByTimeAsync(10)
+
+    expect(onSettled.mock.calls.map(([data]) => data)).toStrictEqual(['fourth'])
+    unsubscribeObserver()
+  })
+
+  it('should pass the newest result to every listener when the first one mutates again', () => {
+    const observer = new MutationObserver(queryClient, {
+      mutationFn: (text: string) => sleep(10).then(() => text),
+    })
+    const results: Array<string | undefined> = []
+    observer.subscribe(({ variables }) => {
+      if (variables === 'first') {
+        void observer.mutate('second')
+      }
+    })
+    observer.subscribe(({ variables }) => results.push(variables))
+
+    void observer.mutate('first')
+
+    expect(results.at(-1)).toBe('second')
   })
 })

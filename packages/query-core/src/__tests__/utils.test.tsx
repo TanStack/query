@@ -1,5 +1,6 @@
 import {
   Mutation,
+  MutationCache,
   QueryClient,
   hashKey,
   keepPreviousData,
@@ -448,12 +449,22 @@ describe('core/utils', () => {
       const queryClient = new QueryClient()
       const mutation = new Mutation({
         client: queryClient,
-        mutationId: 1,
-        mutationCache: queryClient.getMutationCache(),
         options: {},
       })
 
       expect(matchMutation(filters, mutation)).toBe(false)
+    })
+
+    it('should compare keys with the equalityFn of the mutation cache', () => {
+      const mutationCache = new MutationCache({
+        mutationKey: { equalityFn: (a, b) => a === b || b === '*' },
+      })
+      const mutation = Mutation.build(new QueryClient({ mutationCache }), {
+        mutationKey: ['addPost'],
+      })
+
+      expect(matchMutation({ mutationKey: ['*'] }, mutation)).toBe(true)
+      expect(matchMutation({ mutationKey: ['addUser'] }, mutation)).toBe(false)
     })
   })
 

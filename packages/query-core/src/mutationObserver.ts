@@ -1,4 +1,4 @@
-import { Mutation, defaultMutationOptions, getDefaultState } from './mutation'
+import { Mutation, defaultMutationOptions, initialState } from './mutation'
 import { Subscribable } from './subscribable'
 import { hashKeyByOptions, shallowEqualObjects } from './utils'
 import type { Action } from './mutation'
@@ -10,6 +10,7 @@ import type {
   MutationObserverOptions,
   MutationObserverResult,
 } from './types'
+import type { Identity } from './utils'
 
 // TYPES
 
@@ -43,15 +44,16 @@ export class MutationObserver<
 > {
   options!: MutationObserverOptions<TData, TError, TVariables, TOnMutateResult>
 
-  #client: QueryClient
+  /** @internal */
+  client: QueryClient
+  #currentMutation?: Mutation<TData, TError, TVariables, TOnMutateResult>
+  #mutateOptions?: MutateOptions<TData, TError, TVariables, TOnMutateResult>
   #currentResult!: MutationObserverResult<
     TData,
     TError,
     TVariables,
     TOnMutateResult
   >
-  #currentMutation?: Mutation<TData, TError, TVariables, TOnMutateResult>
-  #mutateOptions?: MutateOptions<TData, TError, TVariables, TOnMutateResult>
 
   constructor(
     client: QueryClient,
@@ -64,19 +66,9 @@ export class MutationObserver<
   ) {
     super()
 
-    this.#client = client
+    this.client = client
     this.setOptions(options)
-    this.bindMethods()
     this.#updateResult()
-  }
-
-  /**
-   * Binds the methods of the result (`mutate` and `reset`) to the observer, so they keep working when
-   * destructured from it.
-   */
-  protected bindMethods(): void {
-    this.mutate = this.mutate.bind(this)
-    this.reset = this.reset.bind(this)
   }
 
   /**
@@ -109,9 +101,13 @@ export class MutationObserver<
     const prevOptions = this.options as
       | MutationObserverOptions<TData, TError, TVariables, TOnMutateResult>
       | undefined
-    const mutationCache = this.#client.getMutationCache()
-    this.options = defaultMutationOptions(this.#client, options)
-    if (prevOptions && !shallowEqualObjects(this.options, prevOptions)) {
+    const mutationCache = this.client.getMutationCache()
+    this.options = defaultMutationOptions(this.client, options)
+    if (
+      prevOptions &&
+      mutationCache.hasListeners() &&
+      !shallowEqualObjects(this.options, prevOptions)
+    ) {
       mutationCache.notify({
         type: 'observerOptionsUpdated',
         mutation: this.#currentMutation,
@@ -153,17 +149,69 @@ export class MutationObserver<
   }
 
   /**
-   * Updates the observer's result when the observed mutation changes, and notifies its listeners.
+   * Updates the observer's result when the observed mutation changes, calls the callbacks passed to
+   * `mutate` if a run has settled, and notifies the listeners.
    * @internal
-   * @param action - The action that updated the observed mutation, passed on to the observer's
-   * callbacks.
+   * @param type - The type of the action that has changed the mutation.
    */
-  onMutationUpdate(
-    action: Action<TData, TError, TVariables, TOnMutateResult>,
+  onUpdate(
+    type?: Action<TData, TError, TVariables, TOnMutateResult>['type'],
   ): void {
     this.#updateResult()
 
-    this.#notify(action)
+    // First trigger the mutate callbacks
+    // Snapshot mutateOptions before dispatching — a callback (e.g. onSuccess)
+    // may call mutate() again, which overwrites this.#mutateOptions in place.
+    // Without the snapshot, onSettled would fire with the *next* mutation's
+    // options but the *current* mutation's data/variables.
+    const mutateOptions = this.#mutateOptions
+    const {
+      error,
+      variables,
+      context: onMutateResult,
+      data,
+      status,
+    } = this.#currentResult
+    // Both have to match: the status is still `error` while a run that a callback has started is
+    // retried, and the observer can already watch another mutation when this event arrives.
+    if (
+      type === status &&
+      status !== 'pending' &&
+      mutateOptions &&
+      this.hasListeners()
+    ) {
+      const context = {
+        client: this.client,
+        meta: this.options.meta,
+        mutationKey: this.options.mutationKey,
+      } satisfies MutationFunctionContext
+
+      try {
+        if (status === 'success') {
+          mutateOptions.onSuccess?.(data, variables, onMutateResult, context)
+        } else {
+          mutateOptions.onError?.(error, variables, onMutateResult, context)
+        }
+      } catch (e) {
+        void Promise.reject(e)
+      }
+      try {
+        mutateOptions.onSettled?.(
+          data,
+          error,
+          variables,
+          onMutateResult,
+          context,
+        )
+      } catch (e) {
+        void Promise.reject(e)
+      }
+    }
+
+    // Then trigger the listeners
+    for (const listener of this.listeners) {
+      listener(this.#currentResult)
+    }
   }
 
   /**
@@ -181,6 +229,8 @@ export class MutationObserver<
     return this.#currentResult
   }
 
+  // Arrow functions, because every result hands out `reset` and `mutate` without the observer
+
   /**
    * Detaches the observer from the mutation it is currently observing (if
    * any) and resets the observed result back to its default, `idle` state.
@@ -195,14 +245,13 @@ export class MutationObserver<
    * observer.reset()
    * ```
    */
-  reset(): void {
+  reset = (Object as Identity)((): void => {
     // reset needs to remove the observer from the mutation because there is no way to "get it back"
     // another mutate call will yield a new mutation!
     this.#currentMutation?.removeObserver(this)
     this.#currentMutation = undefined
-    this.#updateResult()
-    this.#notify()
-  }
+    this.onUpdate()
+  })
 
   /**
    * Builds a new `Mutation` in the `MutationCache` using the observer's
@@ -224,25 +273,25 @@ export class MutationObserver<
    * )
    * ```
    */
-  mutate(
-    variables: TVariables,
-    options?: MutateOptions<TData, TError, TVariables, TOnMutateResult>,
-  ): Promise<TData> {
-    this.#mutateOptions = options
+  mutate = (Object as Identity)(
+    (
+      variables: TVariables,
+      options?: MutateOptions<TData, TError, TVariables, TOnMutateResult>,
+    ): Promise<TData> => {
+      this.#mutateOptions = options
 
-    this.#currentMutation?.removeObserver(this)
+      this.#currentMutation?.removeObserver(this)
 
-    this.#currentMutation = Mutation.build(this.#client, this.options)
+      this.#currentMutation = Mutation.build(this.client, this.options)
 
-    this.#currentMutation.addObserver(this)
+      this.#currentMutation.addObserver(this)
 
-    return this.#currentMutation.execute(variables)
-  }
+      return this.#currentMutation.execute(variables)
+    },
+  )
 
   #updateResult(): void {
-    const state =
-      this.#currentMutation?.state ??
-      getDefaultState<TData, TError, TVariables, TOnMutateResult>()
+    const state = this.#currentMutation?.state ?? initialState
 
     this.#currentResult = {
       ...state,
@@ -253,69 +302,5 @@ export class MutationObserver<
       mutate: this.mutate,
       reset: this.reset,
     } as MutationObserverResult<TData, TError, TVariables, TOnMutateResult>
-  }
-
-  #notify(action?: Action<TData, TError, TVariables, TOnMutateResult>): void {
-    // First trigger the mutate callbacks
-    // Snapshot mutateOptions before dispatching — a callback (e.g. onSuccess)
-    // may call mutate() again, which overwrites this.#mutateOptions in place.
-    // Without the snapshot, onSettled would fire with the *next* mutation's
-    // options but the *current* mutation's data/variables.
-    const mutateOptions = this.#mutateOptions
-    const isSuccess = action?.type === 'success'
-    if (
-      mutateOptions &&
-      this.hasListeners() &&
-      (isSuccess || action?.type === 'error')
-    ) {
-      const {
-        data,
-        error,
-        variables,
-        context: onMutateResult,
-      } = this.#currentResult
-
-      const context = {
-        client: this.#client,
-        meta: this.options.meta,
-        mutationKey: this.options.mutationKey,
-      } satisfies MutationFunctionContext
-
-      try {
-        if (isSuccess) {
-          mutateOptions.onSuccess?.(
-            data as TData,
-            variables as TVariables,
-            onMutateResult,
-            context,
-          )
-        } else {
-          mutateOptions.onError?.(
-            error as TError,
-            variables as TVariables,
-            onMutateResult,
-            context,
-          )
-        }
-      } catch (e) {
-        void Promise.reject(e)
-      }
-      try {
-        mutateOptions.onSettled?.(
-          data,
-          error,
-          variables as TVariables,
-          onMutateResult,
-          context,
-        )
-      } catch (e) {
-        void Promise.reject(e)
-      }
-    }
-
-    // Then trigger the listeners
-    this.listeners.forEach((listener) => {
-      listener(this.#currentResult)
-    })
   }
 }

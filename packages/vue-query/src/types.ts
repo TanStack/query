@@ -5,7 +5,6 @@ import type {
   HydrateOptions,
   MutationCache,
   MutationObserverOptions,
-  OmitKeyof,
   Query,
   QueryCache,
   QueryKey,
@@ -96,18 +95,15 @@ export type ShallowOption = {
 }
 
 /**
- * The options of a mutation. Same as {@link MutationObserverOptions} from `@tanstack/query-core`, minus the
- * internal `_defaulted` flag, plus the `shallow` option.
+ * The options of a mutation. Same as {@link MutationObserverOptions} from `@tanstack/query-core`, plus the
+ * `shallow` option.
  */
 export type MutationOptions<
   TData = unknown,
   TError = DefaultError,
   TVariables = void,
   TOnMutateResult = unknown,
-> = OmitKeyof<
-  MutationObserverOptions<TData, TError, TVariables, TOnMutateResult>,
-  '_defaulted'
-> &
+> = MutationObserverOptions<TData, TError, TVariables, TOnMutateResult> &
   ShallowOption & {
     /**
      * Set to `true` to throw mutation errors to the nearest error boundary.

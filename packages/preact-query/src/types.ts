@@ -419,7 +419,7 @@ export type UseSuspenseInfiniteQueryResult<
 export type AnyUseMutationOptions = UseMutationOptions<any, any, any, any>
 /**
  * The options accepted by `useMutation`. Same as {@link MutationObserverOptions} from `@tanstack/query-core`,
- * with `throwOnError` and without the internal `_defaulted` flag.
+ * with `throwOnError`.
  * @template TData - The type your mutation function resolves to.
  * @template TError - The type of errors your mutation function may throw.
  * @template TVariables - The type of the variable passed to `mutate`/`mutateAsync`.
@@ -431,10 +431,7 @@ export interface UseMutationOptions<
   TError = DefaultError,
   TVariables = void,
   TOnMutateResult = unknown,
-> extends OmitKeyof<
-  MutationObserverOptions<TData, TError, TVariables, TOnMutateResult>,
-  '_defaulted'
-> {
+> extends MutationObserverOptions<TData, TError, TVariables, TOnMutateResult> {
   /**
    * Set to `true` to throw mutation errors to the nearest error boundary.
    * A predicate receives the error and decides whether to throw.
