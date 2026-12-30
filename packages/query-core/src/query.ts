@@ -458,10 +458,14 @@ export class Query<
     // A listener can call this again while the fetch is being cancelled
     if (this.#fetchPromise && !retryer!.cancelled) {
       retryer!.cancelled = new CancelledError(options)
-      if (options?.revert) {
-        this.setState({ ...this.#revertState, fetchStatus: 'idle' })
+      try {
+        if (options?.revert) {
+          this.setState({ ...this.#revertState, fetchStatus: 'idle' })
+        }
+      } finally {
+        // Also when a listener throws
+        retryer!.cancel()
       }
-      retryer!.cancel()
     }
     // The rejected fetch settles first
     return Promise.resolve()
@@ -845,6 +849,8 @@ export class Query<
             { type: 'fetch', meta: fetchOptions?.meta },
             fetchState(this.state, queryOptions, fetchOptions?.meta),
           )
+          // A listener can start another fetch
+          this.cancel({ silent: true })
           this.#retryer = retryer
           data = await retryer.promise
         } finally {
@@ -886,22 +892,25 @@ export class Query<
           }
           return result
         }
-        this.#dispatch(
-          { type: 'error', error },
-          {
-            ...this.state,
-            // flag existing data as invalidated if we get a background error
-            // note that "no data" always means stale so we can set unconditionally here
-            isInvalidated: true,
-            errorUpdateCount: this.state.errorUpdateCount + 1,
-            status: 'error',
-            error,
-            errorUpdatedAt: Date.now(),
-            fetchFailureCount: this.state.fetchFailureCount + 1,
-            fetchFailureReason: error,
-            fetchStatus: 'idle',
-          },
-        )
+        // A cache callback can start the next fetch before it throws. The state then belongs to that one.
+        if (!this.#fetchPromise) {
+          this.#dispatch(
+            { type: 'error', error },
+            {
+              ...this.state,
+              // flag existing data as invalidated if we get a background error
+              // note that "no data" always means stale so we can set unconditionally here
+              isInvalidated: true,
+              errorUpdateCount: this.state.errorUpdateCount + 1,
+              status: 'error',
+              error,
+              errorUpdatedAt: Date.now(),
+              fetchFailureCount: this.state.fetchFailureCount + 1,
+              fetchFailureReason: error,
+              fetchStatus: 'idle',
+            },
+          )
+        }
 
         // Notify cache callback
         this.#cache.config.onError?.(error, this as Query<any, any, any, any>)
