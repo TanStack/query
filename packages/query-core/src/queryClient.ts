@@ -334,7 +334,8 @@ export class QueryClient {
    * Removes queries from the cache that match the given filters. Unlike
    * {@link QueryClient#invalidateQueries} or {@link QueryClient#refetchQueries}, this removes
    * matching queries from the cache instead of refetching them. Without filters, every query in
-   * the cache is removed.
+   * the cache is removed. A mounted component keeps the data of a removed query until its next render,
+   * use {@link QueryClient#resetQueries} to fetch new data right away.
    * @param filters - The filters that select which queries to remove. Without filters, every query
    * is removed.
    * @example
