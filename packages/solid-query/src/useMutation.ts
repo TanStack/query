@@ -155,15 +155,20 @@ export function useMutation<
     // drain path only needs the return value/throw, so all reactive
     // bookkeeping — flight overlay and durable settle — is client-only.
     if (!isServer) setFlight({ variables })
-    if (opts.onMutate) yield opts.onMutate(variables, callbackContext)
+    const { onMutate } = opts
+      const mutated =
+        onMutate && (async () => onMutate(variables, callbackContext))()
+      mutated?.catch(noop)
 
     const c = untrack(client)
     const mutation = c.getMutationCache().build(c, {
       ...opts,
-      // Options-level callbacks re-run below, inside the transaction —
-      // executing them here (inside the await gap) would let their
-      // cache writes and invalidations escape the atomic settle.
-      onMutate: undefined,
+      // onMutate is invoked eagerly above (optimistic writes) but
+      // awaited by query-core here, inside the mutation scope; the
+      // other options-level callbacks re-run below, inside the
+      // transaction — executing them here (inside the await gap)
+      // would let their cache writes escape the atomic settle.
+      onMutate: mutated && (() => mutated),
       onSuccess: undefined,
       onError: undefined,
       onSettled: undefined,
