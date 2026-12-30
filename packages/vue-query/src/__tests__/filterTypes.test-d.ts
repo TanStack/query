@@ -3,7 +3,7 @@ import type {
   MutationFilters as CoreMutationFilters,
   QueryFilters as CoreQueryFilters,
 } from '@tanstack/query-core'
-import type { MutationFilters, QueryFilters } from '../index'
+import type { MutationFilters, QueryFilters } from '@tanstack/vue-query'
 
 describe('filter type exports', () => {
   it('should re-export core query filters', () => {

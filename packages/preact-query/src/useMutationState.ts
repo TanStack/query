@@ -1,4 +1,4 @@
-import { notifyManager, replaceEqualDeep } from '@tanstack/query-core'
+import { replaceEqualDeep, subscribeToSnapshot } from '@tanstack/query-core'
 import { useCallback, useState } from 'preact/hooks'
 import { useQueryClient } from './QueryClientProvider'
 import { useSyncExternalStore } from './utils'
@@ -196,7 +196,10 @@ export function useMutationState<
   return useSyncExternalStore(
     useCallback(
       (onStoreChange) =>
-        mutationCache.subscribe(notifyManager.batchCalls(onStoreChange)),
+        subscribeToSnapshot(
+          (listener) => mutationCache.subscribe(listener),
+          onStoreChange,
+        ),
       [mutationCache],
     ),
     getSnapshot,

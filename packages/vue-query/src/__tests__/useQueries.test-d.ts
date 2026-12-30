@@ -1,10 +1,12 @@
 import { createKey } from '@tanstack/query-test-utils'
+import { queryOptions, skipToken, useQueries } from '@tanstack/vue-query'
 import { describe, expectTypeOf, it } from 'vitest'
 import { reactive } from 'vue'
-import { skipToken, useQueries } from '..'
-import { queryOptions } from '../queryOptions'
-import type { OmitKeyof, QueryObserverResult } from '..'
-import type { UseQueryOptions } from '../queryOptions'
+import type {
+  OmitKeyof,
+  QueryObserverResult,
+  UseQueryOptions,
+} from '@tanstack/vue-query'
 
 describe('UseQueries config object overload', () => {
   it('should always define TData when initialData is provided as an object', () => {

@@ -1,20 +1,27 @@
 import { fireEvent, render } from '@solidjs/testing-library'
 import { createKey, sleep } from '@tanstack/query-test-utils'
 import {
+  MutationCache,
+  QueryCache,
+  QueryClient,
+  useMutation,
+} from '@tanstack/solid-query'
+import {
   ErrorBoundary,
   createEffect,
   createRenderEffect,
   createSignal,
 } from 'solid-js'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { MutationCache, QueryCache, QueryClient, useMutation } from '..'
 import {
   mockOnlineManagerIsOnline,
   renderWithClient,
   setActTimeout,
 } from './utils'
-import type { MutationFunctionContext } from '..'
-import type { UseMutationResult } from '../types'
+import type {
+  MutationFunctionContext,
+  UseMutationResult,
+} from '@tanstack/solid-query'
 
 describe('useMutation', () => {
   let queryCache: QueryCache
@@ -854,7 +861,7 @@ describe('useMutation', () => {
 
     expect(onMutate).toHaveBeenCalledTimes(1)
     expect(onMutate).toHaveBeenCalledWith('todo', {
-      client: queryClient,
+      client: expect.toSatisfy((client) => client === queryClient),
       meta: undefined,
       mutationKey: undefined,
     })
@@ -1390,7 +1397,7 @@ describe('useMutation', () => {
     expect(onSettled).toHaveBeenCalledTimes(2)
     expect(onSuccessMutate).toHaveBeenCalledTimes(1)
     expect(onSuccessMutate).toHaveBeenCalledWith('result2', 'todo', undefined, {
-      client: queryClient,
+      client: expect.toSatisfy((client) => client === queryClient),
       meta: undefined,
       mutationKey: undefined,
     })
@@ -1401,7 +1408,7 @@ describe('useMutation', () => {
       'todo',
       undefined,
       {
-        client: queryClient,
+        client: expect.toSatisfy((client) => client === queryClient),
         meta: undefined,
         mutationKey: undefined,
       },
@@ -1443,7 +1450,7 @@ describe('useMutation', () => {
     await vi.advanceTimersByTimeAsync(10)
     await rendered.findByText('status: error')
     expect(onError).toHaveBeenCalledWith(error, 'todo', undefined, {
-      client: queryClient,
+      client: expect.toSatisfy((client) => client === queryClient),
       meta: undefined,
       mutationKey: undefined,
     })
@@ -1548,7 +1555,7 @@ describe('useMutation', () => {
     ).toBeInTheDocument()
 
     expect(onError).toHaveBeenCalledWith(mutateFnError, 'todo', undefined, {
-      client: queryClient,
+      client: expect.toSatisfy((client) => client === queryClient),
       meta: undefined,
       mutationKey: undefined,
     })

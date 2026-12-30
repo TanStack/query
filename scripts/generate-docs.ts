@@ -167,6 +167,7 @@ async function generatePackageReferenceDocs(pkg: PackageReferenceDocsConfig) {
     // Without this, a function property renders as `(data) => TData` — the table and list formats
     // both omit the parameter types otherwise.
     expandParameters: true,
+    expandObjects: true,
     excludePrivate: true,
     excludeProtected: true,
     excludeInternal: true,
@@ -275,6 +276,7 @@ async function isWrapperAlias(outputDir: string, from: string) {
     !!code &&
     code[2]!
       .split(' | ')
+      .map((member) => member.replace(/^\((.*)\)$/, '$1'))
       .every((member) => member === code[1] || member === `() => ${code[1]}`)
   )
 }

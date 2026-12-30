@@ -1,7 +1,7 @@
+import { environmentManager, onlineManager } from '@tanstack/query-core'
 import { vi } from 'vitest'
-import { environmentManager, onlineManager } from '..'
+import type { MutationOptions, QueryClient } from '@tanstack/query-core'
 import type { MockInstance } from 'vitest'
-import type { MutationOptions, QueryClient } from '..'
 
 export function mockOnlineManagerIsOnline(
   value: boolean,

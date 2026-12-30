@@ -86,9 +86,7 @@ Defined in: [packages/query-core/src/queryObserver.ts:86](https://github.com/Tan
 
 #### Overrides
 
-```ts
-Subscribable<QueryObserverListener<TData, TError>>.constructor
-```
+`Subscribable<QueryObserverListener<TData, TError>>.constructor`
 
 ## Properties
 
@@ -253,9 +251,7 @@ Returns `true` while at least one listener is registered, `false` once they have
 
 #### Inherited from
 
-```ts
-Subscribable.hasListeners
-```
+`Subscribable.hasListeners`
 
 ***
 
@@ -412,9 +408,7 @@ unsubscribe()
 
 #### Inherited from
 
-```ts
-Subscribable.subscribe
-```
+`Subscribable.subscribe`
 
 ***
 
@@ -585,7 +579,7 @@ A proxy of `result` that tracks property reads.
 updateResult(): void;
 ```
 
-Defined in: [packages/query-core/src/queryObserver.ts:763](https://github.com/TanStack/query/blob/main/packages/query-core/src/queryObserver.ts#L763)
+Defined in: [packages/query-core/src/queryObserver.ts:764](https://github.com/TanStack/query/blob/main/packages/query-core/src/queryObserver.ts#L764)
 
 Recomputes and stores the current result from the current query/options, notifying listeners
 if it changed. Framework adapters call this right after subscribing to make sure no query

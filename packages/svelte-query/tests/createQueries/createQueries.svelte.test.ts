@@ -1,10 +1,10 @@
 import { createKey, sleep } from '@tanstack/query-test-utils'
+import { QueryClient, createQueries } from '@tanstack/svelte-query'
 import { render } from '@testing-library/svelte'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { QueryClient, createQueries } from '../../src/index.js'
 import { promiseWithResolvers, ref, withEffectRoot } from '../utils.svelte.js'
 import IsRestoring from './IsRestoring.svelte'
-import type { CreateQueryResult } from '../../src/index.js'
+import type { CreateQueryResult } from '@tanstack/svelte-query'
 
 describe('createQueries', () => {
   let queryClient: QueryClient
