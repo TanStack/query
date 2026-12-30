@@ -279,7 +279,7 @@ export class MutationObserver<
       options?: MutateOptions<TData, TError, TVariables, TOnMutateResult>,
     ): Promise<TData> => {
       // First, because a listener of the `added` event can call `mutate` too
-      const mutation = Mutation.build(this.client, this.options)
+      const mutation = new Mutation(this.client, this.options)
 
       this.#mutateOptions = options
 

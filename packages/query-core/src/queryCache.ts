@@ -184,23 +184,12 @@ export class QueryCache extends Subscribable<QueryCacheListener> {
     >,
     state?: QueryState<TData, TError>,
   ): Query<TQueryFnData, TError, TData, TQueryKey> {
-    const queryKey = options.queryKey
-    const queryHash =
-      options.queryHash ?? hashKeyByOptions(queryKey, this.config.queryKey)
-    let query = this.get<TQueryFnData, TError, TData, TQueryKey>(queryHash)
-
-    if (!query) {
-      query = new Query({
-        client,
-        queryKey,
-        queryHash,
-        options: client.defaultQueryOptions(options),
-        state,
-      })
-      this.add(query)
-    }
-
-    return query
+    return (
+      this.get<TQueryFnData, TError, TData, TQueryKey>(
+        options.queryHash ??
+          hashKeyByOptions(options.queryKey, this.config.queryKey),
+      ) ?? new Query(client, options, state)
+    )
   }
 
   /**

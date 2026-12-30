@@ -83,7 +83,7 @@ describe('removeOldestQuery', () => {
   })
 
   it('should preserve mutations when removing the oldest query', () => {
-    Mutation.build(queryClient, {
+    new Mutation(queryClient, {
       mutationFn: () => Promise.resolve('data'),
     })
     const { mutations } = dehydrate(queryClient, {
