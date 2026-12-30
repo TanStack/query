@@ -98,7 +98,7 @@ class UsersDetails extends LitElement {
 
 The order of the results matches the order of the input queries.
 
-By default, reading a result property subscribes all queries to changes to that property, including results skipped by short-circuit expressions such as `results.some((result) => result.isPending)`. This applies in both rendering and `combine` functions. Tracking is synchronized once per property for each result snapshot, so reading the same property from every result does not repeat that work. Use a query's `notifyOnChangeProps` option to override its automatic notification selection.
+By default, reading a result property subscribes all queries to changes to that property, including results skipped by short-circuit expressions such as `results.some((result) => result.isPending)`. This applies in both rendering and `combine` functions. Use a query's `notifyOnChangeProps` option to override its automatic notification selection.
 
 ### Rendering Each Result
 

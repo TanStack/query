@@ -680,9 +680,8 @@ class QueriesController<
  * updates so the query list can follow reactive host state.
  *
  * By default, accessed result properties are tracked across all queries, even
- * when a render or `combine` function short-circuits. Tracking is synchronized
- * once per property for each result snapshot. Each query's `notifyOnChangeProps`
- * option can override automatic notification selection.
+ * when a render or `combine` function short-circuits. Each query's
+ * `notifyOnChangeProps` option can override automatic notification selection.
  *
  * If `queryClient` is omitted, the controller resolves the client from the
  * nearest connected `QueryClientProvider`.
