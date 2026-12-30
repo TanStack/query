@@ -802,6 +802,29 @@ describe('mutationObserver', () => {
     },
   )
 
+  it('should not detach an observer twice or restart garbage collection on reset', async () => {
+    const cache = queryClient.getMutationCache()
+    const observer = new MutationObserver(queryClient, {
+      gcTime: 10,
+      mutationFn: () => Promise.resolve('saved'),
+    })
+    const removed = vi.fn<() => void>()
+    const unsubscribe = cache.subscribe((event) => {
+      if (event.type === 'observerRemoved') {
+        removed()
+      }
+    })
+
+    await observer.mutate()
+    vi.advanceTimersByTime(5)
+    observer.reset()
+    vi.advanceTimersByTime(5)
+
+    expect(removed).toHaveBeenCalledTimes(1)
+    expect(cache.getAll()).toHaveLength(0)
+    unsubscribe()
+  })
+
   it('should keep a mutation that settled without listeners while a later listener is subscribed', async () => {
     const observer = new MutationObserver(queryClient, {
       gcTime: 10,

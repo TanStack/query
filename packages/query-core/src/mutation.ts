@@ -190,6 +190,7 @@ export class Mutation<
 
   /**
    * Subscribes an observer to the mutation and stops its garbage collection.
+   * When the mutation settles, observers without listeners receive the final result and detach.
    * @internal
    * @param observer - The observer to add. Adding an observer that is already subscribed does
    * nothing.
@@ -210,12 +211,17 @@ export class Mutation<
   }
 
   /**
-   * Unsubscribes an observer from the mutation.
+   * Unsubscribes an observer from the mutation. Removing an observer that is already detached
+   * does nothing.
    * @internal
    * @param observer - The observer to remove. Schedules garbage collection if the mutation
    * is still in the cache.
    */
   removeObserver(observer: MutationObserver<any, any, any, any>): void {
+    if (!this.#observers.includes(observer)) {
+      return
+    }
+
     this.#observers = this.#observers.filter((x) => x !== observer)
 
     if (this.#mutationCache.has(this)) {
@@ -529,6 +535,9 @@ export class Mutation<
     notifyManager.batch(() => {
       this.#observers.forEach((observer) => {
         observer.onMutationUpdate(action)
+        if (this.state.status !== 'pending' && !observer.hasListeners()) {
+          this.removeObserver(observer)
+        }
       })
       this.#mutationCache.notify({
         mutation: this,

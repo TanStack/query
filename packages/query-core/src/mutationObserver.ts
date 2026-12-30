@@ -153,15 +153,6 @@ export class MutationObserver<
   ): void {
     this.#updateResult()
 
-    // Without listeners `onUnsubscribe` never runs, so detach here once the
-    // mutation has settled, otherwise it can never be garbage collected
-    if (
-      !this.hasListeners() &&
-      (action.type === 'success' || action.type === 'error')
-    ) {
-      this.#currentMutation?.removeObserver(this)
-    }
-
     this.#notify(action)
   }
 
