@@ -1,4 +1,3 @@
-import { notifyManager } from './notifyManager'
 import { Subscribable } from './subscribable'
 import { matchMutation, noop } from './utils'
 import type { Action, Mutation } from './mutation'
@@ -204,14 +203,12 @@ export class MutationCache extends Subscribable<MutationCacheListener> {
    * ```
    */
   clear(): void {
-    notifyManager.batch(() => {
-      const mutations = this.getAll()
-      this.#mutations.clear()
-      this.scopes.clear()
-      mutations.forEach((mutation) => mutation.destroy())
-      mutations.forEach((mutation) => {
-        this.notify({ type: 'removed', mutation })
-      })
+    const mutations = this.getAll()
+    this.#mutations.clear()
+    this.scopes.clear()
+    mutations.forEach((mutation) => mutation.destroy())
+    mutations.forEach((mutation) => {
+      this.notify({ type: 'removed', mutation })
     })
   }
 
@@ -286,15 +283,13 @@ export class MutationCache extends Subscribable<MutationCacheListener> {
   }
 
   /**
-   * Notifies every cache listener of an event, in one batch.
+   * Notifies every cache listener of an event.
    * @internal
    * @param event - The event passed to every listener.
    */
   notify(event: MutationCacheNotifyEvent) {
-    notifyManager.batch(() => {
-      this.listeners.forEach((listener) => {
-        listener(event)
-      })
+    this.listeners.forEach((listener) => {
+      listener(event)
     })
   }
 
@@ -306,10 +301,8 @@ export class MutationCache extends Subscribable<MutationCacheListener> {
   resumePausedMutations(): Promise<unknown> {
     const pausedMutations = this.getAll().filter((x) => x.state.isPaused)
 
-    return notifyManager.batch(() =>
-      Promise.all(
-        pausedMutations.map((mutation) => mutation.continue().catch(noop)),
-      ),
+    return Promise.all(
+      pausedMutations.map((mutation) => mutation.continue().catch(noop)),
     )
   }
 }

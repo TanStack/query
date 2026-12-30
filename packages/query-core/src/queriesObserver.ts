@@ -1,4 +1,3 @@
-import { notifyManager } from './notifyManager'
 import { QueryObserver } from './queryObserver'
 import { Subscribable } from './subscribable'
 import { replaceEqualDeep, shallowEqualObjects } from './utils'
@@ -196,50 +195,46 @@ export class QueriesObserver<
       }
     }
 
-    notifyManager.batch(() => {
-      const prevObservers = this.#observers
+    const prevObservers = this.#observers
 
-      // Apply all options before combining or notifying with the new results.
-      this.#updatingQueries = true
-      try {
-        newObserverMatches.forEach((match) => {
-          if (match.reader) {
-            match.reader.commit()
-          } else {
-            match.observer.setOptions(match.defaultedQueryOptions)
-          }
-        })
-      } finally {
-        this.#updatingQueries = false
-      }
+    // Apply all options before combining or notifying with the new results.
+    this.#updatingQueries = true
+    try {
+      newObserverMatches.forEach((match) => {
+        if (match.reader) {
+          match.reader.commit()
+        } else {
+          match.observer.setOptions(match.defaultedQueryOptions)
+        }
+      })
+    } finally {
+      this.#updatingQueries = false
+    }
 
-      const newObservers = newObserverMatches.map((match) => match.observer)
-      const newResult = newObservers.map((observer) =>
-        observer.getCurrentResult(),
+    const newObservers = newObserverMatches.map((match) => match.observer)
+    const newResult = newObservers.map((observer) =>
+      observer.getCurrentResult(),
+    )
+
+    const hasStructuralChange =
+      prevObservers.length !== newObservers.length ||
+      newObservers.some((observer, index) => observer !== prevObservers[index])
+
+    if (!hasStructuralChange && equalResults(newResult, this.#result)) return
+
+    this.#observers = newObservers
+    this.#result = newResult
+
+    if (hasStructuralChange && this.hasListeners()) {
+      difference(prevObservers, newObservers).forEach((observer) => {
+        observer.destroy()
+      })
+      difference(newObservers, prevObservers).forEach((observer) =>
+        this.#subscribeTo(observer),
       )
+    }
 
-      const hasStructuralChange =
-        prevObservers.length !== newObservers.length ||
-        newObservers.some(
-          (observer, index) => observer !== prevObservers[index],
-        )
-
-      if (!hasStructuralChange && equalResults(newResult, this.#result)) return
-
-      this.#observers = newObservers
-      this.#result = newResult
-
-      if (hasStructuralChange && this.hasListeners()) {
-        difference(prevObservers, newObservers).forEach((observer) => {
-          observer.destroy()
-        })
-        difference(newObservers, prevObservers).forEach((observer) =>
-          this.#subscribeTo(observer),
-        )
-      }
-
-      this.#notify()
-    })
+    this.#notify()
   }
 
   /**
@@ -451,10 +446,8 @@ export class QueriesObserver<
       this.#combinedResult = value
     }
 
-    notifyManager.batch(() => {
-      this.listeners.forEach((listener) => {
-        listener(this.#result)
-      })
+    this.listeners.forEach((listener) => {
+      listener(this.#result)
     })
   }
 }

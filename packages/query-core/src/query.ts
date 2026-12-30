@@ -1,5 +1,4 @@
 import { createInfiniteFetch } from './infiniteQueryBehavior'
-import { notifyManager } from './notifyManager'
 import { Removable } from './removable'
 import { CancelledError, canFetch, createRetryer } from './retryer'
 import {
@@ -973,15 +972,13 @@ export class Query<
   ): void {
     this.state = { ...this.state, ...patch }
 
-    notifyManager.batch(() => {
-      // Keep the current iteration stable if an observer unsubscribes
-      // synchronously while it is being notified.
-      this.observers.slice().forEach((observer) => {
-        observer.onQueryUpdate()
-      })
-
-      this.#cache.notify({ query: this, type: 'updated', action })
+    // Keep the current iteration stable if an observer unsubscribes
+    // synchronously while it is being notified.
+    this.observers.slice().forEach((observer) => {
+      observer.onQueryUpdate()
     })
+
+    this.#cache.notify({ query: this, type: 'updated', action })
   }
 }
 

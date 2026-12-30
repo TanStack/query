@@ -1,5 +1,4 @@
 import { Mutation, defaultMutationOptions, getDefaultState } from './mutation'
-import { notifyManager } from './notifyManager'
 import { Subscribable } from './subscribable'
 import { hashKeyByOptions, shallowEqualObjects } from './utils'
 import type { Action } from './mutation'
@@ -254,68 +253,66 @@ export class MutationObserver<
   }
 
   #notify(action?: Action<TData, TError, TVariables, TOnMutateResult>): void {
-    notifyManager.batch(() => {
-      // First trigger the mutate callbacks
-      // Snapshot mutateOptions before dispatching — a callback (e.g. onSuccess)
-      // may call mutate() again, which overwrites this.#mutateOptions in place.
-      // Without the snapshot, onSettled would fire with the *next* mutation's
-      // options but the *current* mutation's data/variables.
-      const mutateOptions = this.#mutateOptions
-      const isSuccess = action?.type === 'success'
-      if (
-        mutateOptions &&
-        this.hasListeners() &&
-        (isSuccess || action?.type === 'error')
-      ) {
-        const {
-          data,
-          error,
-          variables,
-          context: onMutateResult,
-        } = this.#currentResult
+    // First trigger the mutate callbacks
+    // Snapshot mutateOptions before dispatching — a callback (e.g. onSuccess)
+    // may call mutate() again, which overwrites this.#mutateOptions in place.
+    // Without the snapshot, onSettled would fire with the *next* mutation's
+    // options but the *current* mutation's data/variables.
+    const mutateOptions = this.#mutateOptions
+    const isSuccess = action?.type === 'success'
+    if (
+      mutateOptions &&
+      this.hasListeners() &&
+      (isSuccess || action?.type === 'error')
+    ) {
+      const {
+        data,
+        error,
+        variables,
+        context: onMutateResult,
+      } = this.#currentResult
 
-        const context = {
-          client: this.#client,
-          meta: this.options.meta,
-          mutationKey: this.options.mutationKey,
-        } satisfies MutationFunctionContext
+      const context = {
+        client: this.#client,
+        meta: this.options.meta,
+        mutationKey: this.options.mutationKey,
+      } satisfies MutationFunctionContext
 
-        try {
-          if (isSuccess) {
-            mutateOptions.onSuccess?.(
-              data as TData,
-              variables as TVariables,
-              onMutateResult,
-              context,
-            )
-          } else {
-            mutateOptions.onError?.(
-              error as TError,
-              variables as TVariables,
-              onMutateResult,
-              context,
-            )
-          }
-        } catch (e) {
-          void Promise.reject(e)
-        }
-        try {
-          mutateOptions.onSettled?.(
-            data,
-            error,
+      try {
+        if (isSuccess) {
+          mutateOptions.onSuccess?.(
+            data as TData,
             variables as TVariables,
             onMutateResult,
             context,
           )
-        } catch (e) {
-          void Promise.reject(e)
+        } else {
+          mutateOptions.onError?.(
+            error as TError,
+            variables as TVariables,
+            onMutateResult,
+            context,
+          )
         }
+      } catch (e) {
+        void Promise.reject(e)
       }
+      try {
+        mutateOptions.onSettled?.(
+          data,
+          error,
+          variables as TVariables,
+          onMutateResult,
+          context,
+        )
+      } catch (e) {
+        void Promise.reject(e)
+      }
+    }
 
-      // Then trigger the listeners
-      this.listeners.forEach((listener) => {
-        listener(this.#currentResult)
-      })
+    // Then trigger the listeners
+    this.listeners.forEach((listener) => {
+      listener(this.#currentResult)
     })
   }
 }

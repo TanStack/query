@@ -1,6 +1,5 @@
 import { focusManager } from './focusManager'
 import { MutationCache } from './mutationCache'
-import { notifyManager } from './notifyManager'
 import { onlineManager } from './onlineManager'
 import { QueryCache } from './queryCache'
 import {
@@ -307,14 +306,12 @@ export class QueryClient {
     >,
     options?: SetDataOptions,
   ): Array<[QueryKey, TQueryFnData | undefined]> {
-    return notifyManager.batch(() =>
-      this.#queryCache
-        .findAll(filters)
-        .map(({ queryKey }) => [
-          queryKey,
-          this.setQueryData<TQueryFnData>(queryKey, updater, options),
-        ]),
-    )
+    return this.#queryCache
+      .findAll(filters)
+      .map(({ queryKey }) => [
+        queryKey,
+        this.setQueryData<TQueryFnData>(queryKey, updater, options),
+      ])
   }
 
   /**
@@ -359,10 +356,8 @@ export class QueryClient {
     filters?: QueryFilters<TTaggedQueryKey>,
   ): void {
     const queryCache = this.#queryCache
-    notifyManager.batch(() => {
-      queryCache.findAll(filters).forEach((query) => {
-        queryCache.remove(query)
-      })
+    queryCache.findAll(filters).forEach((query) => {
+      queryCache.remove(query)
     })
   }
 
@@ -386,20 +381,18 @@ export class QueryClient {
   ): Promise<void> {
     const queryCache = this.#queryCache
 
-    return notifyManager.batch(() => {
-      const matched = queryCache.findAll(filters)
-      const queriesToRefetch = new Set(matched)
-      matched.forEach((query) => {
-        query.reset()
-      })
-      return this.refetchQueries(
-        {
-          type: 'active',
-          predicate: (query) => queriesToRefetch.has(query),
-        },
-        options,
-      )
+    const matched = queryCache.findAll(filters)
+    const queriesToRefetch = new Set(matched)
+    matched.forEach((query) => {
+      query.reset()
     })
+    return this.refetchQueries(
+      {
+        type: 'active',
+        predicate: (query) => queriesToRefetch.has(query),
+      },
+      options,
+    )
   }
 
   /**
@@ -426,11 +419,9 @@ export class QueryClient {
   ): Promise<void> {
     const defaultedCancelOptions = { revert: true, ...cancelOptions }
 
-    const promises = notifyManager.batch(() =>
-      this.#queryCache
-        .findAll(filters)
-        .map((query) => query.cancel(defaultedCancelOptions)),
-    )
+    const promises = this.#queryCache
+      .findAll(filters)
+      .map((query) => query.cancel(defaultedCancelOptions))
 
     return Promise.all(promises).then(noop, noop)
   }
@@ -457,22 +448,20 @@ export class QueryClient {
     filters?: InvalidateQueryFilters<TTaggedQueryKey>,
     options?: InvalidateOptions,
   ): Promise<void> {
-    return notifyManager.batch(() => {
-      this.#queryCache.findAll(filters).forEach((query) => {
-        query.invalidate()
-      })
-
-      if (filters?.refetchType === 'none') {
-        return Promise.resolve()
-      }
-      return this.refetchQueries(
-        {
-          ...filters,
-          type: filters?.refetchType ?? filters?.type ?? 'active',
-        },
-        options,
-      )
+    this.#queryCache.findAll(filters).forEach((query) => {
+      query.invalidate()
     })
+
+    if (filters?.refetchType === 'none') {
+      return Promise.resolve()
+    }
+    return this.refetchQueries(
+      {
+        ...filters,
+        type: filters?.refetchType ?? filters?.type ?? 'active',
+      },
+      options,
+    )
   }
 
   /**
@@ -506,19 +495,17 @@ export class QueryClient {
       ...options,
       cancelRefetch: options?.cancelRefetch ?? true,
     }
-    const promises = notifyManager.batch(() =>
-      this.#queryCache
-        .findAll(filters)
-        .filter((query) => !query.isDisabled() && !query.isStatic())
-        .map((query) => {
-          let promise = query.fetch(undefined, fetchOptions)
-          const isPaused = query.state.fetchStatus === 'paused'
-          if (!fetchOptions.throwOnError || isPaused) {
-            promise = promise.catch(noop)
-          }
-          return isPaused ? Promise.resolve() : promise
-        }),
-    )
+    const promises = this.#queryCache
+      .findAll(filters)
+      .filter((query) => !query.isDisabled() && !query.isStatic())
+      .map((query) => {
+        let promise = query.fetch(undefined, fetchOptions)
+        const isPaused = query.state.fetchStatus === 'paused'
+        if (!fetchOptions.throwOnError || isPaused) {
+          promise = promise.catch(noop)
+        }
+        return isPaused ? Promise.resolve() : promise
+      })
 
     return Promise.all(promises).then(noop)
   }

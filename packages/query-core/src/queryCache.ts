@@ -1,4 +1,3 @@
-import { notifyManager } from './notifyManager'
 import { Query } from './query'
 import { Subscribable } from './subscribable'
 import { hashKeyByOptions, matchQuery } from './utils'
@@ -258,10 +257,8 @@ export class QueryCache extends Subscribable<QueryCacheListener> {
    * ```
    */
   clear(): void {
-    notifyManager.batch(() => {
-      this.getAll().forEach((query) => {
-        this.remove(query)
-      })
+    this.getAll().forEach((query) => {
+      this.remove(query)
     })
   }
 
@@ -378,39 +375,33 @@ export class QueryCache extends Subscribable<QueryCacheListener> {
   }
 
   /**
-   * Notifies every cache listener of an event, in one batch.
+   * Notifies every cache listener of an event.
    * @internal
    * @param event - The event passed to every listener.
    */
   notify(event: QueryCacheNotifyEvent): void {
-    notifyManager.batch(() => {
-      this.listeners.forEach((listener) => {
-        listener(event)
-      })
+    this.listeners.forEach((listener) => {
+      listener(event)
     })
   }
 
   /**
-   * Calls {@link Query#onFocus} on every cached query, in one batch.
+   * Calls {@link Query#onFocus} on every cached query.
    * @internal
    */
   onFocus(): void {
-    notifyManager.batch(() => {
-      this.getAll().forEach((query) => {
-        query.onFocus()
-      })
+    this.getAll().forEach((query) => {
+      query.onFocus()
     })
   }
 
   /**
-   * Calls {@link Query#onOnline} on every cached query, in one batch.
+   * Calls {@link Query#onOnline} on every cached query.
    * @internal
    */
   onOnline(): void {
-    notifyManager.batch(() => {
-      this.getAll().forEach((query) => {
-        query.onOnline()
-      })
+    this.getAll().forEach((query) => {
+      query.onOnline()
     })
   }
 }
