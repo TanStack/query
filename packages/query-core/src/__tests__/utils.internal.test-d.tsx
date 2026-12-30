@@ -1,12 +1,9 @@
 import { describe, expectTypeOf, it } from 'vitest'
 import {
-  addConsumeAwareSignal,
-  addToArray,
   ensureQueryFn,
   hashKey,
   hashKeyByOptions,
   isPlainObject,
-  noop,
   replaceData,
   shallowEqualObjects,
   skipToken,
@@ -92,46 +89,6 @@ describe('shallowEqualObjects', () => {
   })
 })
 
-describe('addToArray (append)', () => {
-  it('should return a mutable Array<T>', () => {
-    const result = addToArray([1, 2], 3)
-    expectTypeOf(result).toEqualTypeOf<Array<number>>()
-
-    // the result is mutable, so push is available
-    result.push(4)
-  })
-
-  it('should accept the max argument optionally', () => {
-    expectTypeOf(addToArray([1], 2)).toEqualTypeOf<Array<number>>()
-    expectTypeOf(addToArray([1], 2, 5)).toEqualTypeOf<Array<number>>()
-  })
-
-  it('should reject a readonly array of items', () => {
-    const items: ReadonlyArray<number> = [1, 2]
-    expectTypeOf(addToArray([...items], 3)).toEqualTypeOf<Array<number>>()
-    // @ts-expect-error a readonly array is not assignable to Array<T>
-    addToArray(items, 3)
-  })
-})
-
-describe('addToArray (prepend)', () => {
-  it('should return a mutable Array<T>', () => {
-    const result = addToArray([1, 2], 3, undefined, true)
-    expectTypeOf(result).toEqualTypeOf<Array<number>>()
-
-    result.push(4)
-  })
-
-  it('should reject a readonly array of items', () => {
-    const items: ReadonlyArray<number> = [1, 2]
-    expectTypeOf(addToArray([...items], 3, undefined, true)).toEqualTypeOf<
-      Array<number>
-    >()
-    // @ts-expect-error a readonly array is not assignable to Array<T>
-    addToArray(items, 3, undefined, true)
-  })
-})
-
 describe('ensureQueryFn', () => {
   it('should accept a SkipToken in queryFn but never return one', () => {
     const queryFn = skipToken as
@@ -169,28 +126,6 @@ describe('ensureQueryFn', () => {
         | DefaultQueryFn
       queryHash?: string
     }>()
-  })
-})
-
-describe('addConsumeAwareSignal', () => {
-  it('should intersect the object with a signal property', () => {
-    const result = addConsumeAwareSignal(
-      { queryKey: ['key'] },
-      () => new AbortController().signal,
-      noop,
-    )
-
-    expectTypeOf(result).toEqualTypeOf<
-      { queryKey: Array<string> } & { signal: AbortSignal }
-    >()
-    expectTypeOf(result.signal).toEqualTypeOf<AbortSignal>()
-    expectTypeOf(result.queryKey).toEqualTypeOf<Array<string>>()
-  })
-
-  it('should only accept an onCancelled callback taking no arguments', () => {
-    expectTypeOf(addConsumeAwareSignal<{ a: number }>)
-      .parameter(2)
-      .toEqualTypeOf<() => void>()
   })
 })
 

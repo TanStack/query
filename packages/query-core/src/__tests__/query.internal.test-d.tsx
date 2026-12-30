@@ -4,7 +4,6 @@ import { QueryClient } from '..'
 import type { QueryOptions, QueryState } from '..'
 import type {
   Action,
-  FetchContext,
   FetchDirection,
   FetchMeta,
   FetchOptions,
@@ -72,78 +71,6 @@ describe('query', () => {
     it('should default its data type to unknown', () => {
       expectTypeOf<FetchOptions['initialPromise']>().toEqualTypeOf<
         Promise<unknown> | undefined
-      >()
-    })
-  })
-
-  describe('FetchContext', () => {
-    it('should declare exactly its own keys', () => {
-      type TestFetchContext = FetchContext<
-        { value: string },
-        CustomError,
-        { value: string },
-        readonly ['a', 1]
-      >
-
-      expectTypeOf<keyof TestFetchContext>().toEqualTypeOf<
-        'fetchOptions' | 'signal' | 'options' | 'client' | 'queryKey' | 'state'
-      >()
-    })
-
-    it('should type its signal and client', () => {
-      type TestFetchContext = FetchContext<
-        { value: string },
-        CustomError,
-        { value: string },
-        readonly ['a', 1]
-      >
-
-      expectTypeOf<TestFetchContext['signal']>().toEqualTypeOf<AbortSignal>()
-      expectTypeOf<TestFetchContext['client']>().toEqualTypeOf<QueryClient>()
-    })
-
-    it('should type its fetchOptions as optional and data-agnostic', () => {
-      type TestFetchContext = FetchContext<
-        { value: string },
-        CustomError,
-        { value: string },
-        readonly ['a', 1]
-      >
-
-      // `Pick` rather than an index access: `T['k']` strips the `?` modifier,
-      // so an index access cannot tell `fetchOptions?: X` from
-      // `fetchOptions: X | undefined`.
-      expectTypeOf<Pick<TestFetchContext, 'fetchOptions'>>().toEqualTypeOf<{
-        fetchOptions?: FetchOptions<unknown>
-      }>()
-    })
-
-    it('should carry its data and error types into its state', () => {
-      type TestFetchContext = FetchContext<
-        { value: string },
-        CustomError,
-        { value: string },
-        readonly ['a', 1]
-      >
-
-      expectTypeOf<TestFetchContext['state']>().toEqualTypeOf<
-        QueryState<{ value: string }, CustomError>
-      >()
-    })
-
-    it('should keep its own queryKey while widening the queryKey of its options', () => {
-      type TestFetchContext = FetchContext<
-        { value: string },
-        CustomError,
-        { value: string },
-        readonly ['a', 1]
-      >
-
-      expectTypeOf<TestFetchContext['queryKey']>().toEqualTypeOf<
-        readonly ['a', 1]
-      >()
-      expectTypeOf<TestFetchContext['options']>().toEqualTypeOf<
-        QueryOptions<{ value: string }, CustomError, { value: string }, any>
       >()
     })
   })

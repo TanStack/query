@@ -2,6 +2,7 @@ import { setFlagsFromString } from 'node:v8'
 import { runInNewContext } from 'node:vm'
 import {
   CancelledError,
+  InfiniteQueryObserver,
   Query,
   QueryCache,
   QueryClient,
@@ -470,6 +471,92 @@ describe('query', () => {
     expect(args.queryKey).toStrictEqual(key)
     expect(args.signal).toBeInstanceOf(AbortSignal)
     expect(args.client).toBe(queryClient)
+  })
+
+  it('should keep a replacement fetch when the replaced fetch reads its signal late', async () => {
+    const queryKey = createKey()
+    const result = Promise.withResolvers<string>()
+    const queryFn = vi
+      .fn<QueryFunction<string>>()
+      .mockResolvedValueOnce('first')
+      .mockReturnValueOnce(result.promise)
+    const observer = new QueryObserver(queryClient, {
+      queryKey,
+      queryFn,
+      initialData: 'initial',
+    })
+    const unsubscribe = observer.subscribe(noop)
+    const replacement = observer.refetch()
+
+    expect(queryFn.mock.calls[0]![0].signal.aborted).toBe(true)
+    unsubscribe()
+
+    result.resolve('replacement')
+    await replacement
+    expect(queryClient.getQueryData(queryKey)).toBe('replacement')
+  })
+
+  it('should keep an infinite refetch when only the previous fetch read its signal', async () => {
+    const queryKey = createKey()
+    const observer = new InfiniteQueryObserver(queryClient, {
+      queryKey,
+      queryFn: vi
+        .fn<(context: { signal: AbortSignal }) => string>()
+        .mockImplementationOnce(({ signal: _signal }) => 'first')
+        .mockReturnValue('updated'),
+      initialPageParam: 1,
+      getNextPageParam: () => undefined,
+    })
+    const unsubscribe = observer.subscribe(noop)
+    await vi.advanceTimersByTimeAsync(0)
+
+    const refetch = observer.refetch()
+    unsubscribe()
+    await refetch
+
+    expect(queryClient.getQueryData(queryKey)).toStrictEqual({
+      pages: ['updated'],
+      pageParams: [1],
+    })
+  })
+
+  it('should resume a paused refetch when only the previous fetch read its signal', async () => {
+    const queryKey = createKey()
+    const observer = new QueryObserver(queryClient, {
+      queryKey,
+      queryFn: vi
+        .fn<QueryFunction<string>>()
+        .mockImplementationOnce(({ signal: _signal }) => 'first')
+        .mockReturnValue('updated'),
+    })
+    const unsubscribe = observer.subscribe(noop)
+    await vi.advanceTimersByTimeAsync(0)
+
+    onlineManager.setOnline(false)
+    try {
+      void observer.refetch()
+      unsubscribe()
+      expect(queryClient.getQueryState(queryKey)?.fetchStatus).toBe('paused')
+    } finally {
+      onlineManager.setOnline(true)
+    }
+
+    await vi.advanceTimersByTimeAsync(0)
+    expect(queryClient.getQueryData(queryKey)).toBe('updated')
+  })
+
+  it('should abort a signal that is read for the first time after a cancellation', async () => {
+    const key = createKey()
+    const queryFn = vi.fn<(context: QueryFunctionContext) => Promise<string>>(
+      () => sleep(10).then(() => 'data'),
+    )
+
+    const promise = queryClient.query({ queryKey: key, queryFn })
+    promise.catch(noop)
+    await queryClient.cancelQueries({ queryKey: key })
+
+    expect(queryFn.mock.calls[0]![0].signal.aborted).toBe(true)
+    await expect(promise).rejects.toBeInstanceOf(CancelledError)
   })
 
   it.each(['pause', 'continue'] as const)(

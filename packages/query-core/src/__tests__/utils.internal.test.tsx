@@ -1,10 +1,7 @@
 import { setFlagsFromString } from 'node:v8'
 import { runInNewContext } from 'node:vm'
-import { createKey } from '@tanstack/query-test-utils'
 import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import {
-  addConsumeAwareSignal,
-  addToArray,
   ensureQueryFn,
   hashKey,
   hashKeyByOptions,
@@ -230,79 +227,6 @@ describe('core/utils', () => {
     })
   })
 
-  describe('addToArray (append)', () => {
-    it('should add item to the end of the array', () => {
-      const items = [1, 2, 3]
-      const newItems = addToArray(items, 4)
-      expect(newItems).toStrictEqual([1, 2, 3, 4])
-    })
-
-    it('should not exceed max if provided', () => {
-      const items = [1, 2, 3]
-      const newItems = addToArray(items, 4, 3)
-      expect(newItems).toStrictEqual([2, 3, 4])
-    })
-
-    it('should not exceed max when items already exceed max', () => {
-      const items = [1, 2, 3, 4, 5]
-      const newItems = addToArray(items, 6, 3)
-      expect(newItems).toStrictEqual([4, 5, 6])
-    })
-
-    it('should add item to the end of the array when max = 0', () => {
-      const items = [1, 2, 3]
-      const item = 4
-      const max = 0
-      expect(addToArray(items, item, max)).toStrictEqual([1, 2, 3, 4])
-    })
-
-    it('should add item to the end of the array when max is undefined', () => {
-      const items = [1, 2, 3]
-      const item = 4
-      const max = undefined
-      expect(addToArray(items, item, max)).toStrictEqual([1, 2, 3, 4])
-    })
-  })
-
-  describe('addToArray (prepend)', () => {
-    it('should add an item to the start of the array', () => {
-      const items = [1, 2, 3]
-      const item = 4
-      const newItems = addToArray(items, item, undefined, true)
-      expect(newItems).toStrictEqual([4, 1, 2, 3])
-    })
-
-    it('should respect the max argument', () => {
-      const items = [1, 2, 3]
-      const item = 4
-      const max = 2
-      const newItems = addToArray(items, item, max, true)
-      expect(newItems).toStrictEqual([4, 1])
-    })
-
-    it('should not exceed max when items already exceed max', () => {
-      const items = [1, 2, 3, 4, 5]
-      const newItems = addToArray(items, 6, 3, true)
-      expect(newItems).toStrictEqual([6, 1, 2])
-    })
-
-    it('should not remove any items if max = 0', () => {
-      const items = [1, 2, 3]
-      const item = 4
-      const max = 0
-      const newItems = addToArray(items, item, max, true)
-      expect(newItems).toStrictEqual([4, 1, 2, 3])
-    })
-
-    it('should not remove any items if max is undefined', () => {
-      const items = [1, 2, 3]
-      const item = 4
-      const max = undefined
-      const newItems = addToArray(items, item, max, true)
-      expect(newItems).toStrictEqual([4, 1, 2, 3])
-    })
-  })
-
   describe('ensureQueryFn', () => {
     const context = {} as QueryFunctionContext
 
@@ -347,82 +271,6 @@ describe('core/utils', () => {
       await expect(resolved(context)).rejects.toThrow(
         'Missing queryFn: \'["skip"]\'',
       )
-    })
-  })
-
-  describe('addConsumeAwareSignal', () => {
-    it('should allow page parameters to be passed to URLSearchParams', () => {
-      const controller = new AbortController()
-      const context = addConsumeAwareSignal(
-        { pageParam: 'cursor' },
-        () => controller.signal,
-        vi.fn(),
-        controller.signal,
-      )
-      const { signal, ...params } = context
-
-      expect(signal).toBe(controller.signal)
-      expect(new URLSearchParams(params).toString()).toBe('pageParam=cursor')
-    })
-
-    it('should expose the signal on the query context while preserving its properties', () => {
-      const controller = new AbortController()
-      const key = createKey()
-      const context = addConsumeAwareSignal(
-        { queryKey: key, meta: undefined },
-        () => controller.signal,
-        vi.fn(),
-      )
-
-      expect(context.queryKey).toBe(key)
-      expect(context.signal).toBe(controller.signal)
-    })
-
-    it('should call onCancelled immediately when the signal is already aborted on first access', () => {
-      const controller = new AbortController()
-      controller.abort()
-      const onCancelled = vi.fn<() => void>()
-      const object = addConsumeAwareSignal(
-        {},
-        () => controller.signal,
-        onCancelled,
-      )
-
-      // Access the signal to consume it
-      void object.signal
-
-      expect(onCancelled).toHaveBeenCalledTimes(1)
-    })
-
-    it('should flag cancellation when the consumed signal aborts, mirroring streamed/infinite queries', () => {
-      const controller = new AbortController()
-      let cancelled = false
-      const context = addConsumeAwareSignal(
-        { queryKey: createKey() },
-        () => controller.signal,
-        () => (cancelled = true),
-      )
-
-      void context.signal
-      expect(cancelled).toBe(false)
-
-      controller.abort()
-      expect(cancelled).toBe(true)
-    })
-
-    it('should consume the signal only once across repeated accesses', () => {
-      const controller = new AbortController()
-      const addEventListener = vi.spyOn(controller.signal, 'addEventListener')
-      const context = addConsumeAwareSignal(
-        { queryKey: createKey() },
-        () => controller.signal,
-        vi.fn(),
-      )
-
-      expect(context.signal).toBe(controller.signal)
-      expect(context.signal).toBe(controller.signal)
-
-      expect(addEventListener).toHaveBeenCalledTimes(1)
     })
   })
 })

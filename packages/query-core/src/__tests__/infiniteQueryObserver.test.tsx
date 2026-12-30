@@ -234,9 +234,9 @@ describe('InfiniteQueryObserver', () => {
 
     const result = observer.createResultReader(options).getSnapshot()
 
-    expect(options._type).toBeUndefined()
+    expect(options.queryType).toBeUndefined()
     expect(
-      queryClient.getQueryCache().get(options.queryHash)?.options._type,
+      queryClient.getQueryCache().get(options.queryHash)?.options.queryType,
     ).toBe('infinite')
 
     expect(result).toMatchObject({

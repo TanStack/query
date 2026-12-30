@@ -723,7 +723,7 @@ export class QueryClient {
         ? InfiniteData<TQueryFnData, TPageParam>
         : TData)
   > {
-    return this.query({ ...options, _type: 'infinite' } as any)
+    return this.query({ ...options, queryType: 'infinite' } as any)
   }
 
   /**

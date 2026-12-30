@@ -192,9 +192,9 @@ describe('infiniteQueryObserver', () => {
       })
     })
 
-    describe('_type', () => {
+    describe('queryType', () => {
       it('should only accept the infinite literal', () => {
-        expectTypeOf<InfiniteQueryObserverOptions['_type']>().toEqualTypeOf<
+        expectTypeOf<InfiniteQueryObserverOptions['queryType']>().toEqualTypeOf<
           'infinite' | undefined
         >()
       })

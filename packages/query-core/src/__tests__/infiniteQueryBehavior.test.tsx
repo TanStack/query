@@ -2,7 +2,11 @@ import {
   CancelledError,
   InfiniteQueryObserver,
   QueryClient,
+  QueryObserver,
   defaultQueryFn,
+  noop,
+  skipToken,
+  streamedQuery,
 } from '@tanstack/query-core'
 import { createKey, sleep } from '@tanstack/query-test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -197,6 +201,39 @@ describe('InfiniteQueryBehavior', () => {
     unsubscribe()
   })
 
+  it.each([
+    { maxPages: 0, afterNext: [1, 2, 3, 4], afterPrevious: [0, 1, 2, 3] },
+    { maxPages: 2, afterNext: [3, 4], afterPrevious: [0, 1] },
+  ])(
+    'should apply maxPages: $maxPages when three pages are already cached',
+    async ({ maxPages, afterNext, afterPrevious }) => {
+      const key = createKey()
+      const cachedData = { pages: [1, 2, 3], pageParams: [1, 2, 3] }
+      const observer = new InfiniteQueryObserver<number>(queryClient, {
+        queryKey: key,
+        queryFn: ({ pageParam }) => pageParam as number,
+        getNextPageParam: (lastPage) => lastPage + 1,
+        getPreviousPageParam: (firstPage) => firstPage - 1,
+        maxPages,
+        initialPageParam: 1,
+      })
+
+      queryClient.setQueryData(key, cachedData)
+      await observer.fetchNextPage()
+      expect(queryClient.getQueryData(key)).toStrictEqual({
+        pages: afterNext,
+        pageParams: afterNext,
+      })
+
+      queryClient.setQueryData(key, cachedData)
+      await observer.fetchPreviousPage()
+      expect(queryClient.getQueryData(key)).toStrictEqual({
+        pages: afterPrevious,
+        pageParams: afterPrevious,
+      })
+    },
+  )
+
   it('should support query cancellation', async () => {
     const key = createKey()
     let abortSignal: AbortSignal | null = null
@@ -333,6 +370,216 @@ describe('InfiniteQueryBehavior', () => {
     expect(queryFnSpy).toHaveBeenCalledTimes(0)
 
     unsubscribe()
+  })
+
+  it('should surface the abort reason when cancellation happens between refetched pages', async () => {
+    const key = createKey()
+    let signal: AbortSignal | undefined
+    let pagesError: unknown
+    const queryFn = vi
+      .fn<QueryFunction<number, QueryKey, number>>()
+      .mockImplementation((context) => {
+        signal = context.signal
+        void queryClient.cancelQueries({ queryKey: key })
+
+        return context.pageParam
+      })
+    // oxlint-disable-next-line vitest/require-mock-type-parameters -- the persister receives an argument-less fetch function at runtime, which 'QueryPersister' cannot express
+    const persister = vi.fn().mockImplementation(async (fetchPages) => {
+      try {
+        return await fetchPages()
+      } catch (error) {
+        pagesError = error
+        throw error
+      }
+    })
+
+    queryClient.setQueryData(key, { pages: [1, 2], pageParams: [1, 2] })
+    await queryClient.infiniteQuery({
+      queryKey: key,
+      queryFn,
+      persister,
+      initialPageParam: 1,
+      getNextPageParam: (lastPage) => lastPage + 1,
+      staleTime: 0,
+    })
+
+    expect(queryFn).toHaveBeenCalledTimes(1)
+    expect(signal?.aborted).toBe(true)
+    expect(pagesError).toBe(signal?.reason)
+  })
+
+  it('should stop fetching pages after a cancellation when no page reads the signal', async () => {
+    const key = createKey()
+    queryClient.setQueryData(key, { pages: [1, 2, 3], pageParams: [1, 2, 3] })
+    const queryFn = vi
+      .fn<QueryFunction<number, QueryKey, number>>()
+      .mockImplementation(({ pageParam }) => sleep(10).then(() => pageParam))
+
+    void queryClient
+      .infiniteQuery({
+        queryKey: key,
+        queryFn,
+        initialPageParam: 1,
+        getNextPageParam: (lastPage) => lastPage + 1,
+      })
+      .catch(noop)
+    await vi.advanceTimersByTimeAsync(15)
+    expect(queryFn).toHaveBeenCalledTimes(2)
+
+    await queryClient.cancelQueries({ queryKey: key })
+    await vi.advanceTimersByTimeAsync(100)
+    expect(queryFn).toHaveBeenCalledTimes(2)
+  })
+
+  it('should load all pages when the persister has already returned restored data', async () => {
+    const key = createKey()
+    let refreshed: Promise<unknown> | undefined
+
+    void queryClient.infiniteQuery({
+      queryKey: key,
+      queryFn: ({ pageParam }: { pageParam: number }) =>
+        sleep(10).then(() => pageParam),
+      // oxlint-disable-next-line typescript/no-explicit-any -- the persister receives an argument-less fetch function at runtime, which 'QueryPersister' cannot express
+      persister: (fetchPages: any) => {
+        refreshed = fetchPages()
+        return { pages: [-1], pageParams: [0] }
+      },
+      initialPageParam: 0,
+      getNextPageParam: (_lastPage: unknown, _pages: unknown, param: number) =>
+        param + 1,
+      pages: 3,
+      // oxlint-disable-next-line typescript/no-explicit-any -- see 'persister'
+    } as any)
+    await vi.advanceTimersByTimeAsync(50)
+
+    await expect(refreshed).resolves.toStrictEqual({
+      pages: [0, 1, 2],
+      pageParams: [0, 1, 2],
+    })
+  })
+
+  it('should stop a streamed page after a cancellation when the stream ignores the signal', async () => {
+    const key = createKey()
+    void queryClient
+      .infiniteQuery({
+        queryKey: key,
+        queryFn: streamedQuery<number, any>({
+          streamFn: async function* () {
+            for (let chunk = 0; chunk < 5; chunk++) {
+              await sleep(10)
+              yield chunk
+            }
+          },
+          initialValue: { pages: [], pageParams: [] },
+          reducer: ({ pages }, chunk) => ({
+            pages: [...pages, chunk],
+            pageParams: [],
+          }),
+        }) as QueryFunction<any, QueryKey, number>,
+        initialPageParam: 1,
+        getNextPageParam: () => undefined,
+      })
+      .catch(noop)
+    await vi.advanceTimersByTimeAsync(25)
+    await queryClient.cancelQueries({ queryKey: key })
+    await vi.advanceTimersByTimeAsync(100)
+
+    expect(queryClient.getQueryData(key)).toMatchObject({ pages: [0, 1] })
+  })
+
+  it('should keep the loaded pages when a retry follows a failing persister', async () => {
+    const key = createKey()
+    const queryFn = vi
+      .fn<QueryFunction<number, QueryKey, number>>()
+      .mockImplementation(({ pageParam }) => pageParam)
+    let shouldFail = false
+    const observer = new InfiniteQueryObserver(queryClient, {
+      queryKey: key,
+      queryFn,
+      // oxlint-disable-next-line typescript/no-explicit-any -- the persister receives an argument-less fetch function at runtime, which 'QueryPersister' cannot express
+      persister: async (fetchPages: any) => {
+        const data = await fetchPages()
+        if (shouldFail) {
+          shouldFail = false
+          throw new Error('storage is full')
+        }
+        return data
+      },
+      initialPageParam: 1,
+      getNextPageParam: (lastPage) => lastPage + 1,
+      retry: 1,
+      retryDelay: 10,
+    })
+    const unsubscribe = observer.subscribe(noop)
+    await vi.advanceTimersByTimeAsync(0)
+
+    shouldFail = true
+    void observer.fetchNextPage()
+    await vi.advanceTimersByTimeAsync(10)
+    expect(observer.getCurrentResult().data?.pages).toStrictEqual([1, 2])
+
+    shouldFail = true
+    void observer.refetch()
+    await vi.advanceTimersByTimeAsync(10)
+    expect(observer.getCurrentResult().data?.pages).toStrictEqual([1, 2])
+    expect(queryFn).toHaveBeenCalledTimes(4)
+
+    unsubscribe()
+  })
+
+  it.each([
+    ['with skipToken', skipToken],
+    ['with another queryFn', () => 'not a page'],
+  ] as const)(
+    'should retry a page with the options of the fetch when a QueryObserver %s mounts',
+    async (_, observerQueryFn) => {
+      const key = createKey()
+      const queryFn = vi
+        .fn<QueryFunction<string, QueryKey, number>>()
+        .mockRejectedValueOnce(new Error('page failed'))
+        .mockImplementation(({ pageParam, meta }) =>
+          Promise.resolve(`page ${pageParam} ${meta?.source}`),
+        )
+      const promise = queryClient.infiniteQuery({
+        queryKey: key,
+        queryFn,
+        initialPageParam: 1,
+        getNextPageParam: () => undefined,
+        meta: { source: 'infinite' },
+        retry: 1,
+        retryDelay: 10,
+      })
+      await vi.advanceTimersByTimeAsync(5)
+
+      const observer = new QueryObserver<unknown>(queryClient, {
+        queryKey: key,
+        queryFn: observerQueryFn,
+        enabled: false,
+      })
+      const unsubscribe = observer.subscribe(noop)
+      await vi.advanceTimersByTimeAsync(5)
+
+      await expect(promise).resolves.toStrictEqual({
+        pages: ['page 1 infinite'],
+        pageParams: [1],
+      })
+      expect(queryFn).toHaveBeenCalledTimes(2)
+
+      unsubscribe()
+    },
+  )
+
+  it('should allow page parameters to be passed to URLSearchParams', async () => {
+    const data = await queryClient.infiniteQuery({
+      queryKey: createKey(),
+      queryFn: ({ client, queryKey, meta, signal, ...params }) =>
+        new URLSearchParams(params).toString(),
+      initialPageParam: 'cursor',
+      getNextPageParam: () => undefined,
+    })
+
+    expect(data.pages).toStrictEqual(['pageParam=cursor'])
   })
 
   it('should not enter an infinite loop when a page errors while retry is on #8046', async () => {
