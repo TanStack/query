@@ -1,3 +1,5 @@
+import { setFlagsFromString } from 'node:v8'
+import { runInNewContext } from 'node:vm'
 import {
   IsRestoringProvider,
   QueryCache,
@@ -1535,5 +1537,62 @@ describe('useQueries', () => {
     expect(rendered.getByTestId('data2')).toHaveTextContent('undefined')
     expect(queryFn1).toHaveBeenCalledTimes(0)
     expect(queryFn2).toHaveBeenCalledTimes(0)
+  })
+
+  it('should not bring back a removed query when it unmounts before an update is delivered', async () => {
+    const key = createKey()
+    queryClient.setQueryData(key, 'first')
+
+    function Page() {
+      useQueries({
+        queries: [
+          { queryKey: key, queryFn: () => 'data', staleTime: Infinity },
+        ],
+      })
+      return null
+    }
+
+    const rendered = renderWithClient(queryClient, <Page />)
+    queryClient.setQueryData(key, 'second')
+    // Not in `act`, so that Preact unsubscribes after the next paint, like in an app.
+    rendered.unmount()
+    queryClient.clear()
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(queryClient.getQueryCache().getAll()).toHaveLength(0)
+  })
+
+  it('should not keep the first data in memory after a refetch', async () => {
+    setFlagsFromString('--expose-gc')
+    const gc = runInNewContext('gc') as () => void
+    const key = createKey()
+    const results: Array<WeakRef<{ count: number }>> = []
+
+    function Page() {
+      const [{ data }] = useQueries({
+        queries: [
+          {
+            queryKey: key,
+            queryFn: () => {
+              const result = { count: results.length }
+              results.push(new WeakRef(result))
+              return result
+            },
+          },
+        ],
+      })
+      return <div>count: {data?.count}</div>
+    }
+
+    const rendered = renderWithClient(queryClient, <Page />)
+    await vi.advanceTimersByTimeAsync(0)
+    expect(rendered.getByText('count: 0')).toBeInTheDocument()
+
+    void queryClient.invalidateQueries({ queryKey: key })
+    await vi.advanceTimersByTimeAsync(0)
+    expect(rendered.getByText('count: 1')).toBeInTheDocument()
+    gc()
+
+    expect(results[0]!.deref()).toBeUndefined()
   })
 })

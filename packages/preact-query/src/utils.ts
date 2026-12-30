@@ -10,6 +10,7 @@ import { useCallback, useEffect, useLayoutEffect, useState } from 'preact/hooks'
 type InternalStore = {
   _value: any
   _getSnapshot: () => any
+  _mounted?: boolean
 }
 type StoreRef = {
   _instance: InternalStore
@@ -26,12 +27,21 @@ export function useSyncExternalStore<T>(
 ) {
   const value = getSnapshot()
 
-  // The layout effect sets the values of the instance before anything reads them.
   const [{ _instance }, forceUpdate] = useState<StoreRef>({
     _instance: {} as InternalStore,
   })
 
+  // Don't use `value` or `getSnapshot` in a function below. Functions created in the same render
+  // share their variables, so the subscription would keep the first value in memory.
+  _instance._value = value
+  _instance._getSnapshot = getSnapshot
+
   const updateIfChanged = () => {
+    // Preact unsubscribes an unmounted component after the next paint. Until then it can still get
+    // updates, and reading its snapshot could create a query that was removed.
+    if (!_instance._mounted) {
+      return
+    }
     try {
       if (Object.is(_instance._value, _instance._getSnapshot())) {
         return
@@ -43,10 +53,11 @@ export function useSyncExternalStore<T>(
   }
 
   useLayoutEffect(() => {
-    _instance._value = value
-    _instance._getSnapshot = getSnapshot
-
+    _instance._mounted = true
     updateIfChanged()
+    return () => {
+      _instance._mounted = false
+    }
     // oxlint-disable-next-line react/exhaustive-deps -- '_instance' never changes, matching the upstream implementation
   }, [subscribe, value, getSnapshot])
 
