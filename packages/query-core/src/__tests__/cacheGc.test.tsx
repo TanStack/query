@@ -3,7 +3,7 @@ import {
   MutationObserver,
   QueryClient,
   QueryObserver,
-} from '@tanstack/query-core'
+} from '@tanstack/query-core/full'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 describe('garbage collection after cache removal', () => {

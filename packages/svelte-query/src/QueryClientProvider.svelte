@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { QueryClient } from '@tanstack/query-core'
+  import { QueryClient } from '@tanstack/query-core/full'
   import { onDestroy, onMount } from 'svelte'
   import { setQueryClientContext } from './context.js'
   import type { QueryClientProviderProps } from './types.js'

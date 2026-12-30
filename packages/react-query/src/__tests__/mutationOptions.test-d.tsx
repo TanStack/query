@@ -1,4 +1,4 @@
-import { QueryClient } from '@tanstack/query-core'
+import { QueryClient } from '@tanstack/query-core/full'
 import { createKey } from '@tanstack/query-test-utils'
 import {
   mutationOptions,

@@ -4,7 +4,7 @@ import { ref } from 'vue'
 import type {
   QueryClient as CoreQueryClient,
   DefaultError,
-} from '@tanstack/query-core'
+} from '@tanstack/query-core/full'
 
 const queryClient = new QueryClient()
 

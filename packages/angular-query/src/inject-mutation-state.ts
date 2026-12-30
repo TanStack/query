@@ -1,5 +1,5 @@
 import { assertInInjectionContext, inject } from '@angular/core'
-import { QueryClient } from '@tanstack/query-core'
+import { QueryClient } from '@tanstack/query-core/full'
 import { injectExternalStore } from './utils/inject-external-store'
 import type { Signal } from '@angular/core'
 import type {

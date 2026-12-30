@@ -6,7 +6,7 @@ import {
   dehydrateQuery,
   hydrate,
   noop,
-} from '@tanstack/query-core'
+} from '@tanstack/query-core/full'
 import { createKey, sleep } from '@tanstack/query-test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { executeMutation, mockOnlineManagerIsOnline } from './utils'
@@ -1834,6 +1834,44 @@ describe('dehydration and rehydration', () => {
     expect(result).toStrictEqual({
       pages: [{ items: ['page-0'], next: 1 }],
       pageParams: [0],
+    })
+  })
+
+  it('should retry a failed streamed infinite query before an observer mounts', async () => {
+    const queryKey = createKey()
+    const server = new QueryClient()
+    const pending = Promise.withResolvers<string>()
+    const prefetch = server
+      .infiniteQuery({
+        queryKey,
+        queryFn: () => pending.promise,
+        initialPageParam: 2,
+        getNextPageParam: () => undefined,
+      })
+      .catch(noop)
+
+    const snapshot = dehydrate(server, {
+      shouldDehydrateQuery: () => true,
+      shouldRedactErrors: () => false,
+    })
+    const client = new QueryClient()
+    const defaults = {
+      initialPageParam: 2,
+      queryFn: ({ pageParam }: { pageParam?: unknown }) =>
+        `page-${String(pageParam)}`,
+      retry: 1,
+      retryDelay: 0,
+    }
+    client.setQueryDefaults(queryKey, defaults)
+    hydrate(client, snapshot)
+
+    pending.reject(new Error('server error'))
+    await prefetch
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(client.getQueryData(queryKey)).toStrictEqual({
+      pages: ['page-2'],
+      pageParams: [2],
     })
   })
 

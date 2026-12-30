@@ -1,13 +1,13 @@
 import { persistQueryClientSave } from '@tanstack/query-persist-client-core'
 import { createKey, sleep } from '@tanstack/query-test-utils'
+import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client'
 import {
   QueryClient,
   defaultQueryFn,
   noop,
   useQueries,
   useQuery,
-} from '@tanstack/react-query'
-import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client'
+} from '@tanstack/react-query/full'
 import { act, fireEvent, render } from '@testing-library/react'
 import * as React from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'

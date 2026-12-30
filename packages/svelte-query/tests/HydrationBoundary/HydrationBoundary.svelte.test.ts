@@ -1,4 +1,4 @@
-import { QueryClient, dehydrate, noop } from '@tanstack/query-core'
+import { QueryClient, dehydrate, noop } from '@tanstack/query-core/full'
 import { sleep } from '@tanstack/query-test-utils'
 import { render } from '@testing-library/svelte'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'

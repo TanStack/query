@@ -11,7 +11,7 @@ import type {
   QueryClient,
   QueryFunction,
   QueryKey,
-} from '@tanstack/query-core'
+} from '@tanstack/query-core/full'
 import type {
   Accessor,
   CreateQueryOptions,

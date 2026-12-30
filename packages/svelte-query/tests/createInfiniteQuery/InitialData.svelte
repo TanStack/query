@@ -3,7 +3,10 @@
   import { untrack } from 'svelte'
   import { setQueryClientContext } from '../../src/context.js'
   import { createInfiniteQuery } from '../../src/index.js'
-  import type { QueryClient, QueryObserverResult } from '@tanstack/query-core'
+  import type {
+    QueryClient,
+    QueryObserverResult,
+  } from '@tanstack/query-core/full'
 
   type Props = {
     queryClient: QueryClient

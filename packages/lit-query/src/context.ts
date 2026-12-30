@@ -1,5 +1,5 @@
 import { createContext } from '@lit/context'
-import type { QueryClient } from '@tanstack/query-core'
+import type { QueryClient } from '@tanstack/query-core/full'
 
 /**
  * Lit context key used by `QueryClientProvider` and host-bound APIs to share a

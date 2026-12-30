@@ -1,4 +1,4 @@
-import { QueryClient, skipToken } from '@tanstack/query-core'
+import { QueryClient, skipToken } from '@tanstack/query-core/full'
 import { createKey } from '@tanstack/query-test-utils'
 import {
   createInfiniteQuery,

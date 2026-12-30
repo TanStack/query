@@ -4,7 +4,7 @@ import {
   noop,
   usePrefetchInfiniteQuery,
   useSuspenseInfiniteQuery,
-} from '@tanstack/preact-query'
+} from '@tanstack/preact-query/full'
 import { createKey, sleep } from '@tanstack/query-test-utils'
 import { fireEvent } from '@testing-library/preact'
 import { Suspense } from 'preact/compat'

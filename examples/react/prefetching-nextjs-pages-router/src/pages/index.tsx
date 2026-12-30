@@ -1,4 +1,4 @@
-import { noop, useQuery, useQueryClient } from '@tanstack/react-query'
+import { noop, query, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ReactQueryDevtools } from '@tanstack/react-query-devtools'
 import Link from 'next/link'
 import React from 'react'
@@ -20,12 +20,10 @@ function CharacterItem({
   })
 
   const prefetch = () => {
-    queryClient
-      .query({
-        ...charactersQueries.detail(char.id),
-        staleTime: 10 * 1000, // only prefetch if older than 10 seconds
-      })
-      .catch(noop)
+    query(queryClient, {
+      ...charactersQueries.detail(char.id),
+      staleTime: 10 * 1000, // only prefetch if older than 10 seconds
+    }).catch(noop)
   }
 
   return (

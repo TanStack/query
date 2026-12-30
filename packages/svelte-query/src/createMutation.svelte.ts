@@ -1,7 +1,7 @@
 import { MutationObserver, noop, notifyManager } from '@tanstack/query-core'
 import { useQueryClient } from './useQueryClient.js'
 import { watchChanges } from './utils.svelte.js'
-import type { DefaultError, QueryClient } from '@tanstack/query-core'
+import type { DefaultError, QueryClient } from '@tanstack/query-core/full'
 import type {
   Accessor,
   CreateMutateFunction,

@@ -4,7 +4,7 @@ import {
   QueriesObserver,
   QueryClient,
   dehydrate,
-} from '@tanstack/query-core'
+} from '@tanstack/query-core/full'
 import {
   persistQueryClient,
   persistQueryClientRestore,

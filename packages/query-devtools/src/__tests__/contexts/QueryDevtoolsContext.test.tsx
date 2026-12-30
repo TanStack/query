@@ -1,5 +1,5 @@
 import { render } from '@solidjs/testing-library'
-import { QueryClient, onlineManager } from '@tanstack/query-core'
+import { QueryClient, clear, onlineManager } from '@tanstack/query-core'
 import { createEffect, createSignal } from 'solid-js'
 import { describe, expect, it } from 'vitest'
 import { QueryDevtoolsContext, useQueryDevtoolsContext } from '../../contexts'
@@ -41,7 +41,7 @@ describe('QueryDevtoolsContext', () => {
     expect(observed[0]).toBe(initialClient)
     expect(observed[1]).toBe(nextClient)
 
-    initialClient.clear()
-    nextClient.clear()
+    clear(initialClient)
+    clear(nextClient)
   })
 })

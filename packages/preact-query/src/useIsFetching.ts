@@ -1,3 +1,4 @@
+import { isFetching } from '@tanstack/query-core'
 import { useQueryClient } from './QueryClientProvider'
 import { useSnapshot } from './utils'
 import type { QueryClient, QueryFilters } from '@tanstack/query-core'
@@ -41,5 +42,5 @@ export function useIsFetching(
 ): number {
   const client = useQueryClient(queryClient)
 
-  return useSnapshot(client.getQueryCache(), () => client.isFetching(filters))
+  return useSnapshot(client.getQueryCache(), () => isFetching(client, filters))
 }

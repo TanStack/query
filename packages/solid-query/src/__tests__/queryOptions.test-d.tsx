@@ -3,7 +3,7 @@ import {
   dataTagErrorSymbol,
   dataTagSymbol,
   skipToken,
-} from '@tanstack/query-core'
+} from '@tanstack/query-core/full'
 import { createKey } from '@tanstack/query-test-utils'
 import { defaultQueryFn, queryOptions, useQuery } from '@tanstack/solid-query'
 import { assertType, describe, expectTypeOf, it } from 'vitest'

@@ -5,7 +5,7 @@
     setQueryClientContext,
   } from '../../src/context.js'
   import { createQuery } from '../../src/index.js'
-  import type { QueryClient } from '@tanstack/query-core'
+  import type { QueryClient } from '@tanstack/query-core/full'
 
   type Props = {
     queryClient: QueryClient

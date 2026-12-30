@@ -15,10 +15,12 @@ import { firstValueFrom } from 'rxjs'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   QueryClient,
+  getQueryData,
   injectIsMutating,
   injectMutation,
   injectMutationState,
   injectQuery,
+  invalidateQueries,
   noop,
   provideTanStackQuery,
 } from '..'
@@ -642,7 +644,7 @@ describe('injectMutation', () => {
       class Page {
         readonly mutation = injectMutation(() => ({
           mutationFn: (_text: string, context) =>
-            sleep(10).then(() => context.client.getQueryData(key)),
+            sleep(10).then(() => getQueryData(context.client, key)),
         }))
       }
 
@@ -691,7 +693,7 @@ describe('injectMutation', () => {
         return injectMutation(() => ({
           mutationFn: () => sleep(10).then(() => 'mutated'),
           onSuccess: (_data, _variables, _onMutateResult, context) => {
-            context.client.invalidateQueries({ queryKey: key })
+            invalidateQueries(context.client, { queryKey: key })
           },
         }))
       })

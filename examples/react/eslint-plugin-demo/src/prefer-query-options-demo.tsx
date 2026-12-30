@@ -1,4 +1,4 @@
-import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query/full'
 import { todoOptions, todosOptions } from './queries'
 
 // ✅ passes: consuming imported queryOptions result directly

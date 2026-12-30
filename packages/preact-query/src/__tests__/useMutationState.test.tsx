@@ -3,7 +3,7 @@ import {
   useIsMutating,
   useMutation,
   useMutationState,
-} from '@tanstack/preact-query'
+} from '@tanstack/preact-query/full'
 import { Mutation } from '@tanstack/query-core'
 import { createKey, sleep } from '@tanstack/query-test-utils'
 import { fireEvent, render } from '@testing-library/preact'

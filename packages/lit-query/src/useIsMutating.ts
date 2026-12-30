@@ -1,6 +1,6 @@
 import { createValueAccessor, readAccessor } from './accessor.js'
 import { BaseController } from './controllers/BaseController.js'
-import type { MutationFilters, QueryClient } from '@tanstack/query-core'
+import type { MutationFilters, QueryClient } from '@tanstack/query-core/full'
 import type { ReactiveControllerHost } from 'lit'
 import type { Accessor, ValueAccessor } from './accessor.js'
 

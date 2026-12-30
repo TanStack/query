@@ -62,17 +62,15 @@ export interface HydrationBoundaryProps {
  * @example
  * Server-side prefetch handed off to the client via `dehydrate`:
  * ```tsx
- * import { HydrationBoundary, dehydrate, noop } from '@tanstack/preact-query'
+ * import { HydrationBoundary, dehydrate, noop, query } from '@tanstack/preact-query'
  *
  * async function ServerComponent() {
  *   const queryClient = getQueryClient()
  *
- *   await queryClient
- *     .query({
- *       queryKey: ['posts'],
- *       queryFn: fetchPosts,
- *     })
- *     .catch(noop)
+ *   await query(queryClient, {
+ *     queryKey: ['posts'],
+ *     queryFn: fetchPosts,
+ *   }).catch(noop)
  *
  *   return (
  *     <HydrationBoundary state={dehydrate(queryClient)}>

@@ -4,7 +4,7 @@ import {
   QueryClient,
   QueryObserver,
   defaultQueryFn,
-} from '@tanstack/query-core'
+} from '@tanstack/query-core/full'
 import { createRoot } from 'solid-js'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {

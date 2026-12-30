@@ -4,7 +4,7 @@ import {
   QueryClient,
   defaultQueryFn,
   useQueries,
-} from '@tanstack/preact-query'
+} from '@tanstack/preact-query/full'
 import { createKey, sleep } from '@tanstack/query-test-utils'
 import { fireEvent, render } from '@testing-library/preact'
 import { useCallback, useEffect, useLayoutEffect, useState } from 'preact/hooks'
@@ -145,7 +145,7 @@ describe('useQueries', () => {
               queryKey,
               queryFn,
               select: (value: string) => {
-                if (throws) throw new Error(value + ' with a select error')
+                if (throws) throw new Error(`${value} with a select error`)
                 return new Set([value])
               },
             },

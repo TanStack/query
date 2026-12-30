@@ -1,4 +1,5 @@
 import { Key } from '@solid-primitives/keyed'
+import { setQueryData } from '@tanstack/query-core'
 import {
   Index,
   Match,
@@ -153,7 +154,11 @@ const ClearArrayButton = (props: {
       onClick={() => {
         const oldData = props.activeQuery.state.data
         const newData = updateNestedDataByPath(oldData, props.dataPath, [])
-        devtoolsContext.client.setQueryData(props.activeQuery.queryKey, newData)
+        setQueryData(
+          devtoolsContext.client,
+          props.activeQuery.queryKey,
+          newData,
+        )
       }}
     >
       <List />
@@ -177,7 +182,11 @@ const DeleteItemButton = (props: {
       onClick={() => {
         const oldData = props.activeQuery.state.data
         const newData = deleteNestedDataByPath(oldData, props.dataPath)
-        devtoolsContext.client.setQueryData(props.activeQuery.queryKey, newData)
+        setQueryData(
+          devtoolsContext.client,
+          props.activeQuery.queryKey,
+          newData,
+        )
       }}
     >
       <Trash />
@@ -207,7 +216,11 @@ const ToggleValueButton = (props: {
           props.dataPath,
           !props.value,
         )
-        devtoolsContext.client.setQueryData(props.activeQuery.queryKey, newData)
+        setQueryData(
+          devtoolsContext.client,
+          props.activeQuery.queryKey,
+          newData,
+        )
       }}
     >
       <Check theme={theme()} checked={props.value} />
@@ -772,7 +785,8 @@ export default function Explorer(props: ExplorerProps) {
                       : changeEvent.target.value,
                   )
 
-                  devtoolsContext.client.setQueryData(
+                  setQueryData(
+                    devtoolsContext.client,
                     props.activeQuery!.queryKey,
                     newData,
                   )

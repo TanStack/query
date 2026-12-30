@@ -6,7 +6,7 @@ import {
   keepPreviousData,
   skipToken,
   useInfiniteQuery,
-} from '@tanstack/react-query'
+} from '@tanstack/react-query/full'
 import { fireEvent, render } from '@testing-library/react'
 import {
   cleanup as cleanupRenderStream,

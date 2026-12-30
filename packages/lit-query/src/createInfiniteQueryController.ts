@@ -12,7 +12,7 @@ import type {
   InfiniteQueryObserverResult,
   QueryClient,
   QueryKey,
-} from '@tanstack/query-core'
+} from '@tanstack/query-core/full'
 import type { ReactiveControllerHost } from 'lit'
 import type { Accessor, ValueAccessor } from './accessor.js'
 import type { RendererResult, ResultRenderers } from './render.js'

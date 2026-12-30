@@ -5,7 +5,7 @@ import {
   defaultShouldDehydrateQuery,
   dehydrate,
   hashKey,
-} from '@tanstack/react-query'
+} from '@tanstack/react-query/full'
 import { act } from '@testing-library/react'
 import * as React from 'react'
 import { hydrateRoot } from 'react-dom/client'

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expectTypeOf, it } from 'vitest'
-import { MutationObserver, QueryClient } from '..'
+import { MutationObserver, QueryClient, clear } from '..'
 import type { Action } from '../mutation'
 
 class CustomError extends Error {
@@ -19,7 +19,7 @@ describe('mutationObserver', () => {
   })
 
   afterEach(() => {
-    queryClient.clear()
+    clear(queryClient)
   })
 
   describe('onMutationUpdate', () => {

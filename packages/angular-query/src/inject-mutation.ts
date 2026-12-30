@@ -5,7 +5,7 @@ import {
   inject,
   untracked,
 } from '@angular/core'
-import { MutationObserver, QueryClient, noop } from '@tanstack/query-core'
+import { MutationObserver, QueryClient, noop } from '@tanstack/query-core/full'
 import { injectExternalStore } from './utils/inject-external-store'
 import { injectPendingTasksLifecycle } from './utils/inject-pending-tasks-lifecycle'
 import { injectQueryZone } from './utils/inject-query-zone'

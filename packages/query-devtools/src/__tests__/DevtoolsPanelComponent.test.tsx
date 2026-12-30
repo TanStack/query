@@ -1,5 +1,5 @@
 import { render } from '@solidjs/testing-library'
-import { QueryClient, onlineManager } from '@tanstack/query-core'
+import { QueryClient, onlineManager } from '@tanstack/query-core/full'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import DevtoolsPanelComponent from '../DevtoolsPanelComponent'
 

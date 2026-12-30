@@ -1,4 +1,4 @@
-import { QueryClient, useQueries } from '@tanstack/react-query'
+import { QueryClient, useQueries } from '@tanstack/react-query/full'
 import { expect } from 'vitest'
 import { createIssue, range } from '../../fixtures'
 import { benchmark, flushMicrotasks } from '../../harness'

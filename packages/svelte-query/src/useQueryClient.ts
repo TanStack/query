@@ -1,5 +1,5 @@
 import { getQueryClientContext } from './context.js'
-import type { QueryClient } from '@tanstack/query-core'
+import type { QueryClient } from '@tanstack/query-core/full'
 
 /**
  * The `useQueryClient` function returns the current `QueryClient` instance.

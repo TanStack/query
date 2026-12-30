@@ -25,7 +25,24 @@ export type { OnlineManager } from './onlineManager'
 export { QueriesObserver } from './queriesObserver'
 export { QueryCache } from './queryCache'
 export type { QueryCacheNotifyEvent } from './queryCache'
-export { QueryClient } from './queryClient'
+export {
+  QueryClient,
+  isFetching,
+  isMutating,
+  getQueryData,
+  getQueriesData,
+  setQueryData,
+  setQueriesData,
+  getQueryState,
+  removeQueries,
+  resetQueries,
+  cancelQueries,
+  invalidateQueries,
+  refetchQueries,
+  query,
+  infiniteQuery,
+  clear,
+} from './queryClient'
 export { QueryObserver, fetchOptimistic } from './queryObserver'
 export type { QueryObserverResultReader } from './queryObserver'
 export { CancelledError } from './retryer'

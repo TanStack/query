@@ -8,7 +8,7 @@ import {
   QueryClient,
   hashKey,
   useQuery,
-} from '@tanstack/react-query'
+} from '@tanstack/react-query/full'
 import * as React from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { renderWithClient } from './utils'

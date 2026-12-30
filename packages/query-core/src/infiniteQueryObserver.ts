@@ -1,4 +1,8 @@
-import { hasNextPage, hasPreviousPage } from './infiniteQueryBehavior'
+import {
+  hasNextPage,
+  hasPreviousPage,
+  infiniteQueryBehavior,
+} from './infiniteQueryBehavior'
 import { QueryObserver } from './queryObserver'
 import type { Query } from './query'
 import type { QueryClient } from './queryClient'
@@ -144,7 +148,7 @@ export class InfiniteQueryObserver<
     >,
     canFetch?: CanFetchOnQueryChange,
   ): void {
-    options._type = 'infinite'
+    options._behavior = infiniteQueryBehavior
     super.setOptions(options, canFetch)
   }
 
@@ -167,7 +171,7 @@ export class InfiniteQueryObserver<
     return super.createResultReader(
       {
         ...options,
-        _type: 'infinite',
+        _behavior: infiniteQueryBehavior,
       },
       canFetch,
     ) as QueryObserverResultReader<InfiniteQueryObserverResult<TData, TError>>

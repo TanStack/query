@@ -1,6 +1,6 @@
 import { ReactiveValue } from './containers.svelte.js'
 import { useQueryClient } from './useQueryClient.js'
-import type { QueryClient, QueryFilters } from '@tanstack/query-core'
+import type { QueryClient, QueryFilters } from '@tanstack/query-core/full'
 
 /**
  * The `useIsFetching` function returns the `number` of the queries that your application is loading or

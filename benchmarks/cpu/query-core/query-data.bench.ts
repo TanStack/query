@@ -1,4 +1,4 @@
-import { QueryClient } from '@tanstack/query-core'
+import { QueryClient } from '@tanstack/query-core/full'
 import { expect } from 'vitest'
 import { createIssue, range } from '../../fixtures'
 import { benchmark } from '../../harness'

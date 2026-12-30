@@ -1,4 +1,5 @@
 import {
+  invalidateQueries,
   useMutation,
   useQueryClient,
   useSuspenseQuery,
@@ -24,7 +25,7 @@ function ContactPage() {
     ...contactsMutations.delete(),
     onSuccess: async () => {
       await navigate({ to: '/', search: { q } })
-      await queryClient.invalidateQueries({ queryKey: contactsQueries.all() })
+      await invalidateQueries(queryClient, { queryKey: contactsQueries.all() })
     },
   })
 
@@ -87,7 +88,7 @@ function Favorite({ contact }: { contact: Contact }) {
   const updateContact = useMutation({
     ...contactsMutations.update(),
     onSettled: () =>
-      queryClient.invalidateQueries({ queryKey: contactsQueries.all() }),
+      invalidateQueries(queryClient, { queryKey: contactsQueries.all() }),
   })
   const favorite = updateContact.isPending
     ? Boolean(updateContact.variables.updates.favorite)

@@ -1,4 +1,4 @@
-import { noop, useQuery, useQueryClient } from '@tanstack/preact-query'
+import { noop, query, useQuery, useQueryClient } from '@tanstack/preact-query'
 import { PreactQueryDevtools } from '@tanstack/preact-query-devtools'
 import { useState } from 'preact/hooks'
 import { charactersQueries } from './services/characters/queries'
@@ -19,12 +19,10 @@ function CharacterItem({
   })
 
   const prefetch = () => {
-    queryClient
-      .query({
-        ...charactersQueries.detail(char.id),
-        staleTime: 10 * 1000, // only prefetch if older than 10 seconds
-      })
-      .catch(noop)
+    query(queryClient, {
+      ...charactersQueries.detail(char.id),
+      staleTime: 10 * 1000, // only prefetch if older than 10 seconds
+    }).catch(noop)
   }
 
   return (

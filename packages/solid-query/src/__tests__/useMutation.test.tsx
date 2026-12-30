@@ -4,6 +4,8 @@ import {
   MutationCache,
   QueryCache,
   QueryClient,
+  getQueryData,
+  invalidateQueries,
   useMutation,
 } from '@tanstack/solid-query'
 import {
@@ -1842,7 +1844,7 @@ describe('useMutation', () => {
     function Page() {
       const mutation = useMutation(() => ({
         mutationFn: (_text: string, context) =>
-          sleep(10).then(() => context.client.getQueryData(key)),
+          sleep(10).then(() => getQueryData(context.client, key)),
       }))
 
       return (
@@ -1900,7 +1902,7 @@ describe('useMutation', () => {
       const mutation = useMutation(() => ({
         mutationFn: () => sleep(10).then(() => 'mutated'),
         onSuccess: (_data, _variables, _onMutateResult, context) => {
-          context.client.invalidateQueries({ queryKey: key })
+          invalidateQueries(context.client, { queryKey: key })
         },
       }))
 

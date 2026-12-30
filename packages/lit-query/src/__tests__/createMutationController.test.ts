@@ -2,7 +2,7 @@ import {
   QueryClientProvider,
   createMutationController,
 } from '@tanstack/lit-query'
-import { QueryClient, noop } from '@tanstack/query-core'
+import { QueryClient, noop } from '@tanstack/query-core/full'
 import { createKey, sleep } from '@tanstack/query-test-utils'
 import { LitElement, html } from 'lit'
 import {

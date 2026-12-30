@@ -1,9 +1,10 @@
+import { QueryClient as BaseQueryClient } from '@tanstack/query-core'
 import {
   QueryCache as CoreQueryCache,
   QueryClient as QueryClientOrigin,
   QueryObserver,
   skipToken,
-} from '@tanstack/query-core'
+} from '@tanstack/query-core/full'
 import {
   MutationCache,
   QueryCache,
@@ -16,13 +17,13 @@ import { ref, unref } from 'vue'
 import type { InvalidateQueryFilters } from '@tanstack/query-core'
 
 // Get the prototype methods dynamically
-const prototypeMethods = Object.getOwnPropertyNames(
-  QueryClientOrigin.prototype,
-).filter((prop): prop is keyof typeof QueryClientOrigin.prototype => {
-  const descriptor = Object.getOwnPropertyDescriptor(
-    QueryClientOrigin.prototype,
-    prop,
-  )
+const prototypeMethods = [
+  ...Object.getOwnPropertyNames(BaseQueryClient.prototype),
+  ...Object.getOwnPropertyNames(QueryClientOrigin.prototype),
+].filter((prop): prop is keyof typeof QueryClientOrigin.prototype => {
+  const descriptor =
+    Object.getOwnPropertyDescriptor(QueryClientOrigin.prototype, prop) ??
+    Object.getOwnPropertyDescriptor(BaseQueryClient.prototype, prop)
   return typeof descriptor?.value === 'function' && prop !== 'constructor'
 })
 

@@ -59,7 +59,7 @@ Beyond those primary states, more information is available depending on the stat
 
 In the example above, you also saw that you can pass variables to your mutations function by calling the `mutate` function with a **single variable or object**.
 
-Even with just variables, mutations aren't all that special, but when used with the `onSuccess` option, the [Query Client's `invalidateQueries` method](../reference/classes/QueryClient.md#invalidatequeries) and the [Query Client's `setQueryData` method](../reference/classes/QueryClient.md#setquerydata), mutations become a very powerful tool.
+Even with just variables, mutations aren't all that special, but when used with the `onSuccess` option, the [Query Client's `invalidateQueries` function](../reference/classes/QueryClient.md#invalidatequeries) and the [Query Client's `setQueryData` method](../reference/classes/QueryClient.md#setquerydata), mutations become a very powerful tool.
 
 [//]: # 'Info1'
 
@@ -298,20 +298,20 @@ queryClient.setMutationDefaults(['addTodo'], {
   mutationFn: addTodo,
   onMutate: async (variables, context) => {
     // Cancel current queries for the todos list
-    await context.client.cancelQueries({ queryKey: ['todos'] })
+    await cancelQueries(context.client, { queryKey: ['todos'] })
 
     // Create optimistic todo
     const optimisticTodo = { id: uuid(), title: variables.title }
 
     // Add optimistic todo to todos list
-    context.client.setQueryData(['todos'], (old) => [...old, optimisticTodo])
+    setQueryData(context.client, ['todos'], (old) => [...old, optimisticTodo])
 
     // Return a result with the optimistic todo
     return { optimisticTodo }
   },
   onSuccess: (result, variables, onMutateResult, context) => {
     // Replace optimistic todo in the todos list with the result
-    context.client.setQueryData(['todos'], (old) =>
+    setQueryData(context.client, ['todos'], (old) =>
       old.map((todo) =>
         todo.id === onMutateResult.optimisticTodo.id ? result : todo,
       ),
@@ -319,7 +319,7 @@ queryClient.setMutationDefaults(['addTodo'], {
   },
   onError: (error, variables, onMutateResult, context) => {
     // Remove optimistic todo from the todos list
-    context.client.setQueryData(['todos'], (old) =>
+    setQueryData(context.client, ['todos'], (old) =>
       old.filter((todo) => todo.id !== onMutateResult.optimisticTodo.id),
     )
   },

@@ -3,7 +3,7 @@ import {
   MutationCache,
   MutationObserver,
   QueryClient,
-} from '@tanstack/query-core'
+} from '@tanstack/query-core/full'
 import { createKey, sleep } from '@tanstack/query-test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { executeMutation } from './utils'

@@ -1,7 +1,8 @@
-import { QueryClient } from '@tanstack/query-core'
+import { QueryClient } from '@tanstack/query-core/full'
 import { createMutation } from '@tanstack/svelte-query'
 import { describe, expectTypeOf, it } from 'vitest'
 import type {
+  QueryClient as CoreQueryClient,
   DefaultError,
   MutationFunctionContext,
   MutationKey,
@@ -153,7 +154,7 @@ describe('createMutation', () => {
     createMutation(() => ({
       mutationFn: (_variables, context) => {
         expectTypeOf(context).toEqualTypeOf<MutationFunctionContext>()
-        expectTypeOf(context.client).toEqualTypeOf<QueryClient>()
+        expectTypeOf(context.client).toEqualTypeOf<CoreQueryClient>()
         return Promise.resolve('data')
       },
       onMutate: (_variables, context) => {

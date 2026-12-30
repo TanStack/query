@@ -2,9 +2,10 @@ import {
   QueryClient,
   defaultMutationOptions,
   skipToken,
-} from '@tanstack/query-core'
+} from '@tanstack/query-core/full'
 import { assertType, describe, expectTypeOf, it } from 'vitest'
 import type {
+  QueryClient as BaseQueryClient,
   DataTag,
   DefaultError,
   DefaultOptions,
@@ -1169,7 +1170,7 @@ describe('queryClient', () => {
             queries: {
               queryFn: (context) => {
                 expectTypeOf(context).toEqualTypeOf<{
-                  client: QueryClient
+                  client: BaseQueryClient
                   queryKey: QueryKey
                   meta: Record<string, unknown> | undefined
                   signal: AbortSignal

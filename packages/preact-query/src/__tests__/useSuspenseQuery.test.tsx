@@ -7,7 +7,7 @@ import {
   useQueryErrorResetBoundary,
   useSuspenseInfiniteQuery,
   useSuspenseQuery,
-} from '@tanstack/preact-query'
+} from '@tanstack/preact-query/full'
 import { createKey, sleep } from '@tanstack/query-test-utils'
 import { act, fireEvent } from '@testing-library/preact'
 import { Suspense } from 'preact/compat'

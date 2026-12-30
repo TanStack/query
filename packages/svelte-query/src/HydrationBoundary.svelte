@@ -4,7 +4,7 @@
     DehydratedState,
     HydrateOptions,
     QueryClient,
-  } from '@tanstack/query-core'
+  } from '@tanstack/query-core/full'
   import type { Snippet } from 'svelte'
 
   type Props = {

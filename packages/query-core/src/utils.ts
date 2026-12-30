@@ -26,7 +26,7 @@ type TuplePrefixes<T extends ReadonlyArray<unknown>> = T extends readonly []
   : TuplePrefixes<DropLast<T>> | T
 
 /**
- * Filters used to select queries, for example in `queryClient.getQueriesData` or `queryClient.invalidateQueries`.
+ * Filters used to select queries, for example in `getQueriesData` or `invalidateQueries`.
  * All provided filters must match; filters that are left unspecified are ignored.
  */
 export interface QueryFilters<TQueryKey extends QueryKey = QueryKey> {
@@ -58,7 +58,7 @@ export interface QueryFilters<TQueryKey extends QueryKey = QueryKey> {
 }
 
 /**
- * Filters used to select mutations, for example in `mutationCache.findAll` or `queryClient.isMutating`.
+ * Filters used to select mutations, for example in `mutationCache.findAll` or `isMutating`.
  * All provided filters must match; filters that are left unspecified are ignored.
  */
 export interface MutationFilters<
@@ -93,10 +93,10 @@ export interface MutationFilters<
  * function that computes it from the previous data. See {@link functionalUpdate}.
  * @example
  * ```ts
- * queryClient.setQueryData(['posts'], newPosts)
+ * setQueryData(queryClient, ['posts'], newPosts)
  *
  * // Or, using an updater function that receives the current data:
- * queryClient.setQueryData(['posts'], (oldPosts) =>
+ * setQueryData(queryClient, ['posts'], (oldPosts) =>
  *   oldPosts ? [...oldPosts, newPost] : oldPosts,
  * )
  * ```

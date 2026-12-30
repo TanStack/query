@@ -2,7 +2,7 @@ import {
   MutationObserver,
   QueryClient,
   notifyManager,
-} from '@tanstack/query-core'
+} from '@tanstack/query-core/full'
 import { expect } from 'vitest'
 import { createIssue, range } from '../../fixtures'
 import { benchmark } from '../../harness'

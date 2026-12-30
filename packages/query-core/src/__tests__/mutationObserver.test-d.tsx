@@ -1,4 +1,4 @@
-import { MutationObserver, QueryClient } from '@tanstack/query-core'
+import { MutationObserver, QueryClient, clear } from '@tanstack/query-core'
 import { afterEach, beforeEach, describe, expectTypeOf, it } from 'vitest'
 import type {
   DefaultError,
@@ -34,7 +34,7 @@ describe('mutationObserver', () => {
   })
 
   afterEach(() => {
-    queryClient.clear()
+    clear(queryClient)
   })
 
   describe('MutationObserver', () => {

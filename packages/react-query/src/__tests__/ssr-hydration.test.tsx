@@ -10,7 +10,7 @@ import { fireEvent, screen } from '@testing-library/react'
 import * as React from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { HydrateLate, renderOnServer } from './hydrationUtils'
-import type { QueryClient } from '@tanstack/react-query'
+import type { QueryClient } from '@tanstack/react-query/full'
 
 function fetchData<TData>(value: TData): Promise<TData> {
   return sleep(10).then(() => value)

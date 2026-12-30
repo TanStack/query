@@ -1,4 +1,5 @@
 import {
+  invalidateQueries,
   useMutation,
   useQueryClient,
   useSuspenseQuery,
@@ -15,7 +16,9 @@ export default function TodoListUI() {
   const addTodoMutation = useMutation({
     ...todosMutations.create(),
     onSettled: () =>
-      queryClient.invalidateQueries({ queryKey: todosQueries.list().queryKey }),
+      invalidateQueries(queryClient, {
+        queryKey: todosQueries.list().queryKey,
+      }),
   })
 
   function handleSubmit(e: SubmitEvent) {

@@ -3,7 +3,7 @@ import {
   createMutationController,
   useMutationState,
 } from '@tanstack/lit-query'
-import { Mutation, QueryClient } from '@tanstack/query-core'
+import { Mutation, QueryClient } from '@tanstack/query-core/full'
 import { createKey, sleep } from '@tanstack/query-test-utils'
 import { LitElement, html } from 'lit'
 import {

@@ -3,7 +3,7 @@ import {
   QueryClient,
   QueryClientProvider,
   useSuspenseQuery,
-} from '@tanstack/react-query'
+} from '@tanstack/react-query/full'
 import { act } from '@testing-library/react'
 import { Suspense } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'

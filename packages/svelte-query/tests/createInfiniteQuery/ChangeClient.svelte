@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { QueryClient } from '@tanstack/query-core'
+  import { QueryClient } from '@tanstack/query-core/full'
   import { sleep } from '@tanstack/query-test-utils'
   import { setQueryClientContext } from '../../src/context.js'
   import { createInfiniteQuery } from '../../src/index.js'

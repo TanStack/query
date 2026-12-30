@@ -1,6 +1,6 @@
 import { hydrate } from '@tanstack/query-core'
 import { useQueryClient } from './useQueryClient.js'
-import type { HydrateOptions, QueryClient } from '@tanstack/query-core'
+import type { HydrateOptions, QueryClient } from '@tanstack/query-core/full'
 
 /**
  * Adds a previously dehydrated `state` into the `queryClient` (from the nearest context, or the one

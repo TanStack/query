@@ -1,4 +1,5 @@
 import {
+  invalidateQueries,
   useMutation,
   useQueryClient,
   useSuspenseQuery,
@@ -23,7 +24,7 @@ function Edit() {
   const updateContact = useMutation({
     ...contactsMutations.update(),
     onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: contactsQueries.all() })
+      await invalidateQueries(queryClient, { queryKey: contactsQueries.all() })
       await navigate({
         to: '/contacts/$contactId',
         params: { contactId },

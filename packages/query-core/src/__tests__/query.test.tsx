@@ -12,7 +12,7 @@ import {
   hashKey,
   hydrate,
   noop,
-} from '@tanstack/query-core'
+} from '@tanstack/query-core/full'
 import {
   createKey,
   mockVisibilityState,

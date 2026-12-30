@@ -3,7 +3,7 @@ import {
   createQueriesController,
   queryOptions,
 } from '@tanstack/lit-query'
-import { QueryClient } from '@tanstack/query-core'
+import { QueryClient } from '@tanstack/query-core/full'
 import { createKey, sleep } from '@tanstack/query-test-utils'
 import { LitElement, html } from 'lit'
 import {

@@ -1,6 +1,10 @@
 import { QueryObserver } from '@tanstack/query-core'
 import { createBaseQuery } from './createBaseQuery.svelte.js'
-import type { DefaultError, QueryClient, QueryKey } from '@tanstack/query-core'
+import type {
+  DefaultError,
+  QueryClient,
+  QueryKey,
+} from '@tanstack/query-core/full'
 import type {
   DefinedInitialDataOptions,
   UndefinedInitialDataOptions,

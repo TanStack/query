@@ -1,6 +1,6 @@
 <script lang="ts">
   import { createMutation, setQueryClientContext } from '../../src/index.js'
-  import type { QueryClient } from '@tanstack/query-core'
+  import type { QueryClient } from '@tanstack/query-core/full'
 
   type Props = {
     queryClient: QueryClient

@@ -18,7 +18,7 @@ One specific use of prefetching is to avoid Request Waterfalls, for an in-depth 
 
 ## Using `query` to prefetch
 
-Prefetching a query uses the `query` method. This method by default will
+Prefetching a query uses the `query` function. By default, this function will
 
 - Run the query function
 - Cache the result
@@ -26,14 +26,14 @@ Prefetching a query uses the `query` method. This method by default will
 - Throw if it hits any errors
 
 You can pass shared options from `queryOptions` or `infiniteQueryOptions` to
-these methods even when `queryFn` can be `skipToken`. When the options contain
+these functions even when `queryFn` can be `skipToken`. When the options contain
 the token, the call skips the fetch and returns existing data or `undefined`.
 Use `getQueryData` when you need to read the cache directly.
 
 For prefetching you often want to modify these defaults:
 
 - Out of the box, `query` uses the default `staleTime` configured for the `queryClient` to determine whether existing data in the cache is fresh or needs to be fetched again
-- You can also pass a specific `staleTime` like this: `query({ queryKey: ['todos'], queryFn: fn, staleTime: 5 * 1000 })`
+- You can also pass a specific `staleTime` like this: `query(queryClient, { queryKey: ['todos'], queryFn: fn, staleTime: 5 * 1000 })`
   - This `staleTime` is only used for that query fetch, you still need to set it for any `useQuery` call as well
   - If you want to always return data if it's available in the cache regardless of the default `staleTime`, you can pass `"static"` in for `staleTime`.
   - Tip: If you are prefetching on the server, set a default `staleTime` higher than `0` for that `queryClient` to avoid having to pass in a specific `staleTime` to each prefetch call
@@ -45,16 +45,14 @@ This is how you use `query` to prefetch:
 [//]: # 'ExamplePrefetchQuery'
 
 ```tsx
-import { noop } from '@tanstack/react-query'
+import { noop, query } from '@tanstack/react-query'
 
 const prefetchTodos = async () => {
-  await queryClient
-    .query({
-      queryKey: ['todos'],
-      queryFn: fetchTodos,
-      // Swallow errors here, because usually they will fetch again in `useQuery`
-    })
-    .catch(noop)
+  await query(queryClient, {
+    queryKey: ['todos'],
+    queryFn: fetchTodos,
+    // Swallow errors here, because usually they will fetch again in `useQuery`
+  }).catch(noop)
 }
 ```
 
@@ -65,18 +63,16 @@ Pass `getNextPageParam` when you prefetch an infinite query. On an empty cache, 
 [//]: # 'ExamplePrefetchInfiniteQuery'
 
 ```tsx
-import { noop } from '@tanstack/react-query'
+import { infiniteQuery, noop } from '@tanstack/react-query'
 
 const prefetchProjects = async () => {
-  await queryClient
-    .infiniteQuery({
-      queryKey: ['projects'],
-      queryFn: fetchProjects,
-      initialPageParam: 0,
-      getNextPageParam: (lastPage, pages) => lastPage.nextCursor,
-      pages: 3, // prefetch the first 3 pages
-    })
-    .catch(noop)
+  await infiniteQuery(queryClient, {
+    queryKey: ['projects'],
+    queryFn: fetchProjects,
+    initialPageParam: 0,
+    getNextPageParam: (lastPage, pages) => lastPage.nextCursor,
+    pages: 3, // prefetch the first 3 pages
+  }).catch(noop)
 }
 ```
 
@@ -86,7 +82,7 @@ Next, let's look at how you can use these and other ways to prefetch in differen
 
 ## Prefetch in event handlers
 
-A straightforward form of prefetching is doing it when the user interacts with something. In this example we'll use `queryClient.query` to start a prefetch on `onMouseEnter` or `onFocus`.
+A straightforward form of prefetching is doing it when the user interacts with something. In this example we'll use `query` to start a prefetch on `onMouseEnter` or `onFocus`.
 
 [//]: # 'ExampleEventHandler'
 
@@ -95,7 +91,7 @@ function ShowDetailsButton() {
   const queryClient = useQueryClient()
 
   const prefetch = () => {
-    void queryClient.query({
+    void query(queryClient, {
       queryKey: ['details'],
       queryFn: getDetailsData,
       // Prefetch only fires when data is older than the staleTime,
@@ -241,19 +237,17 @@ function Article({ id }) {
 }
 ```
 
-Another way is to prefetch inside the query function. This makes sense if you know that every time an article is fetched it's very likely comments will also be needed. For this, we'll use `queryClient.query`:
+Another way is to prefetch inside the query function. This makes sense if you know that every time an article is fetched it's very likely comments will also be needed. For this, we'll use `query`:
 
 ```tsx
 const queryClient = useQueryClient()
 const { data: articleData, isPending } = useQuery({
   queryKey: ['article', id],
   queryFn: (...args) => {
-    void queryClient
-      .query({
-        queryKey: ['article-comments', id],
-        queryFn: getArticleCommentsById,
-      })
-      .catch(noop)
+    void query(queryClient, {
+      queryKey: ['article-comments', id],
+      queryFn: getArticleCommentsById,
+    }).catch(noop)
 
     return getArticleById(...args)
   },
@@ -266,12 +260,10 @@ Prefetching in an effect also works, but note that if you are using `useSuspense
 const queryClient = useQueryClient()
 
 useEffect(() => {
-  void queryClient
-    .query({
-      queryKey: ['article-comments', id],
-      queryFn: getArticleCommentsById,
-    })
-    .catch(noop)
+  void query(queryClient, {
+    queryKey: ['article-comments', id],
+    queryFn: getArticleCommentsById,
+  }).catch(noop)
 }, [queryClient, id])
 ```
 
@@ -355,7 +347,7 @@ function Feed() {
 
       for (const feedItem of feed) {
         if (feedItem.type === 'GRAPH') {
-          void queryClient.query({
+          void query(queryClient, {
             queryKey: ['graph', feedItem.id],
             queryFn: getGraphDataById,
           }).catch(noop)
@@ -417,12 +409,12 @@ const articleRoute = new Route({
     routeContext: { articleQueryOptions, commentsQueryOptions },
   }) => {
     // Fetch comments asap, but don't block or throw errors
-    void queryClient.query(commentsQueryOptions).catch(noop)
+    void query(queryClient, commentsQueryOptions).catch(noop)
 
     // Don't render the route at all until article has been fetched
     // As this is critical data we want the error component to trigger
     // as soon as possible if something goes wrong
-    await queryClient.query({
+    await query(queryClient, {
       ...articleQueryOptions,
       // If we have the article loaded already, we don't want to block on
       // an extra prefetch; fallback on the default useQuery behavior to
@@ -454,7 +446,7 @@ If you already have the data for your query synchronously available, you don't n
 [//]: # 'ExampleManualPriming'
 
 ```tsx
-queryClient.setQueryData(['todos'], todos)
+setQueryData(queryClient, ['todos'], todos)
 ```
 
 [//]: # 'ExampleManualPriming'

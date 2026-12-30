@@ -9,7 +9,7 @@ import {
   noop,
   skipToken,
   useQuery,
-} from '@tanstack/preact-query'
+} from '@tanstack/preact-query/full'
 import {
   createKey,
   mockVisibilityState,

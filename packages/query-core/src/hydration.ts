@@ -1,3 +1,4 @@
+import { infiniteQueryBehavior } from './infiniteQueryBehavior'
 import { Mutation } from './mutation'
 import { noop } from './utils'
 import type { MutationState } from './mutation'
@@ -244,7 +245,7 @@ export function defaultShouldDehydrateQuery(query: Query) {
  * ```ts
  * const queryClient = new QueryClient()
  *
- * await queryClient.query({
+ * await query(queryClient, {
  *   queryKey: ['posts'],
  *   queryFn: getPosts,
  * })
@@ -413,7 +414,8 @@ export function hydrateQueries(
             queryKey,
             queryHash,
             meta,
-            _type: queryType,
+            _behavior:
+              queryType === 'infinite' ? infiniteQueryBehavior : undefined,
           },
           restoredState,
         )

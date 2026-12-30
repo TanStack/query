@@ -5,7 +5,7 @@ import {
   keepPreviousData,
   skipToken,
   useInfiniteQuery,
-} from '@tanstack/preact-query'
+} from '@tanstack/preact-query/full'
 import { createKey, sleep } from '@tanstack/query-test-utils'
 import { fireEvent, render } from '@testing-library/preact'
 import { useCallback, useEffect, useRef, useState } from 'preact/hooks'

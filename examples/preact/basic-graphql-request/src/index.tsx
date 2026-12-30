@@ -1,6 +1,7 @@
 import {
   QueryClient,
   QueryClientProvider,
+  getQueryData,
   useQuery,
   useQueryClient,
 } from '@tanstack/preact-query'
@@ -59,7 +60,8 @@ function Posts({ setPostId }: { setPostId: (postId: string | null) => void }) {
                     style={
                       // We can find the existing query data here to show bold links for
                       // ones that are cached
-                      queryClient.getQueryData(
+                      getQueryData(
+                        queryClient,
                         postsQueries.detail(post.id).queryKey,
                       )
                         ? {

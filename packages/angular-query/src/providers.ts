@@ -10,7 +10,7 @@ import {
   makeStateKey,
   provideEnvironmentInitializer,
 } from '@angular/core'
-import { QueryClient, dehydrate, hydrate } from '@tanstack/query-core'
+import { QueryClient, dehydrate, hydrate } from '@tanstack/query-core/full'
 import { INTERNAL_TANSTACK_QUERY_HYDRATION_TRANSFER_KEY } from './hydration-state-key'
 import { injectQueryZone } from './utils/inject-query-zone'
 import type { EnvironmentProviders } from '@angular/core'

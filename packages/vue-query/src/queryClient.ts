@@ -1,4 +1,4 @@
-import { QueryClient as QC } from '@tanstack/query-core'
+import { QueryClient as QC } from '@tanstack/query-core/full'
 import { nextTick, ref } from 'vue'
 import { MutationCache } from './mutationCache'
 import { QueryCache } from './queryCache'

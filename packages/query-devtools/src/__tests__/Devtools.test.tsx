@@ -9,7 +9,7 @@ import {
   hydrate,
   noop,
   onlineManager,
-} from '@tanstack/query-core'
+} from '@tanstack/query-core/full'
 import { createSignal } from 'solid-js'
 import { afterEach, assert, beforeEach, describe, expect, it, vi } from 'vitest'
 import { Devtools } from '../Devtools'

@@ -8,8 +8,8 @@ There are many ways to supply initial data for a query to the cache before you n
 - Declaratively:
   - Provide `initialData` to a query to prepopulate its cache if empty
 - Imperatively:
-  - [Prefetch the data using `queryClient.query`](./prefetching.md)
-  - [Manually place the data into the cache using `queryClient.setQueryData`](./prefetching.md)
+  - [Prefetch the data using `query`](./prefetching.md)
+  - [Manually place the data into the cache using `setQueryData`](./prefetching.md)
 
 ## Using `initialData` to prepopulate a query
 
@@ -114,7 +114,7 @@ const result = useQuery({
   queryFn: () => fetch('/todos'),
   initialData: () => {
     // Use a todo from the 'todos' query as the initial data for this todo query
-    return queryClient.getQueryData(['todos'])?.find((d) => d.id === todoId)
+    return getQueryData(queryClient, ['todos'])?.find((d) => d.id === todoId)
   },
 })
 ```
@@ -132,9 +132,9 @@ const result = useQuery({
   queryKey: ['todos', todoId],
   queryFn: () => fetch(`/todos/${todoId}`),
   initialData: () =>
-    queryClient.getQueryData(['todos'])?.find((d) => d.id === todoId),
+    getQueryData(queryClient, ['todos'])?.find((d) => d.id === todoId),
   initialDataUpdatedAt: () =>
-    queryClient.getQueryState(['todos'])?.dataUpdatedAt,
+    getQueryState(queryClient, ['todos'])?.dataUpdatedAt,
 })
 ```
 
@@ -142,7 +142,7 @@ const result = useQuery({
 
 ### Conditional Initial Data from Cache
 
-If the source query you're using to look up the initial data from is old, you may not want to use the cached data at all and just fetch from the server. To make this decision easier, you can use the `queryClient.getQueryState` method instead to get more information about the source query, including a `state.dataUpdatedAt` timestamp you can use to decide if the query is "fresh" enough for your needs:
+If the source query you're using to look up the initial data from is old, you may not want to use the cached data at all and just fetch from the server. To make this decision easier, you can use the `getQueryState` function instead to get more information about the source query, including a `state.dataUpdatedAt` timestamp you can use to decide if the query is "fresh" enough for your needs:
 
 [//]: # 'Example8'
 
@@ -152,7 +152,7 @@ const result = useQuery({
   queryFn: () => fetch(`/todos/${todoId}`),
   initialData: () => {
     // Get the query state
-    const state = queryClient.getQueryState(['todos'])
+    const state = getQueryState(queryClient, ['todos'])
 
     // If the query exists and has data that is no older than 10 seconds...
     if (state && Date.now() - state.dataUpdatedAt <= 10 * 1000) {

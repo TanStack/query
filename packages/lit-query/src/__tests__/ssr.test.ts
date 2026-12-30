@@ -10,7 +10,7 @@ import {
   useIsFetching,
   useMutationState,
 } from '@tanstack/lit-query'
-import { QueryCache, QueryClient, noop } from '@tanstack/query-core'
+import { QueryCache, QueryClient, noop } from '@tanstack/query-core/full'
 import { createKey, sleep } from '@tanstack/query-test-utils'
 import { LitElement, html } from 'lit'
 import { html as staticHtml, unsafeStatic } from 'lit/static-html.js'

@@ -1,7 +1,7 @@
 import { QueryObserver } from '@tanstack/query-core'
 import { createKey, sleep } from '@tanstack/query-test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { QueryClient } from '..'
+import { QueryClient } from '../full'
 import { getSuspensePromise } from '../suspense'
 
 describe('getSuspensePromise', () => {

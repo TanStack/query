@@ -5,7 +5,7 @@ import {
   resolveQueryClient,
   useQueryClient,
 } from '@tanstack/lit-query'
-import { QueryClient } from '@tanstack/query-core'
+import { QueryClient } from '@tanstack/query-core/full'
 import { createKey, sleep } from '@tanstack/query-test-utils'
 import { LitElement } from 'lit'
 import {

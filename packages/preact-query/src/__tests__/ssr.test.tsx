@@ -6,7 +6,7 @@ import {
   useInfiniteQuery,
   useMutationState,
   useQuery,
-} from '@tanstack/preact-query'
+} from '@tanstack/preact-query/full'
 import { createKey, sleep } from '@tanstack/query-test-utils'
 import { renderToString } from 'preact-render-to-string'
 import { useState } from 'preact/hooks'

@@ -2,8 +2,10 @@ import {
   MutationCache,
   QueryCache,
   QueryClient,
+  getQueryData,
+  invalidateQueries,
   useMutation,
-} from '@tanstack/preact-query'
+} from '@tanstack/preact-query/full'
 import { createKey, sleep } from '@tanstack/query-test-utils'
 import { fireEvent, render } from '@testing-library/preact'
 import { useEffect, useState } from 'preact/hooks'
@@ -2560,7 +2562,7 @@ describe('useMutation', () => {
     function Page() {
       const { mutate, data } = useMutation({
         mutationFn: (_text: string, context) =>
-          sleep(10).then(() => context.client.getQueryData(key)),
+          sleep(10).then(() => getQueryData(context.client, key)),
       })
 
       return (
@@ -2618,7 +2620,7 @@ describe('useMutation', () => {
       const { mutate } = useMutation({
         mutationFn: () => sleep(10).then(() => 'mutated'),
         onSuccess: (_data, _variables, _onMutateResult, context) => {
-          context.client.invalidateQueries({ queryKey: key })
+          invalidateQueries(context.client, { queryKey: key })
         },
       })
 

@@ -4,7 +4,7 @@ import {
   useMutation,
   useMutationState,
 } from '@tanstack/preact-query'
-import { QueryClient } from '@tanstack/query-core'
+import { QueryClient } from '@tanstack/query-core/full'
 import { createKey } from '@tanstack/query-test-utils'
 import { assertType, describe, expectTypeOf, it } from 'vitest'
 import type {

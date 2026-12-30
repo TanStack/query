@@ -12,6 +12,11 @@ import type {
 } from './types'
 import type { FetchSignalContext } from './utils'
 
+export const infiniteQueryBehavior = {
+  type: 'infinite',
+  createFetch: createInfiniteFetch,
+} as const
+
 /**
  * Creates the fetch function for an infinite query. It fetches the next or previous page for
  * `fetchNextPage` or `fetchPreviousPage`. Otherwise it starts from the first page.
@@ -21,7 +26,7 @@ import type { FetchSignalContext } from './utils'
  * @param setDataUpdatedAt - Passed to the persister, if configured.
  * @returns The function that fetches the pages.
  */
-export function createInfiniteFetch<
+function createInfiniteFetch<
   TQueryFnData,
   TError,
   TData,

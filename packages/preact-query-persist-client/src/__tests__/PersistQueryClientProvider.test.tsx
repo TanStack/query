@@ -1,5 +1,5 @@
-import { QueryClient, noop, useQuery } from '@tanstack/preact-query'
 import { PersistQueryClientProvider } from '@tanstack/preact-query-persist-client'
+import { QueryClient, noop, useQuery } from '@tanstack/preact-query/full'
 import { persistQueryClientSave } from '@tanstack/query-persist-client-core'
 import { createKey, sleep } from '@tanstack/query-test-utils'
 import { act, render } from '@testing-library/preact'

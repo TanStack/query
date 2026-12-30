@@ -6,7 +6,7 @@ import type {
   MutationFilters,
   MutationState,
   QueryClient,
-} from '@tanstack/query-core'
+} from '@tanstack/query-core/full'
 import type { ReactiveControllerHost } from 'lit'
 import type { Accessor, ValueAccessor } from './accessor.js'
 

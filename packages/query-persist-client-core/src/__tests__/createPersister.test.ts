@@ -6,7 +6,7 @@ import {
   hashKey,
   noop,
   notifyManager,
-} from '@tanstack/query-core'
+} from '@tanstack/query-core/full'
 import {
   PERSISTER_KEY_PREFIX,
   experimental_createQueryPersister,

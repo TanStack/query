@@ -1,5 +1,5 @@
 import { broadcastQueryClient } from '@tanstack/query-broadcast-client-experimental'
-import { QueryClient } from '@tanstack/query-core'
+import { QueryClient } from '@tanstack/query-core/full'
 import { createKey, sleep } from '@tanstack/query-test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { BroadcastErrorEvent } from '@tanstack/query-broadcast-client-experimental'

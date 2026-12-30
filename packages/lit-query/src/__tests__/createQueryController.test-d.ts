@@ -3,7 +3,7 @@ import {
   defaultQueryFn,
   queryOptions,
 } from '@tanstack/lit-query'
-import { QueryClient } from '@tanstack/query-core'
+import { QueryClient } from '@tanstack/query-core/full'
 import { createKey } from '@tanstack/query-test-utils'
 import { LitElement } from 'lit'
 import { assertType, describe, expectTypeOf, it } from 'vitest'

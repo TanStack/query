@@ -13,7 +13,7 @@ const queryClient = useQueryClient()
 const mutation = useMutation({
   mutationFn: editTodo,
   onSuccess: (data) => {
-    queryClient.setQueryData(['todo', { id: 5 }], data)
+    setQueryData(queryClient, ['todo', { id: 5 }], data)
   },
 })
 
@@ -45,7 +45,7 @@ const useMutateTodo = () => {
     mutationFn: editTodo,
     // Notice the second argument is the variables object that the `mutate` function receives
     onSuccess: (data, variables) => {
-      queryClient.setQueryData(['todo', { id: variables.id }], data)
+      setQueryData(queryClient, ['todo', { id: variables.id }], data)
     },
   })
 }
@@ -60,7 +60,7 @@ Updates via `setQueryData` must be performed in an _immutable_ way. **DO NOT** a
 [//]: # 'Example3'
 
 ```tsx
-queryClient.setQueryData(['posts', { id }], (oldData) => {
+setQueryData(queryClient, ['posts', { id }], (oldData) => {
   if (oldData) {
     // ❌ do not try this
     oldData.title = 'my new post title'
@@ -68,7 +68,8 @@ queryClient.setQueryData(['posts', { id }], (oldData) => {
   return oldData
 })
 
-queryClient.setQueryData(
+setQueryData(
+  queryClient,
   ['posts', { id }],
   // ✅ this is the way
   (oldData) =>

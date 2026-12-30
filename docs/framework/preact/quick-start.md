@@ -11,6 +11,7 @@ If you're looking for a fully functioning example, please have a look at our [si
 
 ```tsx
 import {
+  invalidateQueries,
   useQuery,
   useMutation,
   useQueryClient,
@@ -44,7 +45,7 @@ function Todos() {
     mutationFn: postTodo,
     onSuccess: () => {
       // Invalidate and refetch
-      queryClient.invalidateQueries({ queryKey: ['todos'] })
+      invalidateQueries(queryClient, { queryKey: ['todos'] })
     },
   })
 

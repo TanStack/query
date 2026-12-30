@@ -1,4 +1,4 @@
-import { noop } from '@tanstack/query-core'
+import { getQueryData, invalidateQueries, noop } from '@tanstack/query-core'
 import { createKey, sleep } from '@tanstack/query-test-utils'
 import { useMutation, useQueryClient } from '@tanstack/vue-query'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -804,7 +804,7 @@ describe('useMutation', () => {
 
     const mutation = useMutation({
       mutationFn: (_text: string, context: MutationFunctionContext) =>
-        sleep(10).then(() => context.client.getQueryData(key)),
+        sleep(10).then(() => getQueryData(context.client, key)),
     })
 
     mutation.mutate('todo')
@@ -845,7 +845,7 @@ describe('useMutation', () => {
     const mutation = useMutation({
       mutationFn: () => sleep(10).then(() => 'mutated'),
       onSuccess: (_data, _variables, _onMutateResult, context) => {
-        context.client.invalidateQueries({ queryKey: key })
+        invalidateQueries(context.client, { queryKey: key })
       },
     })
 

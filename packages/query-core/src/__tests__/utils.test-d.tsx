@@ -8,7 +8,7 @@ import {
   partialMatchKey,
   replaceEqualDeep,
   skipToken,
-} from '@tanstack/query-core'
+} from '@tanstack/query-core/full'
 import { assertType, describe, expectTypeOf, it } from 'vitest'
 import type {
   DataTag,

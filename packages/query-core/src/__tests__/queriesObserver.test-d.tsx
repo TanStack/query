@@ -1,6 +1,7 @@
 import {
   QueriesObserver,
   QueryClient,
+  clear,
   defaultQueryFn,
 } from '@tanstack/query-core'
 import { createKey } from '@tanstack/query-test-utils'
@@ -23,7 +24,7 @@ describe('queriesObserver', () => {
   })
 
   afterEach(() => {
-    queryClient.clear()
+    clear(queryClient)
   })
 
   describe('QueriesObserver', () => {

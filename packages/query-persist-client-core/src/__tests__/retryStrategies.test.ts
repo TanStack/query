@@ -1,4 +1,4 @@
-import { Mutation, QueryClient, dehydrate } from '@tanstack/query-core'
+import { Mutation, QueryClient, dehydrate } from '@tanstack/query-core/full'
 import { removeOldestQuery } from '@tanstack/query-persist-client-core'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { PersistedClient } from '@tanstack/query-persist-client-core'

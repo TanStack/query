@@ -4,7 +4,7 @@ import {
   keepPreviousData,
   useQuery,
   useSuspenseQuery,
-} from '@tanstack/react-query'
+} from '@tanstack/react-query/full'
 import { act, fireEvent } from '@testing-library/react'
 import { startTransition, useDeferredValue } from 'react'
 import * as React from 'react'

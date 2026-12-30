@@ -1,4 +1,4 @@
-import { InfiniteQueryObserver, QueryClient } from '@tanstack/query-core'
+import { InfiniteQueryObserver, QueryClient, clear } from '@tanstack/query-core'
 import { createKey } from '@tanstack/query-test-utils'
 import { afterEach, beforeEach, describe, expectTypeOf, it } from 'vitest'
 import type {
@@ -37,7 +37,7 @@ describe('infiniteQueryObserver', () => {
   })
 
   afterEach(() => {
-    queryClient.clear()
+    clear(queryClient)
   })
 
   describe('InfiniteQueryObserverOptions', () => {
@@ -192,11 +192,11 @@ describe('infiniteQueryObserver', () => {
       })
     })
 
-    describe('_type', () => {
+    describe('_behavior', () => {
       it('should only accept the infinite literal', () => {
-        expectTypeOf<InfiniteQueryObserverOptions['_type']>().toEqualTypeOf<
-          'infinite' | undefined
-        >()
+        expectTypeOf<
+          NonNullable<InfiniteQueryObserverOptions['_behavior']>['type']
+        >().toEqualTypeOf<'infinite'>()
       })
     })
 

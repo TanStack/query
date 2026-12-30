@@ -4,7 +4,7 @@ import {
   QueryClient,
   useIsFetching,
   useQuery,
-} from '@tanstack/react-query'
+} from '@tanstack/react-query/full'
 import { fireEvent, render } from '@testing-library/react'
 import * as React from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -24,21 +24,21 @@ describe('useIsFetching', () => {
     const queryClient = new QueryClient()
     const key = createKey()
     queryClient.setQueryData(key, -1)
-    const isFetching = vi.spyOn(queryClient, 'isFetching')
+    const findAll = vi.spyOn(queryClient.getQueryCache(), 'findAll')
 
     function Indicator() {
       return <div>{useIsFetching()}</div>
     }
 
     renderWithClient(queryClient, <Indicator />)
-    isFetching.mockClear()
+    findAll.mockClear()
 
     for (let index = 0; index < 47; index++) {
       queryClient.setQueryData(key, index)
     }
     await vi.advanceTimersByTimeAsync(0)
 
-    expect(isFetching).toHaveBeenCalledTimes(1)
+    expect(findAll).toHaveBeenCalledExactlyOnceWith({ fetchStatus: 'fetching' })
   })
 
   // See https://github.com/tannerlinsley/react-query/issues/105

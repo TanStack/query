@@ -1,4 +1,4 @@
-import { QueryClient as QueryCoreClient } from '@tanstack/query-core'
+import { QueryClient as QueryCoreClient } from '@tanstack/query-core/full'
 import type {
   DefaultOptions as CoreDefaultOptions,
   DefaultError,

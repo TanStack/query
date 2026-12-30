@@ -1,5 +1,10 @@
 import { Transform } from 'node:stream'
-import { QueryClientProvider, dehydrate, noop } from '@tanstack/preact-query'
+import {
+  QueryClientProvider,
+  dehydrate,
+  noop,
+  query,
+} from '@tanstack/preact-query'
 import { PreactQueryDevtools } from '@tanstack/preact-query-devtools'
 import { uneval } from 'devalue'
 import { renderToPipeableStream } from 'preact-render-to-string/stream-node'
@@ -18,7 +23,7 @@ export function render(callbacks: {
   // Start every query the page renders up front, so a Suspense boundary
   // never waits for another one to finish before its own fetch starts
   for (const wait of [...waits, ...combinedWaits]) {
-    void queryClient.query(waitQueries.detail(wait)).catch(noop)
+    void query(queryClient, waitQueries.detail(wait)).catch(noop)
   }
 
   // Collect each query's state as soon as it succeeds on the server

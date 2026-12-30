@@ -218,7 +218,7 @@ declare module '@tanstack/react-query' {
 If you inline query options into `useQuery`, you'll get automatic type inference. However, you might want to extract the query options into a separate function to share them between `useQuery` and e.g. `query`. In that case, you'd lose type inference. To get it back, you can use the `queryOptions` helper:
 
 ```ts
-import { queryOptions } from '@tanstack/react-query'
+import { query, queryOptions } from '@tanstack/react-query'
 
 function groupOptions() {
   return queryOptions({
@@ -229,10 +229,10 @@ function groupOptions() {
 }
 
 useQuery(groupOptions())
-queryClient.query(groupOptions())
+query(queryClient, groupOptions())
 ```
 
-Further, the `queryKey` returned from `queryOptions` knows about the `queryFn` associated with it, and we can leverage that type information to make functions like `queryClient.getQueryData` aware of those types as well:
+Further, the `queryKey` returned from `queryOptions` knows about the `queryFn` associated with it, and we can leverage that type information to make functions like `getQueryData` aware of those types as well:
 
 ```ts
 function groupOptions() {
@@ -243,20 +243,22 @@ function groupOptions() {
   })
 }
 
-const data = queryClient.getQueryData(groupOptions().queryKey)
+const data = getQueryData(queryClient, groupOptions().queryKey)
 //     ^? const data: Group[] | undefined
 ```
 
 Without `queryOptions`, the type of `data` would be `unknown`, unless we'd pass a generic to it:
 
 ```ts
-const data = queryClient.getQueryData<Group[]>(['groups'])
+const data = getQueryData<Group[]>(queryClient, ['groups'])
 ```
 
-Note that type inference via `queryOptions` does _not_ work for `queryClient.getQueriesData`, because it returns an array of tuples with heterogeneous, `unknown` data. If you are sure of the type of data that your query will return, specify it explicitly:
+Note that type inference via `queryOptions` does _not_ work for `getQueriesData`, because it returns an array of tuples with heterogeneous, `unknown` data. If you are sure of the type of data that your query will return, specify it explicitly:
 
 ```ts
-const entries = queryClient.getQueriesData<Group[]>(groupOptions().queryKey)
+const entries = getQueriesData<Group[]>(queryClient, {
+  queryKey: groupOptions().queryKey,
+})
 //     ^? const entries: Array<[QueryKey, Group[] | undefined]>
 ```
 
@@ -274,10 +276,10 @@ function groupMutationOptions() {
 
 useMutation({
   ...groupMutationOptions(),
-  onSuccess: () => queryClient.invalidateQueries({ queryKey: ['groups'] }),
+  onSuccess: () => invalidateQueries(queryClient, { queryKey: ['groups'] }),
 })
 useIsMutating(groupMutationOptions())
-queryClient.isMutating(groupMutationOptions())
+isMutating(queryClient, groupMutationOptions())
 ```
 
 [//]: # 'TypingQueryOptions'

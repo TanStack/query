@@ -10,7 +10,7 @@ import {
   useMutationState,
   useQueries,
   useQuery,
-} from '@tanstack/react-query'
+} from '@tanstack/react-query/full'
 import * as React from 'react'
 import { renderToString } from 'react-dom/server'
 import {

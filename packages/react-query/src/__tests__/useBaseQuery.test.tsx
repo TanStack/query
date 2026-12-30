@@ -4,7 +4,7 @@ import {
   QueryClient,
   useQuery,
   useSuspenseQuery,
-} from '@tanstack/react-query'
+} from '@tanstack/react-query/full'
 import * as React from 'react'
 import { ErrorBoundary } from 'react-error-boundary'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'

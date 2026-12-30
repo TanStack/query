@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { Mutation, QueryClient, QueryObserver, timeoutManager } from '..'
+import { Mutation, QueryClient, QueryObserver, timeoutManager } from '../full'
 import { defaultTimeoutProvider } from '../timeoutManager'
 import { setIsServer } from './utils'
 

@@ -5,7 +5,7 @@ import {
   dehydrate,
   noop,
   useQuery,
-} from '@tanstack/preact-query'
+} from '@tanstack/preact-query/full'
 import * as coreModule from '@tanstack/query-core'
 import { createKey, sleep } from '@tanstack/query-test-utils'
 import { render } from '@testing-library/preact'

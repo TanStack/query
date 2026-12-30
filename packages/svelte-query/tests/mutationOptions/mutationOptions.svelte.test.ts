@@ -1,4 +1,4 @@
-import { QueryClient } from '@tanstack/query-core'
+import { QueryClient } from '@tanstack/query-core/full'
 import { createKey, sleep } from '@tanstack/query-test-utils'
 import { mutationOptions } from '@tanstack/svelte-query'
 import { fireEvent, render } from '@testing-library/svelte'

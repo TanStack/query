@@ -165,7 +165,7 @@ useInfiniteQuery({
 [//]: # 'Example5'
 
 ```tsx
-queryClient.setQueryData(['projects'], (data) => ({
+setQueryData(queryClient, ['projects'], (data) => ({
   pages: data.pages.slice(1),
   pageParams: data.pageParams.slice(1),
 }))
@@ -183,7 +183,7 @@ const newPagesArray =
     page.filter((val) => val.id !== updatedId),
   ) ?? []
 
-queryClient.setQueryData(['projects'], (data) => ({
+setQueryData(queryClient, ['projects'], (data) => ({
   pages: newPagesArray,
   pageParams: data.pageParams,
 }))
@@ -196,7 +196,7 @@ queryClient.setQueryData(['projects'], (data) => ({
 [//]: # 'Example7'
 
 ```tsx
-queryClient.setQueryData(['projects'], (data) => ({
+setQueryData(queryClient, ['projects'], (data) => ({
   pages: data.pages.slice(0, 1),
   pageParams: data.pageParams.slice(0, 1),
 }))

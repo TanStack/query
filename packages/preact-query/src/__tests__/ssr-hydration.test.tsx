@@ -6,7 +6,7 @@ import {
   hydrate,
   noop,
   useQuery,
-} from '@tanstack/preact-query'
+} from '@tanstack/preact-query/full'
 import { createKey } from '@tanstack/query-test-utils'
 import { act } from '@testing-library/preact'
 import { hydrate as preactHydrate, render } from 'preact'

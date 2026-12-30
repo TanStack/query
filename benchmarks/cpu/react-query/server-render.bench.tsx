@@ -5,7 +5,7 @@ import {
   QueryClientProvider,
   dehydrate,
   useQuery,
-} from '@tanstack/react-query'
+} from '@tanstack/react-query/full'
 import { renderToString } from 'react-dom/server'
 import { expect } from 'vitest'
 import { createIssue, range } from '../../fixtures'

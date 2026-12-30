@@ -1,3 +1,4 @@
+import { getQueryData, setQueryData } from './queryClient'
 import { addConsumeAwareSignal, fetchSignal } from './utils'
 import type {
   OmitKeyof,
@@ -63,7 +64,7 @@ type StreamedQueryParams<TQueryFnData, TData, TQueryKey extends QueryKey> =
  * @returns A query function to pass as `queryFn`.
  * @example
  * ```ts
- * await queryClient.query({
+ * await query(queryClient, {
  *   queryKey: ['data'],
  *   queryFn: streamedQuery({
  *     streamFn: fetchDataInChunks,
@@ -134,7 +135,7 @@ export function streamedQuery<
         // don't append to the cache directly when replace-refetching
         result = reducer(result, chunk)
       } else {
-        context.client.setQueryData<TData>(context.queryKey, (prev) =>
+        setQueryData<TData>(context.client, context.queryKey, (prev) =>
           reducer(prev === undefined ? initialValue : prev, chunk),
         )
       }
@@ -142,10 +143,10 @@ export function streamedQuery<
 
     // finalize result: replace-refetching needs to write to the cache
     if (isReplaceRefetch && !isStreamInactive()) {
-      context.client.setQueryData<TData>(context.queryKey, result)
+      setQueryData<TData>(context.client, context.queryKey, result)
     }
 
-    const data = context.client.getQueryData<TData>(context.queryKey)
+    const data = getQueryData<TData>(context.client, context.queryKey)
     return data === undefined ? initialValue : data
   }
 }

@@ -2,7 +2,7 @@ import {
   InfiniteQueryObserver,
   QueryClient,
   fetchOptimistic,
-} from '@tanstack/query-core'
+} from '@tanstack/query-core/full'
 import { createKey, sleep } from '@tanstack/query-test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type {
@@ -234,9 +234,10 @@ describe('InfiniteQueryObserver', () => {
 
     const result = observer.createResultReader(options).getSnapshot()
 
-    expect(options._type).toBeUndefined()
+    expect(options._behavior).toBeUndefined()
     expect(
-      queryClient.getQueryCache().get(options.queryHash)?.options._type,
+      queryClient.getQueryCache().get(options.queryHash)?.options._behavior
+        ?.type,
     ).toBe('infinite')
 
     expect(result).toMatchObject({

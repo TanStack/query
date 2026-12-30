@@ -1,4 +1,9 @@
-import { MutationObserver, QueryClient, noop } from '@tanstack/query-core'
+import {
+  MutationObserver,
+  QueryClient,
+  clear,
+  noop,
+} from '@tanstack/query-core'
 import { createKey, sleep } from '@tanstack/query-test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type {
@@ -17,7 +22,7 @@ describe('mutationObserver', () => {
   })
 
   afterEach(() => {
-    queryClient.clear()
+    clear(queryClient)
     vi.useRealTimers()
   })
 

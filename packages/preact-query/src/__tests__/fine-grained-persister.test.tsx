@@ -3,7 +3,7 @@ import {
   QueryClient,
   hashKey,
   useQuery,
-} from '@tanstack/preact-query'
+} from '@tanstack/preact-query/full'
 import {
   PERSISTER_KEY_PREFIX,
   experimental_createQueryPersister,

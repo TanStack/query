@@ -1,5 +1,5 @@
 import { useDebouncedCallback } from '@tanstack/react-pacer/debouncer'
-import { useIsFetching, useSuspenseQuery } from '@tanstack/react-query'
+import { query, useIsFetching, useSuspenseQuery } from '@tanstack/react-query'
 import {
   Link,
   Outlet,
@@ -18,7 +18,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     }),
     loaderDeps: ({ search: { q } }) => ({ q }),
     loader: ({ context: { queryClient }, deps: { q } }) =>
-      queryClient.query({ ...contactsQueries.list(q), staleTime: 'static' }),
+      query(queryClient, { ...contactsQueries.list(q), staleTime: 'static' }),
     component: Root,
   },
 )

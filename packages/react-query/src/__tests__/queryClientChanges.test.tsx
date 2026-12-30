@@ -6,7 +6,7 @@ import {
   useQueries,
   useQuery,
   useSuspenseQuery,
-} from '@tanstack/react-query'
+} from '@tanstack/react-query/full'
 import { act, render, renderHook } from '@testing-library/react'
 import * as React from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'

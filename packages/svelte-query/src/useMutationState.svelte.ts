@@ -5,7 +5,7 @@ import type {
   MutationCache,
   MutationState,
   QueryClient,
-} from '@tanstack/query-core'
+} from '@tanstack/query-core/full'
 import type { MutationStateOptions, MutationTypeFromResult } from './types.js'
 
 /**

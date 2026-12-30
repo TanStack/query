@@ -1,4 +1,9 @@
-import { Mutation, MutationCache, QueryClient } from '@tanstack/query-core'
+import {
+  Mutation,
+  MutationCache,
+  QueryClient,
+  clear,
+} from '@tanstack/query-core'
 import { afterEach, beforeEach, describe, expectTypeOf, it } from 'vitest'
 import type {
   DefaultError,
@@ -25,7 +30,7 @@ describe('mutationCache', () => {
   })
 
   afterEach(() => {
-    queryClient.clear()
+    clear(queryClient)
   })
 
   describe('MutationCache', () => {

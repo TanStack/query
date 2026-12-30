@@ -1,6 +1,7 @@
 import {
   QueryClient,
   QueryClientProvider,
+  getQueryData,
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query'
@@ -63,7 +64,8 @@ function Posts({
                     style={
                       // We can find the existing query data here to show bold links for
                       // ones that are cached
-                      queryClient.getQueryData(
+                      getQueryData(
+                        queryClient,
                         postsQueries.detail(post.id).queryKey,
                       )
                         ? {

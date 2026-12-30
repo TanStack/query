@@ -6,7 +6,7 @@ import type {
   QueryClient,
   QueryKey,
   QueryObserver,
-} from '@tanstack/query-core'
+} from '@tanstack/query-core/full'
 import type {
   DefinedInitialDataInfiniteOptions,
   UndefinedInitialDataInfiniteOptions,

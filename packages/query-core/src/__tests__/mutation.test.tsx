@@ -3,6 +3,7 @@ import {
   MutationCache,
   MutationObserver,
   QueryClient,
+  clear,
   focusManager,
   onlineManager,
 } from '@tanstack/query-core'
@@ -25,7 +26,7 @@ describe('mutation', () => {
   })
 
   afterEach(() => {
-    queryClient.clear()
+    clear(queryClient)
     vi.useRealTimers()
   })
 

@@ -5,7 +5,7 @@
     useIsMutating,
     useMutationState,
   } from '../../src/index.js'
-  import type { MutationFilters, QueryClient } from '@tanstack/query-core'
+  import type { MutationFilters, QueryClient } from '@tanstack/query-core/full'
   import type {
     Accessor,
     CreateMutationOptions,

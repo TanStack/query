@@ -1,4 +1,3 @@
-import { createInfiniteFetch } from './infiniteQueryBehavior'
 import { notifyManager } from './notifyManager'
 import { Removable } from './removable'
 import { CancelledError, canFetch, createRetryer } from './retryer'
@@ -20,6 +19,7 @@ import type {
   DefaultError,
   FetchStatus,
   InitialDataFunction,
+  QueryBehavior,
   QueryKey,
   QueryMeta,
   QueryOptions,
@@ -292,7 +292,7 @@ export class Query<
    * @internal
    */
   fetchSnapshot?: { state?: QueryState<TData, TError> }
-  #queryType?: 'infinite'
+  #behavior?: QueryBehavior
 
   #initialState: QueryState<TData, TError>
   #revertState?: QueryState<TData, TError>
@@ -330,10 +330,10 @@ export class Query<
   /**
    * `'infinite'` for an infinite query, otherwise `undefined`.
    * @internal
-   * @returns The type of the query, set from the `_type` option (e.g. `'infinite'`).
+   * @returns The type of the query, set from the `_behavior` option (e.g. `'infinite'`).
    */
   get queryType() {
-    return this.#queryType
+    return this.#behavior?.type
   }
 
   /**
@@ -356,8 +356,8 @@ export class Query<
   ): void {
     this.options = { ...this.#defaultOptions, ...options }
 
-    if (options?._type) {
-      this.#queryType = options._type
+    if (options?._behavior) {
+      this.#behavior = options._behavior
     }
 
     this.updateGcTime(this.options.gcTime)
@@ -385,7 +385,7 @@ export class Query<
    * @internal
    * @param newData - The data to write. Structural sharing with the current data is applied.
    * @param options - Set `updatedAt` to override the timestamp, and `manual` to mark the write as
-   * manual (e.g. from `queryClient.setQueryData`).
+   * manual (e.g. from `setQueryData`).
    * @returns The data that was written.
    */
   setData(
@@ -798,7 +798,7 @@ export class Query<
 
     // Observer notifications can change the options before the retryer is created.
     const queryOptions = this.options
-    if (this.#queryType === 'infinite') {
+    if (this.#behavior) {
       const context = {
         fetchOptions,
         options: queryOptions,
@@ -807,7 +807,7 @@ export class Query<
         state: this.state,
       }
       addSignalProperty(context)
-      fetchFn = createInfiniteFetch(
+      fetchFn = this.#behavior.createFetch(
         context,
         this as unknown as Query,
         (queryOptions as { pages?: number }).pages,

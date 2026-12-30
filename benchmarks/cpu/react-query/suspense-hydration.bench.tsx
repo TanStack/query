@@ -3,7 +3,7 @@ import {
   QueryClient,
   dehydrate,
   useSuspenseQuery,
-} from '@tanstack/react-query'
+} from '@tanstack/react-query/full'
 import { Suspense } from 'react'
 import { expect } from 'vitest'
 import { createIssue, range } from '../../fixtures'

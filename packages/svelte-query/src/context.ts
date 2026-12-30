@@ -1,5 +1,5 @@
 import { getContext, setContext } from 'svelte'
-import type { QueryClient } from '@tanstack/query-core'
+import type { QueryClient } from '@tanstack/query-core/full'
 import type { Box } from './containers.svelte'
 
 const _contextKey = Symbol('QueryClient')

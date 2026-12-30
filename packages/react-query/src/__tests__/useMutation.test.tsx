@@ -3,8 +3,10 @@ import {
   MutationCache,
   QueryCache,
   QueryClient,
+  getQueryData,
+  invalidateQueries,
   useMutation,
-} from '@tanstack/react-query'
+} from '@tanstack/react-query/full'
 import { act, fireEvent, render } from '@testing-library/react'
 import * as React from 'react'
 import { ErrorBoundary } from 'react-error-boundary'
@@ -2559,7 +2561,7 @@ describe('useMutation', () => {
     function Page() {
       const { mutate, data } = useMutation({
         mutationFn: (_text: string, context) =>
-          sleep(10).then(() => context.client.getQueryData(key)),
+          sleep(10).then(() => getQueryData(context.client, key)),
       })
 
       return (
@@ -2617,7 +2619,7 @@ describe('useMutation', () => {
       const { mutate } = useMutation({
         mutationFn: () => sleep(10).then(() => 'mutated'),
         onSuccess: (_data, _variables, _onMutateResult, context) => {
-          context.client.invalidateQueries({ queryKey: key })
+          invalidateQueries(context.client, { queryKey: key })
         },
       })
 

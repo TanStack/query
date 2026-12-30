@@ -1,8 +1,10 @@
 import {
+  getQueryState,
   hashKey,
   matchQuery,
   noop,
   partialMatchKey,
+  setQueryData,
 } from '@tanstack/query-core'
 import type {
   Query,
@@ -518,7 +520,7 @@ export function experimental_createQueryPersister<TStorageValue = string>({
             continue
           }
 
-          const current = queryClient.getQueryState(persistedQuery.queryKey)
+          const current = getQueryState(queryClient, persistedQuery.queryKey)
           if (
             current &&
             current.dataUpdatedAt >= persistedQuery.state.dataUpdatedAt
@@ -526,7 +528,8 @@ export function experimental_createQueryPersister<TStorageValue = string>({
             continue
           }
 
-          queryClient.setQueryData(
+          setQueryData(
+            queryClient,
             persistedQuery.queryKey,
             persistedQuery.state.data,
             {

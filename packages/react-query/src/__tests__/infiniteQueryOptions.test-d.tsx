@@ -1,4 +1,8 @@
-import { QueryClient, dataTagSymbol, skipToken } from '@tanstack/query-core'
+import {
+  QueryClient,
+  dataTagSymbol,
+  skipToken,
+} from '@tanstack/query-core/full'
 import { createKey } from '@tanstack/query-test-utils'
 import {
   defaultQueryFn,

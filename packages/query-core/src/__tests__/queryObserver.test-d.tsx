@@ -1,6 +1,7 @@
 import {
   QueryClient,
   QueryObserver,
+  clear,
   defaultQueryFn,
   fetchOptimistic,
 } from '@tanstack/query-core'
@@ -47,7 +48,7 @@ describe('queryObserver', () => {
   })
 
   afterEach(() => {
-    queryClient.clear()
+    clear(queryClient)
   })
 
   describe('QueryObserverOptions', () => {
