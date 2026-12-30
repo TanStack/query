@@ -410,13 +410,12 @@ export class QueryClient {
    * Marks queries matching the given filters as invalidated. Unlike
    * {@link QueryClient#removeQueries}, invalidated queries stay in the cache.
    *
-   * Unless `filters.refetchType` is `'none'`, matching queries are then refetched via
-   * {@link QueryClient#refetchQueries}, using `filters.refetchType` if set, otherwise
-   * `filters.type`, otherwise `'active'`.
+   * It then refetches the invalidated queries of the type `filters.refetchType`, with the same
+   * exceptions as {@link QueryClient#refetchQueries}. The type defaults to `filters.type`,
+   * otherwise to `'active'`.
    * @param filters - The filters that select which queries to invalidate, plus `refetchType` to
    * control which of them to refetch afterwards. Without filters, every query is invalidated.
-   * @param options - Passed to {@link QueryClient#refetchQueries}, e.g. `cancelRefetch` and
-   * `throwOnError`.
+   * @param options - The options of the refetch, e.g. `cancelRefetch` and `throwOnError`.
    * @returns A promise that resolves once the refetch settles, or immediately if `refetchType` is
    * `'none'`.
    * @example
@@ -428,14 +427,15 @@ export class QueryClient {
     filters?: InvalidateQueryFilters<TTaggedQueryKey>,
     options?: InvalidateOptions,
   ): Promise<void> {
-    for (const query of this.#queryCache.findAll(filters)) {
+    const queries = this.#queryCache.findAll(filters)
+    for (const query of queries) {
       query.invalidate()
     }
 
-    const type = filters?.refetchType ?? filters?.type ?? 'active'
-    return type === 'none'
-      ? Promise.resolve()
-      : this.refetchQueries({ ...filters, type }, options)
+    return this.#refetch(queries, options, {
+      // No query has the type `'none'`
+      type: filters?.refetchType ?? filters?.type ?? 'active',
+    } as QueryFilters)
   }
 
   /**
@@ -471,10 +471,15 @@ export class QueryClient {
     return this.#refetch(this.#queryCache.findAll(filters), options)
   }
 
-  #refetch(queries: Array<Query>, options: RefetchOptions = {}): Promise<void> {
+  #refetch(
+    queries: Array<Query>,
+    options: RefetchOptions = {},
+    filters: QueryFilters = {},
+  ): Promise<void> {
     const promises = queries
       .filter(
         (query) =>
+          query.matches(filters) &&
           !query.isDisabled() &&
           !query.isStatic() &&
           // An unused query without a function can only fail

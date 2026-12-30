@@ -241,24 +241,23 @@ export class QueryClient extends QC {
     )
     const optionsCloned = cloneDeepUnref(options)
 
-    super.invalidateQueries(
-      { ...filtersCloned, refetchType: 'none' },
-      optionsCloned,
-    )
-
-    if (filtersCloned.refetchType === 'none') {
-      return Promise.resolve()
+    const queries = new Set(this.getQueryCache().findAll(filtersCloned))
+    for (const query of queries) {
+      query.invalidate()
     }
 
-    const refetchFilters: RefetchQueryFilters = {
-      ...filtersCloned,
-      type: filtersCloned.refetchType ?? filtersCloned.type ?? 'active',
+    const type = filtersCloned.refetchType ?? filtersCloned.type ?? 'active'
+    if (type === 'none') {
+      return Promise.resolve()
     }
 
     // We need to delay `refetchQueries` execution to next macro task for all reactive values to be updated.
     // This ensures that `context` in `queryFn` while `invalidating` along reactive variable change has correct
     return nextTick().then(() => {
-      return super.refetchQueries(refetchFilters, optionsCloned)
+      return super.refetchQueries(
+        { type, predicate: (query) => queries.has(query) },
+        optionsCloned,
+      )
     })
   }
 
