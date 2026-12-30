@@ -6979,6 +6979,42 @@ describe('useQuery', () => {
     expect(queryFn).toHaveBeenCalledTimes(2)
   })
 
+  it('should not bring back a removed query when its last render is not committed yet', async () => {
+    const key = createKey()
+    queryClient.setQueryData(key, 'first')
+    const queryFn = vi.fn<() => string>(() => 'new')
+
+    function Page() {
+      const [count, setCount] = useState(0)
+      useQuery({ queryKey: key, queryFn, staleTime: Infinity })
+      return <button onClick={() => setCount(1)}>count: {count}</button>
+    }
+
+    function App() {
+      const [show, setShow] = useState(true)
+      return (
+        <>
+          <a onClick={() => setShow(false)}>{show ? 'logout' : 'login'}</a>
+          {show && <Page />}
+        </>
+      )
+    }
+
+    const rendered = renderWithClient(queryClient, <App />)
+    // Not in `act`, so that Preact runs the effects after the next paint, like in an app.
+    rendered.getByRole('button').click()
+    await Promise.resolve()
+    expect(rendered.getByText('count: 1')).toBeInTheDocument()
+    queryClient.setQueryData(key, 'second')
+    rendered.getByText('logout').click()
+    queryClient.clear()
+    await vi.advanceTimersByTimeAsync(100)
+
+    expect(rendered.getByText('login')).toBeInTheDocument()
+    expect(queryClient.getQueryCache().getAll()).toHaveLength(0)
+    expect(queryFn).not.toHaveBeenCalled()
+  })
+
   it('should retry on mount when throwOnError returns false for a falsy error', async () => {
     const key = createKey()
     const queryFn = vi.fn<() => Promise<never>>(() => Promise.reject())

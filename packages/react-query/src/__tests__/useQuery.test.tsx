@@ -7360,4 +7360,41 @@ describe('useQuery', () => {
 
     expect(queryClient.getQueryCache().getAll()).toHaveLength(0)
   })
+
+  it('should not bring back a removed query when its last render is not committed yet', async () => {
+    const key = createKey()
+    queryClient.setQueryData(key, 'data')
+    const queryFn = vi.fn<() => string>(() => 'new')
+
+    function Page({ logout }: { logout?: () => void }) {
+      useQuery({ queryKey: key, queryFn, staleTime: Infinity })
+      // Runs before the effects of the hook, like an event right after the render
+      React.useLayoutEffect(() => logout?.(), [logout])
+      return null
+    }
+
+    function App() {
+      const [page, setPage] = React.useState('first')
+      const logout = React.useCallback(() => {
+        queryClient.clear()
+        setPage('login')
+      }, [])
+      return page === 'login' ? (
+        <div>login</div>
+      ) : (
+        <>
+          <button onClick={() => setPage('last')}>render</button>
+          <Page logout={page === 'last' ? logout : undefined} />
+        </>
+      )
+    }
+
+    const rendered = renderWithClient(queryClient, <App />)
+    fireEvent.click(rendered.getByRole('button'))
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(rendered.getByText('login')).toBeInTheDocument()
+    expect(queryClient.getQueryCache().getAll()).toHaveLength(0)
+    expect(queryFn).not.toHaveBeenCalled()
+  })
 })

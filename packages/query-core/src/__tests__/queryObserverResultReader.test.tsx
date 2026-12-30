@@ -113,6 +113,72 @@ describe('query observer result readers', () => {
     unsubscribe()
   })
 
+  it('does not bring back a query that was removed between its read and its commit', () => {
+    const queryKey = createKey()
+    client.setQueryData(queryKey, 'data')
+    const queryFn = vi.fn<() => string>(() => 'new')
+    const options = client.defaultQueryOptions({
+      queryKey,
+      queryFn,
+      staleTime: Infinity,
+    })
+    const observer = new QueryObserver(client, options)
+    const unsubscribe = observer.subscribe(vi.fn<() => void>())
+    const reader = observer.createResultReader(options)
+    const snapshot = reader.getSnapshot()
+
+    client.clear()
+    expect(reader.getSnapshot()).toBe(snapshot)
+    reader.commit()
+
+    expect(reader.getSnapshot().data).toBe('data')
+    expect(client.getQueryCache().getAll()).toStrictEqual([])
+    expect(queryFn).not.toHaveBeenCalled()
+    unsubscribe()
+  })
+
+  it('creates a removed query again when its commit has to fetch', async () => {
+    const queryFn = vi.fn<() => string>(() => 'new')
+    const observer = new QueryObserver(client, {
+      queryKey: createKey(),
+      queryFn,
+      enabled: false,
+    })
+    const unsubscribe = observer.subscribe(vi.fn<() => void>())
+    const queryKey = createKey()
+    const reader = observer.createResultReader(
+      client.defaultQueryOptions({ queryKey, queryFn }),
+    )
+    reader.getSnapshot()
+
+    client.removeQueries({ queryKey })
+    reader.commit()
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(queryFn).toHaveBeenCalledTimes(1)
+    expect(reader.getSnapshot().data).toBe('new')
+    expect(client.getQueryData(queryKey)).toBe('new')
+    unsubscribe()
+  })
+
+  it('creates a removed query again when its observer is not subscribed', () => {
+    const queryKey = createKey()
+    client.setQueryData(queryKey, 'data')
+    const options = client.defaultQueryOptions({ queryKey, enabled: false })
+    const observer = new QueryObserver(client, options)
+    const reader = observer.createResultReader(options)
+    reader.getSnapshot()
+    reader.commit()
+
+    client.clear()
+    reader.commit()
+
+    expect(reader.getSnapshot().data).toBeUndefined()
+    expect(client.getQueryCache().find({ queryKey })).toBe(
+      observer.getCurrentQuery(),
+    )
+  })
+
   it('retains its snapshot when a subscription starts the predicted fetch', async () => {
     const queryFn = vi.fn<() => Promise<{ value: number }>>(() =>
       sleep(10).then(() => ({ value: 1 })),
