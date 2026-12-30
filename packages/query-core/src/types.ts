@@ -697,7 +697,7 @@ export type WithRequired<TTarget, TKey extends keyof TTarget> = TTarget & {
 
 /**
  * The {@link QueryObserverOptions} after `QueryClient#defaultQueryOptions` has applied the
- * defaults, so `refetchOnReconnect` and `queryHash` are always set.
+ * defaults, so `queryHash` is always set.
  */
 export type DefaultedQueryObserverOptions<
   TQueryFnData = unknown,
@@ -715,7 +715,7 @@ export type DefaultedQueryObserverOptions<
     TQueryKey,
     TPageParam
   >,
-  'refetchOnReconnect' | 'queryHash'
+  'queryHash'
 > & {
   /**
    * Set by the framework adapters: whether the component subscribes to the observer. If so, the
@@ -749,7 +749,7 @@ export interface InfiniteQueryObserverOptions<
 
 /**
  * The {@link InfiniteQueryObserverOptions} after `QueryClient#defaultQueryOptions` has applied the
- * defaults, so `refetchOnReconnect` and `queryHash` are always set.
+ * defaults, so `queryHash` is always set.
  */
 export type DefaultedInfiniteQueryObserverOptions<
   TQueryFnData = unknown,

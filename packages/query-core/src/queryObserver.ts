@@ -169,7 +169,7 @@ export class QueryObserver<
     return shouldFetchOn(
       this.#currentQuery,
       this.options,
-      this.options.refetchOnReconnect,
+      this.options.refetchOnReconnect ?? this.options.networkMode !== 'always',
     )
   }
 
