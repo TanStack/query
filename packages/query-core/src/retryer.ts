@@ -31,11 +31,8 @@ export interface Retryer<TData = unknown> {
    * function context.
    */
   abortController?: AbortController
-  /**
-   * The error that the run was cancelled with, if any. While it is `null`, failed attempts are not
-   * retried, but the current attempt still finishes.
-   */
-  cancelled?: CancelledError | null
+  /** The error that the run was cancelled with, if any. */
+  cancelled?: CancelledError
   /**
    * Stops the run, rejects `promise` with the error in `cancelled` unless it is already settled, and
    * aborts the signal.
@@ -122,11 +119,11 @@ export function createRetryer<TData = unknown, TError = DefaultError>(
   canRun: () => boolean,
 ): Retryer<TData> {
   let failureCount = 0
-  // Holds the error after a cancellation, so that the run never pauses or continues again
-  let isPaused: boolean | CancelledError | null
+  let isPaused: boolean
   let resume: (() => void) | undefined
 
   const deferred = Promise.withResolvers<TData>()
+  const isCancelled = () => !!retryer.cancelled
 
   // A retry also waits for focus, and needs the network in `offlineFirst` mode
   const canStart = () =>
@@ -134,13 +131,16 @@ export function createRetryer<TData = unknown, TError = DefaultError>(
     (!failureCount || focusManager.isFocused()) &&
     (options.networkMode === 'always' ||
       (options.networkMode === 'offlineFirst' && !failureCount) ||
-      // An app can set any value, like `null`, but `attempt` compares the result with a boolean
       !!onlineManager.isOnline())
 
   // Called to start, when a retry delay is over, and when a paused run continues
   const attempt = async () => {
-    const canStartNow = canStart()
-    if (!canStartNow) {
+    if (isCancelled()) {
+      return
+    }
+
+    const paused = !canStart()
+    if (paused) {
       // Waits for a promise, so that the run continues in the async context that started it and not
       // in the one of the event that resumes it. Two microtasks, so that the code which awaits a
       // mutation runs before the next mutation of the same scope.
@@ -151,11 +151,13 @@ export function createRetryer<TData = unknown, TError = DefaultError>(
         .then(attempt)
     }
 
-    if (isPaused === canStartNow) {
-      onPause((isPaused = !isPaused))
+    if (isPaused !== paused) {
+      isPaused = paused
+      onPause(paused)
     }
 
-    if (isPaused) {
+    // A listener can cancel the fetch when it resumes.
+    if (paused || isCancelled()) {
       return
     }
 
@@ -165,17 +167,12 @@ export function createRetryer<TData = unknown, TError = DefaultError>(
       // Do we need to retry the request?
       const retry = options.retry ?? 3
       if (
-        retryer.cancelled === undefined &&
+        !isCancelled() &&
         (typeof retry === 'function'
           ? retry(failureCount, error as TError)
           : retry === true || failureCount < (retry as number)) &&
         getTimers()?.setTimeout(
-          // Without observers there is no retry, but a fetch only fails when it could run again. So
-          // a component that comes back while the app is offline gets the data and not this error.
-          () =>
-            canStart() && retryer.cancelled !== undefined
-              ? deferred.reject(error)
-              : attempt(),
+          attempt,
           resolveValue(options.retryDelay, failureCount, error as TError) ??
             // By default, 1 second that doubles for each retry, up to 30 seconds. The random factor
             // from 80% to 100% spreads the retries of many clients.
@@ -198,8 +195,7 @@ export function createRetryer<TData = unknown, TError = DefaultError>(
       return deferred.promise
     },
     cancel() {
-      isPaused = retryer.cancelled!
-      deferred.reject(isPaused)
+      deferred.reject(retryer.cancelled)
       // Also when nothing has read the signal yet, because it can still be read later
       ;(retryer.abortController ??= new AbortController()).abort()
     },

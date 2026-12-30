@@ -148,7 +148,7 @@ describe('retryer', () => {
       expectTypeOf<Retryer<{ value: string }>>().toEqualTypeOf<{
         promise: Promise<{ value: string }>
         abortController?: AbortController
-        cancelled?: CancelledError | null
+        cancelled?: CancelledError
         cancel: () => void
         continue: () => Promise<unknown>
         canStart: () => boolean

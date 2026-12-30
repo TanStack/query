@@ -869,7 +869,7 @@ describe('query', () => {
     expect(observer.getCurrentQuery().state.status).toBe('success')
   })
 
-  it('should retry again after an observer joins a fetch without observers', async () => {
+  it('should keep the retry count when an observer rejoins a fetch', async () => {
     const queryFn = vi.fn<() => Promise<never>>(() =>
       Promise.reject(new Error('fail')),
     )
@@ -889,6 +889,53 @@ describe('query', () => {
     expect(queryFn).toHaveBeenCalledTimes(3)
   })
 
+  it('should keep retrying queryClient.query when an observer joins and leaves', async () => {
+    const options = {
+      queryKey: createKey(),
+      queryFn: vi
+        .fn<() => Promise<string>>()
+        .mockRejectedValueOnce(new Error('failed'))
+        .mockResolvedValue('data'),
+      retry: 1,
+      retryDelay: 10,
+    }
+    const promise = queryClient.query(options)
+    const observer = new QueryObserver(queryClient, options)
+    const unsubscribe = observer.subscribe(noop)
+    unsubscribe()
+
+    await vi.advanceTimersByTimeAsync(10)
+    await expect(promise).resolves.toBe('data')
+    expect(options.queryFn).toHaveBeenCalledTimes(2)
+  })
+
+  it('should resume a paused retry after the last observer leaves', async () => {
+    const key = createKey()
+    const queryFn = vi
+      .fn<() => Promise<string>>()
+      .mockRejectedValueOnce(new Error('failed'))
+      .mockResolvedValue('data')
+    const observer = new QueryObserver(queryClient, {
+      queryKey: key,
+      queryFn,
+      retry: 1,
+      retryDelay: 10,
+    })
+    const unsubscribe = observer.subscribe(noop)
+    onlineManager.setOnline(false)
+    try {
+      await vi.advanceTimersByTimeAsync(10)
+      expect(observer.getCurrentQuery().state.fetchStatus).toBe('paused')
+      unsubscribe()
+    } finally {
+      onlineManager.setOnline(true)
+    }
+
+    await vi.advanceTimersByTimeAsync(0)
+    expect(queryClient.getQueryData(key)).toBe('data')
+    expect(queryFn).toHaveBeenCalledTimes(2)
+  })
+
   it.each([
     ['offline', (value: boolean) => onlineManager.setOnline(value)],
     ['in the background', (value: boolean) => focusManager.setFocused(value)],
@@ -900,9 +947,11 @@ describe('query', () => {
       const queryFn = vi
         .fn<() => Promise<string>>(() => Promise.resolve('new data'))
         .mockRejectedValueOnce(new Error('failed'))
+        .mockRejectedValueOnce(new Error('failed'))
       const observer = new QueryObserver(queryClient, {
         queryKey: key,
         queryFn,
+        retry: 2,
         retryDelay: 10,
       })
       const query = observer.getCurrentQuery()
@@ -919,7 +968,8 @@ describe('query', () => {
       })
 
       setAvailable(true)
-      await vi.advanceTimersByTimeAsync(0)
+      await vi.advanceTimersByTimeAsync(10)
+      expect(queryFn).toHaveBeenCalledTimes(3)
       expect(query.state).toMatchObject({
         data: 'new data',
         status: 'success',

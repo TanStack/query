@@ -1,5 +1,5 @@
 ---
-'@tanstack/query-core': patch
+'@tanstack/query-core': major
 ---
 
-Start, retry and continue fetches and mutations through one function, which makes the bundle smaller. If the last observer leaves during a retry delay, and the app is offline or in the background when that delay is over, the query fetches once more as soon as it can. Before, it failed with the error of the last attempt. This does not apply to query functions that use `signal`, because their fetch is cancelled when the last observer leaves.
+Once a query function runs, the query keeps its configured retries after the last observer unsubscribes. Previously, unsubscribing stopped further retries. With `retry: true`, an unused query can now retry indefinitely. Read `signal` in the query function to cancel the fetch on unsubscribe, or call `queryClient.cancelQueries` to cancel it explicitly.

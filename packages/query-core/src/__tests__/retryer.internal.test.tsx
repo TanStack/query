@@ -145,9 +145,11 @@ describe('createRetryer', () => {
     await expect(promise).resolves.toBe('success')
   })
 
-  it('should reject the pending retry instead of re-running when cancelled is null', async () => {
-    const error = new Error('failed')
-    const fn = vi.fn<() => Promise<never>>().mockRejectedValue(error)
+  it('should skip a scheduled retry after cancellation', async () => {
+    const error = new CancelledError()
+    const fn = vi
+      .fn<() => Promise<never>>()
+      .mockRejectedValue(new Error('failed'))
     const { retryer } = setup({ retry: 1 }, fn)
 
     const promise = retryer.start()
@@ -155,26 +157,11 @@ describe('createRetryer', () => {
     await vi.advanceTimersByTimeAsync(0)
     expect(fn).toHaveBeenCalledTimes(1)
 
-    retryer.cancelled = null
+    retryer.cancelled = error
+    retryer.cancel()
     await vi.advanceTimersByTimeAsync(5000)
     await expect(promise).rejects.toBe(error)
     expect(fn).toHaveBeenCalledTimes(1)
-  })
-
-  it('should resume retrying when cancelled is undefined again before the retry', async () => {
-    const fn = vi
-      .fn<() => Promise<string>>()
-      .mockResolvedValue('success')
-      .mockRejectedValueOnce(new Error('failed'))
-    const { retryer } = setup({ retry: 1 }, fn)
-
-    const promise = retryer.start()
-    await vi.advanceTimersByTimeAsync(0)
-    retryer.cancelled = null
-    retryer.cancelled = undefined
-    await vi.advanceTimersByTimeAsync(5000)
-    await expect(promise).resolves.toBe('success')
-    expect(fn).toHaveBeenCalledTimes(2)
   })
 
   it('should pause when offline during a retry and continue when back online', async () => {

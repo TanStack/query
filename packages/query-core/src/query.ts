@@ -634,30 +634,24 @@ export class Query<
    * Unsubscribes an observer from the query.
    * @internal
    * @param observer - The observer to remove. When the last observer is removed, the in-flight
-   * fetch is cancelled if its abort signal was consumed (otherwise only its retries are stopped),
-   * and garbage collection is scheduled if the query is still in the cache.
+   * fetch and its retries continue unless the query read its abort signal or the initial fetch
+   * is paused before its first attempt. Garbage collection is scheduled for cached queries.
    */
   removeObserver(observer: QueryObserver<any, any, any, any, any>): void {
     const index = this.observers.indexOf(observer)
     if (index !== -1) {
       this.observers.splice(index, 1)
 
-      // If the transport layer does not support cancellation
-      // we'll let the query continue so the result can be cached
+      // An initial fetch paused before its first attempt hasn't had a chance to read the signal.
       if (
         !this.observers.length &&
         this.#fetchPromise &&
-        !this.#retryer!.cancelled
-      ) {
-        if (
-          this.#abortSignalConsumed ||
+        (this.#abortSignalConsumed ||
           (this.state.fetchStatus === 'paused' &&
-            this.state.status === 'pending')
-        ) {
-          this.cancel({ revert: true })
-        } else {
-          this.#retryer!.cancelled = null
-        }
+            this.state.status === 'pending' &&
+            this.state.fetchFailureCount === 0))
+      ) {
+        this.cancel({ revert: true })
       }
 
       this.scheduleGc()
@@ -722,8 +716,6 @@ export class Query<
         // Silently cancel current fetch if the user wants to cancel refetch
         this.cancel({ silent: true })
       } else {
-        // make sure that retries that were potentially cancelled due to unmounts can continue
-        this.#retryer!.cancelled = undefined
         // Return current promise if we are already fetching
         return this.#fetchPromise
       }

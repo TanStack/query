@@ -2876,14 +2876,15 @@ describe('useQuery', () => {
     fireEvent.click(rendered.getByRole('button', { name: /hide/i }))
     await vi.advanceTimersByTimeAsync(11)
     expect(rendered.getByRole('button', { name: /show/i })).toBeInTheDocument()
+    expect(count).toBe(2)
 
     fireEvent.click(rendered.getByRole('button', { name: /show/i }))
     await vi.advanceTimersByTimeAsync(11)
-    await vi.advanceTimersByTimeAsync(110)
+    expect(rendered.getByText('failureCount: 2')).toBeInTheDocument()
     await vi.advanceTimersByTimeAsync(110)
     expect(rendered.getByText('error: some error')).toBeInTheDocument()
 
-    expect(count).toBe(4)
+    expect(count).toBe(3)
   })
 
   it('should restart when observers unmount and remount while waiting for a retry when query was cancelled in between (#3031)', async () => {
