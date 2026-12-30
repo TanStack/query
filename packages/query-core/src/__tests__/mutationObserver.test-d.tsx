@@ -42,6 +42,7 @@ describe('mutationObserver', () => {
       expectTypeOf<keyof MutationObserver>().toEqualTypeOf<
         | 'subscribe'
         | 'hasListeners'
+        | 'notify'
         | 'options'
         | 'setOptions'
         | 'onMutationUpdate'

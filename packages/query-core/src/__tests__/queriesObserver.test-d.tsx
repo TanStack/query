@@ -31,6 +31,7 @@ describe('queriesObserver', () => {
       expectTypeOf<keyof QueriesObserver>().toEqualTypeOf<
         | 'subscribe'
         | 'hasListeners'
+        | 'notify'
         | 'destroy'
         | 'setQueries'
         | 'getCurrentResult'

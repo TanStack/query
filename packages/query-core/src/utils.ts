@@ -135,15 +135,6 @@ export function resolveValue<TValue, TArgs extends Array<any>>(
 }
 
 /**
- * Checks whether a value can be used as a timeout: a non-negative, finite number.
- * @param value - The value to check.
- * @returns `true` if `value` is a number that is `>= 0` and not `Infinity`.
- */
-export function isValidTimeout(value: unknown): value is number {
-  return typeof value === 'number' && value >= 0 && value !== Infinity
-}
-
-/**
  * Calculates how long until data updated at `updatedAt` becomes stale.
  * @param updatedAt - The timestamp, in milliseconds, at which the data was last updated.
  * @param staleTime - The time, in milliseconds, after which data is considered stale. Defaults to

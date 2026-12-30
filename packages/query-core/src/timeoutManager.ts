@@ -1,7 +1,7 @@
 import { isServer } from './environmentManager'
 
 /**
- * {@link TimeoutManager} does not support passing arguments to the callback.
+ * {@link timeoutManager} does not support passing arguments to the callback.
  *
  * `(_: void)` is the argument type inferred by TypeScript's default typings for
  * `setTimeout(cb, number)`.
@@ -56,52 +56,37 @@ export type TimeoutProvider<TTimerId extends ManagedTimerId = ManagedTimerId> =
     readonly clearInterval: (intervalId: TTimerId | undefined) => void
   }
 
-type SystemTimerId = ReturnType<typeof setTimeout>
+// The provider that was used since the last switch, only known in development
+let usedProvider: TimeoutProvider<any> | undefined
 
-export const defaultTimeoutProvider: TimeoutProvider = {
-  // We need the wrapper function syntax below instead of direct references to
-  // global setTimeout etc.
-  //
-  // BAD: `setTimeout: setTimeout`
-  // GOOD: `setTimeout: (cb, delay) => setTimeout(cb, delay)`
-  //
-  // If we use direct references here, then anything that wants to spy on or
-  // replace the global setTimeout (like tests) won't work since we'll already
-  // have a hard reference to the original implementation at the time when this
-  // file was imported.
-  setTimeout: (callback, delay) =>
-    isServer() ? undefined : setTimeout(callback, delay),
-  clearTimeout: (timeoutId) =>
-    clearTimeout(timeoutId as SystemTimerId | undefined),
-
-  setInterval: (callback, delay) =>
-    isServer() ? undefined : setInterval(callback, delay),
-  clearInterval: (intervalId) =>
-    clearInterval(intervalId as SystemTimerId | undefined),
+/**
+ * Returns the current timer functions. The core uses them directly instead of `timeoutManager`, so
+ * that apps that do not use the manager do not have to load it. `setTimeoutProvider` replaces this
+ * function.
+ * @returns The timer functions, or `undefined` on the server, where there are no default timers.
+ */
+export let getTimers = (): TimeoutProvider<any> | undefined => {
+  // The functions are read from the global object on every call, so spies and fake timers that
+  // replace them later are used.
+  const provider = isServer() ? undefined : globalThis
+  if (process.env.NODE_ENV !== 'production') {
+    usedProvider = provider
+  }
+  return provider
 }
 
 /**
  * Allows customization of how timeouts are created.
  *
  * `@tanstack/query-core` makes liberal use of timeouts to implement `staleTime`
- * and `gcTime`. The default TimeoutManager provider uses the platform's global
+ * and `gcTime`. The default provider uses the platform's global
  * `setTimeout` implementation, which is known to have scalability issues with
  * thousands of timeouts on the event loop.
  *
  * If you hit this limitation, consider providing a custom TimeoutProvider that
  * coalesces timeouts.
  */
-export class TimeoutManager implements Omit<TimeoutProvider, 'name'> {
-  // We cannot have TimeoutManager<T> as we must instantiate it with a concrete
-  // type at app boot; and if we leave that type, then any new timer provider
-  // would need to support the default provider's concrete timer ID, which is
-  // infeasible across environments.
-  //
-  // We settle for type safety for the TimeoutProvider type, and accept that
-  // this class is unsafe internally to allow for extension.
-  #provider: TimeoutProvider<any> = defaultTimeoutProvider
-  #providerCalled = false
-
+export const timeoutManager = {
   /**
    * `setTimeoutProvider` can be used to set a custom implementation of the
    * `setTimeout`, `clearTimeout`, `setInterval`, `clearInterval` functions,
@@ -134,7 +119,7 @@ export class TimeoutManager implements Omit<TimeoutProvider, 'name'> {
     provider: TimeoutProvider<TTimerId>,
   ): void {
     if (process.env.NODE_ENV !== 'production') {
-      if (this.#providerCalled && provider !== this.#provider) {
+      if (usedProvider && provider !== usedProvider) {
         // After changing providers, `clearTimeout` will not work as expected for
         // timeouts from the previous provider.
         //
@@ -144,20 +129,23 @@ export class TimeoutManager implements Omit<TimeoutProvider, 'name'> {
         // We could protect against this by mixing the timeout ID bits
         // deterministically with some per-provider bits.
         //
-        // We could internally queue `setTimeout` calls to `TimeoutManager` until
+        // We could internally queue `setTimeout` calls to `timeoutManager` until
         // some API call to set the initial provider.
         console.error(
           `[timeoutManager]: Switching provider after calls to previous provider might result in unexpected behavior.`,
-          { previous: this.#provider, provider },
+          { previous: usedProvider, provider },
         )
       }
     }
 
-    this.#provider = provider
-    if (process.env.NODE_ENV !== 'production') {
-      this.#providerCalled = false
+    usedProvider = undefined
+    getTimers = () => {
+      if (process.env.NODE_ENV !== 'production') {
+        usedProvider = provider
+      }
+      return provider
     }
-  }
+  },
 
   /**
    * `setTimeout` schedules a callback to run after approximately `delay`
@@ -185,11 +173,8 @@ export class TimeoutManager implements Omit<TimeoutProvider, 'name'> {
     callback: TimeoutCallback,
     delay: number,
   ): ManagedTimerId | undefined {
-    if (process.env.NODE_ENV !== 'production') {
-      this.#providerCalled = true
-    }
-    return this.#provider.setTimeout(callback, delay)
-  }
+    return getTimers()?.setTimeout(callback, delay)
+  },
 
   /**
    * `clearTimeout` cancels a timeout callback scheduled with `setTimeout`,
@@ -209,8 +194,8 @@ export class TimeoutManager implements Omit<TimeoutProvider, 'name'> {
    * ```
    */
   clearTimeout(timeoutId: ManagedTimerId | undefined): void {
-    this.#provider.clearTimeout(timeoutId)
-  }
+    getTimers()?.clearTimeout(timeoutId)
+  },
 
   /**
    * `setInterval` schedules a callback to be called approximately every
@@ -235,11 +220,8 @@ export class TimeoutManager implements Omit<TimeoutProvider, 'name'> {
     callback: TimeoutCallback,
     delay: number,
   ): ManagedTimerId | undefined {
-    if (process.env.NODE_ENV !== 'production') {
-      this.#providerCalled = true
-    }
-    return this.#provider.setInterval(callback, delay)
-  }
+    return getTimers()?.setInterval(callback, delay)
+  },
 
   /**
    * `clearInterval` can be used to cancel an interval, like the global
@@ -259,11 +241,11 @@ export class TimeoutManager implements Omit<TimeoutProvider, 'name'> {
    * ```
    */
   clearInterval(intervalId: ManagedTimerId | undefined): void {
-    this.#provider.clearInterval(intervalId)
-  }
+    getTimers()?.clearInterval(intervalId)
+  },
 }
 
 /**
- * Singleton instance of {@link TimeoutManager}, used throughout TanStack Query to schedule and cancel timers.
+ * The type of {@link timeoutManager}.
  */
-export const timeoutManager = new TimeoutManager()
+export type TimeoutManager = typeof timeoutManager

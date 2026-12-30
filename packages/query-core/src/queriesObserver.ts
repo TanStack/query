@@ -132,22 +132,15 @@ export class QueriesObserver<
   }
 
   protected override onSubscribe(): void {
-    if (this.listeners.size === 1) {
-      this.#observers.forEach((observer) => this.#subscribeTo(observer))
-    }
-  }
-
-  protected override onUnsubscribe(): void {
-    if (!this.listeners.size) {
-      this.destroy()
-    }
+    this.#observers.forEach((observer) => this.#subscribeTo(observer))
   }
 
   /**
    * Stops observing all queries: clears all listeners and destroys every
-   * underlying `QueryObserver` this observer manages.
+   * underlying `QueryObserver` this observer manages. Also runs when the last
+   * listener unsubscribes.
    */
-  destroy(): void {
+  override destroy(): void {
     this.listeners = new Set()
     this.#observers.forEach((observer) => {
       observer.destroy()

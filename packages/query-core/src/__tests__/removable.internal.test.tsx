@@ -1,9 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { Removable } from '../removable'
-import { defaultTimeoutProvider, timeoutManager } from '../timeoutManager'
+import { timeoutManager } from '../timeoutManager'
 import type { TimeoutCallback, TimeoutProvider } from '../timeoutManager'
 
 class RemovableTest extends Removable {
+  options: { gcTime?: number } = {}
+  observers: Array<unknown> = []
   optionalRemoveSpy = vi.fn<() => void>()
 
   // Expose the protected members so they can be exercised directly.
@@ -11,12 +13,8 @@ class RemovableTest extends Removable {
     this.scheduleGc()
   }
 
-  callUpdateGcTime(newGcTime: number | undefined): void {
-    this.updateGcTime(newGcTime)
-  }
-
-  callClearGcTimeout(): void {
-    this.clearGcTimeout()
+  setGcTime(gcTime: number | undefined): void {
+    this.options = { gcTime }
   }
 
   protected optionalRemove(): void {
@@ -46,15 +44,15 @@ describe('Removable', () => {
   })
 
   afterEach(() => {
-    timeoutManager.setTimeoutProvider(defaultTimeoutProvider)
+    timeoutManager.setTimeoutProvider(globalThis)
     vi.restoreAllMocks()
   })
 
-  describe('updateGcTime', () => {
-    it('should default to 5 minutes when no gcTime is provided on the client', () => {
+  describe('gcTime', () => {
+    it('should default to 5 minutes when the options contain no gcTime', () => {
       const removable = new RemovableTest()
 
-      removable.callUpdateGcTime(undefined)
+      removable.setGcTime(undefined)
 
       expect(removable.gcTime).toBe(5 * 60 * 1000)
     })
@@ -62,7 +60,7 @@ describe('Removable', () => {
     it('should use the provided gcTime when it is larger than the default', () => {
       const removable = new RemovableTest()
 
-      removable.callUpdateGcTime(10 * 60 * 1000)
+      removable.setGcTime(10 * 60 * 1000)
 
       expect(removable.gcTime).toBe(10 * 60 * 1000)
     })
@@ -70,7 +68,7 @@ describe('Removable', () => {
     it('should use an explicit gcTime even when it is smaller than the default', () => {
       const removable = new RemovableTest()
 
-      removable.callUpdateGcTime(1000)
+      removable.setGcTime(1000)
 
       expect(removable.gcTime).toBe(1000)
     })
@@ -78,17 +76,17 @@ describe('Removable', () => {
     it('should replace a larger gcTime with a smaller one', () => {
       const removable = new RemovableTest()
 
-      removable.callUpdateGcTime(10 * 60 * 1000)
-      removable.callUpdateGcTime(1000)
+      removable.setGcTime(10 * 60 * 1000)
+      removable.setGcTime(1000)
 
       expect(removable.gcTime).toBe(1000)
     })
 
-    it('should go back to the default when a later call provides no gcTime', () => {
+    it('should go back to the default when later options contain no gcTime', () => {
       const removable = new RemovableTest()
 
-      removable.callUpdateGcTime(10 * 60 * 1000)
-      removable.callUpdateGcTime(undefined)
+      removable.setGcTime(10 * 60 * 1000)
+      removable.setGcTime(undefined)
 
       expect(removable.gcTime).toBe(5 * 60 * 1000)
     })
@@ -97,7 +95,7 @@ describe('Removable', () => {
   describe('scheduleGc', () => {
     it('should schedule optionalRemove after a valid gcTime', () => {
       const removable = new RemovableTest()
-      removable.callUpdateGcTime(1000)
+      removable.setGcTime(1000)
 
       removable.callScheduleGc()
 
@@ -116,7 +114,7 @@ describe('Removable', () => {
 
     it('should not schedule when gcTime is not a valid timeout', () => {
       const removable = new RemovableTest()
-      removable.gcTime = Infinity
+      removable.setGcTime(Infinity)
 
       removable.callScheduleGc()
 
@@ -125,7 +123,7 @@ describe('Removable', () => {
 
     it('should clear a previously scheduled timeout before scheduling a new one', () => {
       const removable = new RemovableTest()
-      removable.callUpdateGcTime(1000)
+      removable.setGcTime(1000)
 
       removable.callScheduleGc()
       removable.callScheduleGc()
@@ -136,41 +134,10 @@ describe('Removable', () => {
     })
   })
 
-  describe('clearGcTimeout', () => {
-    it('should clear a scheduled timeout', () => {
-      const removable = new RemovableTest()
-      removable.callUpdateGcTime(1000)
-      removable.callScheduleGc()
-
-      removable.callClearGcTimeout()
-
-      expect(provider.clearTimeout).toHaveBeenCalledWith(123)
-    })
-
-    it('should do nothing when no timeout is scheduled', () => {
-      const removable = new RemovableTest()
-
-      removable.callClearGcTimeout()
-
-      expect(provider.clearTimeout).not.toHaveBeenCalled()
-    })
-
-    it('should not clear the same timeout twice', () => {
-      const removable = new RemovableTest()
-      removable.callUpdateGcTime(1000)
-      removable.callScheduleGc()
-
-      removable.callClearGcTimeout()
-      removable.callClearGcTimeout()
-
-      expect(provider.clearTimeout).toHaveBeenCalledTimes(1)
-    })
-  })
-
   describe('destroy', () => {
     it('should clear the scheduled gc timeout', () => {
       const removable = new RemovableTest()
-      removable.callUpdateGcTime(1000)
+      removable.setGcTime(1000)
       removable.callScheduleGc()
 
       removable.destroy()

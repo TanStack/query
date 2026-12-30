@@ -375,17 +375,6 @@ export class QueryCache extends Subscribable<QueryCacheListener> {
   }
 
   /**
-   * Notifies every cache listener of an event.
-   * @internal
-   * @param event - The event passed to every listener.
-   */
-  notify(event: QueryCacheNotifyEvent): void {
-    this.listeners.forEach((listener) => {
-      listener(event)
-    })
-  }
-
-  /**
    * Calls {@link Query#onFocus} on every cached query.
    * @internal
    */

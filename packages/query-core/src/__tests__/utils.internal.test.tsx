@@ -9,7 +9,6 @@ import {
   hashKey,
   hashKeyByOptions,
   isPlainObject,
-  isValidTimeout,
   shallowEqualObjects,
   skipToken,
 } from '../utils'
@@ -301,33 +300,6 @@ describe('core/utils', () => {
       const max = undefined
       const newItems = addToArray(items, item, max, true)
       expect(newItems).toStrictEqual([4, 1, 2, 3])
-    })
-  })
-
-  describe('isValidTimeout', () => {
-    it('should accept valid timeout values', () => {
-      expect(isValidTimeout(0)).toBe(true)
-      expect(isValidTimeout(1000)).toBe(true)
-    })
-
-    it('should reject a negative timeout value', () => {
-      expect(isValidTimeout(-1)).toBe(false)
-    })
-
-    it('should reject NaN', () => {
-      expect(isValidTimeout(Number.NaN)).toBe(false)
-    })
-
-    it('should reject Infinity', () => {
-      expect(isValidTimeout(Number.POSITIVE_INFINITY)).toBe(false)
-    })
-
-    it('should reject a string timeout value', () => {
-      expect(isValidTimeout('1000')).toBe(false)
-    })
-
-    it('should reject undefined', () => {
-      expect(isValidTimeout(undefined)).toBe(false)
     })
   })
 

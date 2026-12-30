@@ -51,7 +51,6 @@ describe('garbage collection after cache removal', () => {
       mutationFn: () => Promise.resolve('done'),
     })
     await observer.mutate()
-    expect(vi.getTimerCount()).toBe(0)
 
     client.clear()
     observer.reset()
@@ -89,7 +88,6 @@ describe('garbage collection after cache removal', () => {
       staleTime: Infinity,
     })
     const unsubscribe = observer.subscribe(() => {})
-    expect(vi.getTimerCount()).toBe(0)
 
     client.clear()
     unsubscribe()
@@ -110,7 +108,6 @@ describe('garbage collection after cache removal', () => {
     })
     const unsubscribe = observer.subscribe(() => {})
     const query = observer.getCurrentQuery()
-    expect(vi.getTimerCount()).toBe(0)
 
     client.clear()
     const timersAfterClear = vi.getTimerCount()

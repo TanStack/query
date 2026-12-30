@@ -20,8 +20,8 @@ export class OnlineManager extends Subscribable<Listener> {
     // addEventListener does not exist in React Native, but window does
     // oxlint-disable-next-line typescript/no-unnecessary-condition
     if (typeof window !== 'undefined' && window.addEventListener) {
-      const onlineListener = () => onOnline(true)
       const offlineListener = () => onOnline(false)
+      const onlineListener = () => onOnline(true)
       // Listen to online
       window.addEventListener('online', onlineListener)
       window.addEventListener('offline', offlineListener)
@@ -42,11 +42,9 @@ export class OnlineManager extends Subscribable<Listener> {
     }
   }
 
-  protected override onUnsubscribe() {
-    if (!this.hasListeners()) {
-      this.#cleanup?.()
-      this.#cleanup = undefined
-    }
+  protected override destroy() {
+    this.#cleanup?.()
+    this.#cleanup = undefined
   }
 
   /**
@@ -93,9 +91,7 @@ export class OnlineManager extends Subscribable<Listener> {
 
     if (changed) {
       this.#online = online
-      this.listeners.forEach((listener) => {
-        listener(online)
-      })
+      this.notify(online)
     }
   }
 

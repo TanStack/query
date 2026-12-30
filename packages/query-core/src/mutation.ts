@@ -164,13 +164,13 @@ export class Mutation<
   TError = DefaultError,
   TVariables = unknown,
   TOnMutateResult = unknown,
-> extends Removable {
+> extends Removable<MutationMeta> {
   state: MutationState<TData, TError, TVariables, TOnMutateResult>
   options!: MutationOptions<TData, TError, TVariables, TOnMutateResult>
   readonly mutationId: number
 
   #client: QueryClient
-  #observers: Array<
+  protected observers: Array<
     MutationObserver<TData, TError, TVariables, TOnMutateResult>
   >
   #mutationCache: MutationCache
@@ -209,7 +209,7 @@ export class Mutation<
     this.#client = config.client
     this.mutationId = config.mutationId
     this.#mutationCache = config.mutationCache
-    this.#observers = []
+    this.observers = []
     this.state = config.state || getDefaultState()
 
     this.setOptions(config.options)
@@ -252,7 +252,8 @@ export class Mutation<
   }
 
   /**
-   * Replaces the mutation's options and applies their `gcTime`.
+   * Replaces the mutation's options. Their `gcTime` counts from the next time that garbage
+   * collection is scheduled.
    * @internal
    * @param options - The new mutation options.
    */
@@ -260,30 +261,18 @@ export class Mutation<
     options: MutationOptions<TData, TError, TVariables, TOnMutateResult>,
   ): void {
     this.options = options
-
-    this.updateGcTime(this.options.gcTime)
   }
 
   /**
-   * The `meta` object passed in the mutation's options, if any.
-   * @returns The mutation's `meta`, or `undefined` if none was set.
-   */
-  get meta(): MutationMeta | undefined {
-    return this.options.meta
-  }
-
-  /**
-   * Subscribes an observer to the mutation and stops its garbage collection.
+   * Subscribes an observer to the mutation, which is not garbage collected while it has one.
    * @internal
    * @param observer - The observer to add. Adding an observer that is already subscribed does
    * nothing.
    */
   addObserver(observer: MutationObserver<any, any, any, any>): void {
-    if (!this.#observers.includes(observer)) {
-      this.#observers.push(observer)
-
-      // Stop the mutation from being garbage collected
-      this.clearGcTimeout()
+    if (!this.observers.includes(observer)) {
+      this.observers.push(observer)
+      this.scheduleGc()
 
       this.#mutationCache.notify({
         type: 'observerAdded',
@@ -294,17 +283,15 @@ export class Mutation<
   }
 
   /**
-   * Unsubscribes an observer from the mutation.
+   * Unsubscribes an observer from the mutation, and schedules garbage collection unless the mutation
+   * was removed from the cache.
    * @internal
-   * @param observer - The observer to remove. Schedules garbage collection if the mutation
-   * is still in the cache.
+   * @param observer - The observer to remove.
    */
   removeObserver(observer: MutationObserver<any, any, any, any>): void {
-    this.#observers = this.#observers.filter((x) => x !== observer)
+    this.observers = this.observers.filter((x) => x !== observer)
 
-    if (this.#mutationCache.has(this)) {
-      this.scheduleGc()
-    }
+    this.scheduleGc()
 
     this.#mutationCache.notify({
       type: 'observerRemoved',
@@ -314,7 +301,7 @@ export class Mutation<
   }
 
   protected override optionalRemove() {
-    if (!this.#observers.length) {
+    if (!this.observers.length) {
       if (this.state.status === 'pending') {
         this.scheduleGc()
       } else {
@@ -601,7 +588,7 @@ export class Mutation<
   ): void {
     this.state = { ...this.state, ...patch }
 
-    this.#observers.forEach((observer) => {
+    this.observers.forEach((observer) => {
       observer.onMutationUpdate(action)
     })
     this.#mutationCache.notify({

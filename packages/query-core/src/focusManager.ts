@@ -37,11 +37,9 @@ export class FocusManager extends Subscribable<Listener> {
     }
   }
 
-  protected override onUnsubscribe() {
-    if (!this.hasListeners()) {
-      this.#cleanup?.()
-      this.#cleanup = undefined
-    }
+  protected override destroy() {
+    this.#cleanup?.()
+    this.#cleanup = undefined
   }
 
   /**
@@ -112,10 +110,7 @@ export class FocusManager extends Subscribable<Listener> {
    * `onFocus` notifies all subscribed listeners with the current focus state.
    */
   onFocus(): void {
-    const isFocused = this.isFocused()
-    this.listeners.forEach((listener) => {
-      listener(isFocused)
-    })
+    this.notify(this.isFocused())
   }
 
   /**

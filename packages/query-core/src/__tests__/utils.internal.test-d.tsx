@@ -6,7 +6,6 @@ import {
   hashKey,
   hashKeyByOptions,
   isPlainObject,
-  isValidTimeout,
   noop,
   replaceData,
   shallowEqualObjects,
@@ -40,23 +39,6 @@ describe('QueryTypeFilter', () => {
     expectTypeOf<QueryTypeFilter>().toEqualTypeOf<
       'all' | 'active' | 'inactive'
     >()
-  })
-})
-
-describe('isValidTimeout', () => {
-  it('should narrow unknown to number', () => {
-    const value: unknown = 1
-
-    if (isValidTimeout(value)) {
-      expectTypeOf(value).toEqualTypeOf<number>()
-    } else {
-      expectTypeOf(value).toEqualTypeOf<unknown>()
-    }
-  })
-
-  it('should accept unknown as its parameter', () => {
-    expectTypeOf(isValidTimeout).parameter(0).toEqualTypeOf<unknown>()
-    expectTypeOf(isValidTimeout).returns.toEqualTypeOf<boolean>()
   })
 })
 
