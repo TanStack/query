@@ -584,6 +584,60 @@ describe('mutation', () => {
       ])
     })
 
+    it.each([
+      { change: 'changes', scope: { id: 'other' } },
+      { change: 'is removed', scope: undefined },
+    ])(
+      'should run the next mutation in the original scope when the scope option $change while pending',
+      async ({ scope }) => {
+        const observer1 = new MutationObserver(queryClient, {
+          scope: { id: 'scope' },
+          mutationFn: () => sleep(10).then(() => 'first'),
+        })
+        const observer2 = new MutationObserver(queryClient, {
+          scope: { id: 'scope' },
+          mutationFn: () => sleep(10).then(() => 'second'),
+        })
+
+        observer1.mutate()
+        observer2.mutate()
+        await vi.advanceTimersByTimeAsync(0)
+        expect(observer2.getCurrentResult().isPaused).toBe(true)
+
+        observer1.setOptions({
+          scope,
+          mutationFn: () => sleep(10).then(() => 'first'),
+        })
+        await vi.advanceTimersByTimeAsync(20)
+
+        expect(observer2.getCurrentResult()).toMatchObject({
+          data: 'second',
+          isPaused: false,
+          status: 'success',
+        })
+      },
+    )
+
+    it('should use a changed scope option for the next mutate call', async () => {
+      const mutationCache = queryClient.getMutationCache()
+      const observer = new MutationObserver(queryClient, {
+        scope: { id: 'first' },
+        mutationFn: () => sleep(10).then(() => 'data'),
+      })
+
+      observer.mutate()
+      observer.setOptions({
+        scope: { id: 'second' },
+        mutationFn: () => sleep(10).then(() => 'data'),
+      })
+      observer.mutate()
+
+      expect(
+        mutationCache.getAll().map((mutation) => mutation.options.scope?.id),
+      ).toStrictEqual(['first', 'second'])
+      await vi.advanceTimersByTimeAsync(10)
+    })
+
     it('should start the next mutation in the same scope while the window is not focused', async () => {
       const key1 = createKey()
       const key2 = createKey()
