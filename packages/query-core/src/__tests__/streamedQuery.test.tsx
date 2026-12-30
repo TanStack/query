@@ -1041,4 +1041,43 @@ describe('streamedQuery', () => {
 
     unsubscribe()
   })
+
+  it('should count every failed attempt when a chunk arrives before the failure', async () => {
+    const observer = new QueryObserver(queryClient, {
+      queryKey: createKey(),
+      queryFn: streamedQuery({
+        streamFn: async function* () {
+          yield await Promise.resolve('chunk')
+          throw new Error('failed')
+        },
+      }),
+      retry: 2,
+      retryDelay: 10,
+    })
+    const unsubscribe = observer.subscribe(vi.fn())
+    const failures: Array<[count: number, message: string | undefined]> = []
+    const addFailure = () => {
+      const { failureCount, failureReason } = observer.getCurrentResult()
+      failures.push([failureCount, failureReason?.message])
+    }
+
+    await vi.advanceTimersByTimeAsync(0)
+    addFailure()
+    await vi.advanceTimersByTimeAsync(10)
+    addFailure()
+    await vi.advanceTimersByTimeAsync(10)
+    addFailure()
+
+    expect(failures).toStrictEqual([
+      [1, 'failed'],
+      [2, 'failed'],
+      [3, 'failed'],
+    ])
+
+    // The next fetch counts from the start
+    void observer.refetch()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(observer.getCurrentResult().failureCount).toBe(1)
+    unsubscribe()
+  })
 })
