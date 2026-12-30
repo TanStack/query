@@ -2,11 +2,14 @@ import { createKey, sleep } from '@tanstack/query-test-utils'
 import {
   QueryClient,
   QueryClientProvider,
+  getQueryData,
+  isFetching,
+  setQueryData,
   useMutation,
   useQueries,
   useQuery,
   useSuspenseQuery,
-} from '@tanstack/react-query/full'
+} from '@tanstack/react-query'
 import { act, render, renderHook } from '@testing-library/react'
 import * as React from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -25,7 +28,9 @@ describe('changing the QueryClient', () => {
     const queryKey = createKey()
     const queryFn = vi.fn<() => Promise<number>>()
     const clients = [new QueryClient(), new QueryClient(), new QueryClient()]
-    clients.forEach((client, index) => client.setQueryData(queryKey, index + 1))
+    clients.forEach((client, index) =>
+      setQueryData(client, queryKey, index + 1),
+    )
 
     function Page() {
       const { data } = useSuspenseQuery({
@@ -89,7 +94,7 @@ describe('changing the QueryClient', () => {
         sleep(10).then(() => 'A'),
       )
       const options = { queryKey, queryFn, staleTime: Infinity }
-      b.setQueryData(queryKey, 'B')
+      setQueryData(b, queryKey, 'B')
 
       const useData =
         hook === 'useQuery'
@@ -104,9 +109,9 @@ describe('changing the QueryClient', () => {
       expect(b.getQueryCache().find({ queryKey })!.getObserversCount()).toBe(1)
 
       await act(() => vi.advanceTimersByTimeAsync(11))
-      expect(a.getQueryData(queryKey)).toBe('A')
+      expect(getQueryData(a, queryKey)).toBe('A')
       expect(result.current).toBe('B')
-      b.setQueryData(queryKey, 'updated B')
+      setQueryData(b, queryKey, 'updated B')
       await act(() => vi.advanceTimersByTimeAsync(0))
       expect(result.current).toBe('updated B')
 
@@ -120,7 +125,7 @@ describe('changing the QueryClient', () => {
     const a = new QueryClient()
     const b = new QueryClient()
     const queryKey = createKey()
-    a.setQueryData(queryKey, 'A')
+    setQueryData(a, queryKey, 'A')
 
     function Page({ client }: { client: QueryClient }) {
       const { data } = useSuspenseQuery(
@@ -138,9 +143,9 @@ describe('changing the QueryClient', () => {
     await act(() =>
       React.startTransition(() => rendered.rerender(<Page client={b} />)),
     )
-    expect(b.isFetching()).toBe(1)
+    expect(isFetching(b)).toBe(1)
     expect(rendered.getByText('A')).toBeVisible()
-    a.setQueryData(queryKey, 'updated A')
+    setQueryData(a, queryKey, 'updated A')
     await act(() => vi.advanceTimersByTimeAsync(0))
     expect(rendered.getByText('updated A')).toBeVisible()
     expect(b.getQueryCache().find({ queryKey })!.getObserversCount()).toBe(0)

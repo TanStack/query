@@ -3,7 +3,12 @@ import {
   createQueriesController,
   queryOptions,
 } from '@tanstack/lit-query'
-import { QueryClient } from '@tanstack/query-core/full'
+import {
+  QueryClient,
+  clear,
+  invalidateQueries,
+  setQueryData,
+} from '@tanstack/query-core'
 import { createKey, sleep } from '@tanstack/query-test-utils'
 import { LitElement, html } from 'lit'
 import {
@@ -38,7 +43,7 @@ describe('createQueriesController', () => {
 
   afterEach(() => {
     container.remove()
-    queryClient.clear()
+    clear(queryClient)
     vi.useRealTimers()
   })
 
@@ -479,7 +484,7 @@ describe('createQueriesController', () => {
 
       host.updatesRequested = 0
 
-      queryClient.setQueryData(key, 'updated-data')
+      setQueryData(queryClient, key, 'updated-data')
       await vi.advanceTimersByTimeAsync(0)
       expect(host.updatesRequested).toBe(0)
 
@@ -1091,7 +1096,7 @@ describe('createQueriesController', () => {
     const key = createKey()
     let queryFnCalls = 0
 
-    queryClient.setQueryData(key, 'hydrated-value')
+    setQueryData(queryClient, key, 'hydrated-value')
 
     class Host extends LitElement {
       queries?: QueriesResultAccessor<Array<QueryObserverResult<string>>>
@@ -1134,8 +1139,8 @@ describe('createQueriesController', () => {
   it('should not throw for a queries controller on an already-connected host with an explicit client', async () => {
     const key1 = createKey()
     const key2 = createKey()
-    queryClient.setQueryData(key1, 'alpha')
-    queryClient.setQueryData(key2, 'beta')
+    setQueryData(queryClient, key1, 'alpha')
+    setQueryData(queryClient, key2, 'beta')
 
     class Host extends LitElement {
       queries?: QueriesResultAccessor<
@@ -1248,7 +1253,7 @@ describe('createQueriesController', () => {
       .find({ queryKey: consumer.queryKey })
     expect(cacheAEntryAfterSwitch?.getObserversCount()).toBe(0)
 
-    void clientB.invalidateQueries({ queryKey: consumer.queryKey })
+    void invalidateQueries(clientB, { queryKey: consumer.queryKey })
     expect(consumer.queryCalls).toBe(3)
     await vi.advanceTimersByTimeAsync(10)
     expect(consumer.queries()[0]).toBe('q-3')

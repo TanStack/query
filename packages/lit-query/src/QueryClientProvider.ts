@@ -6,7 +6,7 @@ import {
   registerDefaultQueryClient,
   unregisterDefaultQueryClient,
 } from './context.js'
-import type { QueryClient } from '@tanstack/query-core/full'
+import type { QueryClient } from '@tanstack/query-core'
 import type { TemplateResult } from 'lit'
 
 /**

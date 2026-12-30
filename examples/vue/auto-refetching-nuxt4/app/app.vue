@@ -1,5 +1,10 @@
 <script setup lang="ts">
-import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query'
+import {
+  invalidateQueries,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/vue-query'
 import { VueQueryDevtools } from '@tanstack/vue-query-devtools'
 import { ref } from 'vue'
 import { todosMutations, todosQueries } from './services/todos/queries'
@@ -17,13 +22,13 @@ const { status, data, error, isFetching } = useQuery(() => ({
 const { mutate: addTodo } = useMutation({
   ...todosMutations.create(),
   onSuccess: () =>
-    queryClient.invalidateQueries({ queryKey: todosQueries.all() }),
+    invalidateQueries(queryClient, { queryKey: todosQueries.all() }),
 })
 
 const { mutate: clearTodos } = useMutation({
   ...todosMutations.deleteAll(),
   onSuccess: () =>
-    queryClient.invalidateQueries({ queryKey: todosQueries.all() }),
+    invalidateQueries(queryClient, { queryKey: todosQueries.all() }),
 })
 
 const onSubmit = () => {

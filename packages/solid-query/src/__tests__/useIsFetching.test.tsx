@@ -3,6 +3,8 @@ import { createKey, sleep } from '@tanstack/query-test-utils'
 import {
   QueryCache,
   QueryClient,
+  clear,
+  query,
   useIsFetching,
   useQuery,
 } from '@tanstack/solid-query'
@@ -21,7 +23,7 @@ describe('useIsFetching', () => {
   })
 
   afterEach(() => {
-    queryClient.clear()
+    clear(queryClient)
     vi.useRealTimers()
   })
 
@@ -269,7 +271,7 @@ describe('useIsFetching', () => {
 
     const rendered = render(() => <Page />)
 
-    const firstQuery = queryClient1.query({
+    const firstQuery = query(queryClient1, {
       queryKey: key1,
       queryFn: () => sleep(20).then(() => 'test1'),
     })
@@ -280,7 +282,7 @@ describe('useIsFetching', () => {
     expect(unsubscribe1).toHaveBeenCalledTimes(1)
     expect(rendered.getByText('isFetching: 0')).toBeInTheDocument()
 
-    const secondQuery = queryClient2.query({
+    const secondQuery = query(queryClient2, {
       queryKey: key2,
       queryFn: () => sleep(20).then(() => 'test2'),
     })

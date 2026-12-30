@@ -1,5 +1,5 @@
 import { createQueriesController, queryOptions } from '@tanstack/lit-query'
-import { QueryClient, skipToken } from '@tanstack/query-core/full'
+import { QueryClient, skipToken } from '@tanstack/query-core'
 import { createKey } from '@tanstack/query-test-utils'
 import { LitElement } from 'lit'
 import { describe, expectTypeOf, it } from 'vitest'

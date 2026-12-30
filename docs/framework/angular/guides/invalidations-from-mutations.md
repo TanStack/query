@@ -17,7 +17,11 @@ postTodoMutation = injectMutation(() => ({
 [//]: # 'Example2'
 
 ```ts
-import { injectMutation, QueryClient } from '@tanstack/angular-query'
+import {
+  invalidateQueries,
+  injectMutation,
+  QueryClient,
+} from '@tanstack/angular-query'
 
 export class TodosComponent {
   readonly queryClient = inject(QueryClient)
@@ -26,8 +30,8 @@ export class TodosComponent {
   readonly addTodoMutation = injectMutation(() => ({
     mutationFn: addTodo,
     onSuccess: () => {
-      this.queryClient.invalidateQueries({ queryKey: ['todos'] })
-      this.queryClient.invalidateQueries({ queryKey: ['reminders'] })
+      invalidateQueries(this.queryClient, { queryKey: ['todos'] })
+      invalidateQueries(this.queryClient, { queryKey: ['reminders'] })
     },
   }))
 }

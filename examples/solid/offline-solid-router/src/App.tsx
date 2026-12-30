@@ -1,6 +1,10 @@
 import { Route, Router } from '@solidjs/router'
 import { createAsyncStoragePersister } from '@tanstack/query-async-storage-persister'
-import { MutationCache, QueryClient } from '@tanstack/solid-query'
+import {
+  MutationCache,
+  QueryClient,
+  invalidateQueries,
+} from '@tanstack/solid-query'
 import { SolidQueryDevtools } from '@tanstack/solid-query-devtools'
 import { PersistQueryClientProvider } from '@tanstack/solid-query-persist-client'
 import Detail, { preload as detailPreload } from './routes/detail'
@@ -59,7 +63,7 @@ export default function App() {
         isRestoring = false
         // resume mutations after initial restore from localStorage was successful
         queryClient.resumePausedMutations().then(() => {
-          queryClient.invalidateQueries()
+          invalidateQueries(queryClient)
         })
       }}
       onError={() => {

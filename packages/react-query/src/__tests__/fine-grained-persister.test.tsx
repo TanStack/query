@@ -6,9 +6,10 @@ import { createKey, sleep } from '@tanstack/query-test-utils'
 import {
   QueryCache,
   QueryClient,
+  clear,
   hashKey,
   useQuery,
-} from '@tanstack/react-query/full'
+} from '@tanstack/react-query'
 import * as React from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { renderWithClient } from './utils'
@@ -24,7 +25,7 @@ describe('fine grained persister', () => {
   })
 
   afterEach(() => {
-    queryClient.clear()
+    clear(queryClient)
     vi.useRealTimers()
   })
 

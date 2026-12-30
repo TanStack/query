@@ -2,6 +2,7 @@
 import {
   QueryClient,
   QueryClientProvider,
+  getQueryData,
   useQuery,
 } from '@tanstack/solid-query'
 import { SolidQueryDevtools } from '@tanstack/solid-query-devtools'
@@ -42,7 +43,8 @@ function Posts(props: { setPostId: Setter<number> }) {
                         style={
                           // We can access the query data here to show bold links for
                           // ones that are cached
-                          queryClient.getQueryData(
+                          getQueryData(
+                            queryClient,
                             postsQueries.detail(post.id).queryKey,
                           )
                             ? {

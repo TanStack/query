@@ -2,9 +2,10 @@ import { createKey, sleep } from '@tanstack/query-test-utils'
 import {
   QueryCache,
   QueryClient,
+  setQueryData,
   useIsFetching,
   useQuery,
-} from '@tanstack/react-query/full'
+} from '@tanstack/react-query'
 import { fireEvent, render } from '@testing-library/react'
 import * as React from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -23,7 +24,7 @@ describe('useIsFetching', () => {
   it('should read the fetching count once for a burst of cache events', async () => {
     const queryClient = new QueryClient()
     const key = createKey()
-    queryClient.setQueryData(key, -1)
+    setQueryData(queryClient, key, -1)
     const findAll = vi.spyOn(queryClient.getQueryCache(), 'findAll')
 
     function Indicator() {
@@ -34,7 +35,7 @@ describe('useIsFetching', () => {
     findAll.mockClear()
 
     for (let index = 0; index < 47; index++) {
-      queryClient.setQueryData(key, index)
+      setQueryData(queryClient, key, index)
     }
     await vi.advanceTimersByTimeAsync(0)
 

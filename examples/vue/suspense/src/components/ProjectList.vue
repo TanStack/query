@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { noop, useQuery, useQueryClient } from '@tanstack/vue-query'
+import { noop, query, useQuery, useQueryClient } from '@tanstack/vue-query'
 import { projectsQueries } from '../services/projects/queries'
 import BaseButton from './BaseButton.vue'
 import BaseSpinner from './BaseSpinner.vue'
@@ -16,7 +16,7 @@ await suspense()
 
 const loadProject = (project: string) => {
   // Prefetch the project query
-  queryClient.query(projectsQueries.detail(project)).catch(noop)
+  query(queryClient, projectsQueries.detail(project)).catch(noop)
   emit('setActiveProject', project)
 }
 </script>

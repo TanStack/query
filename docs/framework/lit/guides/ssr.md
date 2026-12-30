@@ -22,7 +22,7 @@ Never share one server `QueryClient` between users or requests.
 ```ts
 import { render as renderLit } from '@lit-labs/ssr'
 import { collectResult } from '@lit-labs/ssr/lib/render-result.js'
-import { dehydrate, hydrate, noop } from '@tanstack/lit-query'
+import { query, dehydrate, hydrate, noop } from '@tanstack/lit-query'
 import { uneval } from 'devalue'
 import { html } from 'lit'
 import { makeQueryClient } from './makeQueryClient'
@@ -33,11 +33,11 @@ import './app'
 export async function render() {
   const prefetchClient = makeQueryClient()
 
-  const posts = await prefetchClient.query(postsQueries.list())
+  const posts = await query(prefetchClient, postsQueries.list())
 
   const authorId = posts[0]?.userId
   if (authorId) {
-    await prefetchClient.query(usersQueries.detail(authorId)).catch(noop)
+    await query(prefetchClient, usersQueries.detail(authorId)).catch(noop)
   }
 
   const dehydratedState = dehydrate(prefetchClient)

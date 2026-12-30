@@ -1,6 +1,7 @@
+import { isFetching } from '@tanstack/query-core'
 import { createValueAccessor, readAccessor } from './accessor.js'
 import { BaseController } from './controllers/BaseController.js'
-import type { QueryClient, QueryFilters } from '@tanstack/query-core/full'
+import type { QueryClient, QueryFilters } from '@tanstack/query-core'
 import type { ReactiveControllerHost } from 'lit'
 import type { Accessor, ValueAccessor } from './accessor.js'
 
@@ -105,7 +106,7 @@ class IsFetchingController extends BaseController<number> {
       return 0
     }
 
-    return this.queryClient.isFetching(readAccessor(this.filters))
+    return isFetching(this.queryClient, readAccessor(this.filters))
   }
 }
 

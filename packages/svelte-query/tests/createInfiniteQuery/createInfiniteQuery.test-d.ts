@@ -1,4 +1,7 @@
-import { QueryClient } from '@tanstack/query-core/full'
+import {
+  QueryClient,
+  infiniteQuery as runInfiniteQuery,
+} from '@tanstack/query-core'
 import { createKey } from '@tanstack/query-test-utils'
 import {
   createInfiniteQuery,
@@ -22,7 +25,7 @@ describe('createInfiniteQuery', () => {
 
     it('should define type of param passed to queryFunctionContext with initialPageParam for infiniteQuery', () => {
       const queryClient = new QueryClient()
-      queryClient.infiniteQuery({
+      runInfiniteQuery(queryClient, {
         queryKey: createKey(),
         queryFn: ({ pageParam }) => {
           expectTypeOf(pageParam).toEqualTypeOf<number>()

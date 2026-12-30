@@ -5,7 +5,7 @@ Sets a default `queryFn` on the `QueryClient` that builds the request URL from t
 ## How it works
 
 - `src/main.ts` installs `VueQueryPlugin` with a `queryClientConfig` whose `defaultOptions.queries.queryFn` fetches `https://jsonplaceholder.typicode.com` plus `queryKey[0]`.
-- `src/PostList.vue` calls `useQuery` with only `queryKey: ['/posts']`, and shows a post in bold green when ``queryClient.getQueryData([`/posts/${post.id}`])`` returns data.
+- `src/PostList.vue` calls `useQuery` with only `queryKey: ['/posts']`, and shows a post in bold green when ``getQueryData(queryClient, [`/posts/${post.id}`])`` returns data.
 - `src/PostDetail.vue` passes a getter to `useQuery` with ``queryKey: [`/posts/${props.postId}`]`` and `enabled: !!props.postId`, again without a `queryFn`.
 
 To run this example:

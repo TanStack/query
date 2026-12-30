@@ -1,31 +1,34 @@
-import { QueryClient as BaseQueryClient } from '@tanstack/query-core'
+import * as core from '@tanstack/query-core'
 import {
   QueryCache as CoreQueryCache,
   QueryClient as QueryClientOrigin,
   QueryObserver,
   skipToken,
-} from '@tanstack/query-core/full'
+} from '@tanstack/query-core'
 import {
   MutationCache,
   QueryCache,
   QueryClient,
+  cancelQueries,
+  getQueriesData,
+  getQueryData,
+  getQueryState,
+  infiniteQuery,
   infiniteQueryOptions,
+  invalidateQueries,
+  isFetching,
+  isMutating,
+  query,
   queryOptions,
+  refetchQueries,
+  removeQueries,
+  resetQueries,
+  setQueriesData,
+  setQueryData,
 } from '@tanstack/vue-query'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ref, unref } from 'vue'
 import type { InvalidateQueryFilters } from '@tanstack/query-core'
-
-// Get the prototype methods dynamically
-const prototypeMethods = [
-  ...Object.getOwnPropertyNames(BaseQueryClient.prototype),
-  ...Object.getOwnPropertyNames(QueryClientOrigin.prototype),
-].filter((prop): prop is keyof typeof QueryClientOrigin.prototype => {
-  const descriptor =
-    Object.getOwnPropertyDescriptor(QueryClientOrigin.prototype, prop) ??
-    Object.getOwnPropertyDescriptor(BaseQueryClient.prototype, prop)
-  return typeof descriptor?.value === 'function' && prop !== 'constructor'
-})
 
 const queryKeyRef = ['foo', ref('bar')]
 const queryKeyUnref = ['foo', 'bar']
@@ -35,10 +38,33 @@ const fn = () => 'mock'
 describe('QueryCache', () => {
   beforeEach(() => {
     vi.useFakeTimers()
-    // Spy on all methods in the prototype
-    prototypeMethods.forEach((method) => {
+    for (const operation of [
+      'cancelQueries',
+      'getQueriesData',
+      'getQueryData',
+      'getQueryState',
+      'infiniteQuery',
+      'invalidateQueries',
+      'isFetching',
+      'isMutating',
+      'query',
+      'refetchQueries',
+      'removeQueries',
+      'resetQueries',
+      'setQueriesData',
+      'setQueryData',
+    ] as const) {
+      vi.spyOn(core, operation)
+    }
+    for (const method of [
+      'setQueryDefaults',
+      'getQueryDefaults',
+      'setMutationDefaults',
+      'getMutationDefaults',
+      'setDefaultOptions',
+    ] as const) {
       vi.spyOn(QueryClientOrigin.prototype, method)
-    })
+    }
   })
 
   afterEach(() => {
@@ -60,11 +86,11 @@ describe('QueryCache', () => {
     it('should properly unwrap 1 parameter', () => {
       const queryClient = new QueryClient()
 
-      queryClient.isFetching({
+      isFetching(queryClient, {
         queryKey: queryKeyRef,
       })
 
-      expect(QueryClientOrigin.prototype.isFetching).toHaveBeenCalledWith({
+      expect(core.isFetching).toHaveBeenCalledWith(queryClient, {
         queryKey: queryKeyUnref,
       })
     })
@@ -74,11 +100,11 @@ describe('QueryCache', () => {
     it('should properly unwrap 1 parameter', () => {
       const queryClient = new QueryClient()
 
-      queryClient.isMutating({
+      isMutating(queryClient, {
         mutationKey: queryKeyRef,
       })
 
-      expect(QueryClientOrigin.prototype.isMutating).toHaveBeenCalledWith({
+      expect(core.isMutating).toHaveBeenCalledWith(queryClient, {
         mutationKey: queryKeyUnref,
       })
     })
@@ -88,11 +114,9 @@ describe('QueryCache', () => {
     it('should properly unwrap 1 parameter', () => {
       const queryClient = new QueryClient()
 
-      queryClient.getQueryData(queryKeyRef)
+      getQueryData(queryClient, queryKeyRef)
 
-      expect(QueryClientOrigin.prototype.getQueryData).toHaveBeenCalledWith(
-        queryKeyUnref,
-      )
+      expect(core.getQueryData).toHaveBeenCalledWith(queryClient, queryKeyUnref)
     })
   })
 
@@ -100,9 +124,9 @@ describe('QueryCache', () => {
     it('should properly unwrap queryKey param', () => {
       const queryClient = new QueryClient()
 
-      queryClient.getQueriesData({ queryKey: queryKeyRef })
+      getQueriesData(queryClient, { queryKey: queryKeyRef })
 
-      expect(QueryClientOrigin.prototype.getQueriesData).toHaveBeenCalledWith({
+      expect(core.getQueriesData).toHaveBeenCalledWith(queryClient, {
         queryKey: queryKeyUnref,
       })
     })
@@ -110,9 +134,9 @@ describe('QueryCache', () => {
     it('should properly unwrap filters param', () => {
       const queryClient = new QueryClient()
 
-      queryClient.getQueriesData({ queryKey: queryKeyRef })
+      getQueriesData(queryClient, { queryKey: queryKeyRef })
 
-      expect(QueryClientOrigin.prototype.getQueriesData).toHaveBeenCalledWith({
+      expect(core.getQueriesData).toHaveBeenCalledWith(queryClient, {
         queryKey: queryKeyUnref,
       })
     })
@@ -122,11 +146,12 @@ describe('QueryCache', () => {
     it('should properly unwrap 3 parameter', () => {
       const queryClient = new QueryClient()
 
-      queryClient.setQueryData(queryKeyRef, fn, {
+      setQueryData(queryClient, queryKeyRef, fn, {
         updatedAt: ref(3),
       })
 
-      expect(QueryClientOrigin.prototype.setQueryData).toHaveBeenCalledWith(
+      expect(core.setQueryData).toHaveBeenCalledWith(
+        queryClient,
         queryKeyUnref,
         fn,
         { updatedAt: 3 },
@@ -138,11 +163,12 @@ describe('QueryCache', () => {
     it('should properly unwrap params with queryKey', () => {
       const queryClient = new QueryClient()
 
-      queryClient.setQueriesData({ queryKey: queryKeyRef }, fn, {
+      setQueriesData(queryClient, { queryKey: queryKeyRef }, fn, {
         updatedAt: ref(3),
       })
 
-      expect(QueryClientOrigin.prototype.setQueriesData).toHaveBeenCalledWith(
+      expect(core.setQueriesData).toHaveBeenCalledWith(
+        queryClient,
         { queryKey: queryKeyUnref },
         fn,
         { updatedAt: 3 },
@@ -152,11 +178,12 @@ describe('QueryCache', () => {
     it('should properly unwrap params with filters', () => {
       const queryClient = new QueryClient()
 
-      queryClient.setQueriesData({ queryKey: queryKeyRef }, fn, {
+      setQueriesData(queryClient, { queryKey: queryKeyRef }, fn, {
         updatedAt: ref(3),
       })
 
-      expect(QueryClientOrigin.prototype.setQueriesData).toHaveBeenCalledWith(
+      expect(core.setQueriesData).toHaveBeenCalledWith(
+        queryClient,
         { queryKey: queryKeyUnref },
         fn,
         { updatedAt: 3 },
@@ -168,9 +195,10 @@ describe('QueryCache', () => {
     it('should properly unwrap 1 parameter', () => {
       const queryClient = new QueryClient()
 
-      queryClient.getQueryState(queryKeyRef)
+      getQueryState(queryClient, queryKeyRef)
 
-      expect(QueryClientOrigin.prototype.getQueryState).toHaveBeenCalledWith(
+      expect(core.getQueryState).toHaveBeenCalledWith(
+        queryClient,
         queryKeyUnref,
       )
     })
@@ -180,11 +208,11 @@ describe('QueryCache', () => {
     it('should properly unwrap 1 parameter', () => {
       const queryClient = new QueryClient()
 
-      queryClient.removeQueries({
+      removeQueries(queryClient, {
         queryKey: queryKeyRef,
       })
 
-      expect(QueryClientOrigin.prototype.removeQueries).toHaveBeenCalledWith({
+      expect(core.removeQueries).toHaveBeenCalledWith(queryClient, {
         queryKey: queryKeyUnref,
       })
     })
@@ -194,14 +222,16 @@ describe('QueryCache', () => {
     it('should properly unwrap 2 parameter', () => {
       const queryClient = new QueryClient()
 
-      queryClient.resetQueries(
+      resetQueries(
+        queryClient,
         {
           queryKey: queryKeyRef,
         },
         { cancelRefetch: ref(false) },
       )
 
-      expect(QueryClientOrigin.prototype.resetQueries).toHaveBeenCalledWith(
+      expect(core.resetQueries).toHaveBeenCalledWith(
+        queryClient,
         {
           queryKey: queryKeyUnref,
         },
@@ -214,14 +244,16 @@ describe('QueryCache', () => {
     it('should properly unwrap 2 parameter', () => {
       const queryClient = new QueryClient()
 
-      queryClient.cancelQueries(
+      cancelQueries(
+        queryClient,
         {
           queryKey: queryKeyRef,
         },
         { revert: ref(false) },
       )
 
-      expect(QueryClientOrigin.prototype.cancelQueries).toHaveBeenCalledWith(
+      expect(core.cancelQueries).toHaveBeenCalledWith(
+        queryClient,
         {
           queryKey: queryKeyUnref,
         },
@@ -256,7 +288,7 @@ describe('QueryCache', () => {
       const getFilters = vi.fn<() => InvalidateQueryFilters>(() => ({
         queryKey: [target.value],
       }))
-      const invalidation = queryClient.invalidateQueries(getFilters)
+      const invalidation = invalidateQueries(queryClient, getFilters)
       target.value = 'profile'
 
       expect(todos.getCurrentResult().isStale).toBe(true)
@@ -269,16 +301,18 @@ describe('QueryCache', () => {
 
     it('should unwrap refs in a getter filter with a core query cache', async () => {
       const queryClient = new QueryClient({ queryCache: new CoreQueryCache() })
-      queryClient.setQueryData(queryKeyUnref, 'data')
-      queryClient.setQueryData(['foo', 'other'], 'other')
+      setQueryData(queryClient, queryKeyUnref, 'data')
+      setQueryData(queryClient, ['foo', 'other'], 'other')
 
-      await queryClient.invalidateQueries(() => ({
+      await invalidateQueries(queryClient, () => ({
         queryKey: queryKeyRef,
         refetchType: 'none',
       }))
 
-      expect(queryClient.getQueryState(queryKeyUnref)?.isInvalidated).toBe(true)
-      expect(queryClient.getQueryState(['foo', 'other'])?.isInvalidated).toBe(
+      expect(getQueryState(queryClient, queryKeyUnref)?.isInvalidated).toBe(
+        true,
+      )
+      expect(getQueryState(queryClient, ['foo', 'other'])?.isInvalidated).toBe(
         false,
       )
     })
@@ -286,16 +320,16 @@ describe('QueryCache', () => {
     it('should properly unwrap 2 parameter', () => {
       const queryClient = new QueryClient()
 
-      queryClient.invalidateQueries(
+      invalidateQueries(
+        queryClient,
         {
           queryKey: queryKeyRef,
         },
         { cancelRefetch: ref(false) },
       )
 
-      expect(
-        QueryClientOrigin.prototype.invalidateQueries,
-      ).toHaveBeenCalledWith(
+      expect(core.invalidateQueries).toHaveBeenCalledWith(
+        queryClient,
         {
           queryKey: queryKeyUnref,
           refetchType: 'none',
@@ -306,79 +340,61 @@ describe('QueryCache', () => {
 
     // #7694
     it('should call invalidateQueries immediately and refetchQueries after sleep', async () => {
-      const invalidateQueries = vi.spyOn(
-        QueryClientOrigin.prototype,
-        'invalidateQueries',
-      )
-      const refetchQueries = vi.spyOn(
-        QueryClientOrigin.prototype,
-        'refetchQueries',
-      )
-
       const queryClient = new QueryClient()
 
-      queryClient.invalidateQueries({
+      invalidateQueries(queryClient, {
         queryKey: queryKeyRef,
       })
 
-      expect(invalidateQueries).toHaveBeenCalledTimes(1)
-      expect(invalidateQueries).toHaveBeenCalledWith(
+      expect(core.invalidateQueries).toHaveBeenCalledTimes(1)
+      expect(core.invalidateQueries).toHaveBeenCalledWith(
+        queryClient,
         { queryKey: queryKeyUnref, refetchType: 'none' },
         {},
       )
-      expect(refetchQueries).not.toHaveBeenCalled()
+      expect(core.refetchQueries).not.toHaveBeenCalled()
       await vi.advanceTimersByTimeAsync(0)
-      expect(refetchQueries).toHaveBeenCalledTimes(1)
-      expect(refetchQueries).toHaveBeenCalledWith(
+      expect(core.refetchQueries).toHaveBeenCalledTimes(1)
+      expect(core.refetchQueries).toHaveBeenCalledWith(
+        queryClient,
         { queryKey: queryKeyUnref, type: 'active' },
         {},
       )
     })
 
     it('should pass refetchType as type and the options to refetchQueries', async () => {
-      const refetchQueries = vi.spyOn(
-        QueryClientOrigin.prototype,
-        'refetchQueries',
-      )
-
       const queryClient = new QueryClient()
 
-      queryClient.invalidateQueries(
+      invalidateQueries(
+        queryClient,
         { queryKey: queryKeyRef, refetchType: 'all', type: 'inactive' },
         { cancelRefetch: ref(false) },
       )
 
       await vi.advanceTimersByTimeAsync(0)
-      expect(refetchQueries).toHaveBeenCalledWith(
+      expect(core.refetchQueries).toHaveBeenCalledWith(
+        queryClient,
         { queryKey: queryKeyUnref, refetchType: 'all', type: 'all' },
         { cancelRefetch: false },
       )
     })
 
     it('should call invalidateQueries immediately and not call refetchQueries', async () => {
-      const invalidateQueries = vi.spyOn(
-        QueryClientOrigin.prototype,
-        'invalidateQueries',
-      )
-      const refetchQueries = vi.spyOn(
-        QueryClientOrigin.prototype,
-        'refetchQueries',
-      )
-
       const queryClient = new QueryClient()
 
-      queryClient.invalidateQueries({
+      invalidateQueries(queryClient, {
         queryKey: queryKeyRef,
         refetchType: 'none',
       })
 
-      expect(invalidateQueries).toHaveBeenCalledWith(
+      expect(core.invalidateQueries).toHaveBeenCalledWith(
+        queryClient,
         { queryKey: queryKeyUnref, refetchType: 'none' },
         {},
       )
-      expect(refetchQueries).not.toHaveBeenCalled()
+      expect(core.refetchQueries).not.toHaveBeenCalled()
       await vi.advanceTimersByTimeAsync(0)
-      expect(refetchQueries).not.toHaveBeenCalled()
+      expect(core.refetchQueries).not.toHaveBeenCalled()
     })
   })
 
@@ -386,14 +402,16 @@ describe('QueryCache', () => {
     it('should properly unwrap 2 parameter', () => {
       const queryClient = new QueryClient()
 
-      queryClient.refetchQueries(
+      refetchQueries(
+        queryClient,
         {
           queryKey: queryKeyRef,
         },
         { cancelRefetch: ref(false) },
       )
 
-      expect(QueryClientOrigin.prototype.refetchQueries).toHaveBeenCalledWith(
+      expect(core.refetchQueries).toHaveBeenCalledWith(
+        queryClient,
         {
           queryKey: queryKeyUnref,
         },
@@ -408,20 +426,20 @@ describe('QueryCache', () => {
       const queryKey = ['skipped', ref('key')]
       const options = { queryKey, queryFn: ref(skipToken) }
 
-      await expect(client.query(options)).resolves.toBeUndefined()
+      await expect(query(client, options)).resolves.toBeUndefined()
 
-      client.setQueryData(['skipped', 'key'], 'cached')
-      await expect(client.query(options)).resolves.toBe('cached')
+      setQueryData(client, ['skipped', 'key'], 'cached')
+      await expect(query(client, options)).resolves.toBe('cached')
     })
 
     it('should properly unwrap queryKey', () => {
       const queryClient = new QueryClient()
 
-      queryClient.query({
+      query(queryClient, {
         queryKey: queryKeyRef,
       })
 
-      expect(QueryClientOrigin.prototype.query).toHaveBeenCalledWith({
+      expect(core.query).toHaveBeenCalledWith(queryClient, {
         queryKey: queryKeyUnref,
       })
     })
@@ -431,13 +449,13 @@ describe('QueryCache', () => {
       const staleTime = () => 1000
       const select = (data: string) => data.length
 
-      queryClient.query({
+      query(queryClient, {
         queryKey: queryKeyRef,
         staleTime: ref(staleTime),
         select: ref(select),
       })
 
-      expect(QueryClientOrigin.prototype.query).toHaveBeenCalledWith({
+      expect(core.query).toHaveBeenCalledWith(queryClient, {
         queryKey: queryKeyUnref,
         staleTime,
         select,
@@ -451,9 +469,9 @@ describe('QueryCache', () => {
         queryFn: fn,
       }))
 
-      queryClient.query(options())
+      query(queryClient, options())
 
-      expect(QueryClientOrigin.prototype.query).toHaveBeenCalledWith({
+      expect(core.query).toHaveBeenCalledWith(queryClient, {
         queryKey: queryKeyUnref,
         queryFn: fn,
       })
@@ -466,7 +484,7 @@ describe('QueryCache', () => {
       const getNextPageParam = () => 1
       const select = (data: { pages: Array<string> }) => data.pages.length
 
-      queryClient.infiniteQuery({
+      infiniteQuery(queryClient, {
         queryKey: queryKeyRef,
         initialPageParam: ref(0),
         pages: ref(2),
@@ -474,7 +492,8 @@ describe('QueryCache', () => {
         select: ref(select),
       })
 
-      expect(QueryClientOrigin.prototype.infiniteQuery).toHaveBeenCalledWith(
+      expect(core.infiniteQuery).toHaveBeenCalledWith(
+        queryClient,
         expect.objectContaining({
           queryKey: queryKeyUnref,
           initialPageParam: 0,
@@ -496,13 +515,14 @@ describe('QueryCache', () => {
         getNextPageParam: ref(getNextPageParam),
       })
 
-      queryClient.infiniteQuery({
+      infiniteQuery(queryClient, {
         ...unref(options),
         staleTime: 0,
         pages: 1,
       })
 
-      expect(QueryClientOrigin.prototype.infiniteQuery).toHaveBeenCalledWith(
+      expect(core.infiniteQuery).toHaveBeenCalledWith(
+        queryClient,
         expect.objectContaining({
           queryKey: queryKeyUnref,
           initialPageParam: 0,

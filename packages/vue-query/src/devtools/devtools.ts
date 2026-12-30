@@ -1,6 +1,7 @@
 import { rankItem } from '@tanstack/match-sorter-utils'
 import { onlineManager } from '@tanstack/query-core'
 import { setupDevtoolsPlugin } from '@vue/devtools-api'
+import { invalidateQueries } from '../clientFunctions'
 import {
   getQueryStateLabel,
   getQueryStatusBg,
@@ -96,7 +97,7 @@ export function setupDevtools(app: any, queryClient: QueryClient) {
             tooltip: 'Invalidate',
             action: (queryHash: string) => {
               const query = queryCache.get(queryHash) as Query
-              queryClient.invalidateQueries({
+              invalidateQueries(queryClient, {
                 queryKey: query.queryKey,
                 exact: true,
               })

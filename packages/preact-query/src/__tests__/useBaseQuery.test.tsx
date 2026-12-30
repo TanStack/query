@@ -1,9 +1,10 @@
 import {
   QueryCache,
   QueryClient,
+  clear,
   useQuery,
   useSuspenseQuery,
-} from '@tanstack/preact-query/full'
+} from '@tanstack/preact-query'
 import { createKey } from '@tanstack/query-test-utils'
 import { Suspense } from 'preact/compat'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -21,7 +22,7 @@ describe('useBaseQuery', () => {
   })
 
   afterEach(() => {
-    queryClient.clear()
+    clear(queryClient)
     vi.useRealTimers()
   })
 

@@ -1,4 +1,9 @@
-import { QueryClient, useQueries } from '@tanstack/react-query/full'
+import {
+  QueryClient,
+  invalidateQueries,
+  isFetching,
+  useQueries,
+} from '@tanstack/react-query'
 import { expect } from 'vitest'
 import { createIssue, range } from '../../fixtures'
 import { benchmark, flushMicrotasks } from '../../harness'
@@ -44,12 +49,12 @@ benchmark('load and refetch 15 queries with useQueries', () => {
     async run() {
       app.render(<Dashboard />)
       await respond('Loaded')
-      client.invalidateQueries()
+      invalidateQueries(client)
       await respond('Refetched')
     },
     verify() {
       expect(app.text()).toBe(issues.map(() => 'Refetched').join())
-      expect(client.isFetching()).toBe(0)
+      expect(isFetching(client)).toBe(0)
     },
   }
 })

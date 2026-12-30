@@ -217,20 +217,20 @@ queryClient.setMutationDefaults(['addTodo'], {
   mutationFn: addTodo,
   onMutate: async (variables, context) => {
     // Cancel current queries for the todos list
-    await context.client.cancelQueries({ queryKey: ['todos'] })
+    await cancelQueries(context.client, { queryKey: ['todos'] })
 
     // Create optimistic todo
     const optimisticTodo = { id: uuid(), title: variables.title }
 
     // Add optimistic todo to todos list
-    context.client.setQueryData(['todos'], (old) => [...old, optimisticTodo])
+    setQueryData(context.client, ['todos'], (old) => [...old, optimisticTodo])
 
     // Return result with the optimistic todo
     return { optimisticTodo }
   },
   onSuccess: (result, variables, onMutateResult, context) => {
     // Replace optimistic todo in the todos list with the result
-    context.client.setQueryData(['todos'], (old) =>
+    setQueryData(context.client, ['todos'], (old) =>
       old.map((todo) =>
         todo.id === onMutateResult.optimisticTodo.id ? result : todo,
       ),
@@ -238,7 +238,7 @@ queryClient.setMutationDefaults(['addTodo'], {
   },
   onError: (error, variables, onMutateResult, context) => {
     // Remove optimistic todo from the todos list
-    context.client.setQueryData(['todos'], (old) =>
+    setQueryData(context.client, ['todos'], (old) =>
       old.filter((todo) => todo.id !== onMutateResult.optimisticTodo.id),
     )
   },

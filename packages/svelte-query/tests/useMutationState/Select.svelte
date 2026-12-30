@@ -4,7 +4,7 @@
     setQueryClientContext,
     useMutationState,
   } from '../../src/index.js'
-  import type { QueryClient } from '@tanstack/query-core/full'
+  import type { QueryClient } from '@tanstack/query-core'
   import type {
     Accessor,
     CreateMutationOptions,

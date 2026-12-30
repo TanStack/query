@@ -2,7 +2,12 @@ import { fireEvent, render } from '@solidjs/testing-library'
 import { Mutation } from '@tanstack/query-core'
 import * as QueryCore from '@tanstack/query-core'
 import { createKey, sleep } from '@tanstack/query-test-utils'
-import { QueryClient, useIsMutating, useMutation } from '@tanstack/solid-query'
+import {
+  QueryClient,
+  clear,
+  useIsMutating,
+  useMutation,
+} from '@tanstack/solid-query'
 import { Show, createEffect, createRenderEffect, createSignal } from 'solid-js'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { renderWithClient, setActTimeout } from './utils'
@@ -16,7 +21,7 @@ describe('useIsMutating', () => {
   })
 
   afterEach(() => {
-    queryClient.clear()
+    clear(queryClient)
     vi.useRealTimers()
   })
 

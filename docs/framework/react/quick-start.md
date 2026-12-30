@@ -82,6 +82,8 @@ createRoot(document.getElementById('root')).render(<App />)
 
 These three concepts make up most of the core functionality of React Query. The next sections of the documentation will go over each of these core concepts in great detail.
 
+[//]: # 'ClientMigration'
+
 ## Migrating an existing app to v6
 
 The default `QueryClient` stores the caches and default options. Import the operations you use and pass the client as the first argument. This lets your bundler remove unused operations.
@@ -113,3 +115,5 @@ function useAddTodo() {
 ```
 
 Switch the constructor to the default import last. As long as your app creates a full client, its bundle includes every method, including the code for infinite queries. Hydration also includes that code so a restored infinite query can refetch before a component mounts.
+
+[//]: # 'ClientMigration'

@@ -1,5 +1,9 @@
 import { createKey } from '@tanstack/query-test-utils'
-import { QueryClient, useInfiniteQuery } from '@tanstack/solid-query'
+import {
+  QueryClient,
+  infiniteQuery as runInfiniteQuery,
+  useInfiniteQuery,
+} from '@tanstack/solid-query'
 import { describe, expectTypeOf, it } from 'vitest'
 import type { InfiniteData } from '@tanstack/query-core'
 
@@ -18,7 +22,7 @@ describe('useInfiniteQuery', () => {
 
     it('should define type of param passed to queryFunctionContext with initialPageParam for infiniteQuery', () => {
       const queryClient = new QueryClient()
-      queryClient.infiniteQuery({
+      runInfiniteQuery(queryClient, {
         queryKey: createKey(),
         queryFn: ({ pageParam }) => {
           expectTypeOf(pageParam).toEqualTypeOf<number>()

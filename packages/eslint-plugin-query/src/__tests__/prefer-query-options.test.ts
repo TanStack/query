@@ -10,6 +10,55 @@ RuleTester.it = it
 const ruleTester = new RuleTester()
 
 describe('prefer-query-options', () => {
+  describe('standalone client operations', () => {
+    ruleTester.run('prefer-query-options', rule, {
+      valid: [
+        {
+          code: normalizeIndent`
+            import { invalidateQueries, query, setQueryData } from '@tanstack/react-query'
+            query(client, todoOptions(id))
+            setQueryData(client, todoOptions(id).queryKey, data)
+            invalidateQueries(client, { queryKey: todosOptions.queryKey })
+          `,
+        },
+        {
+          code: normalizeIndent`
+            import { query } from './other'
+            query(client, { queryKey: ['todos'] })
+          `,
+        },
+      ],
+      invalid: [
+        {
+          code: normalizeIndent`
+            import { getQueryData } from '@tanstack/query-core'
+            import { useQueryClient } from '@tanstack/react-query/full'
+            const client = useQueryClient()
+            getQueryData(client, ['todos'])
+            client.invalidateQueries({ queryKey: ['todos'] })
+          `,
+          errors: [
+            { messageId: 'preferQueryOptionsQueryKey' },
+            { messageId: 'preferQueryOptionsQueryKey' },
+          ],
+        },
+        {
+          code: normalizeIndent`
+            import { getQueryData, invalidateQueries, query as load } from '@tanstack/react-query'
+            load(client, { queryKey: ['todos'] })
+            getQueryData(client, ['todos'])
+            invalidateQueries(client, { queryKey: ['todos'] })
+          `,
+          errors: [
+            { messageId: 'preferQueryOptions' },
+            { messageId: 'preferQueryOptionsQueryKey' },
+            { messageId: 'preferQueryOptionsQueryKey' },
+          ],
+        },
+      ],
+    })
+  })
+
   describe('queryOptions / infiniteQueryOptions builders', () => {
     ruleTester.run('prefer-query-options', rule, {
       valid: [
@@ -48,7 +97,7 @@ describe('prefer-query-options', () => {
         {
           name: 'useQuery with queryOptions result is allowed',
           code: normalizeIndent`
-            import { useQuery, queryOptions } from '@tanstack/react-query'
+            import { queryOptions, useQuery } from '@tanstack/react-query'
 
             const todosOptions = queryOptions({
               queryKey: ['todos'],
@@ -87,7 +136,7 @@ describe('prefer-query-options', () => {
         {
           name: 'useQuery spreading queryOptions result is allowed',
           code: normalizeIndent`
-            import { useQuery, queryOptions } from '@tanstack/react-query'
+            import { queryOptions, useQuery } from '@tanstack/react-query'
 
             const todosOptions = queryOptions({
               queryKey: ['todos'],
@@ -135,7 +184,7 @@ describe('prefer-query-options', () => {
         {
           name: 'queryClient.getQueryData with options.queryKey is allowed',
           code: normalizeIndent`
-            import { useQueryClient, queryOptions } from '@tanstack/react-query'
+            import { queryOptions, useQueryClient } from '@tanstack/react-query'
 
             const todosOptions = queryOptions({
               queryKey: ['todos'],
@@ -152,7 +201,7 @@ describe('prefer-query-options', () => {
         {
           name: 'queryClient.setQueryData with options.queryKey is allowed',
           code: normalizeIndent`
-            import { useQueryClient, queryOptions } from '@tanstack/react-query'
+            import { queryOptions, useQueryClient } from '@tanstack/react-query'
 
             const todosOptions = queryOptions({
               queryKey: ['todos'],
@@ -169,7 +218,7 @@ describe('prefer-query-options', () => {
         {
           name: 'queryClient.invalidateQueries with options.queryKey is allowed',
           code: normalizeIndent`
-            import { useQueryClient, queryOptions } from '@tanstack/react-query'
+            import { queryOptions, useQueryClient } from '@tanstack/react-query'
 
             const todosOptions = queryOptions({
               queryKey: ['todos'],
@@ -186,7 +235,7 @@ describe('prefer-query-options', () => {
         {
           name: 'queryClient.invalidateQueries with options.queryKey and extra filter props is allowed',
           code: normalizeIndent`
-            import { useQueryClient, queryOptions } from '@tanstack/react-query'
+            import { queryOptions, useQueryClient } from '@tanstack/react-query'
 
             const todosOptions = queryOptions({
               queryKey: ['todos'],

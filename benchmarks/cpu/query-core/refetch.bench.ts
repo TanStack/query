@@ -1,8 +1,9 @@
 import {
   QueryClient,
   QueryObserver,
+  clear,
   focusManager,
-} from '@tanstack/query-core/full'
+} from '@tanstack/query-core'
 import { expect } from 'vitest'
 import { createIssue, range } from '../../fixtures'
 import { benchmark, flushMicrotasks } from '../../harness'
@@ -18,7 +19,7 @@ client.mount()
 // changed on the server, so nothing may render. More work per fetch or per
 // result shows up here.
 benchmark('refetch 20 active queries on 6 window focuses', () => {
-  client.clear()
+  clear(client)
   let notifications = 0
   issues.forEach((issue, index) => {
     const observer = new QueryObserver(client, {

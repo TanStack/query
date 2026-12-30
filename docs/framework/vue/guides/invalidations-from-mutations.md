@@ -7,7 +7,11 @@ ref: docs/framework/react/guides/invalidations-from-mutations.md
 [//]: # 'Example2'
 
 ```tsx
-import { useMutation, useQueryClient } from '@tanstack/vue-query'
+import {
+  invalidateQueries,
+  useMutation,
+  useQueryClient,
+} from '@tanstack/vue-query'
 
 const queryClient = useQueryClient()
 
@@ -15,8 +19,8 @@ const queryClient = useQueryClient()
 const mutation = useMutation({
   mutationFn: addTodo,
   onSuccess: () => {
-    queryClient.invalidateQueries({ queryKey: ['todos'] })
-    queryClient.invalidateQueries({ queryKey: ['reminders'] })
+    invalidateQueries(queryClient, { queryKey: ['todos'] })
+    invalidateQueries(queryClient, { queryKey: ['reminders'] })
   },
 })
 ```

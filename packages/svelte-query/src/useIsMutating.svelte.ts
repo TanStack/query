@@ -1,6 +1,7 @@
+import { isMutating } from '@tanstack/query-core'
 import { ReactiveValue } from './containers.svelte.js'
 import { useQueryClient } from './useQueryClient.js'
-import type { MutationFilters, QueryClient } from '@tanstack/query-core/full'
+import type { MutationFilters, QueryClient } from '@tanstack/query-core'
 
 /**
  * `useIsMutating` is an optional function that returns the `number` of mutations that your application is
@@ -31,7 +32,7 @@ export function useIsMutating(
   const cache = client.getMutationCache()
 
   return new ReactiveValue(
-    () => client.isMutating(filters),
+    () => isMutating(client, filters),
     (update) => cache.subscribe(update),
   )
 }

@@ -1,4 +1,4 @@
-import { QueryClient, QueryObserver } from '@tanstack/query-core/full'
+import { QueryClient, QueryObserver, setQueryData } from '@tanstack/query-core'
 import { expect } from 'vitest'
 import { createIssue, range } from '../../fixtures'
 import { benchmark, flushMicrotasks } from '../../harness'
@@ -12,7 +12,7 @@ benchmark('change 8 issues of a list that 100 rows select from', () => {
   const client = new QueryClient({
     defaultOptions: { queries: { staleTime: 60_000 } },
   })
-  client.setQueryData(queryKey, issues)
+  setQueryData(client, queryKey, issues)
   const rendered: Array<unknown> = []
   issues.forEach((_, row) => {
     const observer = new QueryObserver(client, {
@@ -30,7 +30,7 @@ benchmark('change 8 issues of a list that 100 rows select from', () => {
   return {
     async run() {
       for (let row = 0; row < 8; row++) {
-        client.setQueryData<typeof issues>(queryKey, (list) =>
+        setQueryData<typeof issues>(client, queryKey, (list) =>
           list?.map((issue) =>
             issue.id === row ? { ...issue, title: 'Changed' } : issue,
           ),

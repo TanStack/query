@@ -1,4 +1,9 @@
-import { QueryClient, useQuery } from '@tanstack/react-query/full'
+import {
+  QueryClient,
+  clear,
+  invalidateQueries,
+  useQuery,
+} from '@tanstack/react-query'
 import { expect } from 'vitest'
 import { createIssue, range } from '../../fixtures'
 import { flushMicrotasks, memoryBenchmark } from '../../harness'
@@ -26,7 +31,7 @@ memoryBenchmark(
   'refetch 200 issues 6 times, shown by 4 components',
   async () => {
     app.render(null)
-    client.clear()
+    clear(client)
     fetches = 0
     app.render(range(4, (row) => <Widget key={row} row={row} />))
     await flushMicrotasks()
@@ -34,7 +39,7 @@ memoryBenchmark(
     return {
       async run() {
         for (let refetch = 0; refetch < 6; refetch++) {
-          client.invalidateQueries({ queryKey })
+          invalidateQueries(client, { queryKey })
           await flushMicrotasks()
         }
       },

@@ -1,6 +1,6 @@
 import 'vue-sonner/style.css'
 import { persistQueryClient } from '@tanstack/query-persist-client-core'
-import { VueQueryPlugin } from '@tanstack/vue-query'
+import { VueQueryPlugin, invalidateQueries } from '@tanstack/vue-query'
 import { createApp } from 'vue'
 import App from './App.vue'
 import { worker } from './mocks'
@@ -15,7 +15,7 @@ worker.start().then(() => {
       clientPersisterOnSuccess: (client) => {
         // resume mutations after initial restore from localStorage was successful
         client.resumePausedMutations().then(() => {
-          client.invalidateQueries()
+          invalidateQueries(client)
         })
       },
     })

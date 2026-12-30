@@ -2,6 +2,7 @@
 import {
   keepPreviousData,
   noop,
+  query,
   useQuery,
   useQueryClient,
 } from '@tanstack/vue-query'
@@ -20,7 +21,7 @@ const { status, data, error, isFetching, isPlaceholderData } = useQuery(() => ({
 // Prefetch the next page!
 watchEffect(() => {
   if (!isPlaceholderData.value && data.value?.hasMore) {
-    queryClient.query(projectsQueries.list(page.value + 1)).catch(noop)
+    query(queryClient, projectsQueries.list(page.value + 1)).catch(noop)
   }
 })
 </script>

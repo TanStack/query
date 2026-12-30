@@ -2,8 +2,9 @@ import {
   HydrationBoundary,
   QueryClient,
   dehydrate,
+  setQueryData,
   useSuspenseQuery,
-} from '@tanstack/react-query/full'
+} from '@tanstack/react-query'
 import { Suspense } from 'react'
 import { expect } from 'vitest'
 import { createIssue, range } from '../../fixtures'
@@ -13,7 +14,7 @@ import { createApp } from '../../react'
 const issues = range(30, createIssue)
 const loaderClient = new QueryClient()
 for (const issue of issues) {
-  loaderClient.setQueryData(['issues', 'detail', issue.id], issue)
+  setQueryData(loaderClient, ['issues', 'detail', issue.id], issue)
 }
 const state = dehydrate(loaderClient)
 

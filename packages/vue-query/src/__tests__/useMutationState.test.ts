@@ -1,5 +1,6 @@
 import { createKey, sleep } from '@tanstack/query-test-utils'
 import {
+  clear,
   useMutation,
   useMutationState,
   useQueryClient,
@@ -39,7 +40,7 @@ describe('useMutationState', () => {
 
   it('should return variables after calling mutate 2', () => {
     const queryClient = useQueryClient()
-    queryClient.clear()
+    clear(queryClient)
     const key = createKey()
     const variables = 'bar234'
 

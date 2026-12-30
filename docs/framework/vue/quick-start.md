@@ -11,7 +11,12 @@ If you're looking for a fully functioning example, please have a look at our [ba
 
 ```vue
 <script setup>
-import { useQueryClient, useQuery, useMutation } from '@tanstack/vue-query'
+import {
+  invalidateQueries,
+  useQueryClient,
+  useQuery,
+  useMutation,
+} from '@tanstack/vue-query'
 
 // Access QueryClient instance
 const queryClient = useQueryClient()
@@ -27,7 +32,7 @@ const mutation = useMutation({
   mutationFn: postTodo,
   onSuccess: () => {
     // Invalidate and refetch
-    queryClient.invalidateQueries({ queryKey: ['todos'] })
+    invalidateQueries(queryClient, { queryKey: ['todos'] })
   },
 })
 
@@ -51,3 +56,14 @@ function onButtonClick() {
 ```
 
 [//]: # 'Example'
+[//]: # 'ClientMigration'
+
+## Migrating an existing app to v6
+
+The default `QueryClient` stores caches and default options. Import operations from `@tanstack/vue-query` and pass the client first, as in `invalidateQueries(client, { queryKey: ['todos'] })`. Bundlers can remove unused operations.
+
+To keep existing method calls during migration, import `VueQueryPlugin`, `QueryClient` and `useQueryClient` from `@tanstack/vue-query/full`. The plugin creates a full client by default and uses the same injection key. Import standalone functions from `@tanstack/vue-query` so that they unwrap Vue refs.
+
+The full client also works with standalone functions. Use them in query and mutation callbacks, where the client always has the minimal type. Switch the constructor to the default import after you migrate the last method call.
+
+[//]: # 'ClientMigration'

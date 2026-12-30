@@ -13,10 +13,7 @@ import { todosQueries } from '../services/todos/queries'
 export default function Home() {
   const queryClient = getQueryClient()
 
-  void query(queryClient, {
-    ...todosQueries.list(),
-    queryFn: getTodos,
-  }).catch(noop)
+  void query(queryClient, todosQueries.list(getTodos)).catch(noop)
 
   return (
     <main style={{ maxWidth: 600, margin: '0 auto', padding: '2rem 1rem' }}>

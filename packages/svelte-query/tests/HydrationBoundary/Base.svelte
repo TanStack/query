@@ -4,7 +4,7 @@
     createQuery,
     setQueryClientContext,
   } from '../../src/index.js'
-  import type { DehydratedState, QueryClient } from '@tanstack/query-core/full'
+  import type { DehydratedState, QueryClient } from '@tanstack/query-core'
 
   type Props = {
     queryClient: QueryClient

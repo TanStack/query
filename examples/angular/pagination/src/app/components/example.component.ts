@@ -4,6 +4,7 @@ import {
   injectQuery,
   keepPreviousData,
   noop,
+  query,
 } from '@tanstack/angular-query'
 import { ProjectsQueries } from '../services/projects/queries'
 
@@ -29,9 +30,9 @@ export class ExampleComponent {
 
     untracked(() => {
       if (!isPlaceholderData && data?.hasMore) {
-        void this.queryClient
-          .query(this.#projectsQueries.list(newPage))
-          .catch(noop)
+        void query(this.queryClient, this.#projectsQueries.list(newPage)).catch(
+          noop,
+        )
       }
     })
   })

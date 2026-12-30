@@ -1,5 +1,5 @@
 import { computed, effect, inject, untracked } from '@angular/core'
-import { QueryClient } from '@tanstack/query-core/full'
+import { QueryClient } from '@tanstack/query-core'
 import { injectIsRestoring } from './inject-is-restoring'
 import { injectExternalStore } from './utils/inject-external-store'
 import { injectPendingTasksLifecycle } from './utils/inject-pending-tasks-lifecycle'

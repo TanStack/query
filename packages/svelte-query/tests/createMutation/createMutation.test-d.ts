@@ -1,4 +1,4 @@
-import { QueryClient } from '@tanstack/query-core/full'
+import { QueryClient } from '@tanstack/query-core'
 import { createMutation } from '@tanstack/svelte-query'
 import { describe, expectTypeOf, it } from 'vitest'
 import type {

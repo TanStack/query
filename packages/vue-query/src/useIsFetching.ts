@@ -1,6 +1,6 @@
 import { getCurrentScope, onScopeDispose, ref, watchEffect } from 'vue'
+import { isFetching as countFetching } from './clientFunctions'
 import { useQueryClient } from './useQueryClient'
-import { cloneDeepUnref } from './utils'
 import type { QueryFilters } from '@tanstack/query-core'
 import type { Ref } from 'vue'
 import type { QueryClient } from './queryClient'
@@ -73,7 +73,7 @@ export function useIsFetching(
       typeof fetchingFilters === 'function'
         ? fetchingFilters()
         : fetchingFilters
-    isFetching.value = client.isFetching(cloneDeepUnref(resolvedFilters))
+    isFetching.value = countFetching(client, resolvedFilters)
   }
 
   const unsubscribe = client.getQueryCache().subscribe(listener)

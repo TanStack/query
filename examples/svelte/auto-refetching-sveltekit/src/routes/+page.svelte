@@ -1,8 +1,9 @@
 <script lang="ts">
   import {
-    useQueryClient,
-    createQuery,
     createMutation,
+    createQuery,
+    invalidateQueries,
+    useQueryClient,
   } from '@tanstack/svelte-query'
   import { todosMutations, todosQueries } from '$lib/services/todos/queries'
 
@@ -20,13 +21,13 @@
   const addMutation = createMutation(() => ({
     ...todosMutations.create(),
     onSuccess: () =>
-      client.invalidateQueries({ queryKey: todosQueries.list().queryKey }),
+      invalidateQueries(client, { queryKey: todosQueries.list().queryKey }),
   }))
 
   const clearMutation = createMutation(() => ({
     ...todosMutations.deleteAll(),
     onSuccess: () =>
-      client.invalidateQueries({ queryKey: todosQueries.list().queryKey }),
+      invalidateQueries(client, { queryKey: todosQueries.list().queryKey }),
   }))
 </script>
 

@@ -4,6 +4,7 @@ import {
   QueryClient,
   injectMutation,
   injectQuery,
+  invalidateQueries,
 } from '@tanstack/angular-query'
 import { TasksMutations, TasksQueries } from '../services/tasks/queries'
 
@@ -27,7 +28,7 @@ export class AutoRefetchingExampleComponent {
   readonly addMutation = injectMutation(() => ({
     ...this.#tasksMutations.create(),
     onSuccess: () => {
-      this.#queryClient.invalidateQueries({
+      invalidateQueries(this.#queryClient, {
         queryKey: this.#tasksQueries.list().queryKey,
       })
     },
@@ -35,7 +36,7 @@ export class AutoRefetchingExampleComponent {
   readonly clearMutation = injectMutation(() => ({
     ...this.#tasksMutations.deleteAll(),
     onSuccess: () => {
-      this.#queryClient.invalidateQueries({
+      invalidateQueries(this.#queryClient, {
         queryKey: this.#tasksQueries.list().queryKey,
       })
     },

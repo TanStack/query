@@ -18,7 +18,7 @@ const query = useQuery({
 const queryClient = useQueryClient()
 
 function onButtonClick() {
-  queryClient.cancelQueries({ queryKey: ['todos'] })
+  cancelQueries(queryClient, { queryKey: ['todos'] })
 }
 ```
 

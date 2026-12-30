@@ -2,8 +2,10 @@ import {
   CancelledError,
   InfiniteQueryObserver,
   QueryClient,
+  clear,
   defaultQueryFn,
-} from '@tanstack/query-core/full'
+  infiniteQuery,
+} from '@tanstack/query-core'
 import { createKey, sleep } from '@tanstack/query-test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type {
@@ -26,7 +28,7 @@ describe('InfiniteQueryBehavior', () => {
   })
 
   afterEach(() => {
-    queryClient.clear()
+    clear(queryClient)
     vi.useRealTimers()
   })
 
@@ -443,13 +445,13 @@ describe('InfiniteQueryBehavior', () => {
       return String(pageParam)
     }
 
-    await queryClient.infiniteQuery({
+    await infiniteQuery(queryClient, {
       queryKey: key,
       queryFn,
       initialPageParam: null,
       getNextPageParam: () => undefined,
     })
-    await queryClient.infiniteQuery({
+    await infiniteQuery(queryClient, {
       queryKey: key,
       queryFn,
       initialPageParam: 'replacement',

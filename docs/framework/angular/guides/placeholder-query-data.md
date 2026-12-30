@@ -45,9 +45,9 @@ export class BlogPostComponent {
     placeholderData: () => {
       // Use the smaller/preview version of the blogPost from the 'blogPosts'
       // query as the placeholder data for this blogPost query
-      return this.queryClient
-        .getQueryData(['blogPosts'])
-        ?.find((d) => d.id === this.postId())
+      return getQueryData(this.queryClient, ['blogPosts'])?.find(
+        (d) => d.id === this.postId(),
+      )
     },
   }))
 }

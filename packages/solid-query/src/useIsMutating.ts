@@ -1,3 +1,4 @@
+import { isMutating } from '@tanstack/query-core'
 import { createEffect, createMemo, createSignal, onCleanup } from 'solid-js'
 import { useQueryClientResolver } from './QueryClientProvider'
 import type { MutationFilters } from '@tanstack/query-core'
@@ -32,14 +33,14 @@ export function useIsMutating(
   const mutationCache = createMemo(() => client().getMutationCache())
 
   const [mutations, setMutations] = createSignal(
-    client().isMutating(filters?.()),
+    isMutating(client(), filters?.()),
   )
 
   createEffect(() => {
-    setMutations(client().isMutating(filters?.()))
+    setMutations(isMutating(client(), filters?.()))
 
     const unsubscribe = mutationCache().subscribe(() => {
-      setMutations(client().isMutating(filters?.()))
+      setMutations(isMutating(client(), filters?.()))
     })
 
     onCleanup(unsubscribe)

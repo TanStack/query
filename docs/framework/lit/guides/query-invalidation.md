@@ -3,12 +3,12 @@ id: query-invalidation
 title: Query Invalidation
 ---
 
-Waiting for queries to become stale is not always enough. After a mutation succeeds, you often know that related cached data is out of date. Use `queryClient.invalidateQueries` to mark matching queries stale and refetch active observers.
+Waiting for queries to become stale is not always enough. After a mutation succeeds, you often know that related cached data is out of date. Use `invalidateQueries` to mark matching queries stale and refetch active observers.
 
 ```ts
-queryClient.invalidateQueries()
+invalidateQueries(queryClient)
 
-queryClient.invalidateQueries({
+invalidateQueries(queryClient, {
   queryKey: ['todos'],
 })
 ```
@@ -24,7 +24,7 @@ When a query is invalidated:
 private readonly addTodo = createMutationController(this, {
   mutationFn: addTodo,
   onSuccess: async () => {
-    await queryClient.invalidateQueries({ queryKey: ['todos'] })
+    await invalidateQueries(queryClient, { queryKey: ['todos'] })
   },
 })
 ```
@@ -36,7 +36,7 @@ Use this pattern when the mutation result tells you related cached data is stale
 Match a group of queries by prefix:
 
 ```ts
-queryClient.invalidateQueries({ queryKey: ['projects'] })
+invalidateQueries(queryClient, { queryKey: ['projects'] })
 ```
 
 Both of these query keys match:
@@ -49,7 +49,7 @@ const projectsPageKey = ['projects', 1, 250, false]
 Use a more specific key when only one slice should be invalidated:
 
 ```ts
-queryClient.invalidateQueries({
+invalidateQueries(queryClient, {
   queryKey: ['projects', this.page],
 })
 ```
@@ -57,7 +57,7 @@ queryClient.invalidateQueries({
 Use `exact: true` to match only the exact key:
 
 ```ts
-queryClient.invalidateQueries({
+invalidateQueries(queryClient, {
   queryKey: ['projects'],
   exact: true,
 })
@@ -68,7 +68,7 @@ queryClient.invalidateQueries({
 Invalidation is usually simpler than normalized cache updates. When you do need immediate UI updates, combine targeted cache writes with invalidation:
 
 ```ts
-queryClient.setQueryData<TodosResponse>(['todos'], (existing) => {
+setQueryData<TodosResponse>(queryClient, ['todos'], (existing) => {
   if (!existing) return existing
 
   return {
@@ -77,7 +77,7 @@ queryClient.setQueryData<TodosResponse>(['todos'], (existing) => {
   }
 })
 
-await queryClient.invalidateQueries({ queryKey: ['todos'] })
+await invalidateQueries(queryClient, { queryKey: ['todos'] })
 ```
 
 For rollback with optimistic updates, see the mutation guide and the [Optimistic Updates example](../examples/optimistic-updates).

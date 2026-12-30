@@ -4,7 +4,7 @@ import {
   useIsMutating,
   useMutationState,
 } from '@tanstack/lit-query'
-import { QueryClient } from '@tanstack/query-core/full'
+import { QueryClient, clear, isMutating } from '@tanstack/query-core'
 import { createKey, sleep } from '@tanstack/query-test-utils'
 import { LitElement } from 'lit'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -24,7 +24,7 @@ describe('mutationOptions', () => {
 
   afterEach(() => {
     container.remove()
-    queryClient.clear()
+    clear(queryClient)
     vi.useRealTimers()
   })
 
@@ -182,7 +182,7 @@ describe('mutationOptions', () => {
     expect(host.isMutating()).toBe(0)
   })
 
-  it('should return the number of fetching mutations when used with queryClient.isMutating (with mutationKey in mutationOptions)', async () => {
+  it('should return the number of pending mutations with isMutating (with mutationKey in mutationOptions)', async () => {
     const mutationOpts = mutationOptions({
       mutationKey: createKey(),
       mutationFn: () => sleep(10).then(() => 'data'),
@@ -200,15 +200,15 @@ describe('mutationOptions', () => {
     const host = new Host()
     container.append(host)
 
-    expect(queryClient.isMutating(mutationOpts)).toBe(0)
+    expect(isMutating(queryClient, mutationOpts)).toBe(0)
 
     host.mutation1.mutate()
-    expect(queryClient.isMutating(mutationOpts)).toBe(1)
+    expect(isMutating(queryClient, mutationOpts)).toBe(1)
     await vi.advanceTimersByTimeAsync(10)
-    expect(queryClient.isMutating(mutationOpts)).toBe(0)
+    expect(isMutating(queryClient, mutationOpts)).toBe(0)
   })
 
-  it('should return the number of fetching mutations when used with queryClient.isMutating (without mutationKey in mutationOptions)', async () => {
+  it('should return the number of pending mutations with isMutating (without mutationKey in mutationOptions)', async () => {
     const mutationOpts = mutationOptions({
       mutationFn: () => sleep(10).then(() => 'data'),
     })
@@ -225,15 +225,15 @@ describe('mutationOptions', () => {
     const host = new Host()
     container.append(host)
 
-    expect(queryClient.isMutating()).toBe(0)
+    expect(isMutating(queryClient)).toBe(0)
 
     host.mutation1.mutate()
-    expect(queryClient.isMutating()).toBe(1)
+    expect(isMutating(queryClient)).toBe(1)
     await vi.advanceTimersByTimeAsync(10)
-    expect(queryClient.isMutating()).toBe(0)
+    expect(isMutating(queryClient)).toBe(0)
   })
 
-  it('should return the number of fetching mutations when used with queryClient.isMutating', async () => {
+  it('should return the number of fetching mutations when used with isMutating', async () => {
     const mutationOpts1 = mutationOptions({
       mutationKey: createKey(),
       mutationFn: () => sleep(10).then(() => 'data1'),
@@ -259,16 +259,16 @@ describe('mutationOptions', () => {
     const host = new Host()
     container.append(host)
 
-    expect(queryClient.isMutating()).toBe(0)
+    expect(isMutating(queryClient)).toBe(0)
 
     host.mutation1.mutate()
     host.mutation2.mutate()
-    expect(queryClient.isMutating()).toBe(2)
+    expect(isMutating(queryClient)).toBe(2)
     await vi.advanceTimersByTimeAsync(10)
-    expect(queryClient.isMutating()).toBe(0)
+    expect(isMutating(queryClient)).toBe(0)
   })
 
-  it('should return the number of fetching mutations when used with queryClient.isMutating (filter mutationOpts1.mutationKey)', async () => {
+  it('should return the number of pending mutations with isMutating (filter mutationOpts1.mutationKey)', async () => {
     const mutationOpts1 = mutationOptions({
       mutationKey: createKey(),
       mutationFn: () => sleep(10).then(() => 'data1'),
@@ -295,17 +295,17 @@ describe('mutationOptions', () => {
     container.append(host)
 
     expect(
-      queryClient.isMutating({ mutationKey: mutationOpts1.mutationKey }),
+      isMutating(queryClient, { mutationKey: mutationOpts1.mutationKey }),
     ).toBe(0)
 
     host.mutation1.mutate()
     host.mutation2.mutate()
     expect(
-      queryClient.isMutating({ mutationKey: mutationOpts1.mutationKey }),
+      isMutating(queryClient, { mutationKey: mutationOpts1.mutationKey }),
     ).toBe(1)
     await vi.advanceTimersByTimeAsync(10)
     expect(
-      queryClient.isMutating({ mutationKey: mutationOpts1.mutationKey }),
+      isMutating(queryClient, { mutationKey: mutationOpts1.mutationKey }),
     ).toBe(0)
   })
 

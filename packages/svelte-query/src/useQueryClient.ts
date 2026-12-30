@@ -1,5 +1,5 @@
 import { getQueryClientContext } from './context.js'
-import type { QueryClient } from '@tanstack/query-core/full'
+import type { QueryClient } from '@tanstack/query-core'
 
 /**
  * The `useQueryClient` function returns the current `QueryClient` instance.
@@ -11,12 +11,12 @@ import type { QueryClient } from '@tanstack/query-core/full'
  * @example
  * ```svelte
  * <script lang="ts">
- *   import { useQueryClient } from '@tanstack/svelte-query'
+ *   import { invalidateQueries, useQueryClient } from '@tanstack/svelte-query'
  *
  *   const queryClient = useQueryClient()
  *
  *   function refreshPosts() {
- *     queryClient.invalidateQueries({ queryKey: ['posts'] })
+ *     invalidateQueries(queryClient, { queryKey: ['posts'] })
  *   }
  * </script>
  * ```

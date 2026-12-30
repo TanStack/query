@@ -1,5 +1,5 @@
 import { assertInInjectionContext, inject } from '@angular/core'
-import { QueryClient } from '@tanstack/query-core/full'
+import { QueryClient, isMutating } from '@tanstack/query-core'
 import { injectExternalStore } from './utils/inject-external-store'
 import type { Signal } from '@angular/core'
 import type { MutationFilters } from '@tanstack/query-core'
@@ -37,7 +37,7 @@ export function injectIsMutating(
   const cache = queryClient.getMutationCache()
 
   return injectExternalStore(() => ({
-    getSnapshot: () => queryClient.isMutating(filters()),
+    getSnapshot: () => isMutating(queryClient, filters()),
     subscribe: (onStoreChange) => cache.subscribe(onStoreChange),
   }))
 }

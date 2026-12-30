@@ -2,7 +2,12 @@ import {
   QueryClientProvider,
   createInfiniteQueryController,
 } from '@tanstack/lit-query'
-import { QueryClient, skipToken } from '@tanstack/query-core/full'
+import {
+  QueryClient,
+  clear,
+  setQueryData,
+  skipToken,
+} from '@tanstack/query-core'
 import { createKey, sleep } from '@tanstack/query-test-utils'
 import { LitElement, html } from 'lit'
 import {
@@ -38,7 +43,7 @@ describe('createInfiniteQueryController', () => {
 
   afterEach(() => {
     container.remove()
-    queryClient.clear()
+    clear(queryClient)
     vi.useRealTimers()
   })
 
@@ -490,7 +495,7 @@ describe('createInfiniteQueryController', () => {
 
       host.updatesRequested = 0
 
-      queryClient.setQueryData(key, {
+      setQueryData(queryClient, key, {
         pages: ['updated-page'],
         pageParams: [0],
       })
@@ -727,7 +732,7 @@ describe('createInfiniteQueryController', () => {
     const key = createKey()
     let queryFnCalls = 0
 
-    queryClient.setQueryData(key, { pages: [0], pageParams: [0] })
+    setQueryData(queryClient, key, { pages: [0], pageParams: [0] })
 
     class Host extends LitElement {
       infinite?: InfiniteQueryResultAccessor<InfiniteData<number>, Error>
@@ -767,7 +772,7 @@ describe('createInfiniteQueryController', () => {
 
   it('should not throw for an infinite query controller on an already-connected host with an explicit client', async () => {
     const key = createKey()
-    queryClient.setQueryData(key, {
+    setQueryData(queryClient, key, {
       pages: [0],
       pageParams: [0],
     })

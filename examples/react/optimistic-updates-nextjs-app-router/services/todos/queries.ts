@@ -3,10 +3,10 @@ import { todosAPI } from './api'
 
 export const todosQueries = {
   all: () => ['todos'] as const,
-  list: () =>
+  list: (queryFn = todosAPI.getTodos) =>
     queryOptions({
       queryKey: [...todosQueries.all(), 'list'] as const,
-      queryFn: () => todosAPI.getTodos(),
+      queryFn,
     }),
 }
 

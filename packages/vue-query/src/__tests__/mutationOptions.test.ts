@@ -1,5 +1,7 @@
 import { createKey, sleep } from '@tanstack/query-test-utils'
 import {
+  clear,
+  isMutating as countMutating,
   mutationOptions,
   useIsMutating,
   useMutation,
@@ -17,7 +19,7 @@ describe('mutationOptions', () => {
   })
 
   afterEach(() => {
-    useQueryClient().clear()
+    clear(useQueryClient())
     vi.useRealTimers()
   })
 
@@ -260,7 +262,7 @@ describe('mutationOptions', () => {
     expect(isMutatingArray).toStrictEqual([0, 1, 0])
   })
 
-  it('should return the number of fetching mutations when used with queryClient.isMutating (with mutationKey in mutationOptions)', async () => {
+  it('should return the number of pending mutations with isMutating (with mutationKey in mutationOptions)', async () => {
     const isMutatingArray: Array<number> = []
     const queryClient = useQueryClient()
     const mutationOpts = mutationOptions({
@@ -272,10 +274,10 @@ describe('mutationOptions', () => {
 
     const mutationCache = queryClient.getMutationCache()
     const unsubscribe = mutationCache.subscribe(() => {
-      isMutatingArray.push(queryClient.isMutating(mutationOpts))
+      isMutatingArray.push(countMutating(queryClient, mutationOpts))
     })
 
-    isMutatingArray.push(queryClient.isMutating(mutationOpts))
+    isMutatingArray.push(countMutating(queryClient, mutationOpts))
 
     mutate()
     await vi.advanceTimersByTimeAsync(0)
@@ -287,7 +289,7 @@ describe('mutationOptions', () => {
     unsubscribe()
   })
 
-  it('should return the number of fetching mutations when used with queryClient.isMutating (without mutationKey in mutationOptions)', async () => {
+  it('should return the number of pending mutations with isMutating (without mutationKey in mutationOptions)', async () => {
     const isMutatingArray: Array<number> = []
     const queryClient = useQueryClient()
     const mutationOpts = mutationOptions({
@@ -298,10 +300,10 @@ describe('mutationOptions', () => {
 
     const mutationCache = queryClient.getMutationCache()
     const unsubscribe = mutationCache.subscribe(() => {
-      isMutatingArray.push(queryClient.isMutating())
+      isMutatingArray.push(countMutating(queryClient))
     })
 
-    isMutatingArray.push(queryClient.isMutating())
+    isMutatingArray.push(countMutating(queryClient))
 
     mutate()
     await vi.advanceTimersByTimeAsync(0)
@@ -313,7 +315,7 @@ describe('mutationOptions', () => {
     unsubscribe()
   })
 
-  it('should return the number of fetching mutations when used with queryClient.isMutating', async () => {
+  it('should return the number of fetching mutations when used with isMutating', async () => {
     const isMutatingArray: Array<number> = []
     const queryClient = useQueryClient()
     const mutationOpts1 = mutationOptions({
@@ -329,10 +331,10 @@ describe('mutationOptions', () => {
 
     const mutationCache = queryClient.getMutationCache()
     const unsubscribe = mutationCache.subscribe(() => {
-      isMutatingArray.push(queryClient.isMutating())
+      isMutatingArray.push(countMutating(queryClient))
     })
 
-    isMutatingArray.push(queryClient.isMutating())
+    isMutatingArray.push(countMutating(queryClient))
 
     mutate1()
     mutate2()
@@ -345,7 +347,7 @@ describe('mutationOptions', () => {
     unsubscribe()
   })
 
-  it('should return the number of fetching mutations when used with queryClient.isMutating (filter mutationOpts1.mutationKey)', async () => {
+  it('should return the number of pending mutations with isMutating (filter mutationOpts1.mutationKey)', async () => {
     const isMutatingArray: Array<number> = []
     const queryClient = useQueryClient()
     const mutationOpts1 = mutationOptions({
@@ -362,14 +364,14 @@ describe('mutationOptions', () => {
     const mutationCache = queryClient.getMutationCache()
     const unsubscribe = mutationCache.subscribe(() => {
       isMutatingArray.push(
-        queryClient.isMutating({
+        countMutating(queryClient, {
           mutationKey: mutationOpts1.mutationKey,
         }),
       )
     })
 
     isMutatingArray.push(
-      queryClient.isMutating({
+      countMutating(queryClient, {
         mutationKey: mutationOpts1.mutationKey,
       }),
     )
@@ -385,7 +387,7 @@ describe('mutationOptions', () => {
     unsubscribe()
   })
 
-  it('should return the number of fetching mutations when used with queryClient.isMutating (getter with mutationKey in mutationOptions)', async () => {
+  it('should return the number of pending mutations with isMutating (getter with mutationKey in mutationOptions)', async () => {
     const isMutatingArray: Array<number> = []
     const queryClient = useQueryClient()
     const mutationOpts = mutationOptions(() => ({
@@ -399,10 +401,10 @@ describe('mutationOptions', () => {
 
     const mutationCache = queryClient.getMutationCache()
     const unsubscribe = mutationCache.subscribe(() => {
-      isMutatingArray.push(queryClient.isMutating(resolvedOpts))
+      isMutatingArray.push(countMutating(queryClient, resolvedOpts))
     })
 
-    isMutatingArray.push(queryClient.isMutating(resolvedOpts))
+    isMutatingArray.push(countMutating(queryClient, resolvedOpts))
 
     mutate()
     await vi.advanceTimersByTimeAsync(0)
@@ -414,7 +416,7 @@ describe('mutationOptions', () => {
     unsubscribe()
   })
 
-  it('should return the number of fetching mutations when used with queryClient.isMutating (getter without mutationKey in mutationOptions)', async () => {
+  it('should return the number of pending mutations with isMutating (getter without mutationKey in mutationOptions)', async () => {
     const isMutatingArray: Array<number> = []
     const queryClient = useQueryClient()
     const mutationOpts = mutationOptions(() => ({
@@ -425,10 +427,10 @@ describe('mutationOptions', () => {
 
     const mutationCache = queryClient.getMutationCache()
     const unsubscribe = mutationCache.subscribe(() => {
-      isMutatingArray.push(queryClient.isMutating())
+      isMutatingArray.push(countMutating(queryClient))
     })
 
-    isMutatingArray.push(queryClient.isMutating())
+    isMutatingArray.push(countMutating(queryClient))
 
     mutate()
     await vi.advanceTimersByTimeAsync(0)
@@ -440,7 +442,7 @@ describe('mutationOptions', () => {
     unsubscribe()
   })
 
-  it('should return the number of fetching mutations when used with queryClient.isMutating (getter)', async () => {
+  it('should return the number of pending mutations with isMutating (getter)', async () => {
     const isMutatingArray: Array<number> = []
     const queryClient = useQueryClient()
     const mutationOpts1 = mutationOptions(() => ({
@@ -456,10 +458,10 @@ describe('mutationOptions', () => {
 
     const mutationCache = queryClient.getMutationCache()
     const unsubscribe = mutationCache.subscribe(() => {
-      isMutatingArray.push(queryClient.isMutating())
+      isMutatingArray.push(countMutating(queryClient))
     })
 
-    isMutatingArray.push(queryClient.isMutating())
+    isMutatingArray.push(countMutating(queryClient))
 
     mutate1()
     mutate2()
@@ -472,7 +474,7 @@ describe('mutationOptions', () => {
     unsubscribe()
   })
 
-  it('should return the number of fetching mutations when used with queryClient.isMutating (getter, filter mutationOpts1.mutationKey)', async () => {
+  it('should return the number of pending mutations with isMutating (getter, filter mutationOpts1.mutationKey)', async () => {
     const isMutatingArray: Array<number> = []
     const queryClient = useQueryClient()
     const mutationOpts1 = mutationOptions(() => ({
@@ -491,14 +493,14 @@ describe('mutationOptions', () => {
     const mutationCache = queryClient.getMutationCache()
     const unsubscribe = mutationCache.subscribe(() => {
       isMutatingArray.push(
-        queryClient.isMutating({
+        countMutating(queryClient, {
           mutationKey: resolvedOpts1.mutationKey,
         }),
       )
     })
 
     isMutatingArray.push(
-      queryClient.isMutating({
+      countMutating(queryClient, {
         mutationKey: resolvedOpts1.mutationKey,
       }),
     )

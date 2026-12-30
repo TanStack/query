@@ -31,7 +31,7 @@ TestBed.configureTestingModule({
 
 > If your application's TanStack Query config is used in unit tests, make sure `withDevtools` is not accidentally included in test providers. This can cause slow tests. It is best to keep test and production configs separate.
 
-If you share helpers, remember to call `queryClient.clear()` (or build a new instance) in `afterEach` so data from one test never bleeds into another.
+If you share helpers, remember to call `clear(queryClient)` (or build a new instance) in `afterEach` so data from one test never bleeds into another.
 
 ## First query test
 

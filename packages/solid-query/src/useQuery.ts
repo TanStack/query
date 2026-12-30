@@ -29,7 +29,7 @@ import type {
  * (`status` never resolves to `pending` in this overload's type, since `initialData` guarantees data upfront).
  * `status` is `error` if the query has an error from a fetch that failed after its retries or if `select`
  * threw, and `success` otherwise. `isSuccess`/`isError` are derived booleans for convenience.
- * @see {@link queryOptions} to share these options between `useQuery` and imperative APIs like `queryClient.query`.
+ * @see {@link queryOptions} to share these options between `useQuery` and imperative APIs like `query`.
  * @example
  * ```tsx
  * import { For } from 'solid-js'
@@ -76,7 +76,7 @@ export function useQuery<
  * a fetch that failed after its retries or if `select` threw, `success` if the query has cached data
  * (even if `select` returns `undefined`) or data from `placeholderData`, and `pending` otherwise.
  * `isPending`/`isSuccess`/`isError` are derived booleans for convenience.
- * @see {@link queryOptions} to share these options between `useQuery` and imperative APIs like `queryClient.query`.
+ * @see {@link queryOptions} to share these options between `useQuery` and imperative APIs like `query`.
  * @example
  * ```tsx
  * import { For, Match, Switch } from 'solid-js'
@@ -177,7 +177,7 @@ export function useQuery<
  * over the list's own fetch time, so that if you set a `staleTime`, it's measured from when the list was
  * fetched rather than from now:
  * ```tsx
- * import { useQuery, useQueryClient } from '@tanstack/solid-query'
+ * import { getQueryData, getQueryState, useQuery, useQueryClient } from '@tanstack/solid-query'
  *
  * function Post(props: { postId: number }) {
  *   const queryClient = useQueryClient()
@@ -186,11 +186,10 @@ export function useQuery<
  *     queryKey: ['post', props.postId],
  *     queryFn: () => fetchPost(props.postId),
  *     initialData: () =>
- *       queryClient
- *         .getQueryData<Array<Post>>(['posts'])
+ *       getQueryData<Array<Post>>(queryClient, ['posts'])
  *         ?.find((post) => post.id === props.postId),
  *     initialDataUpdatedAt: () =>
- *       queryClient.getQueryState(['posts'])?.dataUpdatedAt,
+ *       getQueryState(queryClient, ['posts'])?.dataUpdatedAt,
  *   }))
  *
  *   return postQuery.isError ? <span>Error: {postQuery.error.message}</span> : <h1>{postQuery.data?.title}</h1>

@@ -8,9 +8,17 @@ import {
   IsRestoringProvider,
   QueryCache,
   QueryClient,
+  cancelQueries,
+  clear,
   defaultQueryFn,
+  getQueryState,
+  invalidateQueries,
   keepPreviousData,
   noop,
+  refetchQueries,
+  resetQueries,
+  query as runQuery,
+  setQueryData,
   skipToken,
   useQuery,
 } from '@tanstack/solid-query'
@@ -51,7 +59,7 @@ describe('useQuery', () => {
   })
 
   afterEach(() => {
-    queryClient.clear()
+    clear(queryClient)
     vi.useRealTimers()
   })
 
@@ -285,12 +293,10 @@ describe('useQuery', () => {
     const key = createKey()
     const states: Array<UseQueryResult<string>> = []
 
-    void queryClient
-      .query({
-        queryKey: key,
-        queryFn: () => sleep(10).then(() => 'prefetched'),
-      })
-      .catch(noop)
+    void runQuery(queryClient, {
+      queryKey: key,
+      queryFn: () => sleep(10).then(() => 'prefetched'),
+    }).catch(noop)
     await vi.advanceTimersByTimeAsync(10)
 
     function Page() {
@@ -554,7 +560,7 @@ describe('useQuery', () => {
     const key = createKey()
     const states: Array<UseQueryResult<string>> = []
 
-    queryClient.setQueryData(key, 'prefetched')
+    setQueryData(queryClient, key, 'prefetched')
 
     function Page() {
       const state = useQuery(() => ({
@@ -888,7 +894,7 @@ describe('useQuery', () => {
     const key = createKey()
     const results: Array<UseQueryResult<string>> = []
 
-    queryClient.setQueryData(key, 'set')
+    setQueryData(queryClient, key, 'set')
 
     function Page() {
       const result = useQuery(() => ({
@@ -905,7 +911,9 @@ describe('useQuery', () => {
       return (
         <div>
           <div>isFetching: {result.isFetching}</div>
-          <button onClick={() => queryClient.refetchQueries({ queryKey: key })}>
+          <button
+            onClick={() => refetchQueries(queryClient, { queryKey: key })}
+          >
             refetch
           </button>
           data: {result.data}
@@ -952,7 +960,7 @@ describe('useQuery', () => {
       return (
         <div>
           <button
-            onClick={() => queryClient.invalidateQueries({ queryKey: key })}
+            onClick={() => invalidateQueries(queryClient, { queryKey: key })}
           >
             invalidate
           </button>
@@ -1024,7 +1032,7 @@ describe('useQuery', () => {
 
       createEffect(() => {
         setActTimeout(() => {
-          queryClient.refetchQueries({ queryKey: key })
+          refetchQueries(queryClient, { queryKey: key })
         }, 20)
       })
 
@@ -1065,7 +1073,7 @@ describe('useQuery', () => {
 
       createEffect(() => {
         setActTimeout(() => {
-          queryClient.invalidateQueries({ queryKey: key })
+          invalidateQueries(queryClient, { queryKey: key })
         }, 20)
       })
 
@@ -1272,7 +1280,7 @@ describe('useQuery', () => {
     const key = createKey()
     const states: Array<UseQueryResult<number>> = []
 
-    queryClient.setQueryData([key, 10], 10)
+    setQueryData(queryClient, [key, 10], 10)
 
     function Page() {
       const [count, setCount] = createSignal(10)
@@ -1408,12 +1416,10 @@ describe('useQuery', () => {
     const states1: Array<UseQueryResult<string>> = []
     const states2: Array<UseQueryResult<string>> = []
 
-    void queryClient
-      .query({
-        queryKey: key,
-        queryFn: () => sleep(10).then(() => 'prefetch'),
-      })
-      .catch(noop)
+    void runQuery(queryClient, {
+      queryKey: key,
+      queryFn: () => sleep(10).then(() => 'prefetch'),
+    }).catch(noop)
     await vi.advanceTimersByTimeAsync(20)
 
     function FirstComponent() {
@@ -1610,7 +1616,7 @@ describe('useQuery', () => {
       }))
       createEffect(() => {
         setActTimeout(() => {
-          queryClient.setQueryData(key, 'new')
+          setQueryData(queryClient, key, 'new')
           // Update with same state to make react discard the next render
           setNewState('state')
         }, 10)
@@ -1882,12 +1888,10 @@ describe('useQuery', () => {
     const key = createKey()
     const states: Array<UseQueryResult<string>> = []
 
-    void queryClient
-      .query({
-        queryKey: key,
-        queryFn: () => sleep(10).then(() => 'prefetched'),
-      })
-      .catch(noop)
+    void runQuery(queryClient, {
+      queryKey: key,
+      queryFn: () => sleep(10).then(() => 'prefetched'),
+    }).catch(noop)
     await vi.advanceTimersByTimeAsync(10)
 
     function Page() {
@@ -1923,12 +1927,10 @@ describe('useQuery', () => {
     const key = createKey()
     const states: Array<UseQueryResult<string>> = []
 
-    void queryClient
-      .query({
-        queryKey: key,
-        queryFn: () => sleep(10).then(() => 'prefetched'),
-      })
-      .catch(noop)
+    void runQuery(queryClient, {
+      queryKey: key,
+      queryFn: () => sleep(10).then(() => 'prefetched'),
+    }).catch(noop)
     await vi.advanceTimersByTimeAsync(10)
 
     function Page() {
@@ -2311,7 +2313,7 @@ describe('useQuery', () => {
       return (
         <div>
           <button onClick={toggle}>{show() ? 'hide' : 'show'}</button>
-          <button onClick={() => queryClient.cancelQueries({ queryKey: key })}>
+          <button onClick={() => cancelQueries(queryClient, { queryKey: key })}>
             cancel
           </button>
           {show() && <Page />}
@@ -2351,12 +2353,10 @@ describe('useQuery', () => {
     const key = createKey()
     const states: Array<UseQueryResult<string>> = []
 
-    void queryClient
-      .query({
-        queryKey: key,
-        queryFn: () => sleep(10).then(() => 'prefetched'),
-      })
-      .catch(noop)
+    void runQuery(queryClient, {
+      queryKey: key,
+      queryFn: () => sleep(10).then(() => 'prefetched'),
+    }).catch(noop)
     await vi.advanceTimersByTimeAsync(10)
 
     function Page() {
@@ -2817,7 +2817,7 @@ describe('useQuery', () => {
     const key = createKey()
     const states: Array<UseQueryResult<string>> = []
 
-    queryClient.setQueryData(key, 'prefetched')
+    setQueryData(queryClient, key, 'prefetched')
 
     function Page() {
       const state = useQuery(() => ({
@@ -2856,7 +2856,7 @@ describe('useQuery', () => {
     const visibilityMock = mockVisibilityState('hidden')
 
     // set data in cache to check if the hook query fn is actually called
-    queryClient.setQueryData(key, 'prefetched')
+    setQueryData(queryClient, key, 'prefetched')
 
     function Page() {
       const state = useQuery(() => ({
@@ -2920,13 +2920,11 @@ describe('useQuery', () => {
     const prefetchQueryFn = vi.fn<(...args: Array<unknown>) => string>()
     prefetchQueryFn.mockReturnValue('not yet...')
 
-    void queryClient
-      .query({
-        queryKey: key,
-        queryFn: prefetchQueryFn,
-        staleTime: 10,
-      })
-      .catch(noop)
+    void runQuery(queryClient, {
+      queryKey: key,
+      queryFn: prefetchQueryFn,
+      staleTime: 10,
+    }).catch(noop)
     await vi.advanceTimersByTimeAsync(10)
 
     function Page() {
@@ -2957,13 +2955,11 @@ describe('useQuery', () => {
       () => sleep(10).then(() => 'not yet...'),
     )
 
-    void queryClient
-      .query({
-        queryKey: key,
-        queryFn: prefetchQueryFn,
-        staleTime: 1000,
-      })
-      .catch(noop)
+    void runQuery(queryClient, {
+      queryKey: key,
+      queryFn: prefetchQueryFn,
+      staleTime: 1000,
+    }).catch(noop)
     await vi.advanceTimersByTimeAsync(10)
 
     function Page() {
@@ -3047,12 +3043,10 @@ describe('useQuery', () => {
 
       createEffect(() => {
         async function prefetch() {
-          await queryClient
-            .query({
-              queryKey: key,
-              queryFn: () => Promise.resolve('prefetched data'),
-            })
-            .catch(noop)
+          await runQuery(queryClient, {
+            queryKey: key,
+            queryFn: () => Promise.resolve('prefetched data'),
+          }).catch(noop)
           setPrefetched(true)
         }
         prefetch()
@@ -3141,7 +3135,7 @@ describe('useQuery', () => {
         <div>
           <button
             onClick={() => {
-              queryClient.invalidateQueries()
+              invalidateQueries(queryClient)
               setShowComp(!showComp())
             }}
           >
@@ -3202,7 +3196,7 @@ describe('useQuery', () => {
           <button
             onClick={() => {
               queueMicrotask(() => setShowComp(!showComp()))
-              queryClient.invalidateQueries()
+              invalidateQueries(queryClient)
             }}
           >
             toggle
@@ -4207,7 +4201,7 @@ describe('useQuery', () => {
 
       return (
         <div>
-          <button onClick={() => queryClient.resetQueries({ queryKey: key })}>
+          <button onClick={() => resetQueries(queryClient, { queryKey: key })}>
             reset
           </button>
           <div>data: {state.data ?? 'null'}</div>
@@ -4281,7 +4275,7 @@ describe('useQuery', () => {
       return (
         <div>
           <button onClick={() => state.refetch()}>refetch</button>
-          <button onClick={() => queryClient.resetQueries({ queryKey: key })}>
+          <button onClick={() => resetQueries(queryClient, { queryKey: key })}>
             reset
           </button>
           <div>data: {state.data ?? 'null'}</div>
@@ -4687,7 +4681,7 @@ describe('useQuery', () => {
             <div>failureReason: {state.failureReason ?? 'null'}</div>
             <div>data: {state.data}</div>
             <button
-              onClick={() => queryClient.invalidateQueries({ queryKey: key })}
+              onClick={() => invalidateQueries(queryClient, { queryKey: key })}
             >
               invalidate
             </button>
@@ -4757,7 +4751,7 @@ describe('useQuery', () => {
             </div>
             <div>data: {state.data}</div>
             <button
-              onClick={() => queryClient.invalidateQueries({ queryKey: key })}
+              onClick={() => invalidateQueries(queryClient, { queryKey: key })}
             >
               invalidate
             </button>
@@ -4809,7 +4803,7 @@ describe('useQuery', () => {
             </div>
             <div>data: {state.data}</div>
             <button
-              onClick={() => queryClient.invalidateQueries({ queryKey: key })}
+              onClick={() => invalidateQueries(queryClient, { queryKey: key })}
             >
               invalidate
             </button>
@@ -4856,7 +4850,7 @@ describe('useQuery', () => {
             </div>
             <div>data: {state.data}</div>
             <button
-              onClick={() => queryClient.invalidateQueries({ queryKey: key })}
+              onClick={() => invalidateQueries(queryClient, { queryKey: key })}
             >
               invalidate
             </button>
@@ -4904,7 +4898,7 @@ describe('useQuery', () => {
             </div>
             <div>data: {state.data}</div>
             <button
-              onClick={() => queryClient.invalidateQueries({ queryKey: key })}
+              onClick={() => invalidateQueries(queryClient, { queryKey: key })}
             >
               invalidate
             </button>
@@ -5064,7 +5058,7 @@ describe('useQuery', () => {
       window.dispatchEvent(new Event('online'))
 
       await vi.advanceTimersByTimeAsync(10)
-      expect(queryClient.getQueryState(key)).toMatchObject({
+      expect(getQueryState(queryClient, key)).toMatchObject({
         fetchStatus: 'idle',
         status: 'pending',
       })
@@ -5076,7 +5070,7 @@ describe('useQuery', () => {
       const key = createKey()
       let count = 0
 
-      queryClient.setQueryData(key, 'initial')
+      setQueryData(queryClient, key, 'initial')
 
       function Component() {
         const state = useQuery(() => ({
@@ -5123,7 +5117,7 @@ describe('useQuery', () => {
       queryClient.getQueryCache().onOnline()
 
       await vi.advanceTimersByTimeAsync(10)
-      expect(queryClient.getQueryState(key)).toMatchObject({
+      expect(getQueryState(queryClient, key)).toMatchObject({
         fetchStatus: 'idle',
         status: 'success',
       })
@@ -5149,7 +5143,7 @@ describe('useQuery', () => {
         return (
           <div>
             <button
-              onClick={() => queryClient.cancelQueries({ queryKey: key })}
+              onClick={() => cancelQueries(queryClient, { queryKey: key })}
             >
               cancel
             </button>
@@ -5216,7 +5210,7 @@ describe('useQuery', () => {
             {show() && <Component />}
             <button onClick={() => setShow(false)}>hide</button>
             <button
-              onClick={() => queryClient.invalidateQueries({ queryKey: key })}
+              onClick={() => invalidateQueries(queryClient, { queryKey: key })}
             >
               invalidate
             </button>
@@ -5244,7 +5238,7 @@ describe('useQuery', () => {
       queryClient.getQueryCache().onOnline()
 
       await vi.advanceTimersByTimeAsync(10)
-      expect(queryClient.getQueryState(key)).toMatchObject({
+      expect(getQueryState(queryClient, key)).toMatchObject({
         fetchStatus: 'idle',
         status: 'success',
       })
@@ -5424,7 +5418,7 @@ describe('useQuery', () => {
       return <></>
     }
 
-    void queryClient.query({ queryKey: key, queryFn }).catch(noop)
+    void runQuery(queryClient, { queryKey: key, queryFn }).catch(noop)
     await vi.advanceTimersByTimeAsync(10)
 
     renderWithClient(queryClient, () => <Page />)
@@ -5451,7 +5445,7 @@ describe('useQuery', () => {
           <div>dataUpdatedAt: {state.dataUpdatedAt}</div>
           <button
             onClick={() => {
-              queryClient.setQueryData(key, 'newData', {
+              setQueryData(queryClient, key, 'newData', {
                 updatedAt: 100,
               })
             }}

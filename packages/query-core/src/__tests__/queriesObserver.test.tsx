@@ -4,8 +4,13 @@ import {
   QueriesObserver,
   QueryClient,
   QueryObserver,
+  clear,
   defaultQueryFn,
-} from '@tanstack/query-core/full'
+  refetchQueries,
+  removeQueries,
+  resetQueries,
+  setQueryData,
+} from '@tanstack/query-core'
 import { createKey, sleep } from '@tanstack/query-test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { QueryObserverResult } from '@tanstack/query-core'
@@ -20,7 +25,7 @@ describe('queriesObserver', () => {
   })
 
   afterEach(() => {
-    queryClient.clear()
+    clear(queryClient)
     vi.useRealTimers()
   })
 
@@ -28,8 +33,8 @@ describe('queriesObserver', () => {
     it('keeps active queries and combine state unchanged until commit', () => {
       const keyA = createKey()
       const keyB = createKey()
-      queryClient.setQueryData(keyA, 1)
-      queryClient.setQueryData(keyB, 10)
+      setQueryData(queryClient, keyA, 1)
+      setQueryData(queryClient, keyB, 10)
       const optionsA = {
         queryKey: keyA,
         queryFn: defaultQueryFn,
@@ -79,7 +84,7 @@ describe('queriesObserver', () => {
           .getObserversCount(),
       ).toBe(0)
 
-      queryClient.setQueryData(keyA, 2)
+      setQueryData(queryClient, keyA, 2)
       expect(listener).toHaveBeenCalledTimes(1)
       expect(readerA.combineResult(readerA.getSnapshot())).toStrictEqual({
         data: 2,
@@ -91,9 +96,9 @@ describe('queriesObserver', () => {
       expect(listener).toHaveBeenCalledTimes(1)
       expect(observer.getQueries()[0]!.queryKey).toStrictEqual(keyB)
       listener.mockClear()
-      queryClient.setQueryData(keyA, 3)
+      setQueryData(queryClient, keyA, 3)
       expect(listener).not.toHaveBeenCalled()
-      queryClient.setQueryData(keyB, 11)
+      setQueryData(queryClient, keyB, 11)
       expect(listener).toHaveBeenCalledTimes(1)
       expect(readerB.combineResult(readerB.getSnapshot())).toStrictEqual({
         data: 11,
@@ -124,8 +129,8 @@ describe('queriesObserver', () => {
     it('reuses selection when committing added and reordered queries', () => {
       const keyA = createKey()
       const keyB = createKey()
-      queryClient.setQueryData(keyA, { value: 1 })
-      queryClient.setQueryData(keyB, { value: 2 })
+      setQueryData(queryClient, keyA, { value: 1 })
+      setQueryData(queryClient, keyB, { value: 2 })
       const select = vi.fn<(data: { value: number }) => Array<number>>(
         (data: { value: number }) => [data.value],
       )
@@ -156,7 +161,7 @@ describe('queriesObserver', () => {
 
     it('checks cache updates between reading and committing', () => {
       const key = createKey()
-      queryClient.setQueryData(key, 1)
+      setQueryData(queryClient, key, 1)
       const select = vi.fn<(data: number) => Array<number>>((data: number) => [
         data,
       ])
@@ -169,7 +174,7 @@ describe('queriesObserver', () => {
       const observer = new QueriesObserver(queryClient, [])
       const reader = observer.createResultReader([options])
       const snapshot = reader.getSnapshot()
-      queryClient.setQueryData(key, 2)
+      setQueryData(queryClient, key, 2)
       reader.commit()
       expect(observer.getCurrentResult()[0]!.data).toStrictEqual([2])
       expect(observer.getCurrentResult()[0]!.data).not.toBe(snapshot[0]!.data)
@@ -178,7 +183,7 @@ describe('queriesObserver', () => {
 
     it('combines the complete result when several selectors change on commit', () => {
       const keys = [createKey(), createKey()]
-      keys.forEach((key, index) => queryClient.setQueryData(key, index + 1))
+      keys.forEach((key, index) => setQueryData(queryClient, key, index + 1))
       const queries = keys.map(
         (key) =>
           ({
@@ -217,7 +222,7 @@ describe('queriesObserver', () => {
 
     it('updates a stable combine when only selection options change', () => {
       const key = createKey()
-      queryClient.setQueryData(key, 2)
+      setQueryData(queryClient, key, 2)
       const options = {
         queryKey: key,
         queryFn: defaultQueryFn,
@@ -294,12 +299,12 @@ describe('queriesObserver', () => {
       { combine },
     )
     expect(reader.combineResult(reader.getSnapshot())).toStrictEqual([5, 3])
-    queryClient.setQueryData(second.queryKey, 6)
+    setQueryData(queryClient, second.queryKey, 6)
     expect(listener).toHaveBeenCalledWith([
       expect.objectContaining({ data: 1 }),
       expect.objectContaining({ data: 6 }),
     ])
-    queryClient.setQueryData(second.queryKey, 7)
+    setQueryData(queryClient, second.queryKey, 7)
     expect(listener).toHaveBeenLastCalledWith([
       expect.objectContaining({ data: 1 }),
       expect.objectContaining({ data: 7 }),
@@ -362,7 +367,7 @@ describe('queriesObserver', () => {
       results.push(result)
     })
     await vi.advanceTimersByTimeAsync(0)
-    queryClient.setQueryData(key2, 3)
+    setQueryData(queryClient, key2, 3)
     unsubscribe()
 
     expect(results).toHaveLength(6)
@@ -678,8 +683,8 @@ describe('queriesObserver', () => {
     const queryFn1 = vi.fn<() => number>().mockReturnValue(1)
     const queryFn2 = vi.fn<() => number>().mockReturnValue(2)
 
-    queryClient.setQueryData(key1, 1)
-    queryClient.setQueryData(key2, 2)
+    setQueryData(queryClient, key1, 1)
+    setQueryData(queryClient, key2, 2)
 
     const observer = new QueriesObserver(queryClient, [
       { queryKey: key1, queryFn: queryFn1 },
@@ -779,7 +784,7 @@ describe('queriesObserver', () => {
       staleTime: Infinity,
     }
 
-    queryClient.setQueryData(key, 'data')
+    setQueryData(queryClient, key, 'data')
 
     const observer = new QueriesObserver<Array<unknown>>(queryClient, [query], {
       combine,
@@ -803,7 +808,7 @@ describe('queriesObserver', () => {
     const listener = vi.fn<(results: Array<QueryObserverResult>) => void>()
     const unsubscribe = observer.subscribe(listener)
 
-    const reset = queryClient.resetQueries({ queryKey: key })
+    const reset = resetQueries(queryClient, { queryKey: key })
     expect(listener).toHaveBeenLastCalledWith([
       expect.objectContaining({ data: undefined }),
     ])
@@ -831,7 +836,7 @@ describe('queriesObserver', () => {
       staleTime: Infinity,
     }
 
-    queryClient.setQueryData(key, 'data')
+    setQueryData(queryClient, key, 'data')
 
     const observer = new QueriesObserver<Array<unknown>>(queryClient, [query], {
       combine,
@@ -858,7 +863,7 @@ describe('queriesObserver', () => {
       )
       .commit()
 
-    void queryClient.resetQueries({ queryKey: key })
+    void resetQueries(queryClient, { queryKey: key })
     expect(combine).toHaveBeenCalledTimes(1)
 
     unsubscribe()
@@ -867,7 +872,7 @@ describe('queriesObserver', () => {
   it('keeps subscribers quiet when a selector fails and the combined value stays the same', () => {
     const queryKey = createKey()
     const error = new Error('select failed')
-    queryClient.setQueryData(queryKey, 'good')
+    setQueryData(queryClient, queryKey, 'good')
     const query = {
       queryKey,
       queryFn: defaultQueryFn,
@@ -887,7 +892,7 @@ describe('queriesObserver', () => {
     const listener = vi.fn<() => void>()
     const unsubscribe = observer.subscribe(listener)
 
-    queryClient.setQueryData(queryKey, 'bad')
+    setQueryData(queryClient, queryKey, 'bad')
 
     expect(observer.getCurrentResult()[0]).toMatchObject({
       data: 'good',
@@ -965,7 +970,7 @@ describe('queriesObserver', () => {
     ])
     listener.mockClear()
 
-    void queryClient.refetchQueries({ queryKey: key })
+    void refetchQueries(queryClient, { queryKey: key })
     await vi.advanceTimersByTimeAsync(10)
     expect(observer.getObservers()[0]?.getCurrentResult()).toMatchObject({
       fetchStatus: 'idle',
@@ -979,7 +984,7 @@ describe('queriesObserver', () => {
   it('should include the latest fetch status when another query changes', async () => {
     const key = createKey()
     const otherKey = createKey()
-    queryClient.setQueryData(key, 'cached')
+    setQueryData(queryClient, key, 'cached')
     const combine = vi.fn<
       (results: Array<QueryObserverResult>) => Array<unknown>
     >((results) => results.map((result) => result.data))
@@ -1001,7 +1006,7 @@ describe('queriesObserver', () => {
     expect(listener).not.toHaveBeenCalled()
     expect(combine).not.toHaveBeenCalled()
 
-    queryClient.setQueryData(otherKey, 'updated')
+    setQueryData(queryClient, otherKey, 'updated')
     expect(listener).toHaveBeenCalledWith([
       expect.objectContaining({ data: 'cached', fetchStatus: 'idle' }),
       expect.objectContaining({ data: 'updated' }),
@@ -1070,7 +1075,7 @@ describe('queriesObserver', () => {
     const queryFn1 = vi.fn<() => number>().mockReturnValue(1)
     const queryFn2 = vi.fn<() => number>().mockReturnValue(2)
 
-    queryClient.setQueryData(key1, 'cached-1')
+    setQueryData(queryClient, key1, 'cached-1')
 
     const observer = new QueriesObserver<{
       keys: Array<string>
@@ -1302,7 +1307,7 @@ describe('queriesObserver', () => {
     )
 
     observer.setQueries([{ queryKey: createKey(), queryFn: () => 2 }])
-    queryClient.removeQueries({ queryKey: oldKey })
+    removeQueries(queryClient, { queryKey: oldKey })
     // A WeakRef keeps its target alive until the current job ends.
     await vi.advanceTimersByTimeAsync(0)
     gc()

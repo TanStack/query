@@ -1,5 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { Mutation, QueryClient, QueryObserver, timeoutManager } from '../full'
+import {
+  Mutation,
+  QueryClient,
+  QueryObserver,
+  clear,
+  getQueryData,
+  query,
+  timeoutManager,
+} from '..'
 import { defaultTimeoutProvider } from '../timeoutManager'
 import { setIsServer } from './utils'
 
@@ -24,7 +32,7 @@ describe.each([false, true])(
     })
 
     afterEach(() => {
-      client.clear()
+      clear(client)
       timeoutManager.setTimeoutProvider(defaultTimeoutProvider)
       vi.useRealTimers()
       resetIsServer()
@@ -34,7 +42,7 @@ describe.each([false, true])(
       'controls GC for unused queries and mutations with gcTime = %s',
       async (gcTime) => {
         const queryKey = ['server-gc']
-        await client.query({
+        await query(client, {
           queryKey,
           queryFn: () => Promise.resolve('data'),
           gcTime,
@@ -44,7 +52,7 @@ describe.each([false, true])(
         expect(vi.getTimerCount()).toBe(optIn ? 2 : 0)
         await vi.advanceTimersByTimeAsync(gcTime ?? 5 * 60 * 1000)
 
-        expect(client.getQueryData(queryKey)).toBe(optIn ? undefined : 'data')
+        expect(getQueryData(client, queryKey)).toBe(optIn ? undefined : 'data')
         expect(client.getMutationCache().getAll()).toHaveLength(optIn ? 0 : 1)
       },
     )
@@ -97,14 +105,12 @@ describe.each([false, true])(
         .mockRejectedValueOnce(error)
         .mockResolvedValue('data')
 
-      const result = client
-        .query({
-          queryKey: ['server-retry'],
-          queryFn,
-          retry: 1,
-          retryDelay: 10,
-        })
-        .catch((reason: unknown) => reason)
+      const result = query(client, {
+        queryKey: ['server-retry'],
+        queryFn,
+        retry: 1,
+        retryDelay: 10,
+      }).catch((reason: unknown) => reason)
 
       await vi.advanceTimersByTimeAsync(10)
       await expect(result).resolves.toBe(optIn ? 'data' : error)

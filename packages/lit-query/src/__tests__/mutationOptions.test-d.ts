@@ -4,7 +4,7 @@ import {
   useIsMutating,
   useMutationState,
 } from '@tanstack/lit-query'
-import { QueryClient } from '@tanstack/query-core/full'
+import { QueryClient, isMutating as countMutating } from '@tanstack/query-core'
 import { createKey } from '@tanstack/query-test-utils'
 import { LitElement } from 'lit'
 import { assertType, describe, expectTypeOf, it } from 'vitest'
@@ -179,10 +179,11 @@ describe('mutationOptions', () => {
     )
   })
 
-  it('should infer types when used with queryClient.isMutating', () => {
+  it('should infer types when used with isMutating', () => {
     const queryClient = new QueryClient()
 
-    const isMutating = queryClient.isMutating(
+    const isMutating = countMutating(
+      queryClient,
       mutationOptions({
         mutationKey: createKey(),
         mutationFn: () => Promise.resolve(5),
@@ -190,7 +191,8 @@ describe('mutationOptions', () => {
     )
     expectTypeOf(isMutating).toEqualTypeOf<number>()
 
-    queryClient.isMutating(
+    countMutating(
+      queryClient,
       // @ts-expect-error filters should have mutationKey
       mutationOptions({
         mutationFn: () => Promise.resolve(5),

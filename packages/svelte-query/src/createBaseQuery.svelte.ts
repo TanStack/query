@@ -3,11 +3,7 @@ import { createRawRef } from './containers.svelte.js'
 import { useIsRestoring } from './useIsRestoring.js'
 import { useQueryClient } from './useQueryClient.js'
 import { watchChanges } from './utils.svelte.js'
-import type {
-  QueryClient,
-  QueryKey,
-  QueryObserver,
-} from '@tanstack/query-core/full'
+import type { QueryClient, QueryKey, QueryObserver } from '@tanstack/query-core'
 import type {
   Accessor,
   CreateBaseQueryOptions,

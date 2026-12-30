@@ -3,7 +3,11 @@ import {
   createMutationController,
   useIsMutating,
 } from '@tanstack/lit-query'
-import { QueryClient } from '@tanstack/query-core/full'
+import {
+  QueryClient,
+  clear,
+  isMutating as countMutating,
+} from '@tanstack/query-core'
 import { createKey, sleep } from '@tanstack/query-test-utils'
 import { LitElement, html } from 'lit'
 import {
@@ -37,7 +41,7 @@ describe('useIsMutating', () => {
 
   afterEach(() => {
     container.remove()
-    queryClient.clear()
+    clear(queryClient)
     vi.useRealTimers()
   })
 
@@ -441,7 +445,7 @@ describe('useIsMutating', () => {
     const producerMutation = producer.mutation
 
     producerMutation.mutate()
-    expect(queryClient.isMutating()).toBe(1)
+    expect(countMutating(queryClient)).toBe(1)
 
     class Host extends LitElement {
       isMutating?: IsMutatingAccessor

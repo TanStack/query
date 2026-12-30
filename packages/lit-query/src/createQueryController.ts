@@ -11,7 +11,7 @@ import type {
   QueryKey,
   QueryObserverOptions,
   QueryObserverResult,
-} from '@tanstack/query-core/full'
+} from '@tanstack/query-core'
 import type { ReactiveControllerHost } from 'lit'
 import type { Accessor, ValueAccessor } from './accessor.js'
 import type { RendererResult, ResultRenderers } from './render.js'

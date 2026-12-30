@@ -1,10 +1,12 @@
 import {
   QueryCache,
   QueryClient,
+  clear,
+  infiniteQuery,
   noop,
   usePrefetchInfiniteQuery,
   useSuspenseInfiniteQuery,
-} from '@tanstack/preact-query/full'
+} from '@tanstack/preact-query'
 import { createKey, sleep } from '@tanstack/query-test-utils'
 import { fireEvent } from '@testing-library/preact'
 import { Suspense } from 'preact/compat'
@@ -23,7 +25,7 @@ describe('usePrefetchInfiniteQuery', () => {
   })
 
   afterEach(() => {
-    queryClient.clear()
+    clear(queryClient)
     Fallback.mockClear()
     vi.useRealTimers()
   })
@@ -111,7 +113,7 @@ describe('usePrefetchInfiniteQuery', () => {
         allPages.length < data.length ? allPages.length : undefined,
     }
 
-    void queryClient.infiniteQuery({ ...queryOpts, pages: 3 }).catch(noop)
+    void infiniteQuery(queryClient, { ...queryOpts, pages: 3 }).catch(noop)
     await vi.advanceTimersByTimeAsync(30)
     queryOpts.queryFn.mockClear()
 

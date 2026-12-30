@@ -5,7 +5,7 @@
     MutationFunctionContext,
     MutationKey,
     QueryClient,
-  } from '@tanstack/query-core/full'
+  } from '@tanstack/query-core'
 
   type Props = {
     queryClient: QueryClient

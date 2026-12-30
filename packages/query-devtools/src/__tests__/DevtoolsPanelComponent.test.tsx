@@ -1,5 +1,5 @@
 import { render } from '@solidjs/testing-library'
-import { QueryClient, onlineManager } from '@tanstack/query-core/full'
+import { QueryClient, clear, onlineManager } from '@tanstack/query-core'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import DevtoolsPanelComponent from '../DevtoolsPanelComponent'
 
@@ -60,7 +60,7 @@ describe('DevtoolsPanelComponent', () => {
 
   afterEach(() => {
     Object.keys(storage).forEach((key) => delete storage[key])
-    queryClient.clear()
+    clear(queryClient)
     document.documentElement.style.fontSize = previousRootFontSize
   })
 

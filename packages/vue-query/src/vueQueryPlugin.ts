@@ -4,9 +4,9 @@ import { QueryClient } from './queryClient'
 import { getClientKey } from './utils'
 import type { QueryClientConfig } from './types'
 
-type ClientPersister = (client: QueryClient) => [() => void, Promise<void>]
+type ClientPersister<TClient> = (client: TClient) => [() => void, Promise<void>]
 
-interface CommonOptions {
+interface CommonOptions<TClient> {
   /** Enables the legacy Vue Devtools v6 plugin panel. Prefer `@tanstack/vue-query-devtools` for Vue 3 apps. */
   enableDevtoolsV6Plugin?: boolean
   /**
@@ -18,26 +18,28 @@ interface CommonOptions {
    * Restores a persisted cache before the app mounts. While it runs, `queryClient.isRestoring` is `true`, which
    * suppresses fetches — see `usePersistQueryClient` in `@tanstack/query-persist-client-core` for building one.
    */
-  clientPersister?: ClientPersister
+  clientPersister?: ClientPersister<TClient>
   /** Called once `clientPersister`'s returned promise resolves and the cache has finished restoring. */
-  clientPersisterOnSuccess?: (client: QueryClient) => void
+  clientPersisterOnSuccess?: (client: TClient) => void
 }
 
-interface ConfigOptions extends CommonOptions {
+interface ConfigOptions<TClient> extends CommonOptions<TClient> {
   /** Options for the `QueryClient` the plugin constructs. Ignored if `queryClient` is also set. */
   queryClientConfig?: QueryClientConfig
 }
 
-interface ClientOptions extends CommonOptions {
+interface ClientOptions<TClient> extends CommonOptions<TClient> {
   /** Use your own `QueryClient` instance instead of having the plugin construct one from `queryClientConfig`. */
-  queryClient?: QueryClient
+  queryClient?: TClient
 }
 
 /**
  * The options accepted by `VueQueryPlugin`: either a `queryClient` to install, or a `queryClientConfig` for the
  * client the plugin creates, plus the shared options.
  */
-export type VueQueryPluginOptions = ConfigOptions | ClientOptions
+export type VueQueryPluginOptions<TClient extends QueryClient = QueryClient> =
+  | ConfigOptions<TClient>
+  | ClientOptions<TClient>
 
 /**
  * Installs a `QueryClient` on the Vue app, making it available to every descendant component through
@@ -70,70 +72,82 @@ export type VueQueryPluginOptions = ConfigOptions | ClientOptions
  * })
  * ```
  */
-export const VueQueryPlugin = {
-  install: (app: any, options: VueQueryPluginOptions = {}) => {
-    const clientKey = getClientKey(options.queryClientKey)
-    let client: QueryClient
+export const VueQueryPlugin = /* @__PURE__ */ createVueQueryPlugin(QueryClient)
 
-    if ('queryClient' in options && options.queryClient) {
-      client = options.queryClient
-    } else {
-      const clientConfig =
-        'queryClientConfig' in options ? options.queryClientConfig : undefined
-      client = new QueryClient(clientConfig)
-    }
+/**
+ * Builds the plugin for the selected client constructor.
+ * @internal
+ * @param Client - The constructor for the selected entry point.
+ * @returns The plugin for this client.
+ */
+export function createVueQueryPlugin<TClient extends QueryClient>(
+  Client: new (config?: QueryClientConfig) => TClient,
+) {
+  return {
+    install: (app: any, options: VueQueryPluginOptions<TClient> = {}) => {
+      const clientKey = getClientKey(options.queryClientKey)
+      let client: TClient
 
-    if (!environmentManager.isServer()) {
-      client.mount()
-    }
-
-    let persisterUnmount = () => {
-      // noop
-    }
-
-    if (options.clientPersister) {
-      if (client.isRestoring) {
-        client.isRestoring.value = true
+      if ('queryClient' in options && options.queryClient) {
+        client = options.queryClient
+      } else {
+        const clientConfig =
+          'queryClientConfig' in options ? options.queryClientConfig : undefined
+        client = new Client(clientConfig)
       }
-      const [unmount, promise] = options.clientPersister(client)
-      persisterUnmount = unmount
-      promise.then(
-        () => {
-          if (client.isRestoring) {
-            client.isRestoring.value = false
-          }
-          options.clientPersisterOnSuccess?.(client)
-        },
-        () => {
-          if (client.isRestoring) {
-            client.isRestoring.value = false
-          }
-        },
-      )
-    }
 
-    const cleanup = () => {
-      client.unmount()
-      persisterUnmount()
-    }
-
-    if (app.onUnmount) {
-      app.onUnmount(cleanup)
-    } else {
-      const originalUnmount = app.unmount
-      app.unmount = function vueQueryUnmount() {
-        cleanup()
-        originalUnmount()
+      if (!environmentManager.isServer()) {
+        client.mount()
       }
-    }
 
-    app.provide(clientKey, client)
+      let persisterUnmount = () => {
+        // noop
+      }
 
-    if (
-      process.env.NODE_ENV === 'development' &&
-      options.enableDevtoolsV6Plugin
-    ) {
-      setupDevtools(app, client)
-    }
-  },
+      if (options.clientPersister) {
+        if (client.isRestoring) {
+          client.isRestoring.value = true
+        }
+        const [unmount, promise] = options.clientPersister(client)
+        persisterUnmount = unmount
+        promise.then(
+          () => {
+            if (client.isRestoring) {
+              client.isRestoring.value = false
+            }
+            options.clientPersisterOnSuccess?.(client)
+          },
+          () => {
+            if (client.isRestoring) {
+              client.isRestoring.value = false
+            }
+          },
+        )
+      }
+
+      const cleanup = () => {
+        client.unmount()
+        persisterUnmount()
+      }
+
+      if (app.onUnmount) {
+        app.onUnmount(cleanup)
+      } else {
+        const originalUnmount = app.unmount
+        app.unmount = function vueQueryUnmount() {
+          cleanup()
+          originalUnmount()
+        }
+      }
+
+      app.provide(clientKey, client)
+
+      if (
+        process.env.NODE_ENV === 'development' &&
+        options.enableDevtoolsV6Plugin
+      ) {
+        setupDevtools(app, client)
+      }
+    },
+  }
 }

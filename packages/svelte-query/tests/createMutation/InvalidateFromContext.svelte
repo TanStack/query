@@ -2,7 +2,7 @@
   import { invalidateQueries } from '@tanstack/query-core'
   import { sleep } from '@tanstack/query-test-utils'
   import { createMutation, setQueryClientContext } from '../../src/index.js'
-  import type { QueryClient, QueryKey } from '@tanstack/query-core/full'
+  import type { QueryClient, QueryKey } from '@tanstack/query-core'
 
   type Props = {
     queryClient: QueryClient

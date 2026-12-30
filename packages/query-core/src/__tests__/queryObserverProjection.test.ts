@@ -1,9 +1,14 @@
 import {
   QueryClient,
   QueryObserver,
+  clear,
   defaultQueryFn,
+  getQueryData,
+  getQueryState,
   noop,
-} from '@tanstack/query-core/full'
+  resetQueries,
+  setQueryData,
+} from '@tanstack/query-core'
 import { createKey } from '@tanstack/query-test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -15,12 +20,12 @@ describe('observer data outcome after reset', () => {
   })
 
   afterEach(() => {
-    queryClient.clear()
+    clear(queryClient)
   })
 
   it('should not restore removed data when select throws for placeholderData after reset', async () => {
     const key = createKey()
-    queryClient.setQueryData(key, { label: 'first' })
+    setQueryData(queryClient, key, { label: 'first' })
     const placeholder: { label: string | null } = { label: null }
     const observer = new QueryObserver(queryClient, {
       queryKey: key,
@@ -40,9 +45,9 @@ describe('observer data outcome after reset', () => {
       isPlaceholderData: false,
     })
 
-    await queryClient.resetQueries({ queryKey: key })
+    await resetQueries(queryClient, { queryKey: key })
 
-    expect(queryClient.getQueryData(key)).toBeUndefined()
+    expect(getQueryData(queryClient, key)).toBeUndefined()
     expect(observer.getCurrentResult()).toMatchObject({
       status: 'error',
       data: undefined,
@@ -65,7 +70,7 @@ describe('observer data outcome after reset', () => {
       placeholderData: { label: null },
       select,
     } as const
-    queryClient.setQueryData(key, { label: 'first' })
+    setQueryData(queryClient, key, { label: 'first' })
     const observer = new QueryObserver(queryClient, options)
     const unsubscribe = observer.subscribe(noop)
     try {
@@ -79,9 +84,9 @@ describe('observer data outcome after reset', () => {
       })
       expect(select).toHaveBeenCalledTimes(2)
 
-      await queryClient.resetQueries({ queryKey: key })
+      await resetQueries(queryClient, { queryKey: key })
 
-      expect(queryClient.getQueryData(key)).toBeUndefined()
+      expect(getQueryData(queryClient, key)).toBeUndefined()
       const callsAfterReset = select.mock.calls.length
       const afterReset = reader.getSnapshot()
       expect(afterReset.error).toBe(error)
@@ -125,16 +130,16 @@ describe('observer callback errors', () => {
         undefined,
         undefined,
       )
-      expect(client.getQueryState(queryKey)?.status).toBe('pending')
+      expect(getQueryState(client, queryKey)?.status).toBe('pending')
 
-      client.setQueryData(queryKey, 1)
+      setQueryData(client, queryKey, 1)
       expect(reader.getSnapshot()).toMatchObject({
         status: 'success',
         error: null,
         data: 1,
       })
     } finally {
-      client.clear()
+      clear(client)
     }
   })
 
@@ -165,7 +170,7 @@ describe('observer callback errors', () => {
         data: 1,
       })
     } finally {
-      client.clear()
+      clear(client)
     }
   })
 
@@ -191,7 +196,7 @@ describe('observer callback errors', () => {
       reader.commit()
       expect(observer.getCurrentResult().data).toBe(3)
     } finally {
-      client.clear()
+      clear(client)
     }
   })
 
@@ -231,7 +236,7 @@ describe('observer callback errors', () => {
       expect(observer.getCurrentResult().data).toBe(second.data)
       expect(placeholderData).toHaveBeenCalledTimes(2)
     } finally {
-      client.clear()
+      clear(client)
     }
   })
 })

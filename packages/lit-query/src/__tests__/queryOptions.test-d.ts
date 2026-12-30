@@ -7,8 +7,12 @@ import {
 import {
   QueryClient,
   dataTagSymbol,
+  getQueryData,
+  getQueryState,
+  query as runQuery,
+  setQueryData,
   skipToken,
-} from '@tanstack/query-core/full'
+} from '@tanstack/query-core'
 import { createKey } from '@tanstack/query-test-utils'
 import { LitElement } from 'lit'
 import { assertType, describe, expectTypeOf, it } from 'vitest'
@@ -65,7 +69,7 @@ describe('queryOptions', () => {
       queryFn: () => Promise.resolve(5),
     })
 
-    const data = await new QueryClient().query(options)
+    const data = await runQuery(new QueryClient(), options)
     expectTypeOf(data).toEqualTypeOf<number>()
   })
 
@@ -76,7 +80,7 @@ describe('queryOptions', () => {
       select: (data) => data.toString(),
     })
 
-    const data = await new QueryClient().query(options)
+    const data = await runQuery(new QueryClient(), options)
     expectTypeOf(data).toEqualTypeOf<string>()
   })
 
@@ -87,7 +91,7 @@ describe('queryOptions', () => {
       enabled: false,
     })
 
-    const data = await new QueryClient().query(options)
+    const data = await runQuery(new QueryClient(), options)
     expectTypeOf(data).toEqualTypeOf<number>()
   })
 
@@ -97,7 +101,7 @@ describe('queryOptions', () => {
       queryFn: skipToken,
     })
 
-    const data = await new QueryClient().query(options)
+    const data = await runQuery(new QueryClient(), options)
     expectTypeOf(data).toEqualTypeOf<unknown>()
   })
 
@@ -163,7 +167,7 @@ describe('queryOptions', () => {
       queryFn: () => Promise.resolve({ id: 2, name: 'Grace' }),
     })
 
-    const data = new QueryClient().getQueryData(tagged)
+    const data = getQueryData(new QueryClient(), tagged)
     expectTypeOf(data).toEqualTypeOf<{ id: number; name: string } | undefined>()
   })
 
@@ -173,7 +177,7 @@ describe('queryOptions', () => {
       queryFn: () => Promise.resolve(5),
     })
 
-    const state = new QueryClient().getQueryState(tagged)
+    const state = getQueryState(new QueryClient(), tagged)
     expectTypeOf(state?.data).toEqualTypeOf<number | undefined>()
   })
 
@@ -183,7 +187,7 @@ describe('queryOptions', () => {
       queryFn: () => Promise.resolve(5),
     })
 
-    const data = new QueryClient().setQueryData(tagged, (prev) => {
+    const data = setQueryData(new QueryClient(), tagged, (prev) => {
       expectTypeOf(prev).toEqualTypeOf<number | undefined>()
       return prev
     })
@@ -199,11 +203,11 @@ describe('queryOptions', () => {
     const queryClient = new QueryClient()
 
     // @ts-expect-error value should be an object with id and name
-    queryClient.setQueryData(tagged, '5')
+    setQueryData(queryClient, tagged, '5')
     // @ts-expect-error value should be an object with id and name
-    queryClient.setQueryData(tagged, () => '5')
+    setQueryData(queryClient, tagged, () => '5')
 
-    const data = queryClient.setQueryData(tagged, {
+    const data = setQueryData(queryClient, tagged, {
       id: 3,
       name: 'Lin',
     })
@@ -216,7 +220,7 @@ describe('queryOptions', () => {
       queryFn: Math.random() > 0.5 ? skipToken : () => Promise.resolve(5),
     })
 
-    const data = new QueryClient().getQueryData(options.queryKey)
+    const data = getQueryData(new QueryClient(), options.queryKey)
     expectTypeOf(data).toEqualTypeOf<number | undefined>()
   })
 
@@ -226,7 +230,7 @@ describe('queryOptions', () => {
       queryFn: skipToken,
     })
 
-    const data = new QueryClient().getQueryData(options.queryKey)
+    const data = getQueryData(new QueryClient(), options.queryKey)
     expectTypeOf(data).toEqualTypeOf<unknown>()
     expectTypeOf(options.queryKey[dataTagSymbol]).toEqualTypeOf<unknown>()
   })

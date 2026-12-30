@@ -1,13 +1,17 @@
 import { persistQueryClientSave } from '@tanstack/query-persist-client-core'
 import { createKey, sleep } from '@tanstack/query-test-utils'
-import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client'
 import {
   QueryClient,
+  clear,
   defaultQueryFn,
+  getQueryData,
   noop,
+  query,
+  setQueryData,
   useQueries,
   useQuery,
-} from '@tanstack/react-query/full'
+} from '@tanstack/react-query'
+import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client'
 import { act, fireEvent, render } from '@testing-library/react'
 import * as React from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -70,12 +74,10 @@ describe('PersistQueryClientProvider', () => {
     const states: Array<UseQueryResult<string>> = []
 
     const queryClient = new QueryClient()
-    void queryClient
-      .query({
-        queryKey: key,
-        queryFn: () => sleep(10).then(() => 'hydrated'),
-      })
-      .catch(noop)
+    void query(queryClient, {
+      queryKey: key,
+      queryFn: () => sleep(10).then(() => 'hydrated'),
+    }).catch(noop)
     await vi.advanceTimersByTimeAsync(10)
 
     const persister = createMockPersister()
@@ -83,7 +85,7 @@ describe('PersistQueryClientProvider', () => {
     persistQueryClientSave({ queryClient, persister })
     await vi.advanceTimersByTimeAsync(0)
 
-    queryClient.clear()
+    clear(queryClient)
 
     function Page() {
       const state = useQuery({
@@ -141,12 +143,10 @@ describe('PersistQueryClientProvider', () => {
     const key = createKey()
 
     const queryClient = new QueryClient()
-    void queryClient
-      .query({
-        queryKey: key,
-        queryFn: () => sleep(10).then(() => 'hydrated'),
-      })
-      .catch(noop)
+    void query(queryClient, {
+      queryKey: key,
+      queryFn: () => sleep(10).then(() => 'hydrated'),
+    }).catch(noop)
     await vi.advanceTimersByTimeAsync(10)
 
     const persister = createMockPersister()
@@ -154,7 +154,7 @@ describe('PersistQueryClientProvider', () => {
     persistQueryClientSave({ queryClient, persister })
     await vi.advanceTimersByTimeAsync(0)
 
-    queryClient.clear()
+    clear(queryClient)
 
     function Page() {
       const state = useQuery({
@@ -168,7 +168,7 @@ describe('PersistQueryClientProvider', () => {
           <h2>fetchStatus: {state.fetchStatus}</h2>
           <button
             onClick={() => {
-              queryClient.setQueryData(key, 'updated')
+              setQueryData(queryClient, key, 'updated')
             }}
           >
             update
@@ -211,12 +211,10 @@ describe('PersistQueryClientProvider', () => {
     const states: Array<UseQueryResult> = []
 
     const queryClient = new QueryClient()
-    void queryClient
-      .query({
-        queryKey: key,
-        queryFn: () => sleep(10).then(() => 'hydrated'),
-      })
-      .catch(noop)
+    void query(queryClient, {
+      queryKey: key,
+      queryFn: () => sleep(10).then(() => 'hydrated'),
+    }).catch(noop)
     await vi.advanceTimersByTimeAsync(10)
 
     const persister = createMockPersister()
@@ -224,7 +222,7 @@ describe('PersistQueryClientProvider', () => {
     persistQueryClientSave({ queryClient, persister })
     await vi.advanceTimersByTimeAsync(0)
 
-    queryClient.clear()
+    clear(queryClient)
 
     function Page() {
       const [state] = useQueries({
@@ -287,12 +285,10 @@ describe('PersistQueryClientProvider', () => {
     const states: Array<DefinedUseQueryResult<string>> = []
 
     const queryClient = new QueryClient()
-    void queryClient
-      .query({
-        queryKey: key,
-        queryFn: () => sleep(10).then(() => 'hydrated'),
-      })
-      .catch(noop)
+    void query(queryClient, {
+      queryKey: key,
+      queryFn: () => sleep(10).then(() => 'hydrated'),
+    }).catch(noop)
     await vi.advanceTimersByTimeAsync(10)
 
     const persister = createMockPersister()
@@ -300,7 +296,7 @@ describe('PersistQueryClientProvider', () => {
     persistQueryClientSave({ queryClient, persister })
     await vi.advanceTimersByTimeAsync(0)
 
-    queryClient.clear()
+    clear(queryClient)
 
     function Page() {
       const state = useQuery({
@@ -363,12 +359,10 @@ describe('PersistQueryClientProvider', () => {
     const states: Array<UseQueryResult<string>> = []
 
     const queryClient = new QueryClient()
-    void queryClient
-      .query({
-        queryKey: key,
-        queryFn: () => sleep(10).then(() => 'hydrated'),
-      })
-      .catch(noop)
+    void query(queryClient, {
+      queryKey: key,
+      queryFn: () => sleep(10).then(() => 'hydrated'),
+    }).catch(noop)
     await vi.advanceTimersByTimeAsync(10)
 
     const persister = createMockPersister()
@@ -376,7 +370,7 @@ describe('PersistQueryClientProvider', () => {
     persistQueryClientSave({ queryClient, persister })
     await vi.advanceTimersByTimeAsync(0)
 
-    queryClient.clear()
+    clear(queryClient)
 
     let fetched = false
 
@@ -437,12 +431,10 @@ describe('PersistQueryClientProvider', () => {
     const key = createKey()
 
     const queryClient = new QueryClient()
-    void queryClient
-      .query({
-        queryKey: key,
-        queryFn: () => sleep(10).then(() => 'hydrated'),
-      })
-      .catch(noop)
+    void query(queryClient, {
+      queryKey: key,
+      queryFn: () => sleep(10).then(() => 'hydrated'),
+    }).catch(noop)
     await vi.advanceTimersByTimeAsync(10)
 
     const persister = createMockPersister()
@@ -450,7 +442,7 @@ describe('PersistQueryClientProvider', () => {
     persistQueryClientSave({ queryClient, persister })
     await vi.advanceTimersByTimeAsync(0)
 
-    queryClient.clear()
+    clear(queryClient)
 
     function Page() {
       const state = useQuery({
@@ -490,12 +482,10 @@ describe('PersistQueryClientProvider', () => {
     const key = createKey()
 
     const queryClient = new QueryClient()
-    void queryClient
-      .query({
-        queryKey: key,
-        queryFn: () => sleep(10).then(() => 'hydrated'),
-      })
-      .catch(noop)
+    void query(queryClient, {
+      queryKey: key,
+      queryFn: () => sleep(10).then(() => 'hydrated'),
+    }).catch(noop)
     await vi.advanceTimersByTimeAsync(10)
 
     const persister = createMockPersister()
@@ -503,7 +493,7 @@ describe('PersistQueryClientProvider', () => {
     persistQueryClientSave({ queryClient, persister })
     await vi.advanceTimersByTimeAsync(0)
 
-    queryClient.clear()
+    clear(queryClient)
 
     const states: Array<string> = []
 
@@ -606,12 +596,10 @@ describe('PersistQueryClientProvider', () => {
     const key = createKey()
 
     const queryClient = new QueryClient()
-    void queryClient
-      .query({
-        queryKey: key,
-        queryFn: () => sleep(10).then(() => 'hydrated'),
-      })
-      .catch(noop)
+    void query(queryClient, {
+      queryKey: key,
+      queryFn: () => sleep(10).then(() => 'hydrated'),
+    }).catch(noop)
     await vi.advanceTimersByTimeAsync(10)
 
     const persister = createMockPersister()
@@ -619,7 +607,7 @@ describe('PersistQueryClientProvider', () => {
     persistQueryClientSave({ queryClient, persister })
     await vi.advanceTimersByTimeAsync(0)
 
-    queryClient.clear()
+    clear(queryClient)
 
     const onSuccess = vi.fn<() => void>()
 
@@ -668,16 +656,16 @@ describe('PersistQueryClientProvider', () => {
     expect(rendered.getByText('fetchStatus: idle')).toBeInTheDocument()
 
     await act(() => vi.advanceTimersByTimeAsync(10))
-    expect(client1.getQueryData(key)).toBe('hydrated')
-    expect(client2.getQueryData(key)).toBeUndefined()
+    expect(getQueryData(client1, key)).toBe('hydrated')
+    expect(getQueryData(client2, key)).toBeUndefined()
     expect(rendered.getByText('pending')).toBeInTheDocument()
     expect(rendered.getByText('fetchStatus: fetching')).toBeInTheDocument()
 
     await act(() => vi.advanceTimersByTimeAsync(11))
     expect(rendered.getByText('queryFn2')).toBeInTheDocument()
     expect(rendered.getByText('fetchStatus: idle')).toBeInTheDocument()
-    expect(client1.getQueryData(key)).toBe('hydrated')
-    expect(client2.getQueryData(key)).toBe('queryFn2')
+    expect(getQueryData(client1, key)).toBe('hydrated')
+    expect(getQueryData(client2, key)).toBe('queryFn2')
 
     expect(queryFn1).toHaveBeenCalledTimes(0)
     expect(queryFn2).toHaveBeenCalledTimes(1)
@@ -706,12 +694,10 @@ describe('PersistQueryClientProvider', () => {
     const key = createKey()
 
     const queryClient = new QueryClient()
-    void queryClient
-      .query({
-        queryKey: key,
-        queryFn: () => sleep(10).then(() => 'hydrated'),
-      })
-      .catch(noop)
+    void query(queryClient, {
+      queryKey: key,
+      queryFn: () => sleep(10).then(() => 'hydrated'),
+    }).catch(noop)
     await vi.advanceTimersByTimeAsync(10)
 
     const persister = createPersister()
@@ -721,7 +707,7 @@ describe('PersistQueryClientProvider', () => {
     persistQueryClientSave({ queryClient, persister })
     await vi.advanceTimersByTimeAsync(0)
 
-    queryClient.clear()
+    clear(queryClient)
 
     function Page() {
       const state = useQuery({

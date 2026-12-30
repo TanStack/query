@@ -29,7 +29,7 @@ import type {
  * include `undefined`). At runtime, `data` is still `undefined` if `select` throws on its first call.
  * @see https://tanstack.com/query/latest/docs/framework/angular/guides/queries
  * @see {@link queryOptions} to share these options between `injectQuery` and imperative APIs like
- * `queryClient.query`.
+ * `query`.
  * @example
  * ```angular-ts
  * @Component({
@@ -81,7 +81,7 @@ export function injectQuery<
  * `isPending`/`isSuccess`/`isError` are type-guard methods for convenience.
  * @see https://tanstack.com/query/latest/docs/framework/angular/guides/queries
  * @see {@link queryOptions} to share these options between `injectQuery` and imperative APIs like
- * `queryClient.query`.
+ * `query`.
  * @example
  * ```angular-ts
  * @Component({

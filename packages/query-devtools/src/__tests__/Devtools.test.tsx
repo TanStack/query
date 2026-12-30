@@ -5,11 +5,17 @@ import {
   QueryCache,
   QueryClient,
   QueryObserver,
+  clear,
   dehydrate,
+  getQueryData,
+  getQueryState,
   hydrate,
   noop,
   onlineManager,
-} from '@tanstack/query-core/full'
+  removeQueries,
+  query as runQuery,
+  setQueryData,
+} from '@tanstack/query-core'
 import { createSignal } from 'solid-js'
 import { afterEach, assert, beforeEach, describe, expect, it, vi } from 'vitest'
 import { Devtools } from '../Devtools'
@@ -98,7 +104,7 @@ describe('Devtools', () => {
   afterEach(() => {
     cleanup()
     Object.keys(storage).forEach((key) => delete storage[key])
-    queryClient.clear()
+    clear(queryClient)
     onlineManager.setOnline(true)
     document.documentElement.style.fontSize = previousRootFontSize
     vi.useRealTimers()
@@ -155,7 +161,7 @@ describe('Devtools', () => {
 
   it('should render only visible queries from a large cache', () => {
     for (let index = 0; index < 2000; index++) {
-      queryClient.setQueryData(['large-cache', index], index)
+      setQueryData(queryClient, ['large-cache', index], index)
     }
 
     const rendered = renderDevtools({ initialIsOpen: true })
@@ -197,7 +203,8 @@ describe('Devtools', () => {
 
     function seedQueries(count = 1000) {
       for (let index = 0; index < count; index++) {
-        queryClient.setQueryData(
+        setQueryData(
+          queryClient,
           [`query-${String(index).padStart(4, '0')}`],
           `data-${index}`,
         )
@@ -218,7 +225,7 @@ describe('Devtools', () => {
       ).not.toBeInTheDocument()
       expect(rendered.getByLabelText('Query key ["query-0999"]')).toBeVisible()
 
-      queryClient.setQueryData(['query-0000'], 'updated-selected-data')
+      setQueryData(queryClient, ['query-0000'], 'updated-selected-data')
       await vi.advanceTimersByTimeAsync(0)
       expect(rendered.getByDisplayValue('updated-selected-data')).toBeVisible()
       viewport.scrollTo({ top: 0 })
@@ -245,7 +252,7 @@ describe('Devtools', () => {
       fireEvent.click(rendered.getByLabelText('Clear query cache'))
       await vi.advanceTimersByTimeAsync(0)
       expect(rendered.queryAllByLabelText(/^Query key /)).toHaveLength(0)
-      queryClient.setQueryData(['after-clear'], 'restored')
+      setQueryData(queryClient, ['after-clear'], 'restored')
       await vi.advanceTimersByTimeAsync(0)
       viewport.scrollTo({ top: viewport.scrollTop })
       expect(rendered.getByLabelText('Query key ["after-clear"]')).toBeVisible()
@@ -266,7 +273,7 @@ describe('Devtools', () => {
       seedQueries()
       const rendered = renderDevtools({ initialIsOpen: true })
       const styleChanges = await countStyleChanges(rendered.container, () =>
-        queryClient.clear(),
+        clear(queryClient),
       )
 
       expect(styleChanges).toBe(1)
@@ -280,7 +287,7 @@ describe('Devtools', () => {
         { 'TanstackQueryDevtools.sort': 'query hash' },
       )
       const styleChanges = await countStyleChanges(rendered.container, () =>
-        queryClient.removeQueries({
+        removeQueries(queryClient, {
           predicate: (query) => String(query.queryKey[0]) < 'query-0500',
         }),
       )
@@ -478,8 +485,8 @@ describe('Devtools', () => {
 
       it('should keep cache notifications and cleanup independent for the same query key', async () => {
         const secondClient = new QueryClient()
-        queryClient.setQueryData(['shared-key'], 'first-data')
-        secondClient.setQueryData(['shared-key'], 'second-data')
+        setQueryData(queryClient, ['shared-key'], 'first-data')
+        setQueryData(secondClient, ['shared-key'], 'second-data')
         const firstRender = mount()
         const secondRender = mount(secondClient)
         const first = within(firstRender.container)
@@ -487,7 +494,7 @@ describe('Devtools', () => {
         fireEvent.click(first.getByLabelText('Query key ["shared-key"]'))
         fireEvent.click(second.getByLabelText('Query key ["shared-key"]'))
 
-        secondClient.setQueryData(['shared-key'], 'updated-second')
+        setQueryData(secondClient, ['shared-key'], 'updated-second')
         await vi.advanceTimersByTimeAsync(0)
         expect(first.getByDisplayValue('first-data')).toBeInTheDocument()
         expect(
@@ -496,10 +503,10 @@ describe('Devtools', () => {
         expect(second.getByDisplayValue('updated-second')).toBeInTheDocument()
 
         secondRender.unmount()
-        queryClient.setQueryData(['shared-key'], 'updated-first')
+        setQueryData(queryClient, ['shared-key'], 'updated-first')
         await vi.advanceTimersByTimeAsync(0)
         expect(first.getByDisplayValue('updated-first')).toBeInTheDocument()
-        secondClient.clear()
+        clear(secondClient)
       })
 
       it('should keep mutation selection, notifications, and cleanup independent', async () => {
@@ -534,7 +541,7 @@ describe('Devtools', () => {
         await firstMutation.execute({})
         await vi.advanceTimersByTimeAsync(0)
         expect(first.getByText('Mutation Details')).toBeInTheDocument()
-        secondClient.clear()
+        clear(secondClient)
       })
 
       it('should keep offline indicators independent for different online managers', () => {
@@ -584,8 +591,8 @@ describe('Devtools', () => {
 
       it('should switch cache subscriptions when the client changes', async () => {
         const secondClient = new QueryClient()
-        queryClient.setQueryData(['switch-key'], 'old-client')
-        secondClient.setQueryData(['switch-key'], 'new-client')
+        setQueryData(queryClient, ['switch-key'], 'old-client')
+        setQueryData(secondClient, ['switch-key'], 'new-client')
         const [client, setClient] = createSignal(queryClient)
         const Component =
           mode === 'full' ? DevtoolsComponent : DevtoolsPanelComponent
@@ -603,20 +610,20 @@ describe('Devtools', () => {
         expect(panel.getByDisplayValue('old-client')).toBeInTheDocument()
         setClient(secondClient)
         expect(panel.getByDisplayValue('new-client')).toBeInTheDocument()
-        secondClient.setQueryData(['switch-key'], 'new-update')
+        setQueryData(secondClient, ['switch-key'], 'new-update')
         await vi.advanceTimersByTimeAsync(0)
         expect(panel.getByDisplayValue('new-update')).toBeInTheDocument()
-        queryClient.setQueryData(['switch-key'], 'old-update')
+        setQueryData(queryClient, ['switch-key'], 'old-update')
         await vi.advanceTimersByTimeAsync(0)
         expect(panel.getByDisplayValue('new-update')).toBeInTheDocument()
         rendered.unmount()
-        secondClient.clear()
+        clear(secondClient)
       })
 
       it('should drop pending query cache updates of the previous client when the client changes', async () => {
         const secondClient = new QueryClient()
-        queryClient.setQueryData(['switch-key'], 'old-client')
-        secondClient.setQueryData(['switch-key'], 'new-client')
+        setQueryData(queryClient, ['switch-key'], 'old-client')
+        setQueryData(secondClient, ['switch-key'], 'new-client')
         const [client, setClient] = createSignal(queryClient)
         const Component =
           mode === 'full' ? DevtoolsComponent : DevtoolsPanelComponent
@@ -633,7 +640,7 @@ describe('Devtools', () => {
         fireEvent.click(panel.getByLabelText('Query key ["switch-key"]'))
         expect(panel.getByDisplayValue('old-client')).toBeInTheDocument()
 
-        queryClient.setQueryData(['switch-key'], 'pending-old-update')
+        setQueryData(queryClient, ['switch-key'], 'pending-old-update')
         setClient(secondClient)
         await vi.advanceTimersByTimeAsync(0)
 
@@ -642,7 +649,7 @@ describe('Devtools', () => {
           panel.queryByDisplayValue('pending-old-update'),
         ).not.toBeInTheDocument()
         rendered.unmount()
-        secondClient.clear()
+        clear(secondClient)
       })
 
       it('should switch mutation cache subscriptions when the client changes', async () => {
@@ -670,7 +677,7 @@ describe('Devtools', () => {
         await vi.advanceTimersByTimeAsync(0)
         expect(panel.getAllByLabelText(/Mutation submitted at/)).toHaveLength(1)
         rendered.unmount()
-        secondClient.clear()
+        clear(secondClient)
       })
 
       it('should drop queued mutation cache updates from the previous client', async () => {
@@ -699,7 +706,7 @@ describe('Devtools', () => {
         await vi.advanceTimersByTimeAsync(0)
         expect(panel.getByLabelText('Pending: 0')).toBeInTheDocument()
         rendered.unmount()
-        secondClient.clear()
+        clear(secondClient)
       })
 
       it.each([
@@ -712,19 +719,19 @@ describe('Devtools', () => {
         {
           action: 'Invalidate',
           isApplied: (client: QueryClient) =>
-            client.getQueryState(['switch-key'])?.isInvalidated === true,
+            getQueryState(client, ['switch-key'])?.isInvalidated === true,
         },
         {
           action: 'Reset',
           isApplied: (client: QueryClient) =>
-            client.getQueryData(['switch-key']) === undefined,
+            getQueryData(client, ['switch-key']) === undefined,
         },
       ])(
         'should apply "$action" to the new client after the client changes',
         ({ action, isApplied }) => {
           const secondClient = new QueryClient()
-          queryClient.setQueryData(['switch-key'], 'old-client')
-          secondClient.setQueryData(['switch-key'], 'new-client')
+          setQueryData(queryClient, ['switch-key'], 'old-client')
+          setQueryData(secondClient, ['switch-key'], 'new-client')
           const [client, setClient] = createSignal(queryClient)
           const Component =
             mode === 'full' ? DevtoolsComponent : DevtoolsPanelComponent
@@ -746,14 +753,14 @@ describe('Devtools', () => {
           expect(isApplied(secondClient)).toBe(true)
           expect(isApplied(queryClient)).toBe(false)
           rendered.unmount()
-          secondClient.clear()
+          clear(secondClient)
         },
       )
 
       it('should apply "Restore Error" to the new client after the client changes', async () => {
         const secondClient = new QueryClient()
-        queryClient.setQueryData(['switch-key'], 'old-client')
-        secondClient.setQueryData(['switch-key'], 'new-client')
+        setQueryData(queryClient, ['switch-key'], 'old-client')
+        setQueryData(secondClient, ['switch-key'], 'new-client')
         const [client, setClient] = createSignal(queryClient)
         const Component =
           mode === 'full' ? DevtoolsComponent : DevtoolsPanelComponent
@@ -771,18 +778,20 @@ describe('Devtools', () => {
         setClient(secondClient)
         fireEvent.click(panel.getByText('Trigger Error'))
         await vi.advanceTimersByTimeAsync(0)
-        expect(secondClient.getQueryState(['switch-key'])?.status).toBe('error')
+        expect(getQueryState(secondClient, ['switch-key'])?.status).toBe(
+          'error',
+        )
 
         fireEvent.click(panel.getByText('Restore Error'))
-        expect(secondClient.getQueryState(['switch-key'])?.status).toBe(
+        expect(getQueryState(secondClient, ['switch-key'])?.status).toBe(
           'pending',
         )
-        expect(queryClient.getQueryState(['switch-key'])?.status).toBe(
+        expect(getQueryState(queryClient, ['switch-key'])?.status).toBe(
           'success',
         )
-        expect(queryClient.getQueryData(['switch-key'])).toBe('old-client')
+        expect(getQueryData(queryClient, ['switch-key'])).toBe('old-client')
         rendered.unmount()
-        secondClient.clear()
+        clear(secondClient)
       })
 
       it.each([
@@ -825,8 +834,8 @@ describe('Devtools', () => {
         ({ edit, expected }) => {
           const secondClient = new QueryClient()
           const oldData = { name: 'old', count: 1, list: ['a'], flag: true }
-          queryClient.setQueryData(['switch-key'], oldData)
-          secondClient.setQueryData(['switch-key'], {
+          setQueryData(queryClient, ['switch-key'], oldData)
+          setQueryData(secondClient, ['switch-key'], {
             name: 'new',
             count: 2,
             list: ['b'],
@@ -850,12 +859,12 @@ describe('Devtools', () => {
           expect(panel.getByDisplayValue('new')).toBeInTheDocument()
 
           edit(panel)
-          expect(secondClient.getQueryData(['switch-key'])).toStrictEqual(
+          expect(getQueryData(secondClient, ['switch-key'])).toStrictEqual(
             expected,
           )
-          expect(queryClient.getQueryData(['switch-key'])).toBe(oldData)
+          expect(getQueryData(queryClient, ['switch-key'])).toBe(oldData)
           rendered.unmount()
-          secondClient.clear()
+          clear(secondClient)
         },
       )
 
@@ -875,8 +884,8 @@ describe('Devtools', () => {
 
       it('should keep query selection independent between clients', () => {
         const secondClient = new QueryClient()
-        queryClient.setQueryData(['isolation-a'], 'a')
-        secondClient.setQueryData(['isolation-b'], 'b')
+        setQueryData(queryClient, ['isolation-a'], 'a')
+        setQueryData(secondClient, ['isolation-b'], 'b')
         const first = within(mount().container)
         const secondRender = mount(secondClient)
         const second = within(secondRender.container)
@@ -889,7 +898,7 @@ describe('Devtools', () => {
         expect(second.getByText('Query Details')).toBeInTheDocument()
         expect(first.getByText('Query Details')).toBeInTheDocument()
         secondRender.unmount()
-        secondClient.clear()
+        clear(secondClient)
       })
     },
   )
@@ -996,8 +1005,8 @@ describe('Devtools', () => {
 
   describe('query list', () => {
     it('should render a row for each query in the cache', () => {
-      queryClient.setQueryData(['posts'], [{ id: 1 }])
-      queryClient.setQueryData(['users', 'me'], { id: 'u1' })
+      setQueryData(queryClient, ['posts'], [{ id: 1 }])
+      setQueryData(queryClient, ['users', 'me'], { id: 'u1' })
       const rendered = renderDevtools({ initialIsOpen: true })
 
       expect(
@@ -1015,15 +1024,15 @@ describe('Devtools', () => {
         rendered.queryByLabelText(/Query key \["new"\]/),
       ).not.toBeInTheDocument()
 
-      queryClient.setQueryData(['new'], 'hello')
+      setQueryData(queryClient, ['new'], 'hello')
       await vi.advanceTimersByTimeAsync(0)
 
       expect(rendered.getByLabelText(/Query key \["new"\]/)).toBeInTheDocument()
     })
 
     it('should filter queries by "queryHash"', () => {
-      queryClient.setQueryData(['posts'], [])
-      queryClient.setQueryData(['users'], [])
+      setQueryData(queryClient, ['posts'], [])
+      setQueryData(queryClient, ['users'], [])
       const rendered = renderDevtools({ initialIsOpen: true })
 
       fireEvent.input(rendered.getByLabelText('Filter queries by query key'), {
@@ -1079,9 +1088,9 @@ describe('Devtools', () => {
     })
 
     it('should filter queries by data keys and values in the "data" scope', () => {
-      queryClient.setQueryData(['posts'], [{ id: 1, author: 'Alice' }])
-      queryClient.setQueryData(['users'], { alice: { role: 'admin' } })
-      queryClient.setQueryData(['alice-settings'], { theme: 'dark' })
+      setQueryData(queryClient, ['posts'], [{ id: 1, author: 'Alice' }])
+      setQueryData(queryClient, ['users'], { alice: { role: 'admin' } })
+      setQueryData(queryClient, ['alice-settings'], { theme: 'dark' })
       const rendered = renderDevtools(
         { initialIsOpen: true },
         { 'TanstackQueryDevtools.filterScope': 'data' },
@@ -1101,9 +1110,9 @@ describe('Devtools', () => {
     })
 
     it('should match either the key or the data in the "all" scope', () => {
-      queryClient.setQueryData(['posts'], { author: 'alice' })
-      queryClient.setQueryData(['alice-settings'], { theme: 'dark' })
-      queryClient.setQueryData(['users'], { name: 'bob' })
+      setQueryData(queryClient, ['posts'], { author: 'alice' })
+      setQueryData(queryClient, ['alice-settings'], { theme: 'dark' })
+      setQueryData(queryClient, ['users'], { name: 'bob' })
       const rendered = renderDevtools(
         { initialIsOpen: true },
         { 'TanstackQueryDevtools.filterScope': 'all' },
@@ -1123,8 +1132,8 @@ describe('Devtools', () => {
     })
 
     it('should update data filter results when query data changes', async () => {
-      queryClient.setQueryData(['posts'], { status: 'draft' })
-      queryClient.setQueryData(['users'], { status: 'active' })
+      setQueryData(queryClient, ['posts'], { status: 'draft' })
+      setQueryData(queryClient, ['users'], { status: 'active' })
       const rendered = renderDevtools(
         { initialIsOpen: true },
         { 'TanstackQueryDevtools.filterScope': 'data' },
@@ -1135,18 +1144,18 @@ describe('Devtools', () => {
       })
       expect(rendered.queryAllByLabelText(/^Query key /)).toHaveLength(0)
 
-      queryClient.setQueryData(['posts'], { status: 'published' })
+      setQueryData(queryClient, ['posts'], { status: 'published' })
       await vi.advanceTimersByTimeAsync(0)
       expect(rendered.getByLabelText('Query key ["posts"]')).toBeInTheDocument()
 
-      queryClient.setQueryData(['posts'], { status: 'archived' })
+      setQueryData(queryClient, ['posts'], { status: 'archived' })
       await vi.advanceTimersByTimeAsync(0)
       expect(rendered.queryAllByLabelText(/^Query key /)).toHaveLength(0)
     })
 
     it('should keep the previous results until a slow data search for the latest filter is ready', async () => {
       for (let index = 0; index < 6; index++) {
-        queryClient.setQueryData(['item', index], {
+        setQueryData(queryClient, ['item', index], {
           name: index % 2 ? 'needle' : 'hay',
         })
       }
@@ -1177,8 +1186,8 @@ describe('Devtools', () => {
     })
 
     it('should clear all queries when the clear cache button is clicked', async () => {
-      queryClient.setQueryData(['posts'], [])
-      queryClient.setQueryData(['users'], [])
+      setQueryData(queryClient, ['posts'], [])
+      setQueryData(queryClient, ['users'], [])
       const rendered = renderDevtools({ initialIsOpen: true })
 
       fireEvent.click(rendered.getByLabelText('Clear query cache'))
@@ -1216,7 +1225,7 @@ describe('Devtools', () => {
           queryKey: { hashFn: () => 'custom-posts-hash' },
         }),
       })
-      queryClient.query({
+      runQuery(queryClient, {
         queryKey: ['posts'],
         queryFn: () => [{ id: 1 }],
       })
@@ -1312,7 +1321,7 @@ describe('Devtools', () => {
 
     it('should render a query row when an object query key is mutated in place', () => {
       const filters = { page: 1 }
-      queryClient.setQueryData(['mutable-key', filters], 'x')
+      setQueryData(queryClient, ['mutable-key', filters], 'x')
       filters.page = 2
 
       const rendered = renderDevtools({ initialIsOpen: true })
@@ -1425,7 +1434,7 @@ describe('Devtools', () => {
       // secondBreakpoint = 796; pick a width comfortably below it so the
       // PiP panel evaluates its narrow (`flex-direction: column`) branch.
       const { pipDocument } = stubPipWindow({ innerWidth: 500 })
-      queryClient.setQueryData(['narrow-pip-query'], { hello: 'world' })
+      setQueryData(queryClient, ['narrow-pip-query'], { hello: 'world' })
       const rendered = renderDevtools({ initialIsOpen: true })
 
       fireEvent.click(
@@ -1471,7 +1480,7 @@ describe('Devtools', () => {
 
       expect(rendered.getByLabelText('Inactive: 0')).toBeInTheDocument()
 
-      queryClient.setQueryData(['posts'], [{ id: 1 }])
+      setQueryData(queryClient, ['posts'], [{ id: 1 }])
       await vi.advanceTimersByTimeAsync(0)
 
       expect(rendered.getByLabelText('Inactive: 1')).toBeInTheDocument()
@@ -1557,10 +1566,10 @@ describe('Devtools', () => {
 
   describe('Data Explorer search', () => {
     it('should search only query Data and reset search when the selection changes', async () => {
-      queryClient.setQueryData(['search-first'], {
+      setQueryData(queryClient, ['search-first'], {
         nested: { name: 'first needle' },
       })
-      queryClient.setQueryData(['search-second'], {
+      setQueryData(queryClient, ['search-second'], {
         nested: { name: 'second' },
       })
       const rendered = renderDevtools({ initialIsOpen: true })
@@ -1579,7 +1588,7 @@ describe('Devtools', () => {
         'data-search-match',
         'true',
       )
-      queryClient.setQueryData(['search-first'], {
+      setQueryData(queryClient, ['search-first'], {
         nested: { name: 'updated needle' },
       })
       await vi.advanceTimersByTimeAsync(0)
@@ -1638,8 +1647,8 @@ describe('Devtools', () => {
     it.each(['key', 'data', 'all'] as const)(
       'should initialize the query Data search from the %s scope',
       (scope) => {
-        queryClient.setQueryData(['needle-first'], { name: 'first needle' })
-        queryClient.setQueryData(['needle-second'], { name: 'second needle' })
+        setQueryData(queryClient, ['needle-first'], { name: 'first needle' })
+        setQueryData(queryClient, ['needle-second'], { name: 'second needle' })
         const rendered = renderDevtools(
           { initialIsOpen: true },
           { 'TanstackQueryDevtools.filterScope': scope },
@@ -1711,7 +1720,7 @@ describe('Devtools', () => {
 
   describe('query details', () => {
     it('should open the query details panel when a query row is clicked', () => {
-      queryClient.setQueryData(['posts'], [{ id: 1 }])
+      setQueryData(queryClient, ['posts'], [{ id: 1 }])
       const rendered = renderDevtools({ initialIsOpen: true })
 
       fireEvent.click(rendered.getByLabelText(/Query key \["posts"\]/))
@@ -1719,7 +1728,7 @@ describe('Devtools', () => {
     })
 
     it('should close the query details panel when the same row is clicked again', () => {
-      queryClient.setQueryData(['details-toggle'], [{ id: 1 }])
+      setQueryData(queryClient, ['details-toggle'], [{ id: 1 }])
       const rendered = renderDevtools({ initialIsOpen: true })
 
       fireEvent.click(rendered.getByLabelText(/Query key \["details-toggle"\]/))
@@ -1730,7 +1739,7 @@ describe('Devtools', () => {
 
   describe('query actions', () => {
     it('should remove the query when the "Remove" button is clicked', async () => {
-      queryClient.setQueryData(['action-remove'], [{ id: 1 }])
+      setQueryData(queryClient, ['action-remove'], [{ id: 1 }])
       const rendered = renderDevtools({ initialIsOpen: true })
 
       fireEvent.click(rendered.getByLabelText(/Query key \["action-remove"\]/))
@@ -1742,16 +1751,16 @@ describe('Devtools', () => {
     })
 
     it('should reset the query when the "Reset" button is clicked', () => {
-      queryClient.setQueryData(['action-reset'], [{ id: 1 }])
+      setQueryData(queryClient, ['action-reset'], [{ id: 1 }])
       const rendered = renderDevtools({ initialIsOpen: true })
 
       fireEvent.click(rendered.getByLabelText(/Query key \["action-reset"\]/))
       fireEvent.click(rendered.getByText('Reset'))
-      expect(queryClient.getQueryData(['action-reset'])).toBeUndefined()
+      expect(getQueryData(queryClient, ['action-reset'])).toBeUndefined()
     })
 
     it('should invalidate the query when the "Invalidate" button is clicked', () => {
-      queryClient.setQueryData(['action-invalidate'], [{ id: 1 }])
+      setQueryData(queryClient, ['action-invalidate'], [{ id: 1 }])
       const rendered = renderDevtools({ initialIsOpen: true })
 
       fireEvent.click(
@@ -1759,12 +1768,12 @@ describe('Devtools', () => {
       )
       fireEvent.click(rendered.getByText('Invalidate'))
       expect(
-        queryClient.getQueryState(['action-invalidate'])?.isInvalidated,
+        getQueryState(queryClient, ['action-invalidate'])?.isInvalidated,
       ).toBe(true)
     })
 
     it('should dispatch a "REFETCH" event when "Refetch" is clicked', () => {
-      queryClient.setQueryData(['action-refetch'], [{ id: 1 }])
+      setQueryData(queryClient, ['action-refetch'], [{ id: 1 }])
       const rendered = renderDevtools({ initialIsOpen: true })
 
       const listener = vi.fn<EventListener>()
@@ -1786,16 +1795,16 @@ describe('Devtools', () => {
     })
 
     it('should set the query status to "error" when "Trigger Error" is clicked', () => {
-      queryClient.setQueryData(['action-error'], [{ id: 1 }])
+      setQueryData(queryClient, ['action-error'], [{ id: 1 }])
       const rendered = renderDevtools({ initialIsOpen: true })
 
       fireEvent.click(rendered.getByLabelText(/Query key \["action-error"\]/))
       fireEvent.click(rendered.getByText('Trigger Error'))
-      expect(queryClient.getQueryState(['action-error'])?.status).toBe('error')
+      expect(getQueryState(queryClient, ['action-error'])?.status).toBe('error')
     })
 
     it('should restore the query status when "Restore Error" is clicked after "Trigger Error"', async () => {
-      queryClient.setQueryData(['action-restore-error'], [{ id: 1 }])
+      setQueryData(queryClient, ['action-restore-error'], [{ id: 1 }])
       const rendered = renderDevtools({ initialIsOpen: true })
 
       fireEvent.click(
@@ -1804,7 +1813,7 @@ describe('Devtools', () => {
       fireEvent.click(rendered.getByText('Trigger Error'))
       await vi.advanceTimersByTimeAsync(0)
       fireEvent.click(rendered.getByText('Restore Error'))
-      expect(queryClient.getQueryState(['action-restore-error'])?.status).toBe(
+      expect(getQueryState(queryClient, ['action-restore-error'])?.status).toBe(
         'pending',
       )
     })
@@ -1813,12 +1822,10 @@ describe('Devtools', () => {
       const queryFn = vi.fn<() => Promise<string>>(() =>
         Promise.resolve('original'),
       )
-      void queryClient
-        .query({
-          queryKey: ['action-restore-loading'],
-          queryFn,
-        })
-        .catch(noop)
+      void runQuery(queryClient, {
+        queryKey: ['action-restore-loading'],
+        queryFn,
+      }).catch(noop)
       await vi.advanceTimersByTimeAsync(0)
       expect(queryFn).toHaveBeenCalledTimes(1)
 
@@ -1833,7 +1840,7 @@ describe('Devtools', () => {
       fireEvent.click(rendered.getByText('Trigger Loading'))
       await vi.advanceTimersByTimeAsync(0)
       expect(
-        queryClient.getQueryState(['action-restore-loading'])?.status,
+        getQueryState(queryClient, ['action-restore-loading'])?.status,
       ).toBe('pending')
 
       // Second click runs `restoreQueryAfterLoadingOrError`, which cancels the
@@ -1841,7 +1848,7 @@ describe('Devtools', () => {
       fireEvent.click(rendered.getByText('Restore Loading'))
       await vi.advanceTimersByTimeAsync(0)
       expect(queryFn).toHaveBeenCalledTimes(2)
-      expect(queryClient.getQueryData(['action-restore-loading'])).toBe(
+      expect(getQueryData(queryClient, ['action-restore-loading'])).toBe(
         'original',
       )
     })
@@ -1853,7 +1860,7 @@ describe('Devtools', () => {
             setTimeout(() => resolve('restored'), 10),
           ),
       })
-      queryClient.setQueryData(['action-restore-loading-disabled'], 'initial')
+      setQueryData(queryClient, ['action-restore-loading-disabled'], 'initial')
       const rendered = renderDevtools({ initialIsOpen: true })
       fireEvent.click(
         rendered.getByLabelText(
@@ -1870,7 +1877,7 @@ describe('Devtools', () => {
       await vi.advanceTimersByTimeAsync(10)
       expect(rendered.getByText('Trigger Loading')).toBeEnabled()
       expect(
-        queryClient.getQueryData(['action-restore-loading-disabled']),
+        getQueryData(queryClient, ['action-restore-loading-disabled']),
       ).toBe('restored')
     })
   })
@@ -2042,7 +2049,7 @@ describe('Devtools', () => {
 
   describe('data edit', () => {
     it('should switch to data editor when "Bulk Edit Data" is clicked', () => {
-      queryClient.setQueryData(['edit-data'], { name: 'a' })
+      setQueryData(queryClient, ['edit-data'], { name: 'a' })
       const rendered = renderDevtools({ initialIsOpen: true })
 
       fireEvent.click(rendered.getByLabelText(/Query key \["edit-data"\]/))
@@ -2053,7 +2060,7 @@ describe('Devtools', () => {
     })
 
     it('should save the edited data when the form is submitted', () => {
-      queryClient.setQueryData(['edit-save'], { name: 'a' })
+      setQueryData(queryClient, ['edit-save'], { name: 'a' })
       const rendered = renderDevtools({ initialIsOpen: true })
 
       fireEvent.click(rendered.getByLabelText(/Query key \["edit-save"\]/))
@@ -2064,13 +2071,13 @@ describe('Devtools', () => {
         target: { value: JSON.stringify({ name: 'b' }) },
       })
       fireEvent.submit(textarea.closest('form')!)
-      expect(queryClient.getQueryData(['edit-save'])).toStrictEqual({
+      expect(getQueryData(queryClient, ['edit-save'])).toStrictEqual({
         name: 'b',
       })
     })
 
     it('should set an error state when the edited data is invalid JSON', () => {
-      queryClient.setQueryData(['edit-invalid'], { name: 'a' })
+      setQueryData(queryClient, ['edit-invalid'], { name: 'a' })
       const rendered = renderDevtools({ initialIsOpen: true })
 
       fireEvent.click(rendered.getByLabelText(/Query key \["edit-invalid"\]/))
@@ -2083,7 +2090,7 @@ describe('Devtools', () => {
     })
 
     it('should clear the error state when the textarea is focused after a submit failure', () => {
-      queryClient.setQueryData(['edit-refocus'], { name: 'a' })
+      setQueryData(queryClient, ['edit-refocus'], { name: 'a' })
       const rendered = renderDevtools({ initialIsOpen: true })
 
       fireEvent.click(rendered.getByLabelText(/Query key \["edit-refocus"\]/))
@@ -2099,7 +2106,7 @@ describe('Devtools', () => {
     })
 
     it('should return to the data view when the editor "Cancel" button is clicked', () => {
-      queryClient.setQueryData(['edit-cancel'], { name: 'a' })
+      setQueryData(queryClient, ['edit-cancel'], { name: 'a' })
       const rendered = renderDevtools({ initialIsOpen: true })
 
       fireEvent.click(rendered.getByLabelText(/Query key \["edit-cancel"\]/))
@@ -2118,7 +2125,7 @@ describe('Devtools', () => {
 
   describe('error type select', () => {
     it('should render the error type select when "errorTypes" is provided', () => {
-      queryClient.setQueryData(['error-select'], [{ id: 1 }])
+      setQueryData(queryClient, ['error-select'], [{ id: 1 }])
       const rendered = renderDevtools({
         initialIsOpen: true,
         errorTypes: [
@@ -2136,7 +2143,7 @@ describe('Devtools', () => {
     })
 
     it('should trigger error when an error type is selected', () => {
-      queryClient.setQueryData(['error-select-trigger'], [{ id: 1 }])
+      setQueryData(queryClient, ['error-select-trigger'], [{ id: 1 }])
       const rendered = renderDevtools({
         initialIsOpen: true,
         errorTypes: [
@@ -2152,7 +2159,7 @@ describe('Devtools', () => {
       )
       const select = rendered.getByLabelText('Select error type to trigger')
       fireEvent.change(select, { target: { value: 'NetworkError' } })
-      expect(queryClient.getQueryState(['error-select-trigger'])?.status).toBe(
+      expect(getQueryState(queryClient, ['error-select-trigger'])?.status).toBe(
         'error',
       )
     })
@@ -2189,8 +2196,8 @@ describe('Devtools', () => {
         enabled: false,
       })
       const unsubscribe = disabled.subscribe(() => {})
-      queryClient.setQueryData(['hide-test-disabled'], 'x')
-      queryClient.setQueryData(['hide-test-active'], 'y')
+      setQueryData(queryClient, ['hide-test-disabled'], 'x')
+      setQueryData(queryClient, ['hide-test-active'], 'y')
 
       try {
         const rendered = renderDevtools(
@@ -2216,8 +2223,8 @@ describe('Devtools', () => {
         enabled: false,
       })
       const unsubscribe = disabled.subscribe(() => {})
-      queryClient.setQueryData(['hide-prop-disabled'], 'x')
-      queryClient.setQueryData(['hide-prop-active'], 'y')
+      setQueryData(queryClient, ['hide-prop-disabled'], 'x')
+      setQueryData(queryClient, ['hide-prop-active'], 'y')
 
       try {
         const rendered = renderDevtools({
@@ -2243,7 +2250,7 @@ describe('Devtools', () => {
         enabled: false,
       })
       const unsubscribe = disabled.subscribe(() => {})
-      queryClient.setQueryData(['hide-override-disabled'], 'x')
+      setQueryData(queryClient, ['hide-override-disabled'], 'x')
 
       try {
         const rendered = renderDevtools(
@@ -2771,7 +2778,7 @@ describe('Devtools', () => {
     })
 
     it('should close the query details panel when dragging shrinks the panel below the minimum height', () => {
-      queryClient.setQueryData(['shrink-below-min-height'], [{ id: 1 }])
+      setQueryData(queryClient, ['shrink-below-min-height'], [{ id: 1 }])
       const rendered = renderDevtools({
         position: 'bottom',
         initialIsOpen: true,

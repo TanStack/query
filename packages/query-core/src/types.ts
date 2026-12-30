@@ -372,7 +372,7 @@ export type NotifyOnChangeProps = 'all' | 'none'
 
 /**
  * The options of a query itself — its `queryKey`, `queryFn`, retries, `gcTime`, `initialData`,
- * `meta`, and so on — shared by observers and the `QueryClient` methods that fetch queries.
+ * `meta`, and so on — shared by observers and the `query` and `infiniteQuery` functions.
  */
 export interface QueryOptions<
   TQueryFnData = unknown,

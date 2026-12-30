@@ -89,6 +89,7 @@ Use [`queryOptions`](./reference/functions/queryOptions.md), [`infiniteQueryOpti
 
 ```ts
 import {
+  query,
   QueryClient,
   createQueryController,
   noop,
@@ -110,10 +111,10 @@ class TodosView extends LitElement {
   private readonly todos = createQueryController(this, todosOptions())
 }
 
-void queryClient.query(todosOptions()).catch(noop)
+void query(queryClient, todosOptions()).catch(noop)
 ```
 
-The branded `queryKey` returned from `queryOptions` also helps APIs like `queryClient.getQueryData` understand the data type.
+The branded `queryKey` returned from `queryOptions` also helps APIs like `getQueryData` understand the data type.
 
 ## Global Register Types
 

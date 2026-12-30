@@ -1,4 +1,4 @@
-import { QueryClient, useQuery } from '@tanstack/react-query/full'
+import { QueryClient, clear, useQuery } from '@tanstack/react-query'
 import { expect } from 'vitest'
 import { createIssue, range } from '../../fixtures'
 import { flushMicrotasks, memoryBenchmark } from '../../harness'
@@ -31,7 +31,7 @@ const app = createApp(client)
 // if a mounted `useQuery` or its query needs more memory.
 memoryBenchmark('mount 1,000 rows that load a query each', () => {
   app.render(null)
-  client.clear()
+  clear(client)
 
   return {
     async run() {

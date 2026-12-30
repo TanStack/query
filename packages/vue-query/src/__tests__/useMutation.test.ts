@@ -1,6 +1,13 @@
 import { getQueryData, invalidateQueries, noop } from '@tanstack/query-core'
 import { createKey, sleep } from '@tanstack/query-test-utils'
-import { useMutation, useQueryClient } from '@tanstack/vue-query'
+import {
+  cancelQueries,
+  getQueryState,
+  isMutating,
+  setQueryData,
+  useMutation,
+  useQueryClient,
+} from '@tanstack/vue-query'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { isReactive, isReadonly, onScopeDispose, reactive, ref } from 'vue'
 import type { MutationFunctionContext } from '@tanstack/query-core'
@@ -563,10 +570,10 @@ describe('useMutation', () => {
 
     mutation.mutate('a')
     await vi.advanceTimersByTimeAsync(0)
-    expect(queryClient.isMutating({ mutationKey: key })).toBe(1)
+    expect(isMutating(queryClient, { mutationKey: key })).toBe(1)
     expect(mutation.status.value).toBe('idle')
     await vi.advanceTimersByTimeAsync(10)
-    expect(queryClient.isMutating({ mutationKey: key })).toBe(0)
+    expect(isMutating(queryClient, { mutationKey: key })).toBe(0)
     expect(mutation.status.value).toBe('idle')
   })
 
@@ -657,16 +664,16 @@ describe('useMutation', () => {
     it('should update the cache in onMutate and roll back via onMutateResult in onError', async () => {
       const key = createKey()
       const queryClient = useQueryClient()
-      queryClient.setQueryData<Array<string>>(key, ['Todo 1'])
+      setQueryData<Array<string>>(queryClient, key, ['Todo 1'])
 
       const mutation = useMutation({
         mutationFn: () =>
           sleep(10).then(() => Promise.reject(new Error('Some error'))),
         onMutate: async (newTodo: string) => {
-          await queryClient.cancelQueries({ queryKey: key })
-          const previousTodos = queryClient.getQueryData<Array<string>>(key)
+          await cancelQueries(queryClient, { queryKey: key })
+          const previousTodos = getQueryData<Array<string>>(queryClient, key)
 
-          queryClient.setQueryData<Array<string>>(key, (old) => [
+          setQueryData<Array<string>>(queryClient, key, (old) => [
             ...(old ?? []),
             newTodo,
           ])
@@ -674,7 +681,7 @@ describe('useMutation', () => {
           return { previousTodos }
         },
         onError: (_err, _newTodo, onMutateResult) => {
-          queryClient.setQueryData(key, onMutateResult?.previousTodos)
+          setQueryData(queryClient, key, onMutateResult?.previousTodos)
         },
       })
 
@@ -683,24 +690,24 @@ describe('useMutation', () => {
       // onMutate runs synchronously up to its first await, so the optimistic
       // value is visible immediately, before the mutationFn settles.
       await vi.advanceTimersByTimeAsync(0)
-      expect(queryClient.getQueryData(key)).toStrictEqual(['Todo 1', 'Todo 2'])
+      expect(getQueryData(queryClient, key)).toStrictEqual(['Todo 1', 'Todo 2'])
       await vi.advanceTimersByTimeAsync(10)
       expect(mutation).toMatchObject({ isError: { value: true } })
-      expect(queryClient.getQueryData(key)).toStrictEqual(['Todo 1'])
+      expect(getQueryData(queryClient, key)).toStrictEqual(['Todo 1'])
     })
 
     it('should keep the optimistic update in place when the mutation succeeds', async () => {
       const key = createKey()
       const queryClient = useQueryClient()
-      queryClient.setQueryData<Array<string>>(key, ['Todo 1'])
+      setQueryData<Array<string>>(queryClient, key, ['Todo 1'])
 
       const mutation = useMutation({
         mutationFn: (newTodo: string) => sleep(10).then(() => newTodo),
         onMutate: async (newTodo: string) => {
-          await queryClient.cancelQueries({ queryKey: key })
-          const previousTodos = queryClient.getQueryData<Array<string>>(key)
+          await cancelQueries(queryClient, { queryKey: key })
+          const previousTodos = getQueryData<Array<string>>(queryClient, key)
 
-          queryClient.setQueryData<Array<string>>(key, (old) => [
+          setQueryData<Array<string>>(queryClient, key, (old) => [
             ...(old ?? []),
             newTodo,
           ])
@@ -708,14 +715,14 @@ describe('useMutation', () => {
           return { previousTodos }
         },
         onError: (_err, _newTodo, onMutateResult) => {
-          queryClient.setQueryData(key, onMutateResult?.previousTodos)
+          setQueryData(queryClient, key, onMutateResult?.previousTodos)
         },
       })
 
       mutation.mutate('Todo 2')
       await vi.advanceTimersByTimeAsync(10)
       expect(mutation).toMatchObject({ isSuccess: { value: true } })
-      expect(queryClient.getQueryData(key)).toStrictEqual(['Todo 1', 'Todo 2'])
+      expect(getQueryData(queryClient, key)).toStrictEqual(['Todo 1', 'Todo 2'])
     })
   })
 
@@ -800,7 +807,7 @@ describe('useMutation', () => {
   it('should give mutationFn the same QueryClient instance via context', async () => {
     const key = createKey()
     const queryClient = useQueryClient()
-    queryClient.setQueryData(key, 'tag-from-this-client')
+    setQueryData(queryClient, key, 'tag-from-this-client')
 
     const mutation = useMutation({
       mutationFn: (_text: string, context: MutationFunctionContext) =>
@@ -840,7 +847,7 @@ describe('useMutation', () => {
   it('should let onSuccess invalidate queries via context.client without a useQueryClient() closure', async () => {
     const key = createKey()
     const queryClient = useQueryClient()
-    queryClient.setQueryData(key, 'data')
+    setQueryData(queryClient, key, 'data')
 
     const mutation = useMutation({
       mutationFn: () => sleep(10).then(() => 'mutated'),
@@ -849,10 +856,10 @@ describe('useMutation', () => {
       },
     })
 
-    expect(queryClient.getQueryState(key)?.isInvalidated).toBe(false)
+    expect(getQueryState(queryClient, key)?.isInvalidated).toBe(false)
 
     mutation.mutate()
     await vi.advanceTimersByTimeAsync(10)
-    expect(queryClient.getQueryState(key)?.isInvalidated).toBe(true)
+    expect(getQueryState(queryClient, key)?.isInvalidated).toBe(true)
   })
 })

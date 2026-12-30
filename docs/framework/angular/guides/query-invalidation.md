@@ -8,13 +8,17 @@ replace: { 'useQuery': 'injectQuery', 'hooks': 'functions' }
 [//]: # 'Example2'
 
 ```ts
-import { injectQuery, QueryClient } from '@tanstack/angular-query'
+import {
+  invalidateQueries,
+  injectQuery,
+  QueryClient,
+} from '@tanstack/angular-query'
 
 class QueryInvalidationExample {
   readonly queryClient = inject(QueryClient)
 
   invalidateQueries() {
-    this.queryClient.invalidateQueries({ queryKey: ['todos'] })
+    invalidateQueries(this.queryClient, { queryKey: ['todos'] })
   }
 
   // Both queries below will be invalidated
@@ -31,12 +35,12 @@ class QueryInvalidationExample {
 
 [//]: # 'Example2'
 
-You can even invalidate queries with specific variables by passing a more specific query key to the `invalidateQueries` method:
+You can even invalidate queries with specific variables by passing a more specific query key to the `invalidateQueries` function:
 
 [//]: # 'Example3'
 
 ```ts
-queryClient.invalidateQueries({
+invalidateQueries(queryClient, {
   queryKey: ['todos', { type: 'done' }],
 })
 
@@ -55,12 +59,12 @@ todoListQuery = injectQuery(() => ({
 
 [//]: # 'Example3'
 
-The `invalidateQueries` API is very flexible, so even if you want to **only** invalidate `todos` queries that don't have any more variables or subkeys, you can pass an `exact: true` option to the `invalidateQueries` method:
+The `invalidateQueries` API is very flexible, so even if you want to **only** invalidate `todos` queries that don't have any more variables or subkeys, you can pass an `exact: true` option to the `invalidateQueries` function:
 
 [//]: # 'Example4'
 
 ```ts
-queryClient.invalidateQueries({
+invalidateQueries(queryClient, {
   queryKey: ['todos'],
   exact: true,
 })
@@ -80,12 +84,12 @@ const todoListQuery = injectQuery(() => ({
 
 [//]: # 'Example4'
 
-If you find yourself wanting **even more** granularity, you can pass a predicate function to the `invalidateQueries` method. This function will receive each `Query` instance from the query cache and allow you to return `true` or `false` for whether you want to invalidate that query:
+If you find yourself wanting **even more** granularity, you can pass a predicate function to the `invalidateQueries` function. This function will receive each `Query` instance from the query cache and allow you to return `true` or `false` for whether you want to invalidate that query:
 
 [//]: # 'Example5'
 
 ```ts
-queryClient.invalidateQueries({
+invalidateQueries(queryClient, {
   predicate: (query) =>
     query.queryKey[0] === 'todos' && query.queryKey[1]?.version >= 10,
 })

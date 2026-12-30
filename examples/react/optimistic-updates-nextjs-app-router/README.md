@@ -1,6 +1,6 @@
 # TanStack React Query Optimistic Updates Example (Next.js App Router)
 
-This example demonstrates **optimistic updates** with TanStack Query v5 in a Next.js App Router project.
+This example demonstrates **optimistic updates** with TanStack Query v6 in a Next.js App Router project.
 
 Built with [Next.js (App Router)](https://nextjs.org/docs/app).
 
@@ -28,21 +28,19 @@ const mutation = useMutation({ mutationFn: addTodo, onSettled: invalidate })
 `onMutate` cancels in-flight refetches, snapshots the current cache, and writes an optimistic item directly into the cache. `onError` restores the snapshot.
 
 ```ts
+const { queryKey } = todosQueries.list()
 const mutation = useMutation({
-  mutationFn: addTodo,
+  ...todosMutations.create(),
   onMutate: async (text) => {
-    await queryClient.cancelQueries({ queryKey: ['todos'] })
-    const previousTodos = queryClient.getQueryData<Todo[]>(['todos'])
-    queryClient.setQueryData<Todo[]>(['todos'], (old = []) => [
-      ...old,
-      optimistic,
-    ])
+    await cancelQueries(queryClient, { queryKey })
+    const previousTodos = getQueryData(queryClient, queryKey)
+    setQueryData(queryClient, queryKey, (old = []) => [...old, optimistic])
     return { previousTodos }
   },
   onError: (_err, _vars, context) => {
-    queryClient.setQueryData(['todos'], context?.previousTodos)
+    setQueryData(queryClient, queryKey, context?.previousTodos)
   },
-  onSettled: () => queryClient.invalidateQueries({ queryKey: ['todos'] }),
+  onSettled: () => invalidateQueries(queryClient, { queryKey }),
 })
 ```
 

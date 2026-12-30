@@ -3,9 +3,14 @@ import {
   IsRestoringProvider,
   QueryCache,
   QueryClient,
+  clear,
   defaultQueryFn,
+  isFetching,
+  refetchQueries,
+  query as runQuery,
+  setQueryData,
   useQueries,
-} from '@tanstack/react-query/full'
+} from '@tanstack/react-query'
 import { fireEvent, render } from '@testing-library/react'
 import * as React from 'react'
 import { ErrorBoundary } from 'react-error-boundary'
@@ -24,13 +29,13 @@ describe('useQueries', () => {
   })
 
   afterEach(() => {
-    queryClient.clear()
+    clear(queryClient)
     vi.useRealTimers()
   })
 
   it('reads cache updates on an unrelated render while unsubscribed', async () => {
     const key = createKey()
-    queryClient.setQueryData(key, 'first')
+    setQueryData(queryClient, key, 'first')
     const combine = (results: Array<QueryObserverResult>) =>
       results[0]!.data as string
     function Page() {
@@ -47,7 +52,7 @@ describe('useQueries', () => {
       )
     }
     const rendered = renderWithClient(queryClient, <Page />)
-    queryClient.setQueryData(key, 'second')
+    setQueryData(queryClient, key, 'second')
     fireEvent.click(rendered.getByRole('button'))
     await vi.advanceTimersByTimeAsync(1)
     expect(rendered.getByText('1: second')).toBeInTheDocument()
@@ -55,7 +60,7 @@ describe('useQueries', () => {
 
   it('runs a data effect once when changing a memoized selection with combine', async () => {
     const key = createKey()
-    queryClient.setQueryData(key, [1, 2, 3])
+    setQueryData(queryClient, key, [1, 2, 3])
     const effect = vi.fn<(data: Array<number>) => void>()
     const combine = (results: Array<QueryObserverResult>) =>
       results[0]!.data as Array<number>
@@ -96,14 +101,14 @@ describe('useQueries', () => {
     'reads updates between render and commit when subscribed is %s',
     async (subscribed) => {
       const keys = [createKey(), createKey()]
-      queryClient.setQueryData(keys[0]!, 'first')
-      queryClient.setQueryData(keys[1]!, 'second')
+      setQueryData(queryClient, keys[0]!, 'first')
+      setQueryData(queryClient, keys[1]!, 'second')
       const combine = (results: Array<QueryObserverResult>) =>
         results[0]!.data as string
       function Page() {
         const [index, setIndex] = React.useState(0)
         React.useLayoutEffect(() => {
-          queryClient.setQueryData(keys[index]!, 'updated ' + index)
+          setQueryData(queryClient, keys[index]!, 'updated ' + index)
         }, [index])
         const data = useQueries({
           queries: [
@@ -514,7 +519,7 @@ describe('useQueries', () => {
 
     expect(rendered.getByText('data: undefined')).toBeInTheDocument()
     await expect(
-      queryClient.query({ queryKey, queryFn, retry: false }),
+      runQuery(queryClient, { queryKey, queryFn, retry: false }),
     ).rejects.toBe(queryError)
     await vi.advanceTimersByTimeAsync(0)
     expect(onError).toHaveBeenCalledWith(queryError, expect.anything())
@@ -551,7 +556,7 @@ describe('useQueries', () => {
 
   it('reads each query a few times when all queries update in one tick', async () => {
     const keys = Array.from({ length: 20 }, () => createKey())
-    keys.forEach((key, index) => queryClient.setQueryData(key, index))
+    keys.forEach((key, index) => setQueryData(queryClient, key, index))
     const staleTime = vi.fn<() => number>(() => Infinity)
 
     function Page() {
@@ -571,7 +576,7 @@ describe('useQueries', () => {
     expect(rendered.getByText(/^data: 0,1,2,/)).toBeInTheDocument()
 
     staleTime.mockClear()
-    keys.forEach((key, index) => queryClient.setQueryData(key, index + 100))
+    keys.forEach((key, index) => setQueryData(queryClient, key, index + 100))
     await vi.advanceTimersByTimeAsync(0)
 
     expect(rendered.getByText(/^data: 100,101,102,/)).toBeInTheDocument()
@@ -967,7 +972,7 @@ describe('useQueries', () => {
     // both pending, one pending, both resolved
     expect(spy).toHaveBeenCalledTimes(3)
 
-    client.refetchQueries()
+    refetchQueries(client)
 
     await vi.advanceTimersByTimeAsync(21)
     // no increase because result hasn't changed
@@ -981,7 +986,7 @@ describe('useQueries', () => {
 
     value = 1
 
-    client.refetchQueries()
+    refetchQueries(client)
 
     await vi.advanceTimersByTimeAsync(21)
     expect(
@@ -1174,7 +1179,7 @@ describe('useQueries', () => {
   it('should stop loading when combine first reads isFetching after a refetch', async () => {
     const profileKey = createKey()
     const permissionsKey = createKey()
-    queryClient.setQueryData(permissionsKey, 'allowed')
+    setQueryData(queryClient, permissionsKey, 'allowed')
 
     function Page() {
       const loading = useQueries({
@@ -1196,14 +1201,14 @@ describe('useQueries', () => {
     }
 
     const rendered = renderWithClient(queryClient, <Page />)
-    expect(queryClient.isFetching()).toBe(2)
+    expect(isFetching(queryClient)).toBe(2)
 
     await vi.advanceTimersByTimeAsync(10)
-    expect(queryClient.isFetching()).toBe(1)
+    expect(isFetching(queryClient)).toBe(1)
     expect(rendered.getByText('Loading')).toBeInTheDocument()
 
     await vi.advanceTimersByTimeAsync(11)
-    expect(queryClient.isFetching()).toBe(0)
+    expect(isFetching(queryClient)).toBe(0)
     expect(rendered.getByText('Ready')).toBeInTheDocument()
   })
 
@@ -1246,7 +1251,7 @@ describe('useQueries', () => {
           <div>data: {data}</div>
           <button
             onClick={() => {
-              client.setQueryData([key1], 'first result updated')
+              setQueryData(client, [key1], 'first result updated')
             }}
           >
             update

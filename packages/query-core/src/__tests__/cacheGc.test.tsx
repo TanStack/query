@@ -3,7 +3,11 @@ import {
   MutationObserver,
   QueryClient,
   QueryObserver,
-} from '@tanstack/query-core/full'
+  clear,
+  getQueryData,
+  query as runQuery,
+  setQueryData,
+} from '@tanstack/query-core'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 describe('garbage collection after cache removal', () => {
@@ -20,7 +24,7 @@ describe('garbage collection after cache removal', () => {
   })
 
   afterEach(() => {
-    client.clear()
+    clear(client)
     vi.useRealTimers()
   })
 
@@ -53,7 +57,7 @@ describe('garbage collection after cache removal', () => {
     await observer.mutate()
     expect(vi.getTimerCount()).toBe(0)
 
-    client.clear()
+    clear(client)
     observer.reset()
 
     expect(vi.getTimerCount()).toBe(0)
@@ -61,7 +65,7 @@ describe('garbage collection after cache removal', () => {
 
   it('should keep only the replacement query timer when a removed fetch settles', async () => {
     const queryKey = ['replacement']
-    const pending = client.query({
+    const pending = runQuery(client, {
       queryKey,
       queryFn: ({ signal }) =>
         new Promise<never>((_, reject) => {
@@ -69,11 +73,11 @@ describe('garbage collection after cache removal', () => {
         }),
     })
 
-    client.clear()
-    client.setQueryData(queryKey, 'replacement')
+    clear(client)
+    setQueryData(client, queryKey, 'replacement')
     await expect(pending).rejects.toThrow('CancelledError')
 
-    expect(client.getQueryData(queryKey)).toBe('replacement')
+    expect(getQueryData(client, queryKey)).toBe('replacement')
     expect(vi.getTimerCount()).toBe(1)
     vi.advanceTimersByTime(1000)
     expect(client.getQueryCache().getAll()).toHaveLength(0)
@@ -82,7 +86,7 @@ describe('garbage collection after cache removal', () => {
   it('should not schedule query GC when an observer unsubscribes after clear', async () => {
     const queryKey = ['observed']
     const queryFn = () => Promise.resolve('data')
-    await client.query({ queryKey, queryFn })
+    await runQuery(client, { queryKey, queryFn })
     const observer = new QueryObserver(client, {
       queryKey,
       queryFn,
@@ -91,7 +95,7 @@ describe('garbage collection after cache removal', () => {
     const unsubscribe = observer.subscribe(() => {})
     expect(vi.getTimerCount()).toBe(0)
 
-    client.clear()
+    clear(client)
     unsubscribe()
 
     expect(vi.getTimerCount()).toBe(0)
@@ -112,7 +116,7 @@ describe('garbage collection after cache removal', () => {
     const query = observer.getCurrentQuery()
     expect(vi.getTimerCount()).toBe(0)
 
-    client.clear()
+    clear(client)
     const timersAfterClear = vi.getTimerCount()
     await query.cancel()
 

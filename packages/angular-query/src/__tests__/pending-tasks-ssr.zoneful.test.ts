@@ -13,6 +13,7 @@ import {
 import { afterEach, describe, expect, it } from 'vitest'
 import {
   QueryClient,
+  clear,
   injectQueries,
   injectQuery,
   provideTanStackQuery,
@@ -128,7 +129,7 @@ async function render(component: Type<unknown>) {
   } finally {
     clearTimeout(deadline)
     if (app && !app.destroyed) app.destroy()
-    client.clear()
+    clear(client)
   }
 }
 

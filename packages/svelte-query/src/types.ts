@@ -16,7 +16,7 @@ import type {
   QueryKey,
   QueryObserverOptions,
   QueryObserverResult,
-} from '@tanstack/query-core/full'
+} from '@tanstack/query-core'
 import type { Snippet } from 'svelte'
 
 /**

@@ -1,5 +1,6 @@
-import { QueryClient } from '@tanstack/query-core/full'
+import { QueryClient } from '@tanstack/query-core'
 import {
+  isMutating as countMutating,
   mutationOptions,
   useIsMutating,
   useMutation,
@@ -183,10 +184,11 @@ describe('mutationOptions', () => {
     )
   })
 
-  it('should work when used with queryClient.isMutating', () => {
+  it('should work when used with isMutating', () => {
     const queryClient = new QueryClient()
 
-    const isMutating = queryClient.isMutating(
+    const isMutating = countMutating(
+      queryClient,
       mutationOptions({
         mutationKey: ['key'],
         mutationFn: () => Promise.resolve(5),
@@ -194,7 +196,8 @@ describe('mutationOptions', () => {
     )
     expectTypeOf(isMutating).toEqualTypeOf<number>()
 
-    queryClient.isMutating(
+    countMutating(
+      queryClient,
       // @ts-expect-error filters should have mutationKey
       mutationOptions({
         mutationFn: () => Promise.resolve(5),

@@ -8,9 +8,9 @@ Built with [TanStack Router](https://tanstack.com/router).
 
 - `src/services/contacts/queries.ts` defines `contactsQueries.list(q)` and `contactsQueries.detail(id)` with `queryOptions`, plus `contactsMutations.create()`, `update()` and `delete()` with `mutationOptions`. The detail `queryFn` throws TanStack Router's `notFound()` when the contact does not exist.
 - `src/services/contacts/api.ts` stores the contacts in `localStorage` behind a random fake network delay. `src/index.tsx` creates the `QueryClient` with a 10-second `staleTime` and passes it to the router as `context`.
-- The route `loader`s in `src/routes/__root.tsx` and `src/routes/contacts.$contactId.route.tsx` call `queryClient.query(...)` with `staleTime: 'static'`, so navigation waits for cached data without refetching it. The components read the same options with `useQuery`.
+- The route `loader`s in `src/routes/__root.tsx` and `src/routes/contacts.$contactId.route.tsx` call `query(queryClient, ...)` with `staleTime: 'static'`, so navigation waits for cached data without refetching it. The components read the same options with `useQuery`.
 - `src/routes/__root.tsx` debounces the search input into the `q` search param with `createDebouncer` from TanStack Pacer and shows a spinner while `useIsFetching` counts a fetching list query.
-- `src/routes/contacts.new.tsx`, `src/routes/contacts.$contactId.edit.tsx` and `src/routes/contacts.$contactId.index.tsx` run the mutations with `useMutation` and call `queryClient.invalidateQueries` afterwards. The favorite button shows the new value from the pending mutation's `variables`.
+- `src/routes/contacts.new.tsx`, `src/routes/contacts.$contactId.edit.tsx` and `src/routes/contacts.$contactId.index.tsx` run the mutations with `useMutation` and call `invalidateQueries` afterwards. The favorite button shows the new value from the pending mutation's `variables`.
 
 To run this example:
 

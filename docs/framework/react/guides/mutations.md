@@ -59,7 +59,7 @@ Beyond those primary states, more information is available depending on the stat
 
 In the example above, you also saw that you can pass variables to your mutations function by calling the `mutate` function with a **single variable or object**.
 
-Even with just variables, mutations aren't all that special, but when used with the `onSuccess` option, the [Query Client's `invalidateQueries` function](../reference/classes/QueryClient.md#invalidatequeries) and the [Query Client's `setQueryData` method](../reference/classes/QueryClient.md#setquerydata), mutations become a very powerful tool.
+After a mutation succeeds, use `onSuccess` to update cached data with [`setQueryData`](./updates-from-mutation-responses.md) or mark related queries as stale with [`invalidateQueries`](./query-invalidation.md).
 
 [//]: # 'Info1'
 

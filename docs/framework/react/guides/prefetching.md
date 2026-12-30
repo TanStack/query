@@ -441,7 +441,7 @@ Integration with other routers is also possible, see the [contacts-react-router]
 
 ## Manually Priming a Query
 
-If you already have the data for your query synchronously available, you don't need to prefetch it. You can just use the [Query Client's `setQueryData` method](../reference/classes/QueryClient.md#setquerydata) to directly add or update a query's cached result by key.
+If you already have the data, use [`setQueryData`](./updates-from-mutation-responses.md) to add or update the cached result for a query key.
 
 [//]: # 'ExampleManualPriming'
 

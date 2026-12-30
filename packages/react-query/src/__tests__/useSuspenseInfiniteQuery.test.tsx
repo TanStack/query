@@ -2,10 +2,11 @@ import { createKey, sleep } from '@tanstack/query-test-utils'
 import {
   QueryCache,
   QueryClient,
+  clear,
   keepPreviousData,
   skipToken,
   useSuspenseInfiniteQuery,
-} from '@tanstack/react-query/full'
+} from '@tanstack/react-query'
 import { act, fireEvent } from '@testing-library/react'
 import * as React from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -26,7 +27,7 @@ describe('useSuspenseInfiniteQuery', () => {
   })
 
   afterEach(() => {
-    queryClient.clear()
+    clear(queryClient)
     vi.useRealTimers()
   })
 

@@ -1,8 +1,9 @@
 import {
   QueryClient,
   dataTagSymbol,
+  infiniteQuery,
   skipToken,
-} from '@tanstack/query-core/full'
+} from '@tanstack/query-core'
 import { createKey } from '@tanstack/query-test-utils'
 import {
   defaultQueryFn,
@@ -35,7 +36,7 @@ describe('infiniteQueryOptions', () => {
       initialPageParam: 0,
     })
 
-    const data = await new QueryClient().infiniteQuery(options)
+    const data = await infiniteQuery(new QueryClient(), options)
 
     expectTypeOf(data).toEqualTypeOf<
       InfiniteData<{ wow: boolean }, number> | undefined
@@ -51,7 +52,7 @@ describe('infiniteQueryOptions', () => {
       select: (data) => data.pages,
     })
 
-    const data = await new QueryClient().infiniteQuery(options)
+    const data = await infiniteQuery(new QueryClient(), options)
 
     expectTypeOf(data).toEqualTypeOf<Array<{ wow: boolean }> | undefined>()
   })
@@ -65,7 +66,7 @@ describe('infiniteQueryOptions', () => {
       enabled: false,
     })
 
-    const data = await new QueryClient().infiniteQuery(options)
+    const data = await infiniteQuery(new QueryClient(), options)
 
     expectTypeOf(data).toEqualTypeOf<
       InfiniteData<{ wow: boolean }, number> | undefined
@@ -80,7 +81,7 @@ describe('infiniteQueryOptions', () => {
       initialPageParam: 0,
     })
 
-    const data = await new QueryClient().infiniteQuery(options)
+    const data = await infiniteQuery(new QueryClient(), options)
 
     expectTypeOf(data).toEqualTypeOf<
       InfiniteData<unknown, number> | undefined

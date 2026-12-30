@@ -1,6 +1,11 @@
 import { skipToken } from '@tanstack/query-core'
 import { createKey, sleep } from '@tanstack/query-test-utils'
-import { QueryClient, useQueries, useQueryClient } from '@tanstack/vue-query'
+import {
+  QueryClient,
+  getQueryData,
+  useQueries,
+  useQueryClient,
+} from '@tanstack/vue-query'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { computed, isReadonly, onScopeDispose, ref } from 'vue'
 
@@ -188,8 +193,8 @@ describe('useQueries', () => {
     const queriesState = useQueries({ queries })
 
     await vi.advanceTimersByTimeAsync(0)
-    expect(queryClient.getQueryData(key1)).toBe('Some data')
-    expect(queryClient.getQueryData(key2)).toBe('Some data')
+    expect(getQueryData(queryClient, key1)).toBe('Some data')
+    expect(getQueryData(queryClient, key2)).toBe('Some data')
     expect(queriesState.value).toMatchObject([
       {
         status: 'pending',

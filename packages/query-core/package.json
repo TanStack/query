@@ -28,6 +28,13 @@
   "types": "./build/index.d.ts",
   "main": "./build/index.js",
   "react-native": "src/index.ts",
+  "typesVersions": {
+    "*": {
+      "full": [
+        "build/full.d.ts"
+      ]
+    }
+  },
   "exports": {
     ".": {
       "@tanstack/custom-condition": "./src/index.ts",

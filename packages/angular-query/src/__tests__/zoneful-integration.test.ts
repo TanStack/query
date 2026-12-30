@@ -14,6 +14,7 @@ import {
   injectQueries,
   injectQuery,
   provideTanStackQuery,
+  setQueryData,
   skipToken,
 } from '..'
 import { provideIsRestoring } from '../internal'
@@ -52,7 +53,7 @@ describe('Zone.js notification integration', () => {
 
     expect(query.data()).toBeUndefined()
     TestBed.tick()
-    queryClient.setQueryData(key, 'updated')
+    setQueryData(queryClient, key, 'updated')
 
     expect(query.data()).toBe('updated')
   })
@@ -67,7 +68,7 @@ describe('Zone.js notification integration', () => {
 
     expect(queries()[0].data()).toBeUndefined()
     TestBed.tick()
-    queryClient.setQueryData(key, 'updated')
+    setQueryData(queryClient, key, 'updated')
 
     expect(queries()[0].data()).toBe('updated')
   })
@@ -86,7 +87,7 @@ describe('Zone.js notification integration', () => {
         mutationKey: ['zoneful-mutation'],
         mutationFn: async () => 'server',
         onMutate: () => {
-          queryClient.setQueryData(key, 'optimistic')
+          setQueryData(queryClient, key, 'optimistic')
           seenInOnMutate.push(query.data() as string | undefined)
         },
       })),
@@ -180,8 +181,8 @@ describe('Zone.js notification integration', () => {
     await fixture.whenStable()
     const zone = TestBed.inject(NgZone)
     const promise = zone.runOutsideAngular(() => {
-      queryClient.setQueryData(['outside-single'], 'single')
-      queryClient.setQueryData(['outside-multiple'], 'multiple')
+      setQueryData(queryClient, ['outside-single'], 'single')
+      setQueryData(queryClient, ['outside-multiple'], 'multiple')
       return fixture.componentInstance.mutation.mutateAsync()
     })
     await promise

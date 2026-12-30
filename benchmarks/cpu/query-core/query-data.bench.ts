@@ -1,4 +1,10 @@
-import { QueryClient } from '@tanstack/query-core/full'
+import {
+  QueryClient,
+  getQueriesData,
+  getQueryData,
+  query,
+  setQueryData,
+} from '@tanstack/query-core'
 import { expect } from 'vitest'
 import { createIssue, range } from '../../fixtures'
 import { benchmark } from '../../harness'
@@ -23,25 +29,29 @@ benchmark('seed, load, read and update 200 detail queries', () => {
   return {
     async run() {
       for (const issue of issues) {
-        client.setQueryData(detailKey(issue.id), issue)
+        setQueryData(client, detailKey(issue.id), issue)
       }
       for (const { id } of issues) {
         loaded.push(
-          await client.query({ queryKey: detailKey(id), queryFn: failToFetch }),
+          await query(client, {
+            queryKey: detailKey(id),
+            queryFn: failToFetch,
+          }),
         )
       }
       for (const { id } of issues) {
-        read.push(client.getQueryData(detailKey(id)))
+        read.push(getQueryData(client, detailKey(id)))
       }
       for (const { id } of issues) {
-        client.setQueryData<(typeof issues)[number]>(
+        setQueryData<(typeof issues)[number]>(
+          client,
           detailKey(id),
           (issue) => issue && { ...issue, title: 'Changed' },
         )
       }
     },
     verify() {
-      const updated = client.getQueriesData({ queryKey: ['issues', 'detail'] })
+      const updated = getQueriesData(client, { queryKey: ['issues', 'detail'] })
       expect(loaded).toEqual(issues)
       expect(read).toEqual(issues)
       expect(updated.map(([, issue]) => issue)).toEqual(

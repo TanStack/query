@@ -2,11 +2,14 @@ import { Mutation } from '@tanstack/query-core'
 import { createKey, sleep } from '@tanstack/query-test-utils'
 import {
   QueryClient,
+  clear,
+  isMutating as countMutating,
+  setQueryData,
   useIsMutating,
   useMutation,
   useMutationState,
   useQuery,
-} from '@tanstack/react-query/full'
+} from '@tanstack/react-query'
 import { fireEvent, render } from '@testing-library/react'
 import * as React from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -90,7 +93,7 @@ describe('useIsMutating', () => {
         <div>
           <div>mutating: {isMutating}</div>
           <button onClick={() => mutate()}>mutate</button>
-          <button onClick={() => queryClient.clear()}>clear</button>
+          <button onClick={() => clear(queryClient)}>clear</button>
         </div>
       )
     }
@@ -102,7 +105,7 @@ describe('useIsMutating', () => {
 
     fireEvent.click(rendered.getByRole('button', { name: 'clear' }))
     await vi.advanceTimersByTimeAsync(1)
-    expect(queryClient.isMutating()).toBe(0)
+    expect(countMutating(queryClient)).toBe(0)
     expect(rendered.getByText('mutating: 0')).toBeInTheDocument()
 
     await vi.advanceTimersByTimeAsync(1000)
@@ -538,7 +541,7 @@ describe('useMutationState', () => {
         <div>
           <div>data: {JSON.stringify(data)}</div>
           <button onClick={() => mutate()}>mutate</button>
-          <button onClick={() => queryClient.clear()}>clear</button>
+          <button onClick={() => clear(queryClient)}>clear</button>
         </div>
       )
     }
@@ -643,7 +646,7 @@ describe('useMutationState', () => {
         mutationKey,
         mutationFn: (todo: string) => sleep(10).then(() => todo),
         onSuccess: (todo) => {
-          queryClient.setQueryData<Array<string>>(queryKey, (old = []) => [
+          setQueryData<Array<string>>(queryClient, queryKey, (old = []) => [
             ...old,
             todo,
           ])

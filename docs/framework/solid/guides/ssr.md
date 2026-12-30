@@ -18,7 +18,7 @@ Instead, when `useQuery` runs on the server:
 3. Solid's own resource streaming carries that snapshot down to the client — the same mechanism `createResource` uses for any async resource, query-related or not.
 4. On the client, once the snapshot arrives, Solid Query hydrates the query cache from it internally, before your component ever sees a loading state for that query.
 
-So the three steps you'd normally implement by hand — prefetch, dehydrate, hydrate — collapse into "call `useQuery` (or prefetch with `queryClient.query`), and let Solid's streaming take care of the rest." The tradeoff is that Solid Query decides what gets serialized and when, rather than you calling `dehydrate` with your own filtering logic.
+So the three steps you'd normally implement by hand — prefetch, dehydrate, hydrate — collapse into "call `useQuery` (or prefetch with `query`), and let Solid's streaming take care of the rest." The tradeoff is that Solid Query decides what gets serialized and when, rather than you calling `dehydrate` with your own filtering logic.
 
 One consequence worth calling out: a query that resolved on the server, and is read with a `staleTime` (or without `initialData`), does not refetch on mount when it hydrates on the client, since Solid Query already knows it has fresh-enough data from the server render. It behaves the same as any other successful query after that: `staleTime` governs whether it refetches on the next trigger (window focus, a new mount, `invalidateQueries`, and so on).
 
@@ -134,20 +134,20 @@ function Posts() {
 
 ## Prefetching with `route.preload`
 
-To prefetch a query from a SolidStart route's `preload` function, call `queryClient.query(...)`:
+To prefetch a query from a SolidStart route's `preload` function, call `query(queryClient, options)`:
 
 ```tsx
-import { noop, useQueryClient } from '@tanstack/solid-query'
+import { noop, query, useQuery, useQueryClient } from '@tanstack/solid-query'
 
 export const route = {
   preload: () => {
     const queryClient = useQueryClient()
-    queryClient.query(postsQueryOptions()).catch(noop)
+    query(queryClient, postsQueryOptions()).catch(noop)
   },
 }
 
 export default function Posts() {
-  const query = useQuery(() => postsQueryOptions())
+  const postsQuery = useQuery(() => postsQueryOptions())
   // ...
 }
 ```
@@ -184,7 +184,7 @@ const query = useQuery(() => ({
 }))
 ```
 
-A `route.preload` prefetch isn't affected by this server-only override — `queryClient.query(...)` doesn't take a `throwOnError` option at all, so it simply rejects when the query fails, the same on the server and the client. Catch it (or let it propagate) however fits the route; see [Prefetching with `route.preload`](#prefetching-with-routepreload) above for the `.catch(noop)` pattern used when a failed prefetch shouldn't abort routing.
+A `route.preload` prefetch isn't affected by this server-only override — `query(queryClient, options)` doesn't take a `throwOnError` option at all, so it simply rejects when the query fails, the same on the server and the client. Catch it (or let it propagate) however fits the route; see [Prefetching with `route.preload`](#prefetching-with-routepreload) above for the `.catch(noop)` pattern used when a failed prefetch shouldn't abort routing.
 
 ## Tips, Tricks and Caveats
 

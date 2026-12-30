@@ -1,5 +1,5 @@
 import { createKey, sleep } from '@tanstack/query-test-utils'
-import { QueryClient, createQueries } from '@tanstack/svelte-query'
+import { QueryClient, clear, createQueries } from '@tanstack/svelte-query'
 import { render } from '@testing-library/svelte'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { promiseWithResolvers, ref, withEffectRoot } from '../utils.svelte.js'
@@ -15,7 +15,7 @@ describe('createQueries', () => {
   })
 
   afterEach(() => {
-    queryClient.clear()
+    clear(queryClient)
     vi.useRealTimers()
   })
 

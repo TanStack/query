@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { QueryClient, dehydrate } from '@tanstack/query-core/full'
+import { QueryClient, dehydrate, query as runQuery } from '@tanstack/query-core'
 import { expect } from 'vitest'
 import { createIssue, range } from '../../fixtures'
 import { memoryBenchmark } from '../../harness'
@@ -22,7 +22,7 @@ memoryBenchmark('handle 40 server requests, the last 8 are still open', () => {
     const client = new QueryClient({
       defaultOptions: { queries: { gcTime: 24 * 60 * 60 * 1000 } },
     })
-    await Promise.all(pageQueries.map((options) => client.query(options)))
+    await Promise.all(pageQueries.map((options) => runQuery(client, options)))
     dehydratedQueries += dehydrate(client).queries.length
     return client
   }

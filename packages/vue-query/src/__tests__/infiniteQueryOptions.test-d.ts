@@ -3,7 +3,10 @@ import { createKey } from '@tanstack/query-test-utils'
 import {
   QueryClient,
   defaultQueryFn,
+  getQueryData,
+  infiniteQuery,
   infiniteQueryOptions,
+  setQueryData,
   useInfiniteQuery,
 } from '@tanstack/vue-query'
 import { assertType, describe, expectTypeOf, it } from 'vitest'
@@ -120,7 +123,7 @@ describe('infiniteQueryOptions', () => {
       initialPageParam: 1,
     })
 
-    const data = await new QueryClient().infiniteQuery({
+    const data = await infiniteQuery(new QueryClient(), {
       ...options,
       staleTime: 0,
       pages: 1,
@@ -138,7 +141,7 @@ describe('infiniteQueryOptions', () => {
       select: (data) => data.pages,
     })
 
-    const data = await new QueryClient().infiniteQuery({
+    const data = await infiniteQuery(new QueryClient(), {
       ...options,
       staleTime: 0,
       pages: 1,
@@ -194,7 +197,7 @@ describe('infiniteQueryOptions', () => {
     })
 
     const queryClient = new QueryClient()
-    const data = queryClient.getQueryData(tagged)
+    const data = getQueryData(queryClient, tagged)
 
     expectTypeOf(data).toEqualTypeOf<
       InfiniteData<string, unknown> | undefined
@@ -211,7 +214,7 @@ describe('infiniteQueryOptions', () => {
     })
 
     const queryClient = new QueryClient()
-    const data = queryClient.setQueryData(tagged, (prev) => {
+    const data = setQueryData(queryClient, tagged, (prev) => {
       expectTypeOf(prev).toEqualTypeOf<
         InfiniteData<string, unknown> | undefined
       >()

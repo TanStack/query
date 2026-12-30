@@ -2,6 +2,7 @@
   import {
     createQuery,
     defaultQueryFn,
+    getQueryData,
     useQueryClient,
   } from '@tanstack/svelte-query'
   import type { Post } from './types'
@@ -39,7 +40,7 @@
               href="#{post.id}"
               style={// We can use the queryCache here to show bold links for
               // ones that are cached
-              queryClient.getQueryData([`/posts/${post.id}`])
+              getQueryData(queryClient, [`/posts/${post.id}`])
                 ? 'font-weight: bold; color: green'
                 : ''}
             >

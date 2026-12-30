@@ -2,12 +2,14 @@ import { createKey, sleep } from '@tanstack/query-test-utils'
 import {
   QueryClient,
   QueryClientProvider,
+  clear,
   keepPreviousData,
+  setQueryData,
   useQuery,
   useSuspenseInfiniteQuery,
   useSuspenseQueries,
   useSuspenseQuery,
-} from '@tanstack/react-query/full'
+} from '@tanstack/react-query'
 import { act, fireEvent, render } from '@testing-library/react'
 import { startTransition, useDeferredValue } from 'react'
 import * as React from 'react'
@@ -23,14 +25,14 @@ describe('react transitions', () => {
   })
 
   afterEach(() => {
-    queryClient.clear()
+    clear(queryClient)
     vi.useRealTimers()
   })
 
   it('keeps the committed observer result when a render for another key suspends', async () => {
     const key = createKey()
-    queryClient.setQueryData([key, 1], { value: 1 })
-    queryClient.setQueryData([key, 2], { value: 2 })
+    setQueryData(queryClient, [key, 1], { value: 1 })
+    setQueryData(queryClient, [key, 2], { value: 2 })
     const pending = new Promise<void>(() => {})
     const renderB = vi.fn<(data: { selected: number } | undefined) => void>()
     const select = (data: { value: number }) => ({ selected: data.value })
@@ -75,7 +77,7 @@ describe('react transitions', () => {
     rendered.getByText('data: 1')
 
     await act(async () => {
-      queryClient.setQueryData([key, 1], { value: 3 })
+      setQueryData(queryClient, [key, 1], { value: 3 })
       await vi.advanceTimersByTimeAsync(0)
     })
     rendered.getByText('data: 3')
@@ -324,8 +326,8 @@ describe('react transitions', () => {
       (count: number) => sleep(10).then(() => `suspense-query-${count}`),
     )
 
-    queryClient.setQueryData([...key, 'placeholder', 0], 'placeholder-query-0')
-    queryClient.setQueryData([...key, 'suspense', 0], 'suspense-query-0')
+    setQueryData(queryClient, [...key, 'placeholder', 0], 'placeholder-query-0')
+    setQueryData(queryClient, [...key, 'suspense', 0], 'suspense-query-0')
 
     function Page({ hide }: { hide: () => void }) {
       const [count, setCount] = React.useState(0)
@@ -517,7 +519,7 @@ describe('react transitions', () => {
     it('should keep the hook order when the key changes to a query that has data', async () => {
       const key = createKey()
       let id = 1
-      queryClient.setQueryData([key, 2], 'post 2')
+      setQueryData(queryClient, [key, 2], 'post 2')
 
       const { rendered, onRecoverableError } = await mountInTransition(() => {
         const currentId = React.useSyncExternalStore(
@@ -574,7 +576,7 @@ describe('react transitions', () => {
         const title = Promise.resolve('Posts')
         let ids = before
         for (const id of before) {
-          queryClient.setQueryData([key, id], `post ${id}`)
+          setQueryData(queryClient, [key, id], `post ${id}`)
         }
 
         const { rendered, onRecoverableError } = await mountInTransition(() => {

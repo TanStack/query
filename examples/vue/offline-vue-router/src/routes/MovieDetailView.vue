@@ -1,5 +1,13 @@
 <script setup lang="ts">
-import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query'
+import {
+  cancelQueries,
+  getQueryData,
+  invalidateQueries,
+  setQueryData,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/vue-query'
 import { computed, ref } from 'vue'
 import { moviesMutations, moviesQueries } from '../services/movies/queries'
 
@@ -20,16 +28,17 @@ const {
   ...moviesMutations.update(),
   mutationKey: moviesQueries.detail(props.movieId).queryKey,
   onMutate: async (variables) => {
-    await queryClient.cancelQueries({
+    await cancelQueries(queryClient, {
       queryKey: moviesQueries.detail(props.movieId).queryKey,
     })
     const { queryKey } = moviesQueries.detail(props.movieId)
-    const previousData = queryClient.getQueryData(queryKey)
+    const previousData = getQueryData(queryClient, queryKey)
 
     // remove local state so that server state is taken instead
     commentDraft.value = undefined
 
-    queryClient.setQueryData(
+    setQueryData(
+      queryClient,
       queryKey,
       (old) =>
         old && {
@@ -44,13 +53,14 @@ const {
     return { previousData }
   },
   onError: (_, __, onMutateResult) => {
-    queryClient.setQueryData(
+    setQueryData(
+      queryClient,
       moviesQueries.detail(props.movieId).queryKey,
       onMutateResult?.previousData,
     )
   },
   onSettled: () => {
-    queryClient.invalidateQueries({
+    invalidateQueries(queryClient, {
       queryKey: moviesQueries.detail(props.movieId).queryKey,
     })
   },

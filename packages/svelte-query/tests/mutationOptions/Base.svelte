@@ -1,11 +1,12 @@
 <script lang="ts">
   import {
+    isMutating as countMutating,
     createMutation,
     setQueryClientContext,
     useIsMutating,
     useMutationState,
   } from '../../src/index.js'
-  import type { MutationFilters, QueryClient } from '@tanstack/query-core/full'
+  import type { MutationFilters, QueryClient } from '@tanstack/query-core'
   import type {
     Accessor,
     CreateMutationOptions,
@@ -37,13 +38,13 @@
   $effect(() => {
     const mutationCache = queryClient.getMutationCache()
     clientIsMutating = isMutatingFilters
-      ? queryClient.isMutating(isMutatingFilters)
-      : queryClient.isMutating()
+      ? countMutating(queryClient, isMutatingFilters)
+      : countMutating(queryClient)
 
     const unsubscribe = mutationCache.subscribe(() => {
       clientIsMutating = isMutatingFilters
-        ? queryClient.isMutating(isMutatingFilters)
-        : queryClient.isMutating()
+        ? countMutating(queryClient, isMutatingFilters)
+        : countMutating(queryClient)
     })
 
     return unsubscribe

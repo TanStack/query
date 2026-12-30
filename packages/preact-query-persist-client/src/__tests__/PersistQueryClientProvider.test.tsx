@@ -1,5 +1,11 @@
+import {
+  QueryClient,
+  clear,
+  noop,
+  query,
+  useQuery,
+} from '@tanstack/preact-query'
 import { PersistQueryClientProvider } from '@tanstack/preact-query-persist-client'
-import { QueryClient, noop, useQuery } from '@tanstack/preact-query/full'
 import { persistQueryClientSave } from '@tanstack/query-persist-client-core'
 import { createKey, sleep } from '@tanstack/query-test-utils'
 import { act, render } from '@testing-library/preact'
@@ -42,12 +48,10 @@ describe('PersistQueryClientProvider (preact)', () => {
     const states: Array<UseQueryResult<string>> = []
 
     const queryClient = new QueryClient()
-    void queryClient
-      .query({
-        queryKey: key,
-        queryFn: () => sleep(10).then(() => 'hydrated'),
-      })
-      .catch(noop)
+    void query(queryClient, {
+      queryKey: key,
+      queryFn: () => sleep(10).then(() => 'hydrated'),
+    }).catch(noop)
     await vi.advanceTimersByTimeAsync(10)
 
     const persister = createMockPersister()
@@ -55,7 +59,7 @@ describe('PersistQueryClientProvider (preact)', () => {
     persistQueryClientSave({ queryClient, persister })
     await vi.advanceTimersByTimeAsync(0)
 
-    queryClient.clear()
+    clear(queryClient)
 
     function Page() {
       const state = useQuery({

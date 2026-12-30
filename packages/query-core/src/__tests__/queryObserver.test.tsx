@@ -1,13 +1,21 @@
 import {
   QueryClient,
   QueryObserver,
+  clear,
   defaultQueryFn,
   fetchOptimistic,
   focusManager,
+  getQueryData,
+  getQueryState,
+  invalidateQueries,
   keepPreviousData,
   noop,
+  removeQueries,
+  resetQueries,
+  query as runQuery,
+  setQueryData,
   timeoutManager,
-} from '@tanstack/query-core/full'
+} from '@tanstack/query-core'
 import { createKey, sleep } from '@tanstack/query-test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { setIsServer } from './utils'
@@ -27,13 +35,13 @@ describe('queryObserver', () => {
   })
 
   afterEach(() => {
-    queryClient.clear()
+    clear(queryClient)
     vi.useRealTimers()
   })
 
   it('should select again when an input that threw comes back', () => {
     const queryKey = createKey()
-    queryClient.setQueryData(queryKey, 'cached')
+    setQueryData(queryClient, queryKey, 'cached')
     const options = {
       queryKey,
       queryFn: defaultQueryFn,
@@ -60,7 +68,7 @@ describe('queryObserver', () => {
 
   it('should clear a stored select error when select is removed', () => {
     const queryKey = createKey()
-    queryClient.setQueryData(queryKey, 'cached')
+    setQueryData(queryClient, queryKey, 'cached')
     const options = {
       queryKey,
       queryFn: defaultQueryFn,
@@ -86,7 +94,7 @@ describe('queryObserver', () => {
       data: 'cached',
     })
 
-    queryClient.setQueryData(queryKey, 'fresh')
+    setQueryData(queryClient, queryKey, 'fresh')
     expect(observer.getCurrentResult()).toMatchObject({
       status: 'success',
       error: null,
@@ -134,7 +142,7 @@ describe('queryObserver', () => {
 
   it('should be able to read latest data after subscribing', () => {
     const key = createKey()
-    queryClient.setQueryData(key, 'data')
+    setQueryData(queryClient, key, 'data')
     const observer = new QueryObserver(queryClient, {
       queryKey: key,
       queryFn: defaultQueryFn,
@@ -190,7 +198,7 @@ describe('queryObserver', () => {
     it('should not be re-fetched when invalidated with refetchType: all', async () => {
       const unsubscribe = observer.subscribe(vi.fn())
 
-      queryClient.invalidateQueries({ queryKey: key, refetchType: 'all' })
+      invalidateQueries(queryClient, { queryKey: key, refetchType: 'all' })
 
       // So we still expect it to not have fetched and not be fetching
       expect(count).toBe(0)
@@ -260,7 +268,7 @@ describe('queryObserver', () => {
 
       unsubscribe()
 
-      queryClient.invalidateQueries({ queryKey: key, refetchType: 'active' })
+      invalidateQueries(queryClient, { queryKey: key, refetchType: 'active' })
       expect(observer.getCurrentResult()).toMatchObject({
         status: 'pending',
         fetchStatus: 'idle',
@@ -275,7 +283,7 @@ describe('queryObserver', () => {
       // Toggle enabled
       enabled = true
 
-      queryClient.invalidateQueries({ queryKey: key, refetchType: 'active' })
+      invalidateQueries(queryClient, { queryKey: key, refetchType: 'active' })
       expect(observer.getCurrentResult()).toMatchObject({
         status: 'pending',
         fetchStatus: 'fetching',
@@ -293,13 +301,13 @@ describe('queryObserver', () => {
       // Toggle enabled
       enabled = true
 
-      queryClient.invalidateQueries({ queryKey: key, refetchType: 'inactive' })
+      invalidateQueries(queryClient, { queryKey: key, refetchType: 'inactive' })
 
       // should not refetch since it was active and we only refetch inactive
       await vi.advanceTimersByTimeAsync(10)
       expect(count).toBe(0)
 
-      queryClient.invalidateQueries({ queryKey: key, refetchType: 'active' })
+      invalidateQueries(queryClient, { queryKey: key, refetchType: 'active' })
 
       // should refetch since it was active and we refetch active
       await vi.advanceTimersByTimeAsync(10)
@@ -309,7 +317,7 @@ describe('queryObserver', () => {
       enabled = false
 
       // should not refetch since it is not active and we only refetch active
-      queryClient.invalidateQueries({ queryKey: key, refetchType: 'active' })
+      invalidateQueries(queryClient, { queryKey: key, refetchType: 'active' })
       await vi.advanceTimersByTimeAsync(10)
       expect(count).toBe(1)
 
@@ -800,7 +808,7 @@ describe('queryObserver', () => {
     })
 
     shouldThrow = false
-    queryClient.resetQueries({ queryKey: key })
+    resetQueries(queryClient, { queryKey: key })
     expect(observer.getCurrentResult()).toMatchObject({
       status: 'pending',
       data: undefined,
@@ -885,7 +893,7 @@ describe('queryObserver', () => {
       enabled: false,
     })
     const unsubscribe = observer.subscribe(callback)
-    await queryClient.query({ queryKey: key, queryFn })
+    await runQuery(queryClient, { queryKey: key, queryFn })
     await vi.advanceTimersByTimeAsync(0)
     unsubscribe()
     expect(queryFn).toHaveBeenCalledTimes(1)
@@ -912,7 +920,7 @@ describe('queryObserver', () => {
       enabled: false,
       staleTime: 10,
     })
-    await queryClient.query({ queryKey: key, queryFn })
+    await runQuery(queryClient, { queryKey: key, queryFn })
     await vi.advanceTimersByTimeAsync(0)
     unsubscribe()
     expect(queryFn).toHaveBeenCalledTimes(1)
@@ -939,7 +947,7 @@ describe('queryObserver', () => {
     const unsubscribe2 = observer.subscribe((x) => {
       results2.push(x)
     })
-    await queryClient.query({ queryKey: key, queryFn })
+    await runQuery(queryClient, { queryKey: key, queryFn })
     await vi.advanceTimersByTimeAsync(0)
     unsubscribe1()
     unsubscribe2()
@@ -1044,7 +1052,7 @@ describe('queryObserver', () => {
 
     await vi.advanceTimersByTimeAsync(10)
 
-    expect(queryClient.getQueryData(key)).toBe('data')
+    expect(getQueryData(queryClient, key)).toBe('data')
     expect(observer.getCurrentResult().data).toBe('data')
     expect(listener).not.toHaveBeenCalled()
 
@@ -1491,7 +1499,7 @@ describe('queryObserver', () => {
 
   it('should not schedule timers for disabled observers', () => {
     const key = createKey()
-    queryClient.setQueryData(key, 'data', {
+    setQueryData(queryClient, key, 'data', {
       updatedAt: Date.now() - 20,
     })
 
@@ -1517,7 +1525,7 @@ describe('queryObserver', () => {
 
     try {
       const key = createKey()
-      queryClient.setQueryData(key, 'data')
+      setQueryData(queryClient, key, 'data')
 
       const observer = new QueryObserver(queryClient, {
         queryKey: key,
@@ -1615,12 +1623,10 @@ describe('queryObserver', () => {
   it('should return true from shouldFetchOnWindowFocus when refetchOnWindowFocus is "always" even if the query is fresh', async () => {
     const key = createKey()
 
-    void queryClient
-      .query({
-        queryKey: key,
-        queryFn: () => sleep(10).then(() => 'data'),
-      })
-      .catch(noop)
+    void runQuery(queryClient, {
+      queryKey: key,
+      queryFn: () => sleep(10).then(() => 'data'),
+    }).catch(noop)
     await vi.advanceTimersByTimeAsync(10)
 
     const observer = new QueryObserver(queryClient, {
@@ -1669,12 +1675,10 @@ describe('queryObserver', () => {
     const key = createKey()
     const refetchOnWindowFocus = vi.fn<() => 'always'>(() => 'always' as const)
 
-    void queryClient
-      .query({
-        queryKey: key,
-        queryFn: () => sleep(10).then(() => 'data'),
-      })
-      .catch(noop)
+    void runQuery(queryClient, {
+      queryKey: key,
+      queryFn: () => sleep(10).then(() => 'data'),
+    }).catch(noop)
     await vi.advanceTimersByTimeAsync(10)
 
     const observer = new QueryObserver(queryClient, {
@@ -1717,12 +1721,12 @@ describe('queryObserver', () => {
       staleTime: Infinity,
     }
 
-    queryClient.setQueryData(key, 'data')
+    setQueryData(queryClient, key, 'data')
 
     const observer = new QueryObserver(queryClient, options)
     const unsubscribe = observer.subscribe(noop)
 
-    queryClient.removeQueries({ queryKey: key })
+    removeQueries(queryClient, { queryKey: key })
     // Broadcast can recreate the query without a queryFn before the observer updates.
     queryClient.getQueryCache().build(queryClient, {
       queryKey: key,
@@ -1754,7 +1758,7 @@ describe('queryObserver', () => {
 
     await vi.advanceTimersByTimeAsync(10)
 
-    queryClient.setQueryData(key, 'cached')
+    setQueryData(queryClient, key, 'cached')
 
     const result = await promise
 
@@ -1764,10 +1768,10 @@ describe('queryObserver', () => {
       fetchStatus: 'fetching',
     })
 
-    expect(queryClient.getQueryState(key)?.fetchStatus).toBe('fetching')
+    expect(getQueryState(queryClient, key)?.fetchStatus).toBe('fetching')
     await vi.advanceTimersByTimeAsync(100)
-    expect(queryClient.getQueryData(key)).toBe('fetched')
-    expect(queryClient.getQueryState(key)?.fetchStatus).toBe('idle')
+    expect(getQueryData(queryClient, key)).toBe('fetched')
+    expect(getQueryState(queryClient, key)?.fetchStatus).toBe('idle')
   })
 
   it('notifies listeners of errors when only data is tracked', async () => {
@@ -1819,7 +1823,7 @@ describe('queryObserver', () => {
     const unsubscribeFirst = firstObserver.subscribe(vi.fn())
     await vi.advanceTimersByTimeAsync(0)
     expect(queryFn).toHaveBeenCalledTimes(1)
-    expect(queryClient.getQueryState(key)?.status).toBe('error')
+    expect(getQueryState(queryClient, key)?.status).toBe('error')
 
     unsubscribeFirst()
 
@@ -1842,7 +1846,7 @@ describe('queryObserver', () => {
   it('should not refetchOnMount when set to "always" when staleTime is Static', async () => {
     const key = createKey()
     const queryFn = vi.fn<() => string>(() => 'data')
-    queryClient.setQueryData(key, 'initial')
+    setQueryData(queryClient, key, 'initial')
     const observer = new QueryObserver(queryClient, {
       queryKey: key,
       queryFn,
@@ -1993,7 +1997,7 @@ describe('queryObserver', () => {
     const currentResult = observer.getCurrentResult()
 
     // Another component sets data (e.g., dependent query resolved)
-    queryClient.setQueryData(key, 'updated')
+    setQueryData(queryClient, key, 'updated')
 
     // Reading picks up the cache update without changing the committed result.
     const updatedResult = observer
@@ -2026,7 +2030,7 @@ describe('queryObserver', () => {
       await vi.advanceTimersByTimeAsync(5)
       const unsubscribe2 = observer.subscribe(vi.fn())
       await vi.advanceTimersByTimeAsync(40)
-      expect(queryClient.getQueryState(key)).toMatchObject({
+      expect(getQueryState(queryClient, key)).toMatchObject({
         status: 'success',
         data: 'data',
       })
@@ -2054,7 +2058,7 @@ describe('queryObserver', () => {
       await vi.advanceTimersByTimeAsync(5)
       const unsubscribe2 = observer.subscribe(vi.fn())
       await vi.advanceTimersByTimeAsync(50)
-      expect(queryClient.getQueryState(key)).toMatchObject({
+      expect(getQueryState(queryClient, key)).toMatchObject({
         status: 'success',
         data: 'data[object AbortSignal]',
       })

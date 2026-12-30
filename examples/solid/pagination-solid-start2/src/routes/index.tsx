@@ -1,6 +1,7 @@
 import {
   keepPreviousData,
   noop,
+  query,
   useQuery,
   useQueryClient,
 } from '@tanstack/solid-query'
@@ -45,7 +46,7 @@ function Projects() {
   // Prefetch the next page!
   createEffect(() => {
     if (!projectsQuery.isPlaceholderData && projectsQuery.data?.hasMore) {
-      queryClient.query(projectsQueries.list(page() + 1)).catch(noop)
+      query(queryClient, projectsQueries.list(page() + 1)).catch(noop)
     }
   })
 

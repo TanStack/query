@@ -1,4 +1,4 @@
-import { noop, useQuery, useQueryClient } from '@tanstack/solid-query'
+import { noop, query, useQuery, useQueryClient } from '@tanstack/solid-query'
 import { For, Show } from 'solid-js'
 import { projectsQueries } from '../services/projects/queries'
 import Button from './Button'
@@ -27,9 +27,10 @@ export default function Projects(props: {
             <Button
               onClick={() => {
                 // Prefetch the project query
-                queryClient
-                  .query(projectsQueries.detail(project.full_name))
-                  .catch(noop)
+                query(
+                  queryClient,
+                  projectsQueries.detail(project.full_name),
+                ).catch(noop)
                 props.setActiveProject(project.full_name)
               }}
             >

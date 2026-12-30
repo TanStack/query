@@ -1,4 +1,4 @@
-import { QueryClient, useQuery } from '@tanstack/react-query/full'
+import { QueryClient, setQueryData, useQuery } from '@tanstack/react-query'
 import { expect } from 'vitest'
 import { createIssue, range } from '../../fixtures'
 import { benchmark } from '../../harness'
@@ -30,7 +30,7 @@ function Page() {
 benchmark('open and leave a page with 60 cached queries', () => {
   const client = new QueryClient()
   for (const issue of issues) {
-    client.setQueryData(['issues', 'detail', issue.id], issue)
+    setQueryData(client, ['issues', 'detail', issue.id], issue)
   }
   const app = createApp(client)
   app.render(null)

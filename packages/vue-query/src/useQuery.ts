@@ -170,7 +170,7 @@ export function useQuery<
  * fetched rather than from now:
  * ```vue
  * <script setup lang="ts">
- * import { useQuery, useQueryClient } from '@tanstack/vue-query'
+ * import { getQueryData, getQueryState, useQuery, useQueryClient } from '@tanstack/vue-query'
  *
  * const props = defineProps<{ postId: number }>()
  * const queryClient = useQueryClient()
@@ -179,11 +179,10 @@ export function useQuery<
  *   queryKey: ['post', props.postId],
  *   queryFn: () => fetchPost(props.postId),
  *   initialData: () =>
- *     queryClient
- *       .getQueryData<Array<Post>>(['posts'])
+ *     getQueryData<Array<Post>>(queryClient, ['posts'])
  *       ?.find((post) => post.id === props.postId),
  *   initialDataUpdatedAt: () =>
- *     queryClient.getQueryState(['posts'])?.dataUpdatedAt,
+ *     getQueryState(queryClient, ['posts'])?.dataUpdatedAt,
  * })
  * </script>
  *

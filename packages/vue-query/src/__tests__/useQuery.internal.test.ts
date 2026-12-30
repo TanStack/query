@@ -1,6 +1,8 @@
 import {
   QueryObserver,
+  getQueryData,
   noop,
+  setQueryData,
   skipToken,
   streamedQuery,
 } from '@tanstack/query-core'
@@ -353,7 +355,7 @@ describe('useQuery', () => {
 
     expect(status.value).toBe('pending')
     await vi.advanceTimersByTimeAsync(0)
-    expect(queryClient.getQueryData(key)).toBe('Some data')
+    expect(getQueryData(queryClient, key)).toBe('Some data')
     expect(status.value).toBe('pending')
     await vi.advanceTimersByTimeAsync(0)
     expect(status.value).toBe('pending')
@@ -577,7 +579,7 @@ describe('useQuery', () => {
 
     const queryClient = useQueryClient()
 
-    expect(queryClient.getQueryData(key)).toStrictEqual(['a', 'b', 'c'])
+    expect(getQueryData(queryClient, key)).toStrictEqual(['a', 'b', 'c'])
   })
 
   it('should stay disabled until the dependent value is set', async () => {
@@ -944,7 +946,7 @@ describe('useQuery', () => {
       const suspensePromise = query.suspense()
 
       const queryClient = useQueryClient()
-      queryClient.setQueryData(key, 'manual data')
+      setQueryData(queryClient, key, 'manual data')
 
       await vi.advanceTimersByTimeAsync(0)
       const result = await suspensePromise

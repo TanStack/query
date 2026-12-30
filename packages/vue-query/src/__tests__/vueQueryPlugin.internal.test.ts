@@ -1,4 +1,4 @@
-import { environmentManager } from '@tanstack/query-core'
+import { environmentManager, setQueryData } from '@tanstack/query-core'
 import { createKey, sleep } from '@tanstack/query-test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ref } from 'vue'
@@ -285,7 +285,7 @@ describe('VueQueryPlugin', () => {
           vi.fn<() => void>(),
           new Promise((resolve) => {
             setTimeout(() => {
-              client.setQueryData(key, () => ({
+              setQueryData(client, key, () => ({
                 foo: 'bar',
               }))
               resolve()
@@ -332,10 +332,10 @@ describe('VueQueryPlugin', () => {
           vi.fn<() => void>(),
           new Promise((resolve) => {
             setTimeout(() => {
-              client.setQueryData(key1, () => ({
+              setQueryData(client, key1, () => ({
                 foo1: 'bar1',
               }))
-              client.setQueryData(key2, () => ({
+              setQueryData(client, key2, () => ({
                 foo2: 'bar2',
               }))
               resolve()

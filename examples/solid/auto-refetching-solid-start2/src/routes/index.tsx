@@ -1,4 +1,9 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/solid-query'
+import {
+  invalidateQueries,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/solid-query'
 import { ErrorBoundary, For, Suspense, createSignal } from 'solid-js'
 import { todosMutations, todosQueries } from '~/services/todos/queries'
 
@@ -17,13 +22,13 @@ export default function Example() {
   const addMutation = useMutation(() => ({
     ...todosMutations.create(),
     onSuccess: () =>
-      queryClient.invalidateQueries({ queryKey: todosQueries.all() }),
+      invalidateQueries(queryClient, { queryKey: todosQueries.all() }),
   }))
 
   const clearMutation = useMutation(() => ({
     ...todosMutations.deleteAll(),
     onSuccess: () =>
-      queryClient.invalidateQueries({ queryKey: todosQueries.all() }),
+      invalidateQueries(queryClient, { queryKey: todosQueries.all() }),
   }))
 
   return (

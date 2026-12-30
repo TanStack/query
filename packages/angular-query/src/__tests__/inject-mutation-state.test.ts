@@ -12,6 +12,7 @@ import { render } from '@testing-library/angular'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   QueryClient,
+  clear,
   injectMutation,
   injectMutationState,
   provideTanStackQuery,
@@ -158,7 +159,7 @@ describe('injectMutationState', () => {
     })
 
     it('should return variables after calling mutate 2', () => {
-      queryClient.clear()
+      clear(queryClient)
       const mutationKey = ['mutation']
       const variables = 'bar234'
 
@@ -179,7 +180,7 @@ describe('injectMutationState', () => {
     })
 
     it('should support required signal inputs', async () => {
-      queryClient.clear()
+      clear(queryClient)
       const fakeName = 'name1'
       const mutationKey1 = ['fake', fakeName]
 

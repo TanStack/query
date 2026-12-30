@@ -1,8 +1,9 @@
 import {
   QueryClient,
   QueryClientProvider,
+  clear,
   useSuspenseQuery,
-} from '@tanstack/preact-query/full'
+} from '@tanstack/preact-query'
 import { createKey, sleep } from '@tanstack/query-test-utils'
 import { render } from '@testing-library/preact'
 import { Suspense } from 'preact/compat'
@@ -55,7 +56,7 @@ describe('Suspense Timer Tests', () => {
   })
 
   afterEach(() => {
-    queryClient.clear()
+    clear(queryClient)
     vi.useRealTimers()
   })
 

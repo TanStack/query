@@ -1,5 +1,5 @@
 import { createMutationController } from '@tanstack/lit-query'
-import { QueryClient } from '@tanstack/query-core/full'
+import { QueryClient } from '@tanstack/query-core'
 import { LitElement } from 'lit'
 import { describe, expectTypeOf, it } from 'vitest'
 import type { MutationResultAccessor } from '@tanstack/lit-query'

@@ -1,4 +1,4 @@
-import { QueryClient as QueryCoreClient } from '@tanstack/query-core/full'
+import { QueryClient as QueryCoreClient } from '@tanstack/query-core'
 import type {
   DefaultOptions as CoreDefaultOptions,
   DefaultError,
@@ -142,18 +142,23 @@ export interface QueryClientConfig extends QueryCoreClientConfig {
  * The core `@tanstack/query-core` `QueryClient`, typed so its `defaultOptions.queries` accepts Solid's
  * `reconcile` option.
  */
-export class QueryClient extends QueryCoreClient {
-  declare getDefaultOptions: () => DefaultOptions
-  declare setDefaultOptions: (options: DefaultOptions) => void
-  declare getQueryDefaults: (
+export interface QueryClient extends QueryCoreClient {
+  /** Reads the default options, including Solid options. */
+  getDefaultOptions: () => DefaultOptions
+  /** Replaces the default options for this client. */
+  setDefaultOptions: (options: DefaultOptions) => void
+  /** Reads merged defaults for a query key. */
+  getQueryDefaults: (
     queryKey: QueryKey,
   ) => ReturnType<QueryCoreClient['getQueryDefaults']> &
     Pick<QueryObserverOptions<any, any, any, any>, 'throwOnError'>
-  declare getMutationDefaults: (
+  /** Reads merged defaults for a mutation key. */
+  getMutationDefaults: (
     mutationKey: MutationKey,
   ) => ReturnType<QueryCoreClient['getMutationDefaults']> &
     Pick<MutationOptions<any, any, any, any>, 'throwOnError'>
-  declare setQueryDefaults: <
+  /** Registers defaults for queries matching a key. */
+  setQueryDefaults: <
     TQueryFnData = unknown,
     TError = DefaultError,
     TData = TQueryFnData,
@@ -167,7 +172,8 @@ export class QueryClient extends QueryCoreClient {
       >
     >,
   ) => void
-  declare setMutationDefaults: <
+  /** Registers defaults for mutations matching a key. */
+  setMutationDefaults: <
     TData = unknown,
     TError = DefaultError,
     TVariables = void,
@@ -179,8 +185,10 @@ export class QueryClient extends QueryCoreClient {
       'mutationKey'
     >,
   ) => void
-
-  constructor(config: QueryClientConfig = {}) {
-    super(config)
-  }
 }
+
+/** Creates a client with Solid's default options. */
+export const QueryClient: {
+  new (config?: QueryClientConfig): QueryClient
+  readonly prototype: QueryClient
+} = QueryCoreClient

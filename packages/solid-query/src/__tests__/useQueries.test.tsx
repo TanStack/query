@@ -6,6 +6,8 @@ import {
   QueriesObserver,
   QueryCache,
   QueryClient,
+  clear,
+  getQueryState,
   useQueries,
 } from '@tanstack/solid-query'
 import { createRenderEffect, createSignal } from 'solid-js'
@@ -24,7 +26,7 @@ describe('useQueries', () => {
   })
 
   afterEach(() => {
-    queryClient.clear()
+    clear(queryClient)
     vi.useRealTimers()
   })
 
@@ -127,10 +129,10 @@ describe('useQueries', () => {
     expect(states).toStrictEqual(['pending'])
 
     fireEvent.click(rendered.getByText('unmount'))
-    expect(queryClient.getQueryState(key1)?.status).toBe('pending')
+    expect(getQueryState(queryClient, key1)?.status).toBe('pending')
 
     await vi.advanceTimersByTimeAsync(20)
-    expect(queryClient.getQueryState(key1)?.status).toBe('success')
+    expect(getQueryState(queryClient, key1)?.status).toBe('success')
     expect(states).toStrictEqual(['pending'])
   })
 

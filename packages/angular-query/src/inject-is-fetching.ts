@@ -1,5 +1,5 @@
 import { assertInInjectionContext, inject } from '@angular/core'
-import { QueryClient } from '@tanstack/query-core/full'
+import { QueryClient, isFetching } from '@tanstack/query-core'
 import { injectExternalStore } from './utils/inject-external-store'
 import type { Signal } from '@angular/core'
 import type { QueryFilters } from '@tanstack/query-core'
@@ -53,7 +53,7 @@ export function injectIsFetching(
   const cache = queryClient.getQueryCache()
 
   return injectExternalStore(() => ({
-    getSnapshot: () => queryClient.isFetching(filters()),
+    getSnapshot: () => isFetching(queryClient, filters()),
     subscribe: (onStoreChange) => cache.subscribe(onStoreChange),
   }))
 }

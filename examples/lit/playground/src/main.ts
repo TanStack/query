@@ -1,4 +1,8 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/lit-query'
+import {
+  QueryClient,
+  QueryClientProvider,
+  invalidateQueries,
+} from '@tanstack/lit-query'
 import { LitElement, html } from 'lit'
 import { keyed } from 'lit/directives/keyed.js'
 import { styleMap } from 'lit/directives/style-map.js'
@@ -151,7 +155,7 @@ class PlaygroundApp extends LitElement {
           <div>
             <button
               type="button"
-              @click=${() => queryClient.invalidateQueries()}
+              @click=${() => invalidateQueries(queryClient)}
             >
               Force Refetch All
             </button>

@@ -86,19 +86,17 @@ function Comments(props) {
 [//]: # 'ExampleParentComponent'
 [//]: # 'Suspense'
 
-Another way is to prefetch inside the query function. This makes sense if you know that every time an article is fetched it's very likely comments will also be needed. For this, we'll use `queryClient.query`:
+Another way is to prefetch inside the query function. This makes sense if you know that every time an article is fetched it's very likely comments will also be needed. For this, we'll use `query`:
 
 ```tsx
 const queryClient = useQueryClient()
 const articleQuery = useQuery(() => ({
   queryKey: ['article', id],
   queryFn: (...args) => {
-    void queryClient
-      .query({
-        queryKey: ['article-comments', id],
-        queryFn: getArticleCommentsById,
-      })
-      .catch(noop)
+    void query(queryClient, {
+      queryKey: ['article-comments', id],
+      queryFn: getArticleCommentsById,
+    }).catch(noop)
 
     return getArticleById(...args)
   },
@@ -108,17 +106,16 @@ const articleQuery = useQuery(() => ({
 Prefetching in an effect also works:
 
 ```tsx
+import { query } from '@tanstack/solid-query'
 import { createEffect } from 'solid-js'
 
 const queryClient = useQueryClient()
 
 createEffect(() => {
-  void queryClient
-    .query({
-      queryKey: ['article-comments', id],
-      queryFn: getArticleCommentsById,
-    })
-    .catch(noop)
+  void query(queryClient, {
+    queryKey: ['article-comments', id],
+    queryFn: getArticleCommentsById,
+  }).catch(noop)
 })
 ```
 
@@ -189,7 +186,7 @@ function Feed() {
 
       for (const feedItem of feed) {
         if (feedItem.type === 'GRAPH') {
-          void queryClient.query({
+          void query(queryClient, {
             queryKey: ['graph', feedItem.id],
             queryFn: getGraphDataById,
           }).catch(noop)
@@ -240,12 +237,12 @@ const articleRoute = new Route({
     routeContext: { articleQueryOptions, commentsQueryOptions },
   }) => {
     // Fetch comments asap, but don't block or throw errors
-    void queryClient.query(commentsQueryOptions).catch(noop)
+    void query(queryClient, commentsQueryOptions).catch(noop)
 
     // Don't render the route at all until article has been fetched
     // As this is critical data we want the error component to trigger
     // as soon as possible if something goes wrong
-    await queryClient.query({
+    await query(queryClient, {
       ...articleQueryOptions,
       // If we have the article loaded already, we don't want to block on
       // an extra prefetch; fallback on the default useQuery behavior to

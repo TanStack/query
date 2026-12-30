@@ -8,6 +8,7 @@ import {
   injectIsFetching,
   injectQuery,
   provideTanStackQuery,
+  query,
 } from '..'
 import { provideAngularQueryChangeDetection } from './test-utils'
 
@@ -90,7 +91,7 @@ describe('injectIsFetching', () => {
   it('should support signal reads in filter predicates', async () => {
     const key = createKey()
 
-    void queryClient.query({
+    void query(queryClient, {
       queryKey: key,
       queryFn: () => sleep(100).then(() => 'data'),
     })

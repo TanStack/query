@@ -13,6 +13,7 @@ For complete runnable examples, see [Basic](./examples/basic), [Pagination](./ex
 
 ```ts
 import {
+  invalidateQueries,
   QueryClient,
   QueryClientProvider,
   createMutationController,
@@ -41,7 +42,7 @@ class TodosView extends LitElement {
   private readonly createTodo = createMutationController(this, {
     mutationFn: addTodo,
     onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: ['todos'] })
+      await invalidateQueries(queryClient, { queryKey: ['todos'] })
     },
   })
 
@@ -81,3 +82,11 @@ Mount the provider around your component:
 The controllers are created with `this` because a `LitElement` is a `ReactiveControllerHost`. Lit Query uses the host lifecycle to subscribe, request updates, and clean up when the element disconnects.
 
 Continue with [Reactive Controllers vs Hooks](./guides/reactive-controllers-vs-hooks.md) if you know React Query, or go straight to [Queries](./guides/queries.md).
+
+## Migrating an existing app to v6
+
+The default `QueryClient` stores caches and default options. Import operations from `@tanstack/lit-query` and pass the client first, as in `invalidateQueries(client, { queryKey: ['todos'] })`. Bundlers can remove unused operations.
+
+To keep existing method calls during migration, import `QueryClient`, `QueryClientProvider` and `useQueryClient` from `@tanstack/lit-query/full`. Both entry points use the same Lit context and default client registry.
+
+The full client also works with standalone functions. Use them in query and mutation callbacks, where the client always has the minimal type. Switch the constructor to the default import after you migrate the last method call.

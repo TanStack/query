@@ -1,8 +1,12 @@
 import {
   QueryClient,
   dataTagSymbol,
+  getQueryData,
+  getQueryState,
+  query,
+  setQueryData,
   skipToken,
-} from '@tanstack/query-core/full'
+} from '@tanstack/query-core'
 import { createKey } from '@tanstack/query-test-utils'
 import {
   defaultQueryFn,
@@ -76,7 +80,7 @@ describe('queryOptions', () => {
       queryFn: () => Promise.resolve(5),
     })
 
-    const data = await new QueryClient().query(options)
+    const data = await query(new QueryClient(), options)
     expectTypeOf(data).toEqualTypeOf<number>()
   })
 
@@ -87,7 +91,7 @@ describe('queryOptions', () => {
       select: (data) => data.toString(),
     })
 
-    const data = await new QueryClient().query(options)
+    const data = await query(new QueryClient(), options)
     expectTypeOf(data).toEqualTypeOf<string>()
   })
 
@@ -98,7 +102,7 @@ describe('queryOptions', () => {
       enabled: false,
     })
 
-    const data = await new QueryClient().query(options)
+    const data = await query(new QueryClient(), options)
     expectTypeOf(data).toEqualTypeOf<number>()
   })
 
@@ -109,7 +113,7 @@ describe('queryOptions', () => {
       select: (data) => data.toFixed(),
     })
 
-    const data = await new QueryClient().query(options)
+    const data = await query(new QueryClient(), options)
     expectTypeOf(data).toEqualTypeOf<string | undefined>()
   })
 
@@ -170,7 +174,7 @@ describe('queryOptions', () => {
     })
 
     const queryClient = new QueryClient()
-    const data = queryClient.getQueryData(tagged)
+    const data = getQueryData(queryClient, tagged)
     expectTypeOf(data).toEqualTypeOf<number | undefined>()
   })
 
@@ -181,7 +185,7 @@ describe('queryOptions', () => {
     })
 
     const queryClient = new QueryClient()
-    const state = queryClient.getQueryState(tagged)
+    const state = getQueryState(queryClient, tagged)
     expectTypeOf(state?.data).toEqualTypeOf<number | undefined>()
   })
 
@@ -192,7 +196,7 @@ describe('queryOptions', () => {
     })
 
     const queryClient = new QueryClient()
-    const data = queryClient.setQueryData(tagged, (prev) => {
+    const data = setQueryData(queryClient, tagged, (prev) => {
       expectTypeOf(prev).toEqualTypeOf<number | undefined>()
       return prev
     })
@@ -215,7 +219,7 @@ describe('queryOptions', () => {
     })
 
     const queryClient = new QueryClient()
-    queryClient.setQueryData(tagged, (prev) => {
+    setQueryData(queryClient, tagged, (prev) => {
       if (!prev || prev.kind !== 'a') {
         return prev
       }
@@ -225,7 +229,7 @@ describe('queryOptions', () => {
     })
 
     // @ts-expect-error updater input should be inferred from the tagged query key
-    queryClient.setQueryData(tagged, (prev: string | undefined) => prev)
+    setQueryData(queryClient, tagged, (prev: string | undefined) => prev)
   })
 
   it('should accept an object literal in setQueryData when the data can be null', () => {
@@ -237,11 +241,11 @@ describe('queryOptions', () => {
     const queryClient = new QueryClient()
 
     assertType<Data | null | undefined>(
-      queryClient.setQueryData(queryKey, { id: 'x' }),
+      setQueryData(queryClient, queryKey, { id: 'x' }),
     )
 
     // @ts-expect-error id must be a string or null
-    queryClient.setQueryData(queryKey, { id: 1 })
+    setQueryData(queryClient, queryKey, { id: 1 })
   })
 
   it('should properly type value when passed to setQueryData', () => {
@@ -253,11 +257,11 @@ describe('queryOptions', () => {
     const queryClient = new QueryClient()
 
     // @ts-expect-error value should be a number
-    queryClient.setQueryData(tagged, '5')
+    setQueryData(queryClient, tagged, '5')
     // @ts-expect-error value should be a number
-    queryClient.setQueryData(tagged, () => '5')
+    setQueryData(queryClient, tagged, () => '5')
 
-    const data = queryClient.setQueryData(tagged, 5)
+    const data = setQueryData(queryClient, tagged, 5)
     expectTypeOf(data).toEqualTypeOf<number | undefined>()
   })
 
@@ -268,7 +272,7 @@ describe('queryOptions', () => {
     })
 
     const queryClient = new QueryClient()
-    const data = queryClient.getQueryData(options.queryKey)
+    const data = getQueryData(queryClient, options.queryKey)
     expectTypeOf(data).toEqualTypeOf<number | undefined>()
   })
 
@@ -279,7 +283,7 @@ describe('queryOptions', () => {
     })
 
     const queryClient = new QueryClient()
-    const data = queryClient.getQueryData(options.queryKey)
+    const data = getQueryData(queryClient, options.queryKey)
     expectTypeOf(data).toEqualTypeOf<unknown>()
     expectTypeOf(options.queryKey[dataTagSymbol]).toEqualTypeOf<unknown>()
   })

@@ -1,5 +1,5 @@
 import { Component, inject, output } from '@angular/core'
-import { QueryClient, injectQuery } from '@tanstack/angular-query'
+import { QueryClient, getQueryData, injectQuery } from '@tanstack/angular-query'
 import { PostsQueries } from '../services/posts/queries'
 
 @Component({
@@ -8,6 +8,7 @@ import { PostsQueries } from '../services/posts/queries'
 })
 export class PostsComponent {
   readonly queryClient = inject(QueryClient)
+  protected readonly getQueryData = getQueryData
   readonly postsQueries = inject(PostsQueries)
   readonly setPostId = output<number>()
 

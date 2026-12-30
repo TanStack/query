@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { useQueryClient } from '@tanstack/vue-query'
+import { invalidateQueries, useQueryClient } from '@tanstack/vue-query'
 import { VueQueryDevtools } from '@tanstack/vue-query-devtools'
 import { ref, watchEffect } from 'vue'
 import AddTodo from './AddTodo.vue'
@@ -110,7 +110,7 @@ const setEditingIndex = (index: number | null) => {
   <br />
   <div class="App">
     <div>
-      <button type="button" @click="queryClient.invalidateQueries()">
+      <button type="button" @click="invalidateQueries(queryClient)">
         Force Refetch All
       </button>
     </div>

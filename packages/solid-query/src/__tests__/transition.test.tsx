@@ -1,6 +1,6 @@
 import { fireEvent } from '@solidjs/testing-library'
 import { createKey, sleep } from '@tanstack/query-test-utils'
-import { QueryCache, QueryClient, useQuery } from '@tanstack/solid-query'
+import { QueryCache, QueryClient, clear, useQuery } from '@tanstack/solid-query'
 import { Show, Suspense, createSignal, startTransition } from 'solid-js'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { renderWithClient } from './utils'
@@ -16,7 +16,7 @@ describe("useQuery's in Suspense mode with transitions", () => {
   })
 
   afterEach(() => {
-    queryClient.clear()
+    clear(queryClient)
     vi.useRealTimers()
   })
 

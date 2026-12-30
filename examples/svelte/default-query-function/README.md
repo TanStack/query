@@ -6,7 +6,7 @@ Sets a default `queryFn` on the `QueryClient` that builds the request URL from t
 
 - `src/App.svelte` defines `defaultQueryFn`, which fetches `https://jsonplaceholder.typicode.com` plus the first element of the `queryKey`, and sets it as `defaultOptions.queries.queryFn` on the `QueryClient`.
 - `src/lib/Posts.svelte` calls `createQuery` with only `queryKey: ['/posts']`, and `src/lib/Post.svelte` with ``queryKey: [`/posts/${postId}`]`` and `enabled: !!postId`. Neither passes a `queryFn`.
-- `src/lib/Posts.svelte` calls ``queryClient.getQueryData([`/posts/${post.id}`])`` to style links whose post is already cached.
+- `src/lib/Posts.svelte` calls ``getQueryData(queryClient, [`/posts/${post.id}`])`` to style links whose post is already cached.
 
 To run this example:
 

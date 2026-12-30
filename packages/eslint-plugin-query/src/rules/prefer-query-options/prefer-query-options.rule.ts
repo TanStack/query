@@ -103,6 +103,33 @@ export const rule = createRule({
       }
     }
 
+    /**
+     * Checks either the first method argument or the argument after the standalone client.
+     * @param method - Name of the operation.
+     * @param options - Query options, filters or a key.
+     */
+    function checkOperation(method: string, options: TSESTree.Node): void {
+      if (queryClientOptionMethods.includes(method)) {
+        reportInlineQueryOptions(options)
+        return
+      }
+
+      if (
+        queryClientQueryKeyMethods.includes(method) &&
+        isInlineArrayExpression(options)
+      ) {
+        context.report({
+          node: options,
+          messageId: 'preferQueryOptionsQueryKey',
+        })
+        return
+      }
+
+      if (queryClientFilterMethods.includes(method)) {
+        reportInlineFilterQueryKey(options)
+      }
+    }
+
     return {
       CallExpression: (node) => {
         if (ASTUtils.isIdentifier(node.callee)) {
@@ -151,6 +178,12 @@ export const rule = createRule({
 
           if (filterHooks.includes(importedName)) {
             reportInlineFilterQueryKey(options)
+            return
+          }
+
+          const operationOptions = node.arguments[1]
+          if (operationOptions) {
+            checkOperation(importedName, operationOptions)
           }
 
           return
@@ -171,25 +204,7 @@ export const rule = createRule({
           return
         }
 
-        if (queryClientOptionMethods.includes(method)) {
-          reportInlineQueryOptions(options)
-          return
-        }
-
-        if (
-          queryClientQueryKeyMethods.includes(method) &&
-          isInlineArrayExpression(options)
-        ) {
-          context.report({
-            node: options,
-            messageId: 'preferQueryOptionsQueryKey',
-          })
-          return
-        }
-
-        if (queryClientFilterMethods.includes(method)) {
-          reportInlineFilterQueryKey(options)
-        }
+        checkOperation(method, options)
       },
     }
   }),
