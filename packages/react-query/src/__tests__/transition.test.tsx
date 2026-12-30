@@ -513,6 +513,96 @@ describe('react transitions', () => {
       expect(onRecoverableError).not.toHaveBeenCalled()
       expect(consoleError).not.toHaveBeenCalled()
     })
+
+    it('should keep the hook order when the key changes to a query that has data', async () => {
+      const key = createKey()
+      let id = 1
+      queryClient.setQueryData([key, 2], 'post 2')
+
+      const { rendered, onRecoverableError } = await mountInTransition(() => {
+        const currentId = React.useSyncExternalStore(
+          () => () => undefined,
+          () => id,
+        )
+        return useSuspenseQuery({
+          queryKey: [key, currentId],
+          queryFn: () => {
+            id = 2
+            return 'post 1'
+          },
+          staleTime: Infinity,
+        }).data
+      })
+
+      expect(rendered.getByText('post 2!')).toBeInTheDocument()
+      expect(onRecoverableError).not.toHaveBeenCalled()
+    })
+
+    it('should not warn about an uncached promise when two lists start with the same query', async () => {
+      const key = createKey()
+      const { rendered, onRecoverableError, consoleError } =
+        await mountInTransition(() => {
+          const getQuery = (id: string) => ({
+            queryKey: [key, id],
+            queryFn: () => id,
+          })
+          const first = useSuspenseQueries({
+            queries: [getQuery('a'), getQuery('b')],
+          })
+          const second = useSuspenseQueries({
+            queries: [getQuery('a'), getQuery('c')],
+          })
+          return [...first, ...second].map((result) => result.data).join()
+        })
+
+      expect(rendered.getByText('a,b,a,c!')).toBeInTheDocument()
+      expect(onRecoverableError).not.toHaveBeenCalled()
+      expect(consoleError).not.toHaveBeenCalled()
+    })
+
+    // React can log the "uncached promise" warning here. The queries really have changed, so there is
+    // no earlier promise to give it.
+    it.each([
+      { change: 'gets shorter', before: [1, 2], after: [1] },
+      { change: 'gets longer', before: [1], after: [1, 2] },
+      { change: 'gets another key', before: [1], after: [2] },
+    ])(
+      'should not render without data when a list from an external store $change',
+      async ({ before, after }) => {
+        const key = createKey()
+        const seen: Array<string> = []
+        const title = Promise.resolve('Posts')
+        let ids = before
+        for (const id of before) {
+          queryClient.setQueryData([key, id], `post ${id}`)
+        }
+
+        const { rendered, onRecoverableError } = await mountInTransition(() => {
+          const currentIds = React.useSyncExternalStore(
+            () => () => undefined,
+            () => ids,
+          )
+          const posts = useSuspenseQueries({
+            queries: currentIds.map((id) => ({
+              queryKey: [key, id],
+              queryFn: () => sleep(10).then(() => `post ${id}`),
+              staleTime: Infinity,
+            })),
+          })
+          const data = posts.map((post) => String(post.data)).join()
+          seen.push(data)
+          // The list changes while React waits for the title.
+          ids = after
+          return `${React.use(title)}: ${data}`
+        })
+        await act(() => vi.advanceTimersByTimeAsync(10))
+
+        const expected = after.map((id) => `post ${id}`).join()
+        expect(rendered.getByText(`Posts: ${expected}!`)).toBeInTheDocument()
+        expect(seen.join()).not.toContain('undefined')
+        expect(onRecoverableError).not.toHaveBeenCalled()
+      },
+    )
   })
 
   it('should render rows that share a boundary when a dependent query resolves immediately', async () => {

@@ -3,6 +3,7 @@ import { use } from 'react'
 import type {
   DefaultError,
   DefaultedQueryObserverOptions,
+  QueriesObserver,
   Query,
   QueryClient,
   QueryKey,
@@ -15,7 +16,6 @@ type SuspenseResult = QueryObserverResult<any, any>
 type SuspenseEntry = {
   fetchPromise: Promise<unknown>
   promise: Promise<void>
-  hasSuspended?: boolean
 }
 
 const suspensePromiseCache = new WeakMap<
@@ -23,26 +23,27 @@ const suspensePromiseCache = new WeakMap<
   SuspenseEntry
 >()
 
-/**
- * Marks a promise as fulfilled the way React does, so that `use()` doesn't suspend on it, even if
- * React hasn't seen it before.
- * @param promise - The promise to mark.
- * @returns The same promise.
- */
-const markFulfilled = (promise: Promise<void>) =>
-  Object.assign(promise, { status: 'fulfilled', value: undefined })
+const isFulfilled = (promise: Promise<unknown> & { status?: string }) =>
+  promise.status === 'fulfilled'
 
-const fulfilledPromise = markFulfilled(Promise.resolve())
+// Marked the way React does, so that use() doesn't suspend on it.
+const fulfilledPromise = Object.assign(Promise.resolve(), {
+  status: 'fulfilled',
+  value: undefined,
+})
+
+type LastPromise = {
+  pending: Array<Promise<void>>
+  promise: Promise<unknown>
+}
 
 /**
- * The last promise returned for a pending query, once it has settled. React may not have seen it if
- * an earlier query suspended first. When React continues a suspended render, it warns in
- * development if `use()` gets another promise than before.
+ * The last promise that each hook passed to `use()`, and the pending promises it was made from. When
+ * React continues a suspended render, it warns in development if `use()` gets another promise than
+ * before. The observer is a safe key for this, because it's the same for as long as React remembers
+ * the earlier promises in the browser. On the server it can be a new one, but React doesn't warn there.
  */
-const settledPromiseCache = new WeakMap<
-  Query<any, any, any, any>,
-  Promise<void>
->()
+const lastPromiseCache = new WeakMap<object, LastPromise>()
 
 /**
  * Uses the nearest error boundary when the query has no data to show.
@@ -91,7 +92,7 @@ export const prepareSuspenseOptions = (defaultedOptions: SuspenseOptions) => {
  * @param client - The client that owns the query.
  * @param errorResetBoundary - The state of the nearest `QueryErrorResetBoundary`.
  * @param observer - The observer that starts the fetch. By default, a new one is created.
- * @returns A promise for `use()`. It's already fulfilled if there is nothing to wait for.
+ * @returns A promise that settles with the fetch, or `undefined` if there is nothing to wait for.
  */
 export function getSuspensePromise(
   result: SuspenseResult,
@@ -99,14 +100,14 @@ export function getSuspensePromise(
   client: QueryClient,
   errorResetBoundary: QueryErrorResetBoundaryState,
   observer?: QueryObserver<any, any, any, any, any>,
-): Promise<void> {
+): Promise<void> | undefined {
   const query = client.getQueryCache().build(client, defaultedOptions)
   const suspend =
     result.isPending ||
     (query.state.status === 'error' && errorResetBoundary.isReset)
 
   if (!suspend && !(result.isFetching && result.isPlaceholderData)) {
-    return settledPromiseCache.get(query) ?? fulfilledPromise
+    return undefined
   }
 
   let entry = suspensePromiseCache.get(query)
@@ -118,9 +119,6 @@ export function getSuspensePromise(
     )
     const settle = () => {
       suspensePromiseCache.delete(query)
-      if (entry?.hasSuspended) {
-        settledPromiseCache.set(query, markFulfilled(entry.promise))
-      }
     }
     // Retry the render when the fetch settles, even on failure.
     entry = { fetchPromise, promise: fetchPromise.then(settle, settle) }
@@ -131,11 +129,62 @@ export function getSuspensePromise(
     errorResetBoundary.isReset = false
   })
 
-  if (!suspend) {
-    return fulfilledPromise
+  return suspend ? entry.promise : undefined
+}
+
+/**
+ * Waits for the pending promises with one `use()`, and handles when React continues a suspended
+ * render with the result of an outdated promise.
+ * @param observer - The observer of the hook, which is stable while React continues a render.
+ * @param promises - The promises from `getSuspensePromise`.
+ * @throws {Promise<unknown>} The promise, if React used the result of an earlier one instead.
+ */
+const useSuspensePromises = (
+  observer: object,
+  promises: Array<Promise<void> | undefined>,
+) => {
+  const pending = promises.filter((promise) => promise !== undefined)
+  let last = lastPromiseCache.get(observer)
+
+  if (pending.length > 0) {
+    if (
+      last?.pending.length !== pending.length ||
+      pending.some((promise, index) => promise !== last?.pending[index])
+    ) {
+      last = {
+        pending,
+        promise: pending.length === 1 ? pending[0]! : Promise.all(pending),
+      }
+      lastPromiseCache.set(observer, last)
+    }
+  } else if (last && !isFulfilled(last.promise)) {
+    // Nothing is pending anymore, for example because the key changed back to a query with data. Don't
+    // wait for the old promise.
+    lastPromiseCache.delete(observer)
+    last = undefined
   }
-  entry.hasSuspended = true
-  return entry.promise
+  const promise = last?.promise ?? fulfilledPromise
+
+  // Always call this, also when there is nothing to wait for. The cache can fill while React waits,
+  // and if the resumed render then skips `use()`, the hooks after it throw (React error #467).
+  //
+  // Only call it once, also for several queries. React matches promises by position, so if the number
+  // of calls changes while React waits, the next `use()` in the component gets the wrong promise.
+  use(promise)
+
+  // When React continues a suspended render, use() returns the result of the promise that was in
+  // the same position before, from a React-internal cache. This cache is invalidated if state, props
+  // or context has changed in between, but it does not currently invalidate on changes from external
+  // stores via useSyncExternalStore, which includes our own query cache. In this latter case, the
+  // `promise` here is new and might not have resolved yet, and use(promise) returns the result from
+  // the earlier promise instead.
+  // When we detect that is the case, we throw the new promise, which makes React forget the earlier
+  // promises and start the component over, before it can render without data.
+  // When this happens, the "uncached promise" warning might appear in the console in the dev build, but
+  // it does not affect the correctness of the render.
+  if (!isFulfilled(promise)) {
+    throw promise
+  }
 }
 
 const useReadSuspenseQuery = (
@@ -145,9 +194,7 @@ const useReadSuspenseQuery = (
   errorResetBoundary: QueryErrorResetBoundaryState,
   observer: QueryObserver<any, any, any, any, any>,
 ) => {
-  // Don't skip use() when there is data. The cache can fill while React waits, and if the
-  // resumed render then skips use(), the hooks after it throw (React error #467).
-  use(
+  useSuspensePromises(observer, [
     getSuspensePromise(
       result,
       defaultedOptions,
@@ -155,7 +202,7 @@ const useReadSuspenseQuery = (
       errorResetBoundary,
       observer,
     ),
-  )
+  ])
 }
 
 const useReadSuspenseQueries = (
@@ -163,6 +210,7 @@ const useReadSuspenseQueries = (
   defaultedQueries: Array<SuspenseOptions>,
   client: QueryClient,
   errorResetBoundary: QueryErrorResetBoundaryState,
+  observer: QueriesObserver<any>,
 ) => {
   // Start every fetch before calling use(), because use() suspends immediately.
   const promises = results.map((result, index) =>
@@ -174,11 +222,7 @@ const useReadSuspenseQueries = (
     ),
   )
 
-  // Don't skip use() when there is data. The cache can fill while React waits, and if the
-  // resumed render then skips use(), the hooks after it throw (React error #467).
-  for (const promise of promises) {
-    use(promise)
-  }
+  useSuspensePromises(observer, promises)
 }
 
 const canFetchOnQueryChange = (query: Query<any, any, any, any>) =>
