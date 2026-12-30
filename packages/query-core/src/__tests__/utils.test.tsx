@@ -24,6 +24,12 @@ describe('core/utils', () => {
       expect(partialMatchKey(a, b, equalityFn)).toBe(true)
     })
 
+    it('should match strictly equal values without asking the equality function', () => {
+      expect(partialMatchKey(['todos', 1], ['todos', 1], () => false)).toBe(
+        true,
+      )
+    })
+
     it('should not structurally match different non-plain objects', () => {
       const equalityFn = (a: unknown, b: unknown) => {
         if (a instanceof Date && b instanceof Date) {
@@ -391,6 +397,12 @@ describe('core/utils', () => {
       expect(next).toBe(current)
     })
 
+    it('should return the previous value when it contains `NaN` and nothing changed', () => {
+      const prev = { items: [Number.NaN, 1] }
+
+      expect(replaceEqualDeep(prev, { items: [Number.NaN, 1] })).toBe(prev)
+    })
+
     it('should stop structural sharing once the recursion depth exceeds the limit', () => {
       const nest = (depth: number, leaf: number) => {
         let value: any = { leaf }
@@ -412,6 +424,21 @@ describe('core/utils', () => {
       }
 
       expect(resultNode).toBe(nextNode)
+    })
+
+    it('should not keep an array that has an extra property', () => {
+      const prev = Object.assign([1, 2], { nextCursor: 2 })
+      const result = replaceEqualDeep(prev, [1, 2])
+
+      expect(result).toStrictEqual([1, 2])
+      expect(result).not.toHaveProperty('nextCursor')
+    })
+
+    it('should not keep a longer array that ends with holes', () => {
+      const prev = Object.assign(new Array(5), ['a', 'b'])
+
+      expect(replaceEqualDeep(prev, ['a', 'b'])).toStrictEqual(['a', 'b'])
+      expect(replaceEqualDeep(new Array(5), [])).toStrictEqual([])
     })
   })
 

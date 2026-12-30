@@ -8,7 +8,6 @@ import {
   ensureQueryFn,
   hashKey,
   hashKeyByOptions,
-  isPlainArray,
   isPlainObject,
   isValidTimeout,
   shallowEqualObjects,
@@ -229,16 +228,6 @@ describe('core/utils', () => {
       obj.b = 2
 
       expect(isPlainObject(obj)).toBe(false)
-    })
-  })
-
-  describe('isPlainArray', () => {
-    it('should return `true` for plain arrays', () => {
-      expect(isPlainArray([1, 2])).toBe(true)
-    })
-
-    it('should return `false` for non plain arrays', () => {
-      expect(isPlainArray(Object.assign([1, 2], { a: 'b' }))).toBe(false)
     })
   })
 

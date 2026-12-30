@@ -44,6 +44,7 @@ export {
   noop,
   partialMatchKey,
   replaceEqualDeep,
+  resolveValue,
   defaultQueryFn,
   skipToken,
 } from './utils'

@@ -7,7 +7,7 @@ import {
   isValidTimeout,
   noop,
   replaceData,
-  resolveQueryValue,
+  resolveValue,
   shallowEqualObjects,
   timeUntilStale,
 } from './utils'
@@ -348,14 +348,14 @@ export class QueryObserver<
     if (mounted) {
       const queryOrEnabledChanged =
         this.#currentQuery !== prevQuery ||
-        resolveQueryValue(this.options.enabled, this.#currentQuery) !==
-          resolveQueryValue(prevOptions.enabled, this.#currentQuery)
+        resolveValue(this.options.enabled, this.#currentQuery) !==
+          resolveValue(prevOptions.enabled, this.#currentQuery)
 
       // Update stale interval if needed
       if (
         queryOrEnabledChanged ||
-        resolveQueryValue(this.options.staleTime, this.#currentQuery) !==
-          resolveQueryValue(prevOptions.staleTime, this.#currentQuery)
+        resolveValue(this.options.staleTime, this.#currentQuery) !==
+          resolveValue(prevOptions.staleTime, this.#currentQuery)
       ) {
         this.#updateStaleTimeout()
       }
@@ -541,17 +541,14 @@ export class QueryObserver<
 
   #shouldScheduleTimer(timeout: unknown): timeout is number {
     return (
-      resolveQueryValue(this.options.enabled, this.#currentQuery) !== false &&
+      resolveValue(this.options.enabled, this.#currentQuery) !== false &&
       isValidTimeout(timeout)
     )
   }
 
   #updateStaleTimeout(): void {
     this.#clearStaleTimeout()
-    const staleTime = resolveQueryValue(
-      this.options.staleTime,
-      this.#currentQuery,
-    )
+    const staleTime = resolveValue(this.options.staleTime, this.#currentQuery)
 
     if (this.#currentResult.isStale || !this.#shouldScheduleTimer(staleTime)) {
       return
@@ -572,8 +569,7 @@ export class QueryObserver<
 
   #computeRefetchInterval() {
     return (
-      resolveQueryValue(this.options.refetchInterval, this.#currentQuery) ??
-      false
+      resolveValue(this.options.refetchInterval, this.#currentQuery) ?? false
     )
   }
 
@@ -819,7 +815,7 @@ export class QueryObserver<
       isRefetchError: isError && hasData,
       isStale: isStale(query, options),
       refetch: this.refetch,
-      isEnabled: resolveQueryValue(options.enabled, query) !== false,
+      isEnabled: resolveValue(options.enabled, query) !== false,
     }
 
     const nextResult = result as QueryObserverResult<TData, TError>
@@ -963,9 +959,9 @@ function shouldFetchOnMount(
   options: QueryObserverOptionsBase<any, any, any, any, any>,
 ): boolean {
   return query.state.data === undefined
-    ? resolveQueryValue(options.enabled, query) !== false &&
+    ? resolveValue(options.enabled, query) !== false &&
         (query.state.status !== 'error' ||
-          resolveQueryValue(options.retryOnMount, query) !== false)
+          resolveValue(options.retryOnMount, query) !== false)
     : shouldFetchOn(query, options, options.refetchOnMount)
 }
 
@@ -986,10 +982,10 @@ function shouldFetchOn(
     (typeof options)['refetchOnReconnect'],
 ) {
   if (
-    resolveQueryValue(options.enabled, query) !== false &&
-    resolveQueryValue(options.staleTime, query) !== 'static'
+    resolveValue(options.enabled, query) !== false &&
+    resolveValue(options.staleTime, query) !== 'static'
   ) {
-    const value = resolveQueryValue(field, query)
+    const value = resolveValue(field, query)
 
     return value === 'always' || (value !== false && isStale(query, options))
   }
@@ -1015,7 +1011,7 @@ function shouldFetchOptionally(
 ): boolean {
   return (
     (query !== prevQuery ||
-      resolveQueryValue(prevOptions.enabled, query) === false) &&
+      resolveValue(prevOptions.enabled, query) === false) &&
     canFetch?.(query) !== false &&
     isStale(query, options)
   )
@@ -1032,7 +1028,7 @@ function isStale(
   options: QueryObserverOptionsBase<any, any, any, any, any>,
 ): boolean {
   return (
-    resolveQueryValue(options.enabled, query) !== false &&
-    query.isStaleByTime(resolveQueryValue(options.staleTime, query))
+    resolveValue(options.enabled, query) !== false &&
+    query.isStaleByTime(resolveValue(options.staleTime, query))
   )
 }

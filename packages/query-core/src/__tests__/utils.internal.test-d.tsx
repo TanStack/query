@@ -3,15 +3,12 @@ import {
   addConsumeAwareSignal,
   addToArray,
   ensureQueryFn,
-  functionalUpdate,
   hashKey,
   hashKeyByOptions,
-  isPlainArray,
   isPlainObject,
   isValidTimeout,
   noop,
   replaceData,
-  resolveQueryValue,
   shallowEqualObjects,
   skipToken,
   timeUntilStale,
@@ -25,10 +22,6 @@ import type {
   SkipToken,
 } from '../utils'
 
-class CustomError extends Error {
-  override name = 'CustomError' as const
-}
-
 describe('QueryFilters', () => {
   it('should type every filter as optional', () => {
     expectTypeOf<QueryFilters>().toEqualTypeOf<{
@@ -40,12 +33,6 @@ describe('QueryFilters', () => {
       fetchStatus?: 'fetching' | 'paused' | 'idle'
     }>()
   })
-
-  describe('type', () => {})
-
-  describe('exact', () => {})
-
-  describe('stale', () => {})
 })
 
 describe('QueryTypeFilter', () => {
@@ -53,34 +40,6 @@ describe('QueryTypeFilter', () => {
     expectTypeOf<QueryTypeFilter>().toEqualTypeOf<
       'all' | 'active' | 'inactive'
     >()
-  })
-})
-
-describe('functionalUpdate', () => {
-  it('should type the updater parameter as Updater<TInput, TOutput>', () => {
-    expectTypeOf(functionalUpdate<number, string>)
-      .parameter(0)
-      .toEqualTypeOf<string | ((input: number) => string)>()
-  })
-
-  it('should type the input parameter as TInput', () => {
-    expectTypeOf(functionalUpdate<number, string>)
-      .parameter(1)
-      .toEqualTypeOf<number>()
-  })
-
-  it('should return TOutput', () => {
-    expectTypeOf(
-      functionalUpdate<number, string>,
-    ).returns.toEqualTypeOf<string>()
-
-    const result = functionalUpdate<number, string>((input) => String(input), 1)
-    expectTypeOf(result).toEqualTypeOf<string>()
-  })
-
-  it('should infer both generics from the value branch', () => {
-    const result = functionalUpdate('next', 1)
-    expectTypeOf(result).toEqualTypeOf<string>()
   })
 })
 
@@ -98,22 +57,6 @@ describe('isValidTimeout', () => {
   it('should accept unknown as its parameter', () => {
     expectTypeOf(isValidTimeout).parameter(0).toEqualTypeOf<unknown>()
     expectTypeOf(isValidTimeout).returns.toEqualTypeOf<boolean>()
-  })
-})
-
-describe('isPlainArray', () => {
-  it('should narrow unknown to Array<unknown>', () => {
-    const value: unknown = []
-
-    if (isPlainArray(value)) {
-      expectTypeOf(value).toEqualTypeOf<Array<unknown>>()
-    } else {
-      expectTypeOf(value).toEqualTypeOf<unknown>()
-    }
-  })
-
-  it('should accept unknown as its parameter', () => {
-    expectTypeOf(isPlainArray).parameter(0).toEqualTypeOf<unknown>()
   })
 })
 
@@ -139,67 +82,6 @@ describe('hashKeyByOptions', () => {
     expectTypeOf(
       hashKeyByOptions(['a'], { hashFn: hashKey }),
     ).toEqualTypeOf<string>()
-  })
-})
-
-describe('resolveQueryValue', () => {
-  it('should default TData to TQueryFnData', () => {
-    const query = {} as Query<number, Error, number, readonly ['key']>
-
-    resolveQueryValue<string, number>((q) => {
-      expectTypeOf(q).toEqualTypeOf<
-        Query<number, Error, number, ReadonlyArray<unknown>>
-      >()
-      return 'value'
-    }, query as never)
-  })
-
-  it('should widen the return type with undefined', () => {
-    const query = {} as Query<number, Error, number, readonly ['key']>
-
-    const value = resolveQueryValue<
-      string,
-      number,
-      Error,
-      number,
-      readonly ['key']
-    >('value', query)
-    expectTypeOf(value).toEqualTypeOf<string | undefined>()
-  })
-
-  it('should type the query parameter with every generic', () => {
-    expectTypeOf(
-      resolveQueryValue<string, number, CustomError, boolean, readonly ['key']>,
-    )
-      .parameter(1)
-      .toEqualTypeOf<Query<number, CustomError, boolean, readonly ['key']>>()
-  })
-
-  it('should accept both a plain value and a resolver function', () => {
-    const query = {} as Query<number, Error, number, readonly ['key']>
-
-    const fromFn = resolveQueryValue<
-      string,
-      number,
-      Error,
-      number,
-      readonly ['key']
-    >((q) => {
-      expectTypeOf(q).toEqualTypeOf<
-        Query<number, Error, number, readonly ['key']>
-      >()
-      return 'value'
-    }, query)
-    expectTypeOf(fromFn).toEqualTypeOf<string | undefined>()
-
-    const fromUndefined = resolveQueryValue<
-      string,
-      number,
-      Error,
-      number,
-      readonly ['key']
-    >(undefined, query)
-    expectTypeOf(fromUndefined).toEqualTypeOf<string | undefined>()
   })
 })
 

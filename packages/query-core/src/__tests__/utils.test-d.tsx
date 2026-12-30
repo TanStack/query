@@ -7,6 +7,7 @@ import {
   noop,
   partialMatchKey,
   replaceEqualDeep,
+  resolveValue,
   skipToken,
 } from '@tanstack/query-core'
 import { assertType, describe, expectTypeOf, it } from 'vitest'
@@ -422,6 +423,32 @@ describe('hashKey', () => {
 
   it('should return a string', () => {
     expectTypeOf(hashKey).returns.toEqualTypeOf<string>()
+  })
+})
+
+describe('resolveValue', () => {
+  it('should infer the value and the arguments from the function', () => {
+    const value = 1 as number | ((input: string) => number)
+
+    expectTypeOf(resolveValue(value, 'input')).toEqualTypeOf<number>()
+    // @ts-expect-error the function needs an argument
+    resolveValue(value)
+    // @ts-expect-error the argument has the wrong type
+    resolveValue(value, 1)
+  })
+
+  it('should keep undefined in the result', () => {
+    const value = undefined as undefined | boolean | ((query: Query) => boolean)
+
+    expectTypeOf(resolveValue(value, {} as Query)).toEqualTypeOf<
+      boolean | undefined
+    >()
+  })
+
+  it('should resolve an Updater', () => {
+    const updater = 'next' as Updater<number, string>
+
+    expectTypeOf(resolveValue(updater, 1)).toEqualTypeOf<string>()
   })
 })
 
