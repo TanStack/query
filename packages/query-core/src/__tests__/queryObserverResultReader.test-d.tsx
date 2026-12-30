@@ -54,7 +54,6 @@ describe('result reader types', () => {
       initialPageParam: 0,
       getNextPageParam: (last) => last + 1,
       queryHash: 'value',
-      refetchOnReconnect: true,
     }
     const observer = new InfiniteQueryObserver(new QueryClient(), options)
     const reader = observer.createResultReader(options)
