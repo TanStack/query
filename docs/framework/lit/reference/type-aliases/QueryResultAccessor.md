@@ -14,7 +14,7 @@ type QueryResultAccessor<TData, TError> = ValueAccessor<QueryObserverResult<TDat
 };
 ```
 
-Defined in: [packages/lit-query/src/createQueryController.ts:40](https://github.com/TanStack/query/blob/main/packages/lit-query/src/createQueryController.ts#L40)
+Defined in: [packages/lit-query/src/createQueryController.ts:45](https://github.com/TanStack/query/blob/main/packages/lit-query/src/createQueryController.ts#L45)
 
 Accessor returned by `createQueryController`.
 

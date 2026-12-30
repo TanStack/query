@@ -13,12 +13,13 @@ type DefinedInitialDataOptions<TQueryFnData = unknown, TError = DefaultError, TD
 };
 ```
 
-Defined in: [packages/lit-query/src/queryOptions.ts:23](https://github.com/TanStack/query/blob/main/packages/lit-query/src/queryOptions.ts#L23)
+Defined in: [packages/lit-query/src/queryOptions.ts:24](https://github.com/TanStack/query/blob/main/packages/lit-query/src/queryOptions.ts#L24)
 
 The options accepted by the `queryOptions` overload selected when
 `initialData` is known to be defined — a value, or a function that always
 returns one — so `initialData` is checked against the type your `queryFn`
-resolves to.
+resolves to, and `data` is typed as never `undefined` (unless a `select`
+changes `TData` to include `undefined`).
 
 ## Type Parameters
 

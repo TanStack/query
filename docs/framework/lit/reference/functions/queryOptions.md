@@ -35,7 +35,7 @@ function queryOptions<TQueryFnData = unknown, TError = Error, TData = TQueryFnDa
 };
 ```
 
-Defined in: [packages/lit-query/src/queryOptions.ts:136](https://github.com/TanStack/query/blob/main/packages/lit-query/src/queryOptions.ts#L136)
+Defined in: [packages/lit-query/src/queryOptions.ts:140](https://github.com/TanStack/query/blob/main/packages/lit-query/src/queryOptions.ts#L140)
 
 You can generally pass everything to `queryOptions` that you can also pass to
 `createQueryController`. These options can be shared across controllers and
@@ -43,7 +43,9 @@ imperative APIs such as `queryClient.query`. `options.queryKey` is required
 and is the query key to generate options for.
 
 This overload is selected when `initialData` is known to be defined, so the
-query is seeded in the cache with `initialData` and starts out `success`.
+query is seeded in the cache with `initialData` and starts out `success`. The
+resulting `data` is typed as never `undefined` (unless a `select` changes
+`TData` to include `undefined`).
 
 ### Type Parameters
 
@@ -102,12 +104,13 @@ class TodosView extends LitElement {
   private readonly todos = createQueryController(this, todosOptions)
 
   render() {
-    // The list stays visible alongside the error even if a refetch fails.
+    // `data` is `Todo[]`, never `undefined`, thanks to `initialData` — even if
+    // a refetch fails, so the list stays visible alongside the error.
     const query = this.todos()
 
     return html`
       ${query.isError ? html`<span>Error: ${query.error.message}</span>` : null}
-      <ul>${query.data?.map((todo) => html`<li>${todo.title}</li>`)}</ul>
+      <ul>${query.data.map((todo) => html`<li>${todo.title}</li>`)}</ul>
     `
   }
 }
@@ -123,7 +126,7 @@ function queryOptions<TQueryFnData = unknown, TError = Error, TData = TQueryFnDa
 };
 ```
 
-Defined in: [packages/lit-query/src/queryOptions.ts:192](https://github.com/TanStack/query/blob/main/packages/lit-query/src/queryOptions.ts#L192)
+Defined in: [packages/lit-query/src/queryOptions.ts:196](https://github.com/TanStack/query/blob/main/packages/lit-query/src/queryOptions.ts#L196)
 
 You can generally pass everything to `queryOptions` that you can also pass to
 `createQueryController`. These options can be shared across controllers and
@@ -216,7 +219,7 @@ function queryOptions<TQueryFnData = unknown, TError = Error, TData = TQueryFnDa
 };
 ```
 
-Defined in: [packages/lit-query/src/queryOptions.ts:286](https://github.com/TanStack/query/blob/main/packages/lit-query/src/queryOptions.ts#L286)
+Defined in: [packages/lit-query/src/queryOptions.ts:290](https://github.com/TanStack/query/blob/main/packages/lit-query/src/queryOptions.ts#L290)
 
 You can generally pass everything to `queryOptions` that you can also pass to
 `createQueryController`. These options can be shared across controllers and
