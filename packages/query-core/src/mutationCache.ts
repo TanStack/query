@@ -197,7 +197,8 @@ export class MutationCache extends Subscribable<MutationCacheListener> {
    *
    * This is not typically needed for most applications, but can come in handy when needing more
    * information about a mutation in rare scenarios.
-   * @param filters - The filters to match. `exact` defaults to `true`.
+   * @param filters - The filters to match. `exact` defaults to `true`. The search stops at the
+   * first match, so the predicate is never called for later mutations.
    * @returns The first matching mutation, or `undefined`.
    * @see {@link MutationCache#findAll}
    * @example
@@ -215,9 +216,10 @@ export class MutationCache extends Subscribable<MutationCacheListener> {
   >(
     filters: MutationFilters,
   ): Mutation<TData, TError, TVariables, TOnMutateResult> | undefined {
-    return this.findAll({ exact: true, ...filters })[0] as
-      | Mutation<TData, TError, TVariables, TOnMutateResult>
-      | undefined
+    const defaultedFilters = { exact: true, ...filters }
+    return this.getAll().find((mutation) =>
+      mutation.matches(defaultedFilters),
+    ) as Mutation<TData, TError, TVariables, TOnMutateResult> | undefined
   }
 
   /**

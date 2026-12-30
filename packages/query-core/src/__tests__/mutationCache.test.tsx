@@ -346,6 +346,16 @@ describe('mutationCache', () => {
   })
 
   describe('find', () => {
+    it('should stop calling the predicate after the first match', () => {
+      const client = new QueryClient()
+      const first = Mutation.build(client, {})
+      Mutation.build(client, {})
+      const predicate = vi.fn<() => boolean>(() => true)
+
+      expect(client.getMutationCache().find({ predicate })).toBe(first)
+      expect(predicate).toHaveBeenCalledTimes(1)
+    })
+
     it('should filter correctly', () => {
       const testCache = new MutationCache()
       const testClient = new QueryClient({ mutationCache: testCache })
