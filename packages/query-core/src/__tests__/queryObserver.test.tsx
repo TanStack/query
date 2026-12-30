@@ -1600,6 +1600,55 @@ describe('queryObserver', () => {
     }
   })
 
+  it('should keep the stale timer when data arrives, and start it again for that data', async () => {
+    const key = createKey()
+    queryClient.setQueryData(key, 1)
+    const observer = new QueryObserver(queryClient, {
+      queryKey: key,
+      queryFn: defaultQueryFn,
+      staleTime: 20,
+    })
+    const unsubscribe = observer.subscribe(vi.fn())
+
+    await vi.advanceTimersByTimeAsync(15)
+    const setTimeoutSpy = vi.spyOn(globalThis, 'setTimeout')
+    queryClient.setQueryData(key, 2)
+    expect(setTimeoutSpy).not.toHaveBeenCalled()
+
+    // The timer of the first data fires
+    await vi.advanceTimersByTimeAsync(6)
+    expect(observer.getCurrentResult()).toMatchObject({
+      data: 2,
+      isStale: false,
+    })
+
+    await vi.advanceTimersByTimeAsync(15)
+    expect(observer.getCurrentResult()).toMatchObject({
+      data: 2,
+      isStale: true,
+    })
+
+    unsubscribe()
+  })
+
+  it('should not start the stale timer again and again when staleTime exceeds the limit of setTimeout', async () => {
+    const key = createKey()
+    queryClient.setQueryData(key, 1)
+    const observer = new QueryObserver(queryClient, {
+      queryKey: key,
+      queryFn: defaultQueryFn,
+      staleTime: 30 * 24 * 60 * 60 * 1000,
+    })
+    const setTimeoutSpy = vi.spyOn(globalThis, 'setTimeout')
+    const unsubscribe = observer.subscribe(vi.fn())
+
+    // A longer delay than 24.8 days fires at once
+    await vi.advanceTimersByTimeAsync(100)
+    expect(setTimeoutSpy).toHaveBeenCalledTimes(1)
+
+    unsubscribe()
+  })
+
   it('should allow staleTime as a function', async () => {
     const key = createKey()
     const observer = new QueryObserver(queryClient, {

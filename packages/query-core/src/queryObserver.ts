@@ -121,7 +121,8 @@ export class QueryObserver<
   // This property keeps track of the last query with defined data.
   // It will be used to pass the previous data and query to the placeholder function between renders.
   #lastQueryWithDefinedData?: Query<TQueryFnData, TError, TQueryData, TQueryKey>
-  // When the running timer marks the result as stale. Not a usable time without a timer.
+  // When the running timer fires, which can be before the result is stale. Not a usable time without a
+  // timer.
   #staleAt?: number
   #staleTimeoutId?: ManagedTimerId
   // The value of the running interval. `NaN`, which equals no other value, restarts it.
@@ -435,7 +436,12 @@ export class QueryObserver<
     const interval = (active &&
       resolveValue(this.options.refetchInterval, query)) as number
 
-    if (staleAt !== this.#staleAt) {
+    // New data becomes stale later than the old data. A timer that still runs then stays, and starts
+    // again when it fires: a new one for every update would cost more than the update itself.
+    if (
+      staleAt !== this.#staleAt &&
+      !(this.#staleAt && staleAt > this.#staleAt && this.#staleAt > Date.now())
+    ) {
       this.#staleAt = staleAt
       if (this.#staleTimeoutId !== undefined) {
         getTimers()?.clearTimeout(this.#staleTimeoutId)
@@ -444,7 +450,12 @@ export class QueryObserver<
 
       if (staleAt > 0 && staleAt < Infinity) {
         this.#staleTimeoutId = getTimers()?.setTimeout(
-          () => this.updateResult(),
+          () => {
+            this.updateResult()
+            if (!this.#currentResult.isStale) {
+              this.#updateTimers()
+            }
+          },
           // The timeout is sometimes triggered 1 ms before the stale time expiration.
           // To mitigate this issue we always add 1 ms to the timeout.
           Math.max(staleAt - Date.now(), 0) + 1,
