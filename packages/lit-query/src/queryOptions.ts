@@ -14,7 +14,8 @@ import type {
  * The options accepted by the `queryOptions` overload selected when
  * `initialData` is known to be defined — a value, or a function that always
  * returns one — so `initialData` is checked against the type your `queryFn`
- * resolves to.
+ * resolves to, and `data` is typed as never `undefined` (unless a `select`
+ * changes `TData` to include `undefined`).
  * @template TQueryFnData - The type your `queryFn` resolves to.
  * @template TError - The type of errors your `queryFn` may throw.
  * @template TData - The type `data` ends up as after `select` runs.
@@ -100,7 +101,9 @@ export type UndefinedInitialDataOptions<
  * and is the query key to generate options for.
  *
  * This overload is selected when `initialData` is known to be defined, so the
- * query is seeded in the cache with `initialData` and starts out `success`.
+ * query is seeded in the cache with `initialData` and starts out `success`. The
+ * resulting `data` is typed as never `undefined` (unless a `select` changes
+ * `TData` to include `undefined`).
  * @param options - The {@link DefinedInitialDataOptions} to use — everything
  * you can pass to `createQueryController`, with `initialData` known to be
  * defined.
@@ -122,12 +125,13 @@ export type UndefinedInitialDataOptions<
  *   private readonly todos = createQueryController(this, todosOptions)
  *
  *   render() {
- *     // The list stays visible alongside the error even if a refetch fails.
+ *     // `data` is `Todo[]`, never `undefined`, thanks to `initialData` — even if
+ *     // a refetch fails, so the list stays visible alongside the error.
  *     const query = this.todos()
  *
  *     return html`
  *       ${query.isError ? html`<span>Error: ${query.error.message}</span>` : null}
- *       <ul>${query.data?.map((todo) => html`<li>${todo.title}</li>`)}</ul>
+ *       <ul>${query.data.map((todo) => html`<li>${todo.title}</li>`)}</ul>
  *     `
  *   }
  * }
