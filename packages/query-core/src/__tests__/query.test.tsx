@@ -2415,4 +2415,108 @@ describe('query', () => {
       fetchStatus: 'idle',
     })
   })
+
+  it.each(['retry', 'retryDelay'])(
+    'should fail when %s throws, and fetch again afterwards',
+    async (option) => {
+      const observer = new QueryObserver(queryClient, {
+        queryKey: createKey(),
+        queryFn: vi
+          .fn<() => Promise<string>>()
+          .mockRejectedValueOnce(new TypeError('Failed to fetch'))
+          .mockResolvedValue('data'),
+        // Expects an HTTP error, but a network error has no `response`
+        [option]: (_: number, error: any) => error.response.status !== 404,
+      })
+      const unsubscribe = observer.subscribe(vi.fn())
+      await vi.advanceTimersByTimeAsync(0)
+      expect(observer.getCurrentResult()).toMatchObject({
+        status: 'error',
+        fetchStatus: 'idle',
+      })
+
+      void observer.refetch()
+      await vi.advanceTimersByTimeAsync(0)
+      expect(observer.getCurrentResult()).toMatchObject({
+        status: 'success',
+        data: 'data',
+      })
+      unsubscribe()
+    },
+  )
+
+  it.each(['pause', 'continue'])(
+    'should fail when a cache listener throws on the %s event',
+    async (type) => {
+      onlineManager.setOnline(false)
+      const unsubscribe = queryCache.subscribe((event) => {
+        if (event.type === 'updated' && event.action.type === type) {
+          throw new Error('listener')
+        }
+      })
+      const key = createKey()
+      const promise = queryClient.query({
+        queryKey: key,
+        queryFn: () => Promise.resolve('data'),
+      })
+      promise.catch(noop)
+      await vi.advanceTimersByTimeAsync(0)
+      onlineManager.setOnline(true)
+      await vi.advanceTimersByTimeAsync(0)
+      unsubscribe()
+
+      expect(queryClient.getQueryState(key)?.fetchStatus).toBe('idle')
+      await expect(promise).rejects.toThrow('listener')
+    },
+  )
+
+  it('should not retry when a cache listener throws on the failed event', async () => {
+    const queryFn = vi
+      .fn<() => Promise<string>>()
+      .mockRejectedValue(new Error('failed'))
+    const unsubscribe = queryCache.subscribe((event) => {
+      if (event.type === 'updated' && event.action.type === 'failed') {
+        throw new Error('listener')
+      }
+    })
+    const key = createKey()
+    const promise = queryClient.query({
+      queryKey: key,
+      queryFn,
+      retry: 2,
+      retryDelay: 10,
+    })
+    promise.catch(noop)
+    await vi.advanceTimersByTimeAsync(100)
+    unsubscribe()
+
+    await expect(promise).rejects.toThrow('listener')
+    expect(queryFn).toHaveBeenCalledTimes(1)
+    expect(queryClient.getQueryState(key)?.fetchStatus).toBe('idle')
+  })
+
+  it('should not count a failure when retry cancels the query', async () => {
+    const key = createKey()
+    queryClient.setQueryData(key, 'cached')
+    const query = queryCache.find({ queryKey: key })!
+    const actions: Array<string> = []
+    const unsubscribe = queryCache.subscribe((event) => {
+      if (event.type === 'updated') {
+        actions.push(event.action.type)
+      }
+    })
+    void queryClient.query({
+      queryKey: key,
+      queryFn: () => Promise.reject(new Error('failed')),
+      retry: () => {
+        void query.cancel({ revert: true })
+        return true
+      },
+    })
+    await vi.advanceTimersByTimeAsync(0)
+    unsubscribe()
+
+    expect(actions).toStrictEqual(['fetch', 'setState'])
+    expect(query.state.fetchFailureCount).toBe(0)
+  })
 })
