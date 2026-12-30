@@ -40,7 +40,7 @@ describe.each([
         queryFn: () => Promise.resolve('data'),
         gcTime,
       })
-      core.Mutation.build(client, { gcTime })
+      new core.Mutation(client, { gcTime })
 
       expect(vi.getTimerCount()).toBe(optIn ? 2 : 0)
       await vi.advanceTimersByTimeAsync(gcTime ?? 5 * 60 * 1000)

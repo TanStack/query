@@ -90,7 +90,7 @@ describe('useMutationState', () => {
 
   it('should not request another update when mutation cache emits with unchanged selected state', async () => {
     const mutationKey = createKey()
-    const existingMutation = Mutation.build(queryClient, {
+    const existingMutation = new Mutation(queryClient, {
       mutationKey,
     })
 

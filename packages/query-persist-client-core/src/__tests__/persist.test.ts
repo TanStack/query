@@ -35,7 +35,7 @@ describe('persist', () => {
         dehydrateOptions: { shouldDehydrateMutation: () => true },
       })
 
-      Mutation.build(queryClient, {
+      new Mutation(queryClient, {
         mutationFn: (text: string) => Promise.resolve(text),
       })
 

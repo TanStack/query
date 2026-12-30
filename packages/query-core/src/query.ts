@@ -27,23 +27,11 @@ import type {
   QueryStatus,
   SetDataOptions,
   StaleTime,
+  WithRequired,
 } from './types'
 import type { QueryFilters } from './utils'
 
 // TYPES
-
-interface QueryConfig<
-  TQueryFnData,
-  TError,
-  TData,
-  TQueryKey extends QueryKey = QueryKey,
-> {
-  client: QueryClient
-  queryKey: TQueryKey
-  queryHash: string
-  options?: QueryOptions<TQueryFnData, TError, TData, TQueryKey>
-  state?: QueryState<TData, TError>
-}
 
 /**
  * The raw state stored on a `Query` instance. This is the underlying state
@@ -291,18 +279,34 @@ export class Query<
   #revertState?: QueryState<TData, TError>
   observers: Array<QueryObserver<any, any, any, any, any>>
 
-  constructor(config: QueryConfig<TQueryFnData, TError, TData, TQueryKey>) {
+  /**
+   * Creates a query with the client's defaults and adds it to the client's query cache, where it
+   * replaces a query with the same hash. Use {@link QueryCache#build} to get an existing query.
+   * @param client - Supplies the defaults and the query cache.
+   * @param options - The options for the new query.
+   * @param state - The initial state, for example when hydrating.
+   */
+  constructor(
+    client: QueryClient,
+    options: WithRequired<
+      QueryOptions<TQueryFnData, TError, TData, TQueryKey>,
+      'queryKey'
+    >,
+    state?: QueryState<TData, TError>,
+  ) {
     super()
 
-    this.setOptions(config.options)
+    options = client.defaultQueryOptions(options)
+    this.setOptions(options)
     this.observers = []
-    this.#client = config.client
-    this.#cache = this.#client.getQueryCache()
-    this.queryKey = config.queryKey
-    this.queryHash = config.queryHash
-    this.resetState = getDefaultState(this.options)
-    this.state = config.state ?? this.resetState
+    this.#client = client
+    this.#cache = client.getQueryCache()
+    this.queryKey = options.queryKey
+    this.queryHash = options.queryHash!
+    this.resetState = getDefaultState(options)
+    this.state = state ?? this.resetState
     this.scheduleGc()
+    this.#cache.add(this)
   }
 
   /**
@@ -355,7 +359,7 @@ export class Query<
    * @param options - The new query options, with the client's defaults already applied.
    */
   setOptions(
-    options: QueryOptions<TQueryFnData, TError, TData, TQueryKey> = {},
+    options: QueryOptions<TQueryFnData, TError, TData, TQueryKey>,
   ): void {
     this.options = options
 
