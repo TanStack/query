@@ -197,6 +197,60 @@ describe('createRetryer', () => {
     expect(retryer.status()).toBe('rejected')
   })
 
+  it('should reject a cancelled retry while offline instead of pausing it', async () => {
+    const error = new Error('failed')
+    const onPause = vi.fn<() => void>()
+    const fn = vi.fn<() => Promise<never>>().mockRejectedValue(error)
+    const retryer = createRetryer({
+      fn,
+      retry: 1,
+      retryDelay: 100,
+      onPause,
+      networkMode: 'online',
+      canRun: () => true,
+    })
+
+    const promise = retryer.start()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(fn).toHaveBeenCalledTimes(1)
+
+    // The last observer unmounts during the retry delay, then the
+    // device goes offline before the delay expires
+    retryer.cancelRetry()
+    onlineManager.setOnline(false)
+    await vi.advanceTimersByTimeAsync(100)
+
+    await expect(promise).rejects.toBe(error)
+    expect(onPause).not.toHaveBeenCalled()
+    expect(fn).toHaveBeenCalledTimes(1)
+    expect(retryer.status()).toBe('rejected')
+  })
+
+  it('should reject a retry cancelled while it is paused offline', async () => {
+    const error = new Error('failed')
+    const fn = vi.fn<() => Promise<never>>().mockRejectedValue(error)
+    const retryer = createRetryer({
+      fn,
+      retry: 1,
+      retryDelay: 100,
+      networkMode: 'online',
+      canRun: () => true,
+    })
+
+    const promise = retryer.start()
+    await vi.advanceTimersByTimeAsync(0)
+    onlineManager.setOnline(false)
+    await vi.advanceTimersByTimeAsync(100)
+    expect(retryer.status()).toBe('pending')
+
+    retryer.cancelRetry()
+    await vi.advanceTimersByTimeAsync(0)
+
+    await expect(promise).rejects.toBe(error)
+    expect(fn).toHaveBeenCalledTimes(1)
+    expect(retryer.status()).toBe('rejected')
+  })
+
   it('should resume retrying after continueRetry reverts cancelRetry', async () => {
     let calls = 0
     const fn = vi.fn<() => Promise<string>>().mockImplementation(() => {
