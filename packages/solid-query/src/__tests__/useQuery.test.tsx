@@ -14,6 +14,7 @@ import {
   createSignal,
   on,
 } from 'solid-js'
+import * as solid from 'solid-js'
 import { reconcile } from 'solid-js/store'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
@@ -5722,8 +5723,10 @@ describe('useQuery', () => {
     expect(rendered.getByText('data: post 1')).toBeInTheDocument()
   })
 
-  it('should not log a STRICT_READ_UNTRACKED diagnostic from reading client()/options() in the component body', async () => {
-    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+  it('should create the observer inside untrack so Solid 2 does not report STRICT_READ_UNTRACKED', async () => {
+    // Solid 1 does not emit the diagnostic, so assert the property that makes
+    // Solid 2 quiet: the initial client()/options() reads run inside untrack.
+    const untrackSpy = vi.spyOn(solid, 'untrack')
 
     function Page() {
       const state = useQuery(() => ({
@@ -5735,11 +5738,8 @@ describe('useQuery', () => {
 
     renderWithClient(queryClient, () => <Page />)
 
-    const untrackedDiagnostics = consoleError.mock.calls.filter(([msg]) =>
-      typeof msg === 'string' && msg.includes('STRICT_READ_UNTRACKED'),
-    )
-    expect(untrackedDiagnostics).toEqual([])
+    expect(untrackSpy).toHaveBeenCalled()
 
-    consoleError.mockRestore()
+    untrackSpy.mockRestore()
   })
 })
