@@ -3,7 +3,7 @@ import {
   createQueriesController,
   queryOptions,
 } from '@tanstack/lit-query'
-import { QueryClient } from '@tanstack/query-core'
+import { QueryClient, QueryObserver } from '@tanstack/query-core'
 import { createKey, sleep } from '@tanstack/query-test-utils'
 import { LitElement, html } from 'lit'
 import {
@@ -40,6 +40,225 @@ describe('createQueriesController', () => {
     container.remove()
     queryClient.clear()
     vi.useRealTimers()
+  })
+
+  it.each([10, 100])(
+    'should synchronize each property once when rendering %i query results',
+    async (count) => {
+      const key = createKey()
+      const data = Array.from({ length: count }, (_, i) => i)
+
+      class Host extends LitElement {
+        static override properties = { counter: { type: Number } }
+
+        declare counter: number
+
+        readonly queries = createQueriesController(
+          this,
+          {
+            queries: data.map((i) => ({
+              queryKey: [...key, i],
+              queryFn: (): number => i,
+              initialData: i,
+              enabled: false,
+            })),
+          },
+          queryClient,
+        )
+
+        override render() {
+          return html`${this.counter}:
+          ${this.queries()
+            .map((result) => result.data)
+            .join(',')}`
+        }
+      }
+
+      customElements.define(generateElementName(), Host)
+      const host = new Host()
+      const track = vi.spyOn(QueryObserver.prototype, 'trackProp')
+
+      host.counter = 0
+      container.append(host)
+      await host.updateComplete
+
+      expect(host.shadowRoot).toHaveTextContent(`0: ${data.join(',')}`)
+      // One direct call per result and one synchronized pass across observers.
+      expect.soft(track).toHaveBeenCalledTimes(count * 2)
+
+      // Settle the update queued when the controller connects.
+      await vi.advanceTimersByTimeAsync(0)
+      await host.updateComplete
+      track.mockClear()
+      host.counter++
+      await host.updateComplete
+
+      expect(host.shadowRoot).toHaveTextContent(`1: ${data.join(',')}`)
+      expect.soft(track).toHaveBeenCalledTimes(count)
+
+      track.mockClear()
+      expect(host.queries()[count - 1]?.status).toBe('success')
+      expect(track).toHaveBeenCalledTimes(count + 1)
+
+      track.mockClear()
+      expect(host.queries()[0]?.status).toBe('success')
+      expect(track).toHaveBeenCalledTimes(1)
+    },
+  )
+
+  it('should keep unread results subscribed after short-circuit reads and query replacement', async () => {
+    const key = createKey()
+
+    class Host extends LitElement {
+      static override properties = { group: { type: Number } }
+
+      declare group: number
+      renders = 0
+
+      readonly queries = createQueriesController(
+        this,
+        () => ({
+          queries: [0, 1].map((i) => ({
+            queryKey: [...key, this.group, i],
+            queryFn: (): number => 0,
+            initialData: 0,
+            enabled: false,
+          })),
+        }),
+        queryClient,
+      )
+
+      override render() {
+        this.renders++
+        const results = this.queries()
+        return html`${results.map((result) => result.status).join(',')}:
+        ${results.every((result) => result.data === 1)}`
+      }
+    }
+
+    customElements.define(generateElementName(), Host)
+    const host = new Host()
+
+    host.group = 0
+    container.append(host)
+    await host.updateComplete
+
+    for (const group of [0, 1]) {
+      host.group = group
+      await vi.advanceTimersByTimeAsync(0)
+      await host.updateComplete
+      const renders = host.renders
+
+      // every() reads only the first result, but the second must track data too.
+      queryClient.setQueryData([...key, group, 1], 1)
+      await vi.advanceTimersByTimeAsync(0)
+      await host.updateComplete
+
+      expect(host.renders).toBe(renders + 1)
+      expect(host.shadowRoot).toHaveTextContent('false')
+
+      queryClient.setQueryData([...key, group, 0], 1)
+      await vi.advanceTimersByTimeAsync(0)
+      await host.updateComplete
+
+      expect(host.shadowRoot).toHaveTextContent('true')
+    }
+  })
+
+  it('should preserve synchronized tracking in short-circuit combine functions', async () => {
+    const key = createKey()
+    const combine = vi.fn<
+      (results: Array<QueryObserverResult<number>>) => {
+        statuses: string
+        all: boolean
+      }
+    >((results) => ({
+      statuses: results.map((result) => result.status).join(','),
+      all: results.every((result) => result.data === 1),
+    }))
+
+    class Host extends LitElement {
+      readonly queries = createQueriesController(
+        this,
+        {
+          queries: [0, 1].map((i) => ({
+            queryKey: [...key, i],
+            queryFn: (): number => 0,
+            initialData: 0,
+            enabled: false,
+          })),
+          combine,
+        },
+        queryClient,
+      )
+
+      override render() {
+        const result = this.queries()
+        return html`${result.statuses}: ${result.all}`
+      }
+    }
+
+    customElements.define(generateElementName(), Host)
+    const host = new Host()
+
+    container.append(host)
+    await vi.advanceTimersByTimeAsync(0)
+    await host.updateComplete
+    combine.mockClear()
+
+    queryClient.setQueryData([...key, 1], 1)
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(combine).toHaveReturnedWith({
+      statuses: 'success,success',
+      all: false,
+    })
+    expect(host.shadowRoot).toHaveTextContent('false')
+
+    queryClient.setQueryData([...key, 0], 1)
+    await vi.advanceTimersByTimeAsync(0)
+    await host.updateComplete
+
+    expect(host.shadowRoot).toHaveTextContent('true')
+  })
+
+  it('should skip automatic property tracking when notifyOnChangeProps is explicit', () => {
+    const key = createKey()
+
+    class Host extends LitElement {
+      readonly queries = createQueriesController(
+        this,
+        {
+          queries: [
+            {
+              queryKey: [...key, 'all'],
+              initialData: 0,
+              notifyOnChangeProps: 'all',
+            },
+            {
+              queryKey: [...key, 'list'],
+              initialData: 1,
+              notifyOnChangeProps: ['data'],
+            },
+            {
+              queryKey: [...key, 'getter'],
+              initialData: 2,
+              notifyOnChangeProps: () => ['data'],
+            },
+          ],
+        },
+        queryClient,
+      )
+    }
+
+    customElements.define(generateElementName(), Host)
+    const host = new Host()
+    const track = vi.spyOn(QueryObserver.prototype, 'trackProp')
+
+    expect(host.queries().map((result) => result.data)).toStrictEqual([0, 1, 2])
+    expect(track).not.toHaveBeenCalled()
+
+    host.queries.destroy()
   })
 
   it('should resolve from the pre-connect placeholder state on the first provider connection', async () => {

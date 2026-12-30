@@ -597,6 +597,7 @@ class QueriesController<
     }
 
     const observers = this.observer.getObservers()
+    const trackedProps = new Set<keyof QueryObserverResult>()
 
     return rawResult.map((result, index) => {
       const resultObserver = observers[index]
@@ -606,9 +607,13 @@ class QueriesController<
       }
 
       return resultObserver.trackResult(result, (accessedProp) => {
-        observers.forEach((observer) => {
-          observer.trackProp(accessedProp)
-        })
+        // Synchronize even short-circuit reads, once per property and snapshot.
+        if (!trackedProps.has(accessedProp)) {
+          trackedProps.add(accessedProp)
+          observers.forEach((observer) => {
+            observer.trackProp(accessedProp)
+          })
+        }
       })
     })
   }
@@ -673,6 +678,11 @@ class QueriesController<
  * The returned accessor is callable and also exposes `current` and `destroy`.
  * When `options` or `options.queries` is a function, it is re-read during host
  * updates so the query list can follow reactive host state.
+ *
+ * By default, accessed result properties are tracked across all queries, even
+ * when a render or `combine` function short-circuits. Tracking is synchronized
+ * once per property for each result snapshot. Each query's `notifyOnChangeProps`
+ * option can override automatic notification selection.
  *
  * If `queryClient` is omitted, the controller resolves the client from the
  * nearest connected `QueryClientProvider`.
