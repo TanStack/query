@@ -465,7 +465,6 @@ export function useBaseQueries<
         suspense?.canCombine(results) !== false && !findErrorResult(results),
     },
   )
-  suspense?.read(reader, defaultedQueries, client, errorResetBoundary)
 
   // Commit the combine cache before subscription can start a fetch.
   React.useEffect(() => {
@@ -473,6 +472,16 @@ export function useBaseQueries<
   }, [reader])
 
   const results = useSnapshot(observer, reader.getSnapshot, shouldSubscribe)
+
+  // Read after useSyncExternalStore, so that use() can wait for the snapshot React chose to render.
+  // It makes no difference yet, but it will when the server has a snapshot of its own.
+  suspense?.read(
+    results,
+    defaultedQueries,
+    client,
+    errorResetBoundary,
+    observer,
+  )
 
   const firstErrorResult = findErrorResult(results)
   if (firstErrorResult) {

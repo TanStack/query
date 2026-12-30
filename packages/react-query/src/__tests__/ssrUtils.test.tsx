@@ -2,10 +2,10 @@ import { sleep } from '@tanstack/query-test-utils'
 import { fireEvent, screen } from '@testing-library/react'
 import * as React from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { HydrateLate, renderOnServer } from './hydrationUtils'
+import { HydrateLate, renderOnServer } from './ssrUtils'
 
-// These use plain React without Query, to show that the other hydration tests can be trusted
-describe('hydrationUtils', () => {
+// These use plain React without Query, to show that the tests that use the helper can be trusted
+describe('ssrUtils', () => {
   beforeEach(() => {
     vi.useFakeTimers()
   })
