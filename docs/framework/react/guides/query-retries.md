@@ -12,6 +12,10 @@ You can configure retries both on a global level and an individual query level.
 - Setting `retry = true` will infinitely retry failing requests.
 - Setting `retry = (failureCount, error) => ...` allows for custom logic based on why the request failed. Note that `failureCount` starts at `0` for the first retry attempt.
 
+Once the query function runs, retries continue even if the last component that uses the query unmounts. This lets a later attempt populate the cache. With `retry: true`, an unused query can retry indefinitely.
+
+If the query function reads `signal`, TanStack Query cancels the fetch and its retries when the last component unmounts. You can also cancel the query with `queryClient.cancelQueries`.
+
 [//]: # 'Info'
 
 > The default timeout provider skips retry delays on the server. A custom provider that schedules timers enables up to three retries by default for observed queries.

@@ -383,6 +383,8 @@ export interface QueryOptions<
    * If set to a function `(failureCount, error) => boolean` failed queries will retry until the function returns false.
    *
    * Defaults to `3` for observed queries and `0` for imperative queries.
+   * Once the query function runs, retries continue after the last observer unsubscribes
+   * unless the function read `signal` or the query is explicitly cancelled.
    * Server retries require a custom provider installed with `timeoutManager.setTimeoutProvider`.
    */
   retry?: RetryValue<TError>

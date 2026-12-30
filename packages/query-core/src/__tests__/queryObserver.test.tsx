@@ -952,23 +952,46 @@ describe('queryObserver', () => {
     expect(results2[1]).toMatchObject({ data: 'data' })
   })
 
-  it('should stop retry when unsubscribing', async () => {
+  it('should finish the configured retries after unsubscribing', async () => {
     const key = createKey()
-    let count = 0
+    const queryFn = vi
+      .fn<() => Promise<string>>()
+      .mockRejectedValue(new Error('failed'))
     const observer = new QueryObserver(queryClient, {
       queryKey: key,
-      queryFn: () => {
-        count++
-        return Promise.reject<unknown>('reject')
-      },
-      retry: 10,
+      queryFn,
+      retry: 2,
       retryDelay: 50,
     })
-    const unsubscribe = observer.subscribe(() => undefined)
+    const unsubscribe = observer.subscribe(noop)
+    await vi.advanceTimersByTimeAsync(0)
+    unsubscribe()
+    await vi.advanceTimersByTimeAsync(150)
+
+    expect(queryFn).toHaveBeenCalledTimes(3)
+    expect(queryClient.getQueryState(key)).toMatchObject({
+      fetchStatus: 'idle',
+      status: 'error',
+      fetchFailureCount: 3,
+    })
+  })
+
+  it('should cancel a scheduled retry on unsubscribe if the query read the signal', async () => {
+    const queryFn = vi
+      .fn<() => Promise<string>>()
+      .mockRejectedValue(new Error('failed'))
+    const observer = new QueryObserver(queryClient, {
+      queryKey: createKey(),
+      queryFn: ({ signal: _signal }) => queryFn(),
+      retry: 2,
+      retryDelay: 50,
+    })
+    const unsubscribe = observer.subscribe(noop)
     await vi.advanceTimersByTimeAsync(50)
     unsubscribe()
     await vi.advanceTimersByTimeAsync(50)
-    expect(count).toBe(2)
+    expect(queryFn).toHaveBeenCalledTimes(2)
+    expect(observer.getCurrentQuery().state.fetchStatus).toBe('idle')
   })
 
   it('should clear interval when unsubscribing to a refetchInterval query', async () => {
