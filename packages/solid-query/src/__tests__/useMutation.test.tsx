@@ -621,6 +621,123 @@ describe('useMutation', () => {
     expect(count).toBe(1)
   })
 
+  it('should wait for an async onMutate before running mutationFn', async () => {
+    const calls: Array<string> = []
+
+    function Page() {
+      const mutation = useMutation(() => ({
+        mutationFn: async (_text: string) => {
+          calls.push('mutationFn')
+          await sleep(10)
+          throw new Error('error')
+        },
+        onMutate: async () => {
+          await sleep(5)
+          calls.push('onMutate')
+        },
+        onError: () => {
+          calls.push('onError')
+        },
+      }))
+
+      return <button onClick={() => mutation.mutate('todo')}>mutate</button>
+    }
+
+    const rendered = renderWithClient(queryClient, () => <Page />)
+
+    fireEvent.click(rendered.getByRole('button', { name: /mutate/i }))
+    await vi.advanceTimersByTimeAsync(16)
+    expect(calls).toStrictEqual(['onMutate', 'mutationFn', 'onError'])
+  })
+
+  it('should call onError and onSettled when an async onMutate rejects', async () => {
+    const calls: Array<string> = []
+
+    function Page() {
+      const mutation = useMutation(() => ({
+        mutationFn: (text: string) => {
+          calls.push('mutationFn')
+          return sleep(10).then(() => text)
+        },
+        onMutate: async () => {
+          await sleep(5)
+          throw new Error('onMutate failed')
+        },
+        onError: (error) => {
+          calls.push('onError:' + error.message)
+        },
+        onSettled: (_data, error) => {
+          calls.push('onSettled:' + error?.message)
+        },
+      }))
+
+      return <button onClick={() => mutation.mutate('todo')}>mutate</button>
+    }
+
+    const rendered = renderWithClient(queryClient, () => <Page />)
+
+    fireEvent.click(rendered.getByRole('button', { name: /mutate/i }))
+    await vi.advanceTimersByTimeAsync(10)
+
+    expect(calls).toStrictEqual([
+      'onError:onMutate failed',
+      'onSettled:onMutate failed',
+    ])
+  })
+
+  it('should run scoped mutations in order when onMutate is slow', async () => {
+    const calls: Array<string> = []
+
+    function Page() {
+      const first = useMutation(() => ({
+        scope: { id: 'scoped' },
+        mutationFn: () => {
+          calls.push('mutationFn:first')
+          return sleep(10).then(() => 'first')
+        },
+        onMutate: async () => {
+          calls.push('onMutate:first:start')
+          await sleep(20)
+          calls.push('onMutate:first:end')
+        },
+      }))
+      const second = useMutation(() => ({
+        scope: { id: 'scoped' },
+        mutationFn: () => {
+          calls.push('mutationFn:second')
+          return sleep(10).then(() => 'second')
+        },
+        onMutate: async () => {
+          calls.push('onMutate:second:start')
+          await sleep(5)
+          calls.push('onMutate:second:end')
+        },
+      }))
+
+      return (
+        <div>
+          <button onClick={() => first.mutate()}>first</button>
+          <button onClick={() => second.mutate()}>second</button>
+        </div>
+      )
+    }
+
+    const rendered = renderWithClient(queryClient, () => <Page />)
+
+    fireEvent.click(rendered.getByRole('button', { name: /first/i }))
+    fireEvent.click(rendered.getByRole('button', { name: /second/i }))
+    await vi.advanceTimersByTimeAsync(50)
+
+    expect(calls).toStrictEqual([
+      'onMutate:first:start',
+      'onMutate:second:start',
+      'onMutate:second:end',
+      'onMutate:first:end',
+      'mutationFn:first',
+      'mutationFn:second',
+    ])
+  })
+
   it('should optimistically go to paused state if offline', async () => {
     const onlineMock = mockOnlineManagerIsOnline(false)
     let count = 0
