@@ -95,6 +95,24 @@ describe('query observer result readers', () => {
     unsubscribe()
   })
 
+  it('does not bring back a removed query when its observer is subscribed', () => {
+    const queryKey = createKey()
+    client.setQueryData(queryKey, 'old')
+    const options = client.defaultQueryOptions({ queryKey, enabled: false })
+    const observer = new QueryObserver(client, options)
+    const reader = observer.createResultReader(options)
+    const unsubscribe = observer.subscribe(vi.fn<() => void>())
+    reader.getSnapshot()
+    reader.commit()
+
+    client.setQueryData(queryKey, 'new')
+    client.clear()
+
+    expect(reader.getSnapshot().data).toBe('new')
+    expect(client.getQueryCache().getAll()).toStrictEqual([])
+    unsubscribe()
+  })
+
   it('retains its snapshot when a subscription starts the predicted fetch', async () => {
     const queryFn = vi.fn<() => Promise<{ value: number }>>(() =>
       sleep(10).then(() => ({ value: 1 })),
