@@ -62,6 +62,48 @@ describe('timeoutManager', () => {
   })
 
   describe('setTimeoutProvider', () => {
+    it('should clear the GC timer only once when two observers subscribe', () => {
+      const provider = createMockProvider()
+      provider.setTimeout.mockReturnValue(0)
+      manager.setTimeoutProvider(provider)
+      const client = new core.QueryClient()
+      const options = {
+        queryKey: ['issues'],
+        queryFn: () => 'data',
+        initialData: 'data',
+        staleTime: Infinity,
+      }
+
+      new core.QueryObserver(client, options).subscribe(core.noop)
+      new core.QueryObserver(client, options).subscribe(core.noop)
+      client.clear()
+
+      expect(provider.clearTimeout).toHaveBeenCalledExactlyOnceWith(0)
+      expect(provider.clearInterval).not.toHaveBeenCalled()
+    })
+
+    it('should clear stale and polling timers only once when a query is disabled', () => {
+      const provider = createMockProvider()
+      provider.setInterval.mockReturnValue(0)
+      manager.setTimeoutProvider(provider)
+      const options = {
+        queryKey: ['issues'],
+        queryFn: () => 'data',
+        initialData: 'data',
+        gcTime: Infinity,
+        staleTime: 60_000,
+        refetchInterval: 1000,
+      }
+      const observer = new core.QueryObserver(new core.QueryClient(), options)
+      const unsubscribe = observer.subscribe(core.noop)
+
+      observer.setOptions({ ...options, enabled: false })
+      unsubscribe()
+
+      expect(provider.clearTimeout).toHaveBeenCalledExactlyOnceWith(123)
+      expect(provider.clearInterval).toHaveBeenCalledExactlyOnceWith(0)
+    })
+
     it('should proxy calls to the configured timeout provider', () => {
       const customProvider = createMockProvider()
       manager.setTimeoutProvider(customProvider)

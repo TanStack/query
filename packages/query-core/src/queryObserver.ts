@@ -590,11 +590,17 @@ export class QueryObserver<
   }
 
   #clearStaleTimeout(): void {
-    getTimers()?.clearTimeout(this.#staleTimeoutId)
+    if (this.#staleTimeoutId !== undefined) {
+      getTimers()?.clearTimeout(this.#staleTimeoutId)
+      this.#staleTimeoutId = undefined
+    }
   }
 
   #clearRefetchInterval(): void {
-    getTimers()?.clearInterval(this.#refetchIntervalId)
+    if (this.#refetchIntervalId !== undefined) {
+      getTimers()?.clearInterval(this.#refetchIntervalId)
+      this.#refetchIntervalId = undefined
+    }
   }
 
   #resolvePlaceholder(

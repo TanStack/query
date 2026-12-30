@@ -34,8 +34,15 @@ export abstract class Removable<TMeta = unknown> {
    * in-flight fetch.
    */
   destroy(): void {
-    getTimers()?.clearTimeout(this.#gcTimeout)
+    this.#clearGcTimeout()
     this.scheduleGc = noop
+  }
+
+  #clearGcTimeout(): void {
+    if (this.#gcTimeout !== undefined) {
+      getTimers()?.clearTimeout(this.#gcTimeout)
+      this.#gcTimeout = undefined
+    }
   }
 
   /**
@@ -44,7 +51,7 @@ export abstract class Removable<TMeta = unknown> {
    * observers, it only clears the timeout: Zone.js would report an app with a pending one as busy.
    */
   protected scheduleGc(): void {
-    getTimers()?.clearTimeout(this.#gcTimeout)
+    this.#clearGcTimeout()
 
     if (!this.observers.length && this.gcTime >= 0 && this.gcTime < Infinity) {
       this.#gcTimeout = getTimers()?.setTimeout(() => {
