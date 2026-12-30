@@ -1,4 +1,16 @@
 import { createKey, sleep } from '@tanstack/query-test-utils'
+import {
+  QueryCache,
+  QueryClient,
+  QueryClientProvider,
+  noop,
+  useInfiniteQuery,
+  useIsFetching,
+  useMutation,
+  useMutationState,
+  useQueries,
+  useQuery,
+} from '@tanstack/react-query'
 import * as React from 'react'
 import { renderToString } from 'react-dom/server'
 import {
@@ -11,18 +23,6 @@ import {
   it,
   vi,
 } from 'vitest'
-import {
-  QueryCache,
-  QueryClient,
-  QueryClientProvider,
-  noop,
-  useInfiniteQuery,
-  useIsFetching,
-  useMutation,
-  useMutationState,
-  useQueries,
-  useQuery,
-} from '..'
 import { setIsServer } from './utils'
 
 describe('Server Side Rendering', () => {

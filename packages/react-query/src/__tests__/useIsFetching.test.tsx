@@ -1,10 +1,15 @@
 import { createKey, sleep } from '@tanstack/query-test-utils'
+import {
+  QueryCache,
+  QueryClient,
+  useIsFetching,
+  useQuery,
+} from '@tanstack/react-query'
 import { fireEvent, render } from '@testing-library/react'
 import * as React from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { QueryCache, QueryClient, useIsFetching, useQuery } from '..'
 import { renderWithClient, setActTimeout } from './utils'
-import type { Query } from '..'
+import type { Query } from '@tanstack/react-query'
 
 describe('useIsFetching', () => {
   beforeEach(() => {
@@ -13,6 +18,27 @@ describe('useIsFetching', () => {
 
   afterEach(() => {
     vi.useRealTimers()
+  })
+
+  it('should read the fetching count once for a burst of cache events', async () => {
+    const queryClient = new QueryClient()
+    const key = createKey()
+    queryClient.setQueryData(key, -1)
+    const isFetching = vi.spyOn(queryClient, 'isFetching')
+
+    function Indicator() {
+      return <div>{useIsFetching()}</div>
+    }
+
+    renderWithClient(queryClient, <Indicator />)
+    isFetching.mockClear()
+
+    for (let index = 0; index < 47; index++) {
+      queryClient.setQueryData(key, index)
+    }
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(isFetching).toHaveBeenCalledTimes(1)
   })
 
   // See https://github.com/tannerlinsley/react-query/issues/105

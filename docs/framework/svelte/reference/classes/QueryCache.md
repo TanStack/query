@@ -50,9 +50,7 @@ Defined in: [packages/query-core/src/queryCache.ts:143](https://github.com/TanSt
 
 #### Overrides
 
-```ts
-Subscribable<QueryCacheListener>.constructor
-```
+`Subscribable<QueryCacheListener>.constructor`
 
 ## Properties
 
@@ -374,9 +372,7 @@ Returns `true` while at least one listener is registered, `false` once they have
 
 #### Inherited from
 
-```ts
-Subscribable.hasListeners
-```
+`Subscribable.hasListeners`
 
 ***
 
@@ -456,6 +452,4 @@ unsubscribe()
 
 #### Inherited from
 
-```ts
-Subscribable.subscribe
-```
+`Subscribable.subscribe`
