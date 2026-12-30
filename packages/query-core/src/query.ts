@@ -294,7 +294,7 @@ export class Query<
   fetchSnapshot?: { state?: QueryState<TData, TError> }
   #queryType?: 'infinite'
 
-  #initialState: QueryState<TData, TError>
+  #initialState?: QueryState<TData, TError>
   #revertState?: QueryState<TData, TError>
   #cache: QueryCache
   #client: QueryClient
@@ -315,8 +315,9 @@ export class Query<
     this.#cache = this.#client.getQueryCache()
     this.queryKey = config.queryKey
     this.queryHash = config.queryHash
-    this.#initialState = getDefaultState(this.options)
-    this.state = config.state ?? this.#initialState
+    const initialState = getInitialDataState(this.options)
+    this.#initialState = initialState
+    this.state = config.state ?? initialState ?? createEmptyInitialState()
     this.scheduleGc()
   }
   /**
@@ -364,12 +365,12 @@ export class Query<
 
     // oxlint-disable-next-line typescript/no-unnecessary-condition -- the constructor calls 'setOptions' before it assigns 'state'
     if (this.state && this.state.data === undefined) {
-      const defaultState = getDefaultState(this.options)
-      if (defaultState.data !== undefined) {
+      const initialState = getInitialDataState(this.options)
+      if (initialState) {
         this.setState(
-          successState(defaultState.data, defaultState.dataUpdatedAt),
+          successState(initialState.data, initialState.dataUpdatedAt),
         )
-        this.#initialState = defaultState
+        this.#initialState = initialState
       }
     }
   }
@@ -463,7 +464,7 @@ export class Query<
    * @returns The state the query had when it was first created, used by {@link Query#reset}.
    */
   get resetState(): QueryState<TData, TError> {
-    return this.#initialState
+    return this.#initialState ?? createEmptyInitialState()
   }
 
   /**
@@ -1031,26 +1032,12 @@ function successState<TData>(data: TData | undefined, dataUpdatedAt?: number) {
 }
 
 /**
- * Returns the initial state of a query, based on its `initialData` and `initialDataUpdatedAt`
- * options.
- * @param options - The query options.
- * @returns The initial query state: `'success'` if `initialData` is set, otherwise `'pending'`.
+ * Returns a fresh mutable pending state for a query without `initialData`.
+ * @returns An empty `'pending'` query state.
  */
-function getDefaultState<
-  TQueryFnData,
-  TError,
-  TData,
-  TQueryKey extends QueryKey,
->(
-  options: QueryOptions<TQueryFnData, TError, TData, TQueryKey>,
-): QueryState<TData, TError> {
-  const data =
-    typeof options.initialData === 'function'
-      ? (options.initialData as InitialDataFunction<TData>)()
-      : options.initialData
-
+function createEmptyInitialState<TData, TError>(): QueryState<TData, TError> {
   return {
-    data,
+    data: undefined,
     dataUpdateCount: 0,
     dataUpdatedAt: 0,
     error: null,
@@ -1062,12 +1049,43 @@ function getDefaultState<
     isInvalidated: false,
     status: 'pending',
     fetchStatus: 'idle',
-    ...(data !== undefined &&
-      successState(
-        data,
-        typeof options.initialDataUpdatedAt === 'function'
-          ? options.initialDataUpdatedAt()
-          : options.initialDataUpdatedAt,
-      )),
+  }
+}
+
+/**
+ * Returns the initial `'success'` state of a query when `initialData` resolves
+ * to a defined value, otherwise `undefined`.
+ * @param options - The query options.
+ * @returns A `'success'` query state, or `undefined` if `initialData` is unset or evaluates to `undefined`.
+ */
+function getInitialDataState<
+  TQueryFnData,
+  TError,
+  TData,
+  TQueryKey extends QueryKey,
+>(
+  options: QueryOptions<TQueryFnData, TError, TData, TQueryKey>,
+): QueryState<TData, TError> | undefined {
+  if (options.initialData === undefined) {
+    return undefined
+  }
+
+  const data =
+    typeof options.initialData === 'function'
+      ? (options.initialData as InitialDataFunction<TData>)()
+      : options.initialData
+
+  if (data === undefined) {
+    return undefined
+  }
+
+  return {
+    ...createEmptyInitialState<TData, TError>(),
+    ...successState(
+      data,
+      typeof options.initialDataUpdatedAt === 'function'
+        ? options.initialDataUpdatedAt()
+        : options.initialDataUpdatedAt,
+    ),
   }
 }
