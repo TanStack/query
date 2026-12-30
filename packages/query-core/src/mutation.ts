@@ -192,9 +192,6 @@ export class Mutation<
   protected observers: Array<MutationObserver<any, any, any, any>>
   #mutationCache: MutationCache
   #retryer?: Retryer<TData> | null
-  // The ID of the scope the mutation was created with. It stays the same when the options change,
-  // because the other mutations of the scope wait for this one.
-  #scope: string | undefined
 
   /**
    * Creates a mutation with the client's defaults and adds it to the cache.
@@ -224,7 +221,6 @@ export class Mutation<
     this.observers = []
     this.#client = config.client
     this.#mutationCache = this.#client.getMutationCache()
-    this.#scope = this.options.scope?.id
     // Always a new object, because `useMutationState` tells mutations apart by their states
     this.state = { ...(config.state ?? initialState) }
     this.scheduleGc()
@@ -256,14 +252,15 @@ export class Mutation<
 
   // The first pending mutation of this mutation's scope, the only one of them that may run
   #nextInScope(): Mutation<any, any, any, any> | undefined {
-    return this.#scope === undefined
+    const scope = this.options.scope?.id
+    return scope === undefined
       ? undefined
       : this.#mutationCache
           .getAll()
           .find(
             (mutation) =>
               mutation.state.status === 'pending' &&
-              mutation.#scope === this.#scope,
+              mutation.options.scope?.id === scope,
           )
   }
 

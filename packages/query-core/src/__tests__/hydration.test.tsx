@@ -1,5 +1,6 @@
 import {
   MutationCache,
+  MutationObserver,
   QueryCache,
   QueryClient,
   dehydrate,
@@ -1006,6 +1007,43 @@ describe('dehydration and rehydration', () => {
 
     hydrate(hydrationClient, parsed)
     expect(dehydrated.mutations[0]?.scope?.id).toBe('scope')
+  })
+
+  it('should resume mutations in their original scopes after the observer changes scope', async () => {
+    const online = mockOnlineManagerIsOnline(false)
+    const client = new QueryClient()
+    const mutationKey = createKey()
+    const started: Array<string> = []
+    const mutationFn = (edit: string) => {
+      started.push(edit)
+      return sleep(10)
+    }
+    const observer = new MutationObserver(client, {
+      mutationKey,
+      mutationFn,
+      scope: { id: 'a' },
+    })
+
+    void observer.mutate('a1')
+    void observer.mutate('a2')
+    observer.setOptions({ mutationKey, mutationFn, scope: { id: 'b' } })
+    void observer.mutate('b1')
+    await vi.advanceTimersByTimeAsync(0)
+    const saved = JSON.stringify(dehydrate(client))
+    client.clear()
+
+    online.mockRestore()
+    const restored = new QueryClient()
+    restored.setMutationDefaults(mutationKey, { mutationFn })
+    hydrate(restored, JSON.parse(saved))
+    const resumed = restored.resumePausedMutations()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(started).toStrictEqual(['a1', 'b1'])
+
+    await vi.advanceTimersByTimeAsync(20)
+    await resumed
+    expect(started).toStrictEqual(['a1', 'b1', 'a2'])
+    restored.clear()
   })
 
   it('should dehydrate promises for pending queries', async () => {
