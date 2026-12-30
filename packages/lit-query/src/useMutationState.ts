@@ -23,6 +23,11 @@ type MutationTypeFromResult<TResult> = [TResult] extends [
 
 /**
  * Options accepted by `useMutationState`.
+ * @template TResult - The type of each selected value. Defaults to
+ * `MutationState`, whose `error` is typed as `DefaultError | null`.
+ * @template TMutation - The type of the mutation passed to `select`. When
+ * `TResult` is a `MutationState`, it is derived from its type parameters,
+ * otherwise it is `Mutation`.
  */
 export type MutationStateOptions<
   TResult = MutationState,
@@ -178,6 +183,16 @@ class MutationStateController<
  * the selection can follow reactive host state. If `queryClient` is omitted,
  * the controller resolves the client from the nearest connected
  * `QueryClientProvider`.
+ *
+ * Without `select`, the accessor returns the `MutationState` of each matching
+ * mutation. To type the mutation passed to `select`, pass a typed
+ * `MutationState` as the first type argument. This only sets the type, it
+ * doesn't check that the filters match mutations of that type.
+ * @template TResult - The type of each selected value. Defaults to
+ * `MutationState`, whose `error` is typed as `DefaultError | null`.
+ * @template TMutation - The type of the mutation passed to `select`. When
+ * `TResult` is a `MutationState`, it is derived from its type parameters,
+ * otherwise it is `Mutation`.
  * @param host - The Lit reactive controller host that owns the mutation cache
  * subscription.
  * @param options - Mutation state filters and optional selector.
