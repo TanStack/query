@@ -452,6 +452,9 @@ export class QueryClient {
    * one starts. The returned promise does not reject on individual query failures unless
    * `throwOnError` is `true`.
    *
+   * Queries without observers and without a `queryFn`, such as those that only `setQueryData` has
+   * created, are not refetched either.
+   *
    * Initially paused fetches do not delay the returned promise. Their later errors are handled
    * even when `throwOnError` is `true`.
    * @param filters - The filters that select which queries to refetch. Without filters, every query
@@ -475,7 +478,13 @@ export class QueryClient {
 
   #refetch(queries: Array<Query>, options: RefetchOptions = {}): Promise<void> {
     const promises = queries
-      .filter((query) => !query.isDisabled() && !query.isStatic())
+      .filter(
+        (query) =>
+          !query.isDisabled() &&
+          !query.isStatic() &&
+          // An unused query without a function can only fail
+          (query.observers.length || query.options.queryFn),
+      )
       .map((query) => {
         const promise = query.fetch(undefined, options)
         // Always handle the error, because nobody waits for a paused fetch
