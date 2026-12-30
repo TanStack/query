@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { useQuery, useQueryClient } from '@tanstack/vue-query'
+import { getQueryData, useQuery, useQueryClient } from '@tanstack/vue-query'
 import { postsQueries } from './services/posts/queries'
 
 defineEmits<{ setPostId: [id: string] }>()
@@ -24,7 +24,7 @@ const { isPending, isError, isFetching, data, error } = useQuery(
             <a
               :href="`#${post.id}`"
               :style="
-                queryClient.getQueryData(postsQueries.detail(post.id).queryKey)
+                getQueryData(queryClient, postsQueries.detail(post.id).queryKey)
                   ? { fontWeight: 'bold', color: 'green' }
                   : {}
               "

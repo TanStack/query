@@ -149,3 +149,11 @@ createQuery(() => ({
   Set `throwOnError` option to `true` to make sure errors are thrown to the `<svelte:boundary>` component.
 
 - Since property tracking is handled through Svelte's fine-grained reactivity, options like `notifyOnChangeProps` are not needed
+
+## Migrating an existing app to v6
+
+The default `QueryClient` stores caches and default options. Import operations from `@tanstack/svelte-query` and pass the client first, as in `invalidateQueries(client, { queryKey: ['todos'] })`. Bundlers can remove unused operations.
+
+To keep existing method calls during migration, import `QueryClient`, `QueryClientProvider` and `useQueryClient` from `@tanstack/svelte-query/full`. Both entry points use the same context. The hook from `/full` requires a full client in the nearest provider.
+
+The full client also works with standalone functions. Use them in query and mutation callbacks, where the client always has the minimal type. Switch the constructor to the default import after you migrate the last method call.

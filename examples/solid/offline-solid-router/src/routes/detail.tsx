@@ -1,7 +1,12 @@
 import { A, useParams } from '@solidjs/router'
 import {
+  cancelQueries,
+  getQueryData,
+  invalidateQueries,
   noop,
   onlineManager,
+  query,
+  setQueryData,
   useMutation,
   useQuery,
   useQueryClient,
@@ -17,13 +22,13 @@ export const preload =
     if (!params.movieId) return
     const { queryKey } = moviesQueries.detail(params.movieId)
     if (
-      !queryClient.getQueryData(queryKey) &&
+      !getQueryData(queryClient, queryKey) &&
       // do not load if we are offline or hydrating because it returns a promise that is pending until we go online again
       // we just let the Detail component handle it
       onlineManager.isOnline() &&
       !isRestoring()
     ) {
-      queryClient.query(moviesQueries.detail(params.movieId)).catch(noop)
+      query(queryClient, moviesQueries.detail(params.movieId)).catch(noop)
     }
   }
 
@@ -38,16 +43,17 @@ export default function Detail() {
     ...moviesMutations.update(),
     mutationKey: moviesQueries.detail(params.movieId).queryKey,
     onMutate: async (variables) => {
-      await queryClient.cancelQueries({
+      await cancelQueries(queryClient, {
         queryKey: moviesQueries.detail(params.movieId).queryKey,
       })
       const { queryKey } = moviesQueries.detail(params.movieId)
-      const previousData = queryClient.getQueryData(queryKey)
+      const previousData = getQueryData(queryClient, queryKey)
 
       // remove local state so that server state is taken instead
       setCommentDraft(undefined)
 
-      queryClient.setQueryData(
+      setQueryData(
+        queryClient,
         queryKey,
         (old) =>
           old && {
@@ -62,13 +68,14 @@ export default function Detail() {
       return { previousData }
     },
     onError: (_, __, onMutateResult) => {
-      queryClient.setQueryData(
+      setQueryData(
+        queryClient,
         moviesQueries.detail(params.movieId).queryKey,
         onMutateResult?.previousData,
       )
     },
     onSettled: () => {
-      queryClient.invalidateQueries({
+      invalidateQueries(queryClient, {
         queryKey: moviesQueries.detail(params.movieId).queryKey,
       })
     },

@@ -4,6 +4,7 @@ import {
   QueryClient,
   QueryClientProvider,
   dehydrate,
+  setQueryData,
   useQuery,
 } from '@tanstack/react-query'
 import { renderToString } from 'react-dom/server'
@@ -14,7 +15,7 @@ import { benchmark } from '../../harness'
 const issues = range(20, createIssue)
 const loaderClient = new QueryClient()
 for (const issue of issues) {
-  loaderClient.setQueryData(['issues', 'detail', issue.id], issue)
+  setQueryData(loaderClient, ['issues', 'detail', issue.id], issue)
 }
 const state = dehydrate(loaderClient)
 

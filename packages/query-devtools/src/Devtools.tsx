@@ -2,6 +2,11 @@ import { DropdownMenu, RadioGroup } from '@kobalte/core'
 import { createResizeObserver } from '@solid-primitives/resize-observer'
 import { rankItem } from '@tanstack/match-sorter-utils'
 import {
+  invalidateQueries,
+  removeQueries,
+  resetQueries,
+} from '@tanstack/query-core'
+import {
   For,
   Show,
   batch,
@@ -1783,7 +1788,7 @@ const QueryDetails = (props: { initialSearch?: string }) => {
                 type: 'INVALIDATE',
                 queryHash: activeQuery()?.queryHash,
               })
-              devtoolsContext.client.invalidateQueries({
+              invalidateQueries(devtoolsContext.client, {
                 queryKey: activeQuery()?.queryKey,
                 exact: true,
               })
@@ -1803,7 +1808,7 @@ const QueryDetails = (props: { initialSearch?: string }) => {
                 type: 'RESET',
                 queryHash: activeQuery()?.queryHash,
               })
-              devtoolsContext.client.resetQueries({
+              resetQueries(devtoolsContext.client, {
                 queryKey: activeQuery()?.queryKey,
                 exact: true,
               })
@@ -1823,7 +1828,7 @@ const QueryDetails = (props: { initialSearch?: string }) => {
                 type: 'REMOVE',
                 queryHash: activeQuery()?.queryHash,
               })
-              devtoolsContext.client.removeQueries({
+              removeQueries(devtoolsContext.client, {
                 queryKey: activeQuery()?.queryKey,
                 exact: true,
               })
@@ -1889,7 +1894,7 @@ const QueryDetails = (props: { initialSearch?: string }) => {
                     type: 'RESTORE_ERROR',
                     queryHash: activeQuery()?.queryHash,
                   })
-                  devtoolsContext.client.resetQueries({
+                  resetQueries(devtoolsContext.client, {
                     queryKey: activeQuery()?.queryKey,
                   })
                 }

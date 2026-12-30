@@ -3,6 +3,8 @@ import {
   HydrationBoundary,
   hydrate,
   noop,
+  query,
+  setQueryData,
   useQuery,
   useSuspenseQuery,
 } from '@tanstack/react-query'
@@ -49,7 +51,7 @@ describe('Server side rendering with de/rehydration', () => {
     const page = await renderOnServer(() => <SuccessComponent />, {
       beforeRender: hydrate,
       prefetch: (client) =>
-        client.query({
+        query(client, {
           queryKey: key,
           queryFn: () => fetchDataSuccess('success'),
         }),
@@ -93,9 +95,9 @@ describe('Server side rendering with de/rehydration', () => {
     const page = await renderOnServer(() => <ErrorComponent />, {
       beforeRender: hydrate,
       prefetch: (client) =>
-        client
-          .query({ queryKey: key, queryFn: () => fetchDataError() })
-          .catch(noop),
+        query(client, { queryKey: key, queryFn: () => fetchDataError() }).catch(
+          noop,
+        ),
     })
 
     const expectedMarkup =
@@ -180,7 +182,7 @@ describe('Server side rendering with de/rehydration', () => {
       ),
       {
         prefetch: (client) =>
-          client.query({ queryKey: key, queryFn: () => fetchData('server') }),
+          query(client, { queryKey: key, queryFn: () => fetchData('server') }),
       },
     )
     onRender.mockClear()
@@ -215,13 +217,13 @@ describe('Server side rendering with de/rehydration', () => {
       ),
       {
         prefetch: (client) =>
-          client.query({ queryKey: key, queryFn: () => fetchData('server') }),
+          query(client, { queryKey: key, queryFn: () => fetchData('server') }),
       },
     )
     await page.hydrate()
     expect(page.container.textContent).toBe('server')
 
-    page.client.setQueryData(key, 'edited')
+    setQueryData(page.client, key, 'edited')
     await vi.advanceTimersByTimeAsync(0)
 
     page.expectCleanHydration()
@@ -260,7 +262,7 @@ describe('Server side rendering with de/rehydration', () => {
         Title,
         Post,
         prefetch: (client: QueryClient) => {
-          void client.query({
+          void query(client, {
             queryKey: key,
             queryFn: () => fetchData('server'),
           })

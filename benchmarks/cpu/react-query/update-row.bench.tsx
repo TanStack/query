@@ -1,4 +1,4 @@
-import { QueryClient, useQuery } from '@tanstack/react-query'
+import { QueryClient, setQueryData, useQuery } from '@tanstack/react-query'
 import { expect } from 'vitest'
 import { createIssue, range } from '../../fixtures'
 import { benchmark, flushMicrotasks } from '../../harness'
@@ -35,7 +35,7 @@ function List() {
 // here.
 benchmark('change 4 issues of a list, 100 rows select from it', () => {
   const client = new QueryClient()
-  client.setQueryData(queryKey, issues)
+  setQueryData(client, queryKey, issues)
   const app = createApp(client)
   app.render(<List />)
   renders = 0
@@ -43,7 +43,7 @@ benchmark('change 4 issues of a list, 100 rows select from it', () => {
   return {
     async run() {
       for (let changed = 0; changed < 4; changed++) {
-        client.setQueryData<typeof issues>(queryKey, (list) =>
+        setQueryData<typeof issues>(client, queryKey, (list) =>
           list?.map((issue) =>
             issue.id === changed ? { ...issue, title: 'Changed' } : issue,
           ),

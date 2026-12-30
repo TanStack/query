@@ -3,8 +3,12 @@ import { createKey, sleep } from '@tanstack/query-test-utils'
 import {
   QueryCache,
   QueryClient,
+  clear,
+  getQueryState,
   infiniteQueryOptions,
+  invalidateQueries,
   keepPreviousData,
+  setQueryData,
   skipToken,
   useInfiniteQuery,
 } from '@tanstack/solid-query'
@@ -47,7 +51,7 @@ describe('useInfiniteQuery', () => {
   })
 
   afterEach(() => {
-    queryClient.clear()
+    clear(queryClient)
     vi.useRealTimers()
   })
 
@@ -1243,7 +1247,7 @@ describe('useInfiniteQuery', () => {
 
     await vi.advanceTimersByTimeAsync(125)
     expect(fetches).toBe(2)
-    expect(queryClient.getQueryState(key)).toMatchObject({
+    expect(getQueryState(queryClient, key)).toMatchObject({
       data: initialData,
       status: 'success',
       error: null,
@@ -1278,7 +1282,7 @@ describe('useInfiniteQuery', () => {
 
       createEffect(() => {
         setActTimeout(() => {
-          queryClient.setQueryData(key, { pages: [7, 8], pageParams: [7, 8] })
+          setQueryData(queryClient, key, { pages: [7, 8], pageParams: [7, 8] })
           setFirstPage(7)
         }, 20)
 
@@ -1714,7 +1718,7 @@ describe('useInfiniteQuery', () => {
                       // makes an actual network request
                       // and calls invalidateQueries in an onSuccess
                       items.splice(4, 1)
-                      queryClient.invalidateQueries({ queryKey: key })
+                      invalidateQueries(queryClient, { queryKey: key })
                     }}
                   >
                     Remove item

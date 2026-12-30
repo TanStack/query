@@ -1,6 +1,21 @@
 import {
   QueryClient,
+  cancelQueries,
+  clear,
   defaultMutationOptions,
+  getQueriesData,
+  getQueryData,
+  getQueryState,
+  infiniteQuery,
+  invalidateQueries,
+  isFetching,
+  isMutating,
+  refetchQueries,
+  removeQueries,
+  resetQueries,
+  query as runQuery,
+  setQueriesData,
+  setQueryData,
   skipToken,
 } from '@tanstack/query-core'
 import { assertType, describe, expectTypeOf, it } from 'vitest'
@@ -91,7 +106,7 @@ describe('queryClient', () => {
     it('should be typed if key is tagged', () => {
       const key = ['key'] as DataTag<Array<string>, number>
       const queryClient = new QueryClient()
-      const data = queryClient.getQueryData(key)
+      const data = getQueryData(queryClient, key)
 
       expectTypeOf(data).toEqualTypeOf<number | undefined>()
     })
@@ -99,7 +114,7 @@ describe('queryClient', () => {
     it('should infer unknown if key is not tagged', () => {
       const key = ['key'] as const
       const queryClient = new QueryClient()
-      const data = queryClient.getQueryData(key)
+      const data = getQueryData(queryClient, key)
 
       expectTypeOf(data).toEqualTypeOf<unknown>()
     })
@@ -107,13 +122,14 @@ describe('queryClient', () => {
     it('should infer passed generic if passed', () => {
       const key = ['key'] as const
       const queryClient = new QueryClient()
-      const data = queryClient.getQueryData<number>(key)
+      const data = getQueryData<number>(queryClient, key)
 
       expectTypeOf(data).toEqualTypeOf<number | undefined>()
     })
 
     it('should only allow Arrays to be passed', () => {
-      assertType<Parameters<QueryClient['getQueryData']>>([
+      assertType<Parameters<typeof getQueryData>>([
+        new QueryClient(),
         // @ts-expect-error TS2345: Argument of type 'string' is not assignable to parameter of type 'QueryKey'
         { queryKey: 'key' },
       ])
@@ -121,14 +137,14 @@ describe('queryClient', () => {
 
     it('should resolve the data type from a tagged filter key', () => {
       const queryClient = new QueryClient()
-      const data = queryClient.getQueryData(typedFilterKey)
+      const data = getQueryData(queryClient, typedFilterKey)
 
       expectTypeOf(data).toEqualTypeOf<TypedData | undefined>()
     })
 
     it('should resolve unknown from an untyped filter key', () => {
       const queryClient = new QueryClient()
-      const data = queryClient.getQueryData(untypedFilterKey)
+      const data = getQueryData(queryClient, untypedFilterKey)
 
       expectTypeOf(data).toEqualTypeOf<unknown>()
     })
@@ -138,7 +154,7 @@ describe('queryClient', () => {
     it('should type the updater if the key is tagged', () => {
       const key = ['key'] as DataTag<Array<string>, number>
       const queryClient = new QueryClient()
-      const data = queryClient.setQueryData(key, (prev) => {
+      const data = setQueryData(queryClient, key, (prev) => {
         expectTypeOf(prev).toEqualTypeOf<number | undefined>()
         return prev
       })
@@ -151,12 +167,12 @@ describe('queryClient', () => {
       const queryClient = new QueryClient()
 
       // @ts-expect-error value should be a number
-      queryClient.setQueryData(key, '1')
+      setQueryData(queryClient, key, '1')
 
       // @ts-expect-error value should be a number
-      queryClient.setQueryData(key, () => '1')
+      setQueryData(queryClient, key, () => '1')
 
-      const data = queryClient.setQueryData(key, 1)
+      const data = setQueryData(queryClient, key, 1)
 
       expectTypeOf(data).toEqualTypeOf<number | undefined>()
     })
@@ -164,7 +180,7 @@ describe('queryClient', () => {
     it('should infer unknown for updater if key is not tagged', () => {
       const key = ['key'] as const
       const queryClient = new QueryClient()
-      const data = queryClient.setQueryData(key, (prev) => {
+      const data = setQueryData(queryClient, key, (prev) => {
         expectTypeOf(prev).toEqualTypeOf<unknown>()
         return prev
       })
@@ -175,7 +191,7 @@ describe('queryClient', () => {
     it('should infer unknown for value if key is not tagged', () => {
       const key = ['key'] as const
       const queryClient = new QueryClient()
-      const data = queryClient.setQueryData(key, 'foo')
+      const data = setQueryData(queryClient, key, 'foo')
 
       expectTypeOf(data).toEqualTypeOf<unknown>()
     })
@@ -183,7 +199,7 @@ describe('queryClient', () => {
     it('should infer passed generic if passed', () => {
       const key = ['key'] as const
       const queryClient = new QueryClient()
-      const data = queryClient.setQueryData<string>(key, (prev) => {
+      const data = setQueryData<string>(queryClient, key, (prev) => {
         expectTypeOf(prev).toEqualTypeOf<string | undefined>()
         return prev
       })
@@ -194,7 +210,7 @@ describe('queryClient', () => {
     it('should infer passed generic for value', () => {
       const key = ['key'] as const
       const queryClient = new QueryClient()
-      const data = queryClient.setQueryData<string>(key, 'foo')
+      const data = setQueryData<string>(queryClient, key, 'foo')
 
       expectTypeOf(data).toEqualTypeOf<string | undefined>()
     })
@@ -206,7 +222,7 @@ describe('queryClient', () => {
       // Simulate usage inside a function with explicit return type
       // The outer function returns 'unknown' but this shouldn't affect the updater's type inference
       ;(() =>
-        queryClient.setQueryData(key, (data) => {
+        setQueryData(queryClient, key, (data) => {
           expectTypeOf(data).toEqualTypeOf<number | undefined>()
           return data
         })) satisfies () => unknown
@@ -217,7 +233,7 @@ describe('queryClient', () => {
       const queryClient = new QueryClient()
 
       const callbackTest: SuccessCallback = () =>
-        queryClient.setQueryData(key, (data) => {
+        setQueryData(queryClient, key, (data) => {
           expectTypeOf(data).toEqualTypeOf<number | undefined>()
           return data
         })
@@ -229,7 +245,7 @@ describe('queryClient', () => {
       const queryClient = new QueryClient()
 
       const callbackTest2: SuccessCallback = () => {
-        queryClient.setQueryData(key, (data) => {
+        setQueryData(queryClient, key, (data) => {
           expectTypeOf(data).toEqualTypeOf<number | undefined>()
           return data
         })
@@ -237,16 +253,16 @@ describe('queryClient', () => {
       expectTypeOf(callbackTest2).toEqualTypeOf<SuccessCallback>()
     })
 
-    it('should accept an optional SetDataOptions third argument', () => {
+    it('should accept an optional SetDataOptions fourth argument', () => {
       const key = ['key'] as DataTag<Array<string>, number>
       const queryClient = new QueryClient()
 
-      queryClient.setQueryData(key, 1)
-      queryClient.setQueryData(key, 1, { updatedAt: 0 })
+      setQueryData(queryClient, key, 1)
+      setQueryData(queryClient, key, 1, { updatedAt: 0 })
 
       type SetDataOptionsArg = Parameters<
-        typeof queryClient.setQueryData<number, typeof key>
-      >[2]
+        typeof setQueryData<number, typeof key>
+      >[3]
       expectTypeOf<SetDataOptionsArg>().toEqualTypeOf<
         SetDataOptions | undefined
       >()
@@ -263,25 +279,21 @@ describe('queryClient', () => {
       // here, so it falls back to the function branch and reports the literal as
       // excess properties. Annotating sidesteps that (TS >= 5.5 handles it).
       const newData: TypedData = { foo: '' }
-      const data = queryClient.setQueryData(typedFilterKey, newData)
+      const data = setQueryData(queryClient, typedFilterKey, newData)
 
       expectTypeOf(data).toEqualTypeOf<TypedData | undefined>()
       expectTypeOf<
-        Parameters<
-          typeof queryClient.setQueryData<unknown, typeof typedFilterKey>
-        >[1]
+        Parameters<typeof setQueryData<unknown, typeof typedFilterKey>>[2]
       >().toEqualTypeOf<Updater<TypedData | undefined, TypedData | undefined>>()
     })
 
     it('should resolve unknown from an untyped filter key', () => {
       const queryClient = new QueryClient()
-      const data = queryClient.setQueryData(untypedFilterKey, { foo: '' })
+      const data = setQueryData(queryClient, untypedFilterKey, { foo: '' })
 
       expectTypeOf(data).toEqualTypeOf<unknown>()
       expectTypeOf<
-        Parameters<
-          typeof queryClient.setQueryData<unknown, typeof untypedFilterKey>
-        >[1]
+        Parameters<typeof setQueryData<unknown, typeof untypedFilterKey>>[2]
       >().toEqualTypeOf<Updater<unknown, unknown>>()
     })
   })
@@ -290,26 +302,24 @@ describe('queryClient', () => {
     it('should resolve QueryKey and unknown for a tagged filter', () => {
       const queryClient = new QueryClient()
       // TODO: types here are wrong and coming up undefined
-      const data = queryClient.setQueriesData(typedQueryFilters, { foo: '' })
+      const data = setQueriesData(queryClient, typedQueryFilters, { foo: '' })
 
       expectTypeOf(data).toEqualTypeOf<Array<[QueryKey, unknown]>>()
       expectTypeOf<
-        Parameters<
-          typeof queryClient.setQueriesData<unknown, typeof typedQueryFilters>
-        >[1]
+        Parameters<typeof setQueriesData<unknown, typeof typedQueryFilters>>[2]
       >().toEqualTypeOf<Updater<unknown, unknown>>()
     })
 
     it('should resolve QueryKey and unknown for an untyped filter', () => {
       const queryClient = new QueryClient()
       // TODO: types here are wrong and coming up undefined
-      const data = queryClient.setQueriesData(untypedQueryFilters, { foo: '' })
+      const data = setQueriesData(queryClient, untypedQueryFilters, { foo: '' })
 
       expectTypeOf(data).toEqualTypeOf<Array<[QueryKey, unknown]>>()
       expectTypeOf<
         Parameters<
-          typeof queryClient.setQueriesData<unknown, typeof untypedQueryFilters>
-        >[1]
+          typeof setQueriesData<unknown, typeof untypedQueryFilters>
+        >[2]
       >().toEqualTypeOf<Updater<unknown, unknown>>()
     })
   })
@@ -318,7 +328,7 @@ describe('queryClient', () => {
     it('should be loose typed without tag', () => {
       const key = ['key'] as const
       const queryClient = new QueryClient()
-      const data = queryClient.getQueryState(key)
+      const data = getQueryState(queryClient, key)
 
       expectTypeOf(data).toEqualTypeOf<QueryState<unknown, Error> | undefined>()
     })
@@ -326,7 +336,7 @@ describe('queryClient', () => {
     it('should be typed if key is tagged', () => {
       const key = ['key'] as DataTag<Array<string>, number>
       const queryClient = new QueryClient()
-      const data = queryClient.getQueryState(key)
+      const data = getQueryState(queryClient, key)
 
       expectTypeOf(data).toEqualTypeOf<QueryState<number, Error> | undefined>()
     })
@@ -335,7 +345,7 @@ describe('queryClient', () => {
       type CustomError = Error & { customError: string }
       const key = ['key'] as DataTag<Array<string>, number, CustomError>
       const queryClient = new QueryClient()
-      const data = queryClient.getQueryState(key)
+      const data = getQueryState(queryClient, key)
 
       expectTypeOf(data).toEqualTypeOf<
         QueryState<number, CustomError> | undefined
@@ -344,7 +354,7 @@ describe('queryClient', () => {
 
     it('should resolve the data and error from a tagged filter key', () => {
       const queryClient = new QueryClient()
-      const state = queryClient.getQueryState(typedFilterKey)
+      const state = getQueryState(queryClient, typedFilterKey)
 
       expectTypeOf(state).toEqualTypeOf<
         QueryState<TypedData, TypedError> | undefined
@@ -353,7 +363,7 @@ describe('queryClient', () => {
 
     it('should resolve unknown and DefaultError from an untyped filter key', () => {
       const queryClient = new QueryClient()
-      const state = queryClient.getQueryState(untypedFilterKey)
+      const state = getQueryState(queryClient, untypedFilterKey)
 
       expectTypeOf(state).toEqualTypeOf<
         QueryState<unknown, DefaultError> | undefined
@@ -363,7 +373,7 @@ describe('queryClient', () => {
 
   describe('query', () => {
     it('should allow passing select option', () => {
-      const result = new QueryClient().query({
+      const result = runQuery(new QueryClient(), {
         queryKey: ['key'],
         queryFn: () => Promise.resolve('string'),
         select: (data) => data.length,
@@ -373,7 +383,7 @@ describe('queryClient', () => {
     })
 
     it('should infer select type with skipToken queryFn', () => {
-      const result = new QueryClient().query({
+      const result = runQuery(new QueryClient(), {
         queryKey: ['key'],
         queryFn: skipToken,
         select: (data: string) => data.length,
@@ -383,7 +393,8 @@ describe('queryClient', () => {
     })
 
     it('should not allow enabled', () => {
-      assertType<Parameters<QueryClient['query']>>([
+      assertType<Parameters<typeof runQuery>>([
+        new QueryClient(),
         {
           queryKey: ['key'],
           queryFn: skipToken,
@@ -395,14 +406,14 @@ describe('queryClient', () => {
 
     it('should resolve with the data type', async () => {
       const queryClient = new QueryClient()
-      const data = await queryClient.query(typedQueryOptions)
+      const data = await runQuery(queryClient, typedQueryOptions)
 
       expectTypeOf(data).toEqualTypeOf<TypedData | undefined>()
     })
 
     it('should resolve with unknown when untyped', async () => {
       const queryClient = new QueryClient()
-      const data = await queryClient.query(untypedQueryOptions)
+      const data = await runQuery(queryClient, untypedQueryOptions)
 
       expectTypeOf(data).toEqualTypeOf<unknown>()
     })
@@ -410,7 +421,7 @@ describe('queryClient', () => {
 
   describe('infiniteQuery', () => {
     it('should allow passing select option', () => {
-      const result = new QueryClient().infiniteQuery({
+      const result = infiniteQuery(new QueryClient(), {
         queryKey: ['key'],
         queryFn: () => Promise.resolve({ count: 1 }),
         initialPageParam: 1,
@@ -424,7 +435,7 @@ describe('queryClient', () => {
     })
 
     it('should allow passing pages', async () => {
-      const result = await new QueryClient().infiniteQuery({
+      const result = await infiniteQuery(new QueryClient(), {
         queryKey: ['key'],
         queryFn: () => Promise.resolve({ count: 1 }),
         getNextPageParam: () => 1,
@@ -450,7 +461,8 @@ describe('queryClient', () => {
     })
 
     it('should allow passing getNextPageParam without pages', () => {
-      assertType<Parameters<QueryClient['infiniteQuery']>>([
+      assertType<Parameters<typeof infiniteQuery>>([
+        new QueryClient(),
         {
           queryKey: ['key'],
           queryFn: () => Promise.resolve({ count: 1 }),
@@ -461,7 +473,8 @@ describe('queryClient', () => {
     })
 
     it('should require getNextPageParam even without pages', () => {
-      assertType<Parameters<QueryClient['infiniteQuery']>>([
+      assertType<Parameters<typeof infiniteQuery>>([
+        new QueryClient(),
         // @ts-expect-error Property 'getNextPageParam' is missing
         {
           queryKey: ['key'],
@@ -473,7 +486,7 @@ describe('queryClient', () => {
 
     it('should default its page param to unknown', () => {
       const queryClient = new QueryClient()
-      const result = queryClient.infiniteQuery({
+      const result = infiniteQuery(queryClient, {
         queryKey: ['key'],
         queryFn: () => Promise.resolve('string'),
         initialPageParam: 1,
@@ -485,14 +498,14 @@ describe('queryClient', () => {
       >()
 
       type PageParam = Parameters<
-        typeof queryClient.infiniteQuery<string, Error>
-      >[0]['initialPageParam']
+        typeof infiniteQuery<string, Error>
+      >[1]['initialPageParam']
       expectTypeOf<PageParam>().toEqualTypeOf<unknown>()
     })
 
     it('should resolve with InfiniteData of the data type', async () => {
       const queryClient = new QueryClient()
-      const data = await queryClient.infiniteQuery(typedInfiniteQueryOptions)
+      const data = await infiniteQuery(queryClient, typedInfiniteQueryOptions)
 
       expectTypeOf(data).toEqualTypeOf<
         InfiniteData<TypedData, unknown> | undefined
@@ -501,7 +514,7 @@ describe('queryClient', () => {
 
     it('should resolve with InfiniteData of unknown when untyped', async () => {
       const queryClient = new QueryClient()
-      const data = await queryClient.infiniteQuery(untypedInfiniteQueryOptions)
+      const data = await infiniteQuery(queryClient, untypedInfiniteQueryOptions)
 
       expectTypeOf(data).toEqualTypeOf<
         InfiniteData<unknown, unknown> | undefined
@@ -511,18 +524,21 @@ describe('queryClient', () => {
 
   describe('invalidateQueries', () => {
     it('should reject a non-array queryKey', () => {
-      assertType<Parameters<QueryClient['invalidateQueries']>>([])
-      assertType<Parameters<QueryClient['invalidateQueries']>>([
+      assertType<Parameters<typeof invalidateQueries>>([new QueryClient()])
+      assertType<Parameters<typeof invalidateQueries>>([
+        new QueryClient(),
         { queryKey: ['1'] },
       ])
-      assertType<Parameters<QueryClient['invalidateQueries']>>([
+      assertType<Parameters<typeof invalidateQueries>>([
+        new QueryClient(),
         // @ts-expect-error
         { queryKey: '1' },
       ])
     })
 
     it('should reject an object queryKey (#8684)', () => {
-      assertType<Parameters<QueryClient['invalidateQueries']>>([
+      assertType<Parameters<typeof invalidateQueries>>([
+        new QueryClient(),
         // @ts-expect-error key is not an array
         { queryKey: { foo: true } },
       ])
@@ -531,7 +547,7 @@ describe('queryClient', () => {
     it('should type the predicate if the key is tagged', () => {
       const key = ['key'] as DataTag<Array<string>, number>
       const queryClient = new QueryClient()
-      queryClient.invalidateQueries({
+      invalidateQueries(queryClient, {
         queryKey: key,
         predicate: (query) => {
           expectTypeOf(query.state.data).toEqualTypeOf<unknown>()
@@ -544,23 +560,23 @@ describe('queryClient', () => {
     it('should return a promise of void', () => {
       const queryClient = new QueryClient()
 
-      expectTypeOf(queryClient.invalidateQueries()).toEqualTypeOf<
+      expectTypeOf(invalidateQueries(queryClient)).toEqualTypeOf<
         Promise<void>
       >()
     })
 
     it('should accept a refetchType that QueryFilters does not have', () => {
       type RefetchType = NonNullable<
-        Parameters<QueryClient['invalidateQueries']>[0]
+        Parameters<typeof invalidateQueries>[1]
       >['refetchType']
       expectTypeOf<RefetchType>().toEqualTypeOf<
         'all' | 'active' | 'inactive' | 'none' | undefined
       >()
     })
 
-    it('should accept the refetch options it inherits as its second argument', () => {
+    it('should accept the refetch options it inherits after the filters', () => {
       expectTypeOf<
-        NonNullable<Parameters<QueryClient['invalidateQueries']>[1]>
+        NonNullable<Parameters<typeof invalidateQueries>[2]>
       >().toEqualTypeOf<{
         throwOnError?: boolean
         cancelRefetch?: boolean
@@ -572,7 +588,7 @@ describe('queryClient', () => {
     it('should type the predicate if the key is tagged', () => {
       const key = ['key'] as DataTag<Array<string>, number>
       const queryClient = new QueryClient()
-      queryClient.cancelQueries({
+      cancelQueries(queryClient, {
         queryKey: key,
         predicate: (query) => {
           expectTypeOf(query.state.data).toEqualTypeOf<unknown>()
@@ -583,13 +599,13 @@ describe('queryClient', () => {
     })
 
     it('should accept being called without filters', () => {
-      assertType<Parameters<QueryClient['cancelQueries']>>([])
+      assertType<Parameters<typeof cancelQueries>>([new QueryClient()])
     })
 
     it('should return a promise of void', () => {
       const queryClient = new QueryClient()
 
-      expectTypeOf(queryClient.cancelQueries()).toEqualTypeOf<Promise<void>>()
+      expectTypeOf(cancelQueries(queryClient)).toEqualTypeOf<Promise<void>>()
     })
   })
 
@@ -597,7 +613,7 @@ describe('queryClient', () => {
     it('should type the predicate if the key is tagged', () => {
       const key = ['key'] as DataTag<Array<string>, number>
       const queryClient = new QueryClient()
-      queryClient.removeQueries({
+      removeQueries(queryClient, {
         queryKey: key,
         predicate: (query) => {
           expectTypeOf(query.state.data).toEqualTypeOf<unknown>()
@@ -608,13 +624,13 @@ describe('queryClient', () => {
     })
 
     it('should accept being called without filters', () => {
-      assertType<Parameters<QueryClient['removeQueries']>>([])
+      assertType<Parameters<typeof removeQueries>>([new QueryClient()])
     })
 
     it('should return void', () => {
       const queryClient = new QueryClient()
 
-      expectTypeOf(queryClient.removeQueries()).toEqualTypeOf<void>()
+      expectTypeOf(removeQueries(queryClient)).toEqualTypeOf<void>()
     })
   })
 
@@ -622,7 +638,7 @@ describe('queryClient', () => {
     it('should type the predicate if the key is tagged', () => {
       const key = ['key'] as DataTag<Array<string>, number>
       const queryClient = new QueryClient()
-      queryClient.refetchQueries({
+      refetchQueries(queryClient, {
         queryKey: key,
         predicate: (query) => {
           expectTypeOf(query.state.data).toEqualTypeOf<unknown>()
@@ -633,13 +649,13 @@ describe('queryClient', () => {
     })
 
     it('should accept being called without filters', () => {
-      assertType<Parameters<QueryClient['refetchQueries']>>([])
+      assertType<Parameters<typeof refetchQueries>>([new QueryClient()])
     })
 
     it('should return a promise of void', () => {
       const queryClient = new QueryClient()
 
-      expectTypeOf(queryClient.refetchQueries()).toEqualTypeOf<Promise<void>>()
+      expectTypeOf(refetchQueries(queryClient)).toEqualTypeOf<Promise<void>>()
     })
   })
 
@@ -647,7 +663,7 @@ describe('queryClient', () => {
     it('should type the predicate if the key is tagged', () => {
       const key = ['key'] as DataTag<Array<string>, number>
       const queryClient = new QueryClient()
-      queryClient.resetQueries({
+      resetQueries(queryClient, {
         queryKey: key,
         predicate: (query) => {
           expectTypeOf(query.state.data).toEqualTypeOf<unknown>()
@@ -658,18 +674,18 @@ describe('queryClient', () => {
     })
 
     it('should accept being called without filters', () => {
-      assertType<Parameters<QueryClient['resetQueries']>>([])
+      assertType<Parameters<typeof resetQueries>>([new QueryClient()])
     })
 
     it('should return a promise of void', () => {
       const queryClient = new QueryClient()
 
-      expectTypeOf(queryClient.resetQueries()).toEqualTypeOf<Promise<void>>()
+      expectTypeOf(resetQueries(queryClient)).toEqualTypeOf<Promise<void>>()
     })
 
-    it('should accept the refetch options it inherits as its second argument', () => {
+    it('should accept the refetch options it inherits after the filters', () => {
       expectTypeOf<
-        NonNullable<Parameters<QueryClient['resetQueries']>[1]>
+        NonNullable<Parameters<typeof resetQueries>[2]>
       >().toEqualTypeOf<{
         throwOnError?: boolean
         cancelRefetch?: boolean
@@ -683,15 +699,15 @@ describe('queryClient', () => {
 
       expectTypeOf(
         // @ts-expect-error isFetching always filters by fetchStatus: 'fetching'
-        queryClient.isFetching({ queryKey: ['key'], fetchStatus: 'fetching' }),
+        isFetching(queryClient, { queryKey: ['key'], fetchStatus: 'fetching' }),
       ).toEqualTypeOf<number>()
       expectTypeOf(
         // @ts-expect-error isFetching always filters by fetchStatus: 'fetching'
-        queryClient.isFetching({ queryKey: ['key'], fetchStatus: 'paused' }),
+        isFetching(queryClient, { queryKey: ['key'], fetchStatus: 'paused' }),
       ).toEqualTypeOf<number>()
       expectTypeOf(
         // @ts-expect-error isFetching always filters by fetchStatus: 'fetching'
-        queryClient.isFetching({ queryKey: ['key'], fetchStatus: 'idle' }),
+        isFetching(queryClient, { queryKey: ['key'], fetchStatus: 'idle' }),
       ).toEqualTypeOf<number>()
     })
 
@@ -699,7 +715,7 @@ describe('queryClient', () => {
       const queryClient = new QueryClient()
 
       expectTypeOf(
-        queryClient.isFetching({
+        isFetching(queryClient, {
           queryKey: ['key'],
           exact: true,
           type: 'active',
@@ -720,18 +736,19 @@ describe('queryClient', () => {
     it('should return a number', () => {
       const queryClient = new QueryClient()
 
-      expectTypeOf(queryClient.isFetching()).toEqualTypeOf<number>()
+      expectTypeOf(isFetching(queryClient)).toEqualTypeOf<number>()
       expectTypeOf(
-        queryClient.isFetching({ queryKey: ['key'] }),
+        isFetching(queryClient, { queryKey: ['key'] }),
       ).toEqualTypeOf<number>()
     })
 
     it('should accept being called without filters', () => {
-      assertType<Parameters<QueryClient['isFetching']>>([])
+      assertType<Parameters<typeof isFetching>>([new QueryClient()])
     })
 
     it('should reject an unknown filter property', () => {
-      assertType<Parameters<QueryClient['isFetching']>>([
+      assertType<Parameters<typeof isFetching>>([
+        new QueryClient(),
         // @ts-expect-error unknown filter properties are rejected
         { notAFilter: true },
       ])
@@ -742,18 +759,19 @@ describe('queryClient', () => {
     it('should return a number', () => {
       const queryClient = new QueryClient()
 
-      expectTypeOf(queryClient.isMutating()).toEqualTypeOf<number>()
+      expectTypeOf(isMutating(queryClient)).toEqualTypeOf<number>()
       expectTypeOf(
-        queryClient.isMutating({ mutationKey: ['key'] }),
+        isMutating(queryClient, { mutationKey: ['key'] }),
       ).toEqualTypeOf<number>()
     })
 
     it('should accept being called without filters', () => {
-      assertType<Parameters<QueryClient['isMutating']>>([])
+      assertType<Parameters<typeof isMutating>>([new QueryClient()])
     })
 
     it('should reject an unknown filter property', () => {
-      assertType<Parameters<QueryClient['isMutating']>>([
+      assertType<Parameters<typeof isMutating>>([
+        new QueryClient(),
         // @ts-expect-error unknown filter properties are rejected
         { notAFilter: true },
       ])
@@ -763,10 +781,10 @@ describe('queryClient', () => {
       const queryClient = new QueryClient()
 
       expectTypeOf(
-        queryClient.isMutating(typedMutationFilters),
+        isMutating(queryClient, typedMutationFilters),
       ).toEqualTypeOf<number>()
       expectTypeOf(
-        queryClient.isMutating(untypedMutationFilters),
+        isMutating(queryClient, untypedMutationFilters),
       ).toEqualTypeOf<number>()
     })
 
@@ -774,7 +792,7 @@ describe('queryClient', () => {
       const queryClient = new QueryClient()
 
       expectTypeOf(
-        queryClient.isMutating<MutationFilters<TypedData, TypedError>>({
+        isMutating<MutationFilters<TypedData, TypedError>>(queryClient, {
           predicate(mutation) {
             expectTypeOf(mutation).toEqualTypeOf<
               Mutation<TypedData, TypedError>
@@ -796,7 +814,7 @@ describe('queryClient', () => {
 
       expectTypeOf(
         // @ts-expect-error isMutating always filters by status: 'pending'
-        queryClient.isMutating({ mutationKey: ['key'], status: 'pending' }),
+        isMutating(queryClient, { mutationKey: ['key'], status: 'pending' }),
       ).toEqualTypeOf<number>()
     })
   })
@@ -806,23 +824,23 @@ describe('queryClient', () => {
       const queryClient = new QueryClient()
 
       expectTypeOf(
-        queryClient.getQueriesData({ queryKey: ['key'] }),
+        getQueriesData(queryClient, { queryKey: ['key'] }),
       ).toEqualTypeOf<Array<[QueryKey, unknown]>>()
 
       // @ts-expect-error filters are required
-      queryClient.getQueriesData()
+      getQueriesData(queryClient)
     })
 
     it('should infer the passed generic as the tuple data', () => {
       const queryClient = new QueryClient()
-      const data = queryClient.getQueriesData<number>({ queryKey: ['key'] })
+      const data = getQueriesData<number>(queryClient, { queryKey: ['key'] })
 
       expectTypeOf(data).toEqualTypeOf<Array<[QueryKey, number | undefined]>>()
     })
 
     it('should widen the tuple to the filter key and unknown when tagged', () => {
       const queryClient = new QueryClient()
-      const data = queryClient.getQueriesData(typedQueryFilters)
+      const data = getQueriesData(queryClient, typedQueryFilters)
 
       expectTypeOf(data).toEqualTypeOf<
         Array<[ReadonlyArray<unknown>, unknown]>
@@ -831,7 +849,7 @@ describe('queryClient', () => {
 
     it('should resolve QueryKey and unknown when untyped', () => {
       const queryClient = new QueryClient()
-      const data = queryClient.getQueriesData(untypedQueryFilters)
+      const data = getQueriesData(queryClient, untypedQueryFilters)
 
       expectTypeOf(data).toEqualTypeOf<Array<[QueryKey, unknown]>>()
     })
@@ -866,11 +884,11 @@ describe('queryClient', () => {
   })
 
   describe('clear', () => {
-    it('should take no arguments and return void', () => {
+    it('should take only the client and return void', () => {
       const queryClient = new QueryClient()
 
-      expectTypeOf(queryClient.clear).parameters.toEqualTypeOf<[]>()
-      expectTypeOf(queryClient.clear()).toEqualTypeOf<void>()
+      expectTypeOf(clear).parameters.toEqualTypeOf<[QueryClient]>()
+      expectTypeOf(clear(queryClient)).toEqualTypeOf<void>()
     })
   })
 
@@ -1189,7 +1207,7 @@ describe('queryClient', () => {
       const key = ['key'] as DataTag<Array<string>, number>
       const queryClient = new QueryClient()
 
-      expectTypeOf(queryClient.getQueryState(key)).toEqualTypeOf<
+      expectTypeOf(getQueryState(queryClient, key)).toEqualTypeOf<
         QueryState<number, Error> | undefined
       >()
 
@@ -1208,7 +1226,7 @@ describe('queryClient', () => {
       const queryClient = new QueryClient()
       const reTagged = ['key'] as DataTag<Tagged, string>
 
-      expectTypeOf(queryClient.getQueryData(reTagged)).toEqualTypeOf<
+      expectTypeOf(getQueryData(queryClient, reTagged)).toEqualTypeOf<
         number | undefined
       >()
     })
@@ -1233,7 +1251,8 @@ describe('queryClient', () => {
     })
 
     it('should reject a non-QueryTypeFilter type', () => {
-      assertType<Parameters<QueryClient['isFetching']>>([
+      assertType<Parameters<typeof isFetching>>([
+        new QueryClient(),
         // @ts-expect-error 'paused' is not a QueryTypeFilter
         { type: 'paused' },
       ])
@@ -1272,7 +1291,8 @@ describe('queryClient', () => {
 
   describe('MutationFilters', () => {
     it('should reject a mutationKey that is not an array', () => {
-      assertType<Parameters<QueryClient['isMutating']>>([
+      assertType<Parameters<typeof isMutating>>([
+        new QueryClient(),
         // @ts-expect-error the mutation key must be an array
         { mutationKey: 'key' },
       ])
@@ -1316,11 +1336,8 @@ describe('queryClient', () => {
   describe('Updater', () => {
     it('should require the previous data argument on the function branch', () => {
       const key = ['key'] as DataTag<Array<string>, number>
-      const queryClient = new QueryClient()
 
-      type UpdaterArg = Parameters<
-        typeof queryClient.setQueryData<number, typeof key>
-      >[1]
+      type UpdaterArg = Parameters<typeof setQueryData<number, typeof key>>[2]
       expectTypeOf<UpdaterArg>().toEqualTypeOf<
         Updater<number | undefined, number | undefined>
       >()

@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { QueryClient, dehydrate } from '@tanstack/query-core'
+import { QueryClient, dehydrate, query as runQuery } from '@tanstack/query-core'
 import { expect } from 'vitest'
 import { createIssue, range } from '../../fixtures'
 import { benchmark } from '../../harness'
@@ -24,7 +24,9 @@ benchmark('fetch and dehydrate 10 queries in each of 20 requests', () => {
         const client = new QueryClient({
           defaultOptions: { queries: { staleTime: 60_000 } },
         })
-        await Promise.all(pageQueries.map((options) => client.query(options)))
+        await Promise.all(
+          pageQueries.map((options) => runQuery(client, options)),
+        )
         lastState = dehydrate(client)
         dehydratedQueries += lastState.queries.length
       }

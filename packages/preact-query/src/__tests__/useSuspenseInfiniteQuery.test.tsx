@@ -1,6 +1,7 @@
 import {
   QueryCache,
   QueryClient,
+  clear,
   skipToken,
   useSuspenseInfiniteQuery,
 } from '@tanstack/preact-query'
@@ -25,7 +26,7 @@ describe('useSuspenseInfiniteQuery', () => {
   })
 
   afterEach(() => {
-    queryClient.clear()
+    clear(queryClient)
     vi.useRealTimers()
   })
 

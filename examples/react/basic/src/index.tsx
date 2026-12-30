@@ -1,5 +1,10 @@
 import { createAsyncStoragePersister } from '@tanstack/query-async-storage-persister'
-import { QueryClient, useQuery, useQueryClient } from '@tanstack/react-query'
+import {
+  QueryClient,
+  getQueryData,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query'
 import { ReactQueryDevtools } from '@tanstack/react-query-devtools'
 import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client'
 import * as React from 'react'
@@ -45,7 +50,8 @@ function Posts({
                     style={
                       // We can access the query data here to show bold links for
                       // ones that are cached
-                      queryClient.getQueryData(
+                      getQueryData(
+                        queryClient,
                         postsQueries.detail(post.id).queryKey,
                       )
                         ? {

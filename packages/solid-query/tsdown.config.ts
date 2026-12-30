@@ -21,7 +21,7 @@ const environment = (development: boolean) => ({
 export default defineConfig([
   {
     ...baseConfig,
-    entry: { index: 'src/index.ts' },
+    entry: { index: 'src/index.ts', full: 'src/full.ts' },
     clean: true,
     dts: true,
     env: environment(false),
@@ -35,7 +35,7 @@ export default defineConfig([
   },
   {
     ...baseConfig,
-    entry: { dev: 'src/index.ts' },
+    entry: { dev: 'src/index.ts', 'full-dev': 'src/full.ts' },
     clean: false,
     dts: false,
     env: environment(true),

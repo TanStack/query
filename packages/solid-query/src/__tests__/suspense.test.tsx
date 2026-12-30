@@ -3,6 +3,8 @@ import { createKey, sleep } from '@tanstack/query-test-utils'
 import {
   QueryCache,
   QueryClient,
+  clear,
+  resetQueries,
   useInfiniteQuery,
   useQuery,
 } from '@tanstack/solid-query'
@@ -33,7 +35,7 @@ describe("useQuery's in Suspense mode", () => {
   })
 
   afterEach(() => {
-    queryClient.clear()
+    clear(queryClient)
     vi.useRealTimers()
   })
 
@@ -684,7 +686,7 @@ describe("useQuery's in Suspense mode", () => {
       return (
         <div>
           <span>rendered</span> <span>{result.data}</span>
-          <button aria-label="fail" onClick={() => queryClient.resetQueries()}>
+          <button aria-label="fail" onClick={() => resetQueries(queryClient)}>
             fail
           </button>
         </div>

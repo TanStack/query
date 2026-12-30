@@ -4,8 +4,10 @@ import {
   HydrationBoundary,
   QueryClient,
   QueryClientProvider,
+  clear,
   dehydrate,
   noop,
+  query,
   useQuery,
 } from '@tanstack/react-query'
 import { render } from '@testing-library/react'
@@ -19,16 +21,14 @@ describe('React hydration', () => {
   beforeEach(async () => {
     vi.useFakeTimers()
     const queryClient = new QueryClient()
-    void queryClient
-      .query({
-        queryKey: ['string'],
-        queryFn: () => sleep(10).then(() => ['stringCached']),
-      })
-      .catch(noop)
+    void query(queryClient, {
+      queryKey: ['string'],
+      queryFn: () => sleep(10).then(() => ['stringCached']),
+    }).catch(noop)
     await vi.advanceTimersByTimeAsync(10)
     const dehydrated = dehydrate(queryClient)
     stringifiedState = JSON.stringify(dehydrated)
-    queryClient.clear()
+    clear(queryClient)
   })
 
   afterEach(() => {
@@ -62,7 +62,7 @@ describe('React hydration', () => {
     expect(rendered.getByText('stringCached')).toBeInTheDocument()
     await vi.advanceTimersByTimeAsync(21)
     expect(rendered.getByText('string')).toBeInTheDocument()
-    queryClient.clear()
+    clear(queryClient)
   })
 
   it('should hydrate queries to the cache on custom context', async () => {
@@ -97,8 +97,8 @@ describe('React hydration', () => {
     await vi.advanceTimersByTimeAsync(21)
     expect(rendered.getByText('string')).toBeInTheDocument()
 
-    queryClientInner.clear()
-    queryClientOuter.clear()
+    clear(queryClientInner)
+    clear(queryClientOuter)
   })
 
   describe('ReactQueryCacheProvider with hydration support', () => {
@@ -132,21 +132,17 @@ describe('React hydration', () => {
 
       const intermediateClient = new QueryClient()
 
-      void intermediateClient
-        .query({
-          queryKey: ['string'],
-          queryFn: () => sleep(20).then(() => ['should change']),
-        })
-        .catch(noop)
-      void intermediateClient
-        .query({
-          queryKey: ['added'],
-          queryFn: () => sleep(20).then(() => ['added']),
-        })
-        .catch(noop)
+      void query(intermediateClient, {
+        queryKey: ['string'],
+        queryFn: () => sleep(20).then(() => ['should change']),
+      }).catch(noop)
+      void query(intermediateClient, {
+        queryKey: ['added'],
+        queryFn: () => sleep(20).then(() => ['added']),
+      }).catch(noop)
       await vi.advanceTimersByTimeAsync(20)
       const dehydrated = dehydrate(intermediateClient)
-      intermediateClient.clear()
+      clear(intermediateClient)
 
       rendered.rerender(
         <QueryClientProvider client={queryClient}>
@@ -167,7 +163,7 @@ describe('React hydration', () => {
       expect(rendered.queryByText('string')).not.toBeInTheDocument()
       expect(rendered.getByText('should change')).toBeInTheDocument()
 
-      queryClient.clear()
+      clear(queryClient)
     })
 
     // When we hydrate in transitions that are later aborted, it could be
@@ -205,22 +201,18 @@ describe('React hydration', () => {
       expect(rendered.getByText('string')).toBeInTheDocument()
 
       const intermediateClient = new QueryClient()
-      void intermediateClient
-        .query({
-          queryKey: ['string'],
-          queryFn: () => sleep(20).then(() => ['should not change']),
-        })
-        .catch(noop)
-      void intermediateClient
-        .query({
-          queryKey: ['added'],
-          queryFn: () => sleep(20).then(() => ['added']),
-        })
-        .catch(noop)
+      void query(intermediateClient, {
+        queryKey: ['string'],
+        queryFn: () => sleep(20).then(() => ['should not change']),
+      }).catch(noop)
+      void query(intermediateClient, {
+        queryKey: ['added'],
+        queryFn: () => sleep(20).then(() => ['added']),
+      }).catch(noop)
       await vi.advanceTimersByTimeAsync(20)
 
       const newDehydratedState = dehydrate(intermediateClient)
-      intermediateClient.clear()
+      clear(intermediateClient)
 
       function Thrower(): never {
         throw new Promise(() => {
@@ -270,7 +262,7 @@ describe('React hydration', () => {
       expect(rendered.getByText('string')).toBeInTheDocument()
       expect(rendered.queryByText('should not change')).not.toBeInTheDocument()
 
-      queryClient.clear()
+      clear(queryClient)
     })
 
     it('should hydrate queries to new cache if cache changes', async () => {
@@ -314,8 +306,8 @@ describe('React hydration', () => {
       await vi.advanceTimersByTimeAsync(20)
       expect(rendered.getByText('string')).toBeInTheDocument()
 
-      queryClient.clear()
-      newClientQueryClient.clear()
+      clear(queryClient)
+      clear(newClientQueryClient)
     })
   })
 
@@ -339,12 +331,10 @@ describe('React hydration', () => {
     // For the bug to trigger, there needs to already be a query in the cache,
     // with a dataUpdatedAt earlier than the dehydratedAt of the next query
     const clientQueryClient = new QueryClient()
-    void clientQueryClient
-      .query({
-        queryKey: ['promise'],
-        queryFn: () => sleep(20).then(() => 'existing'),
-      })
-      .catch(noop)
+    void query(clientQueryClient, {
+      queryKey: ['promise'],
+      queryFn: () => sleep(20).then(() => 'existing'),
+    }).catch(noop)
     await vi.advanceTimersByTimeAsync(20)
 
     const prefetchQueryClient = new QueryClient({
@@ -354,13 +344,11 @@ describe('React hydration', () => {
         },
       },
     })
-    void prefetchQueryClient
-      .query({
-        queryKey: ['promise'],
-        queryFn: () =>
-          sleep(10).then(() => Promise.reject(new Error('Query failed'))),
-      })
-      .catch(noop)
+    void query(prefetchQueryClient, {
+      queryKey: ['promise'],
+      queryFn: () =>
+        sleep(10).then(() => Promise.reject(new Error('Query failed'))),
+    }).catch(noop)
 
     const dehydratedState = dehydrate(prefetchQueryClient)
 
@@ -392,8 +380,8 @@ describe('React hydration', () => {
     await vi.advanceTimersByTimeAsync(21)
     expect(rendered.getByText('new')).toBeInTheDocument()
 
-    prefetchQueryClient.clear()
-    clientQueryClient.clear()
+    clear(prefetchQueryClient)
+    clear(clientQueryClient)
   })
 
   it('should not refetch when query has enabled set to false', async () => {
@@ -422,7 +410,7 @@ describe('React hydration', () => {
     expect(queryFn).toHaveBeenCalledTimes(0)
     expect(rendered.getByText('["stringCached"]')).toBeInTheDocument()
 
-    queryClient.clear()
+    clear(queryClient)
   })
 
   it('should not refetch when query has staleTime set to Infinity', async () => {
@@ -451,6 +439,6 @@ describe('React hydration', () => {
     expect(queryFn).toHaveBeenCalledTimes(0)
     expect(rendered.getByText('["stringCached"]')).toBeInTheDocument()
 
-    queryClient.clear()
+    clear(queryClient)
   })
 })

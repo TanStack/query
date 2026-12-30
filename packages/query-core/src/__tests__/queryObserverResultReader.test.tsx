@@ -2,7 +2,10 @@ import {
   InfiniteQueryObserver,
   QueryClient,
   QueryObserver,
+  clear,
   onlineManager,
+  query as runQuery,
+  setQueryData,
 } from '@tanstack/query-core'
 import { createKey, sleep } from '@tanstack/query-test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -20,7 +23,7 @@ describe('query observer result readers', () => {
   })
 
   afterEach(() => {
-    client.clear()
+    clear(client)
     onlineManager.setOnline(true)
     vi.useRealTimers()
   })
@@ -28,8 +31,8 @@ describe('query observer result readers', () => {
   it('isolates interleaved readers from the subscribed query and its selection memo', () => {
     const keyA = createKey()
     const keyB = createKey()
-    client.setQueryData(keyA, { value: 1 })
-    client.setQueryData(keyB, { value: 2 })
+    setQueryData(client, keyA, { value: 1 })
+    setQueryData(client, keyB, { value: 2 })
     const select = vi.fn<(data: { value: number }) => { selected: number }>(
       (data: { value: number }) => ({
         selected: data.value,
@@ -72,7 +75,7 @@ describe('query observer result readers', () => {
     observer.updateResult()
     expect(select).toHaveBeenCalledTimes(1)
 
-    client.setQueryData(keyA, { value: 3 })
+    setQueryData(client, keyA, { value: 3 })
     expect(readerA.getSnapshot().data).toStrictEqual({ selected: 3 })
     expect(readerB.getSnapshot().data).toStrictEqual({ selected: 20 })
     expect(observer.getCurrentResult().data).toStrictEqual({ selected: 3 })
@@ -85,9 +88,9 @@ describe('query observer result readers', () => {
     expect(query.observers).toStrictEqual([])
     expect(observer.getCurrentQuery().observers).toStrictEqual([observer])
     listener.mockClear()
-    client.setQueryData(keyA, { value: 4 })
+    setQueryData(client, keyA, { value: 4 })
     expect(listener).not.toHaveBeenCalled()
-    client.setQueryData(keyB, { value: 5 })
+    setQueryData(client, keyB, { value: 5 })
     expect(readerB.getSnapshot().data).toStrictEqual({ selected: 50 })
     expect(listener).toHaveBeenCalledTimes(1)
     unsubscribeCache()
@@ -137,7 +140,7 @@ describe('query observer result readers', () => {
       retry: false,
       _optimisticResults: 'optimistic',
     })
-    await expect(client.query(failedOptions)).rejects.toBe(error)
+    await expect(runQuery(client, failedOptions)).rejects.toBe(error)
 
     const observer = new QueryObserver(client, {
       queryKey: createKey(),
@@ -235,7 +238,7 @@ describe('query observer result readers', () => {
 
   it('reuses a subscription selection made after the last snapshot read', () => {
     const key = createKey()
-    client.setQueryData(key, { value: 1 })
+    setQueryData(client, key, { value: 1 })
     const select = vi.fn<(data: { value: number }) => { selected: number }>(
       (data: { value: number }) => ({
         selected: data.value,
@@ -254,7 +257,7 @@ describe('query observer result readers', () => {
     expect(reader.getSnapshot().data).toStrictEqual({ selected: 1 })
 
     // The subscription selects the new data before the reader commits.
-    client.setQueryData(key, { value: 2 })
+    setQueryData(client, key, { value: 2 })
     const updated = observer.getCurrentResult()
     expect(updated.data).toStrictEqual({ selected: 2 })
     expect(select).toHaveBeenCalledTimes(2)
@@ -271,7 +274,7 @@ describe('query observer result readers', () => {
 
   it('rechecks data before commit and reuses the reader selection', () => {
     const key = createKey()
-    client.setQueryData(key, { value: 1 })
+    setQueryData(client, key, { value: 1 })
     const select = vi.fn<(data: { value: number }) => { selected: number }>(
       (data: { value: number }) => ({
         selected: data.value,
@@ -285,7 +288,7 @@ describe('query observer result readers', () => {
     const observer = new QueryObserver(client, options)
     const reader = observer.createResultReader(options)
     expect(reader.getSnapshot().data).toStrictEqual({ selected: 1 })
-    client.setQueryData(key, { value: 2 })
+    setQueryData(client, key, { value: 2 })
     reader.commit()
     const snapshot = reader.getSnapshot()
     expect(snapshot.data).toStrictEqual({ selected: 2 })

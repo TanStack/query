@@ -83,7 +83,7 @@ const todoQuery = useQuery(() => ({
   queryFn: () => fetch('/todos'),
   initialData: () => {
     // Use a todo from the 'todos' query as the initial data for this todo query
-    return queryClient.getQueryData(['todos'])?.find((d) => d.id === todoId)
+    return getQueryData(queryClient, ['todos'])?.find((d) => d.id === todoId)
   },
 }))
 ```
@@ -96,9 +96,9 @@ const todoQuery = useQuery(() => ({
   queryKey: ['todos', todoId],
   queryFn: () => fetch(`/todos/${todoId}`),
   initialData: () =>
-    queryClient.getQueryData(['todos'])?.find((d) => d.id === todoId),
+    getQueryData(queryClient, ['todos'])?.find((d) => d.id === todoId),
   initialDataUpdatedAt: () =>
-    queryClient.getQueryState(['todos'])?.dataUpdatedAt,
+    getQueryState(queryClient, ['todos'])?.dataUpdatedAt,
 }))
 ```
 
@@ -111,7 +111,7 @@ const todoQuery = useQuery(() => ({
   queryFn: () => fetch(`/todos/${todoId}`),
   initialData: () => {
     // Get the query state
-    const state = queryClient.getQueryState(['todos'])
+    const state = getQueryState(queryClient, ['todos'])
 
     // If the query exists and has data that is no older than 10 seconds...
     if (state && Date.now() - state.dataUpdatedAt <= 10 * 1000) {

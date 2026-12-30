@@ -28,13 +28,25 @@
   "types": "./build/index.d.ts",
   "main": "./build/index.js",
   "react-native": "src/index.ts",
+  "typesVersions": {
+    "*": {
+      "full": [
+        "build/full.d.ts"
+      ]
+    }
+  },
   "exports": {
     ".": {
       "@tanstack/custom-condition": "./src/index.ts",
       "types": "./build/index.d.ts",
       "default": "./build/index.js"
     },
-    "./package.json": "./package.json"
+    "./package.json": "./package.json",
+    "./full": {
+      "@tanstack/custom-condition": "./src/full.ts",
+      "types": "./build/full.d.ts",
+      "default": "./build/full.js"
+    }
   },
   "sideEffects": false,
   "files": [

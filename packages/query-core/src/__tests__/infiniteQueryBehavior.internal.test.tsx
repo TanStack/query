@@ -1,7 +1,7 @@
 import { createKey } from '@tanstack/query-test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { QueryClient, noop } from '..'
-import { createInfiniteFetch } from '../infiniteQueryBehavior'
+import { QueryClient, clear, noop } from '..'
+import { infiniteQueryBehavior } from '../infiniteQueryBehavior'
 import type { QueryCache, QueryFunction } from '..'
 
 describe('InfiniteQueryBehavior', () => {
@@ -16,7 +16,7 @@ describe('InfiniteQueryBehavior', () => {
   })
 
   afterEach(() => {
-    queryClient.clear()
+    clear(queryClient)
     vi.useRealTimers()
   })
 
@@ -56,7 +56,12 @@ describe('InfiniteQueryBehavior', () => {
       signal: abortController.signal,
     }
 
-    const fetch = createInfiniteFetch(context, query, undefined, noop)
+    const fetch = infiniteQueryBehavior.createFetch(
+      context,
+      query,
+      undefined,
+      noop,
+    )
 
     await expect(fetch()).rejects.toBe(abortController.signal.reason)
     expect(queryFn).toHaveBeenCalledTimes(1)

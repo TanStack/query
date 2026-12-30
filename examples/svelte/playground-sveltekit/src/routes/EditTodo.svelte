@@ -1,8 +1,10 @@
 <script lang="ts">
   import {
-    useQueryClient,
-    createQuery,
     createMutation,
+    createQuery,
+    invalidateQueries,
+    setQueryData,
+    useQueryClient,
   } from '@tanstack/svelte-query'
   import { todosMutations, todosQueries } from '$lib/services/todos/queries'
   import { editingIndex } from '$lib/stores.svelte'
@@ -24,8 +26,8 @@
     ...todosMutations.update(),
     onSuccess: (data) => {
       // Update `todos` and the individual todo queries when this mutation succeeds
-      queryClient.invalidateQueries({ queryKey: todosQueries.lists() })
-      queryClient.setQueryData(todosQueries.detail(id).queryKey, data)
+      invalidateQueries(queryClient, { queryKey: todosQueries.lists() })
+      setQueryData(queryClient, todosQueries.detail(id).queryKey, data)
       draft = {}
     },
   }))

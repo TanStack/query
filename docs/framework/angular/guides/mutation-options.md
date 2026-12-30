@@ -19,7 +19,7 @@ export class QueriesService {
       mutationKey: ['updatePost', id],
       onSuccess: (newPost) => {
         //           ^? newPost: Post
-        this.queryClient.setQueryData(['posts', id], newPost)
+        setQueryData(this.queryClient, ['posts', id], newPost)
       },
     })
   }

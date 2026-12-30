@@ -3,6 +3,7 @@ import {
   QueryClient,
   QueryClientProvider,
   defaultQueryFn,
+  getQueryData,
   useQuery,
 } from '@tanstack/solid-query'
 import { SolidQueryDevtools } from '@tanstack/solid-query-devtools'
@@ -88,7 +89,7 @@ function Posts(props: { setPostId: Setter<number> }) {
                         style={
                           // We can use the queryCache here to show bold links for
                           // ones that are cached
-                          queryClient.getQueryData([`/posts/${post.id}`])
+                          getQueryData(queryClient, [`/posts/${post.id}`])
                             ? {
                                 'font-weight': 'bold',
                                 color: 'green',

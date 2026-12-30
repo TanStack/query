@@ -88,12 +88,10 @@ export class PaginationExampleComponent {
         !this.projectsQuery.isPlaceholderData() &&
         this.projectsQuery.data()?.hasMore
       ) {
-        void this.#queryClient
-          .query({
-            queryKey: ['projects', this.page() + 1],
-            queryFn: () => lastValueFrom(fetchProjects(this.page() + 1)),
-          })
-          .catch(noop)
+        void query(this.#queryClient, {
+          queryKey: ['projects', this.page() + 1],
+          queryFn: () => lastValueFrom(fetchProjects(this.page() + 1)),
+        }).catch(noop)
       }
     })
   }

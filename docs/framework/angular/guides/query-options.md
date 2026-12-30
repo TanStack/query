@@ -7,7 +7,12 @@ ref: docs/framework/react/guides/query-options.md
 [//]: # 'Example1'
 
 ```ts
-import { noop, queryOptions } from '@tanstack/angular-query'
+import {
+  query,
+  setQueryData,
+  noop,
+  queryOptions,
+} from '@tanstack/angular-query'
 
 @Injectable({
   providedIn: 'root',
@@ -38,8 +43,8 @@ queries = inject(QueriesService)
 
 postQuery = injectQuery(() => this.queries.post(this.postId()))
 
-void queryClient.query(this.queries.post(23)).catch(noop)
-queryClient.setQueryData(this.queries.post(42).queryKey, newPost)
+void query(queryClient, this.queries.post(23)).catch(noop)
+setQueryData(queryClient, this.queries.post(42).queryKey, newPost)
 ```
 
 [//]: # 'Example1'

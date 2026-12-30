@@ -152,7 +152,7 @@ return (
   <button
     onClick={(e) => {
       e.preventDefault()
-      queryClient.cancelQueries({ queryKey: ['todos'] })
+      cancelQueries(queryClient, { queryKey: ['todos'] })
     }}
   >
     Cancel

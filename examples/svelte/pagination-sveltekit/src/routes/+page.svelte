@@ -3,6 +3,7 @@
     createQuery,
     keepPreviousData,
     noop,
+    query,
     useQueryClient,
   } from '@tanstack/svelte-query'
   import { projectsQueries } from '$lib/services/projects/queries'
@@ -10,15 +11,15 @@
   const queryClient = useQueryClient()
   let page = $state(0)
 
-  const query = createQuery(() => ({
+  const projectsQuery = createQuery(() => ({
     ...projectsQueries.list(page),
     placeholderData: keepPreviousData,
   }))
 
   // Prefetch the next page!
   $effect(() => {
-    if (!query.isPlaceholderData && query.data?.hasMore) {
-      queryClient.query(projectsQueries.list(page + 1)).catch(noop)
+    if (!projectsQuery.isPlaceholderData && projectsQuery.data?.hasMore) {
+      query(queryClient, projectsQueries.list(page + 1)).catch(noop)
     }
   })
 </script>
@@ -31,15 +32,15 @@
     normal query too, so when going to previous pages, you'll see them
     instantaneously while they are also refetched invisibly in the background.
   </p>
-  {#if query.status === 'pending'}
+  {#if projectsQuery.status === 'pending'}
     <div>Loading...</div>
-  {:else if query.status === 'error'}
-    <div>Error: {query.error.message}</div>
+  {:else if projectsQuery.status === 'error'}
+    <div>Error: {projectsQuery.error.message}</div>
   {:else}
     <!-- `data` will either resolve to the latest page's data
     or if fetching a new page, the last successful page's data -->
     <div>
-      {#each query.data.projects as project (project.id)}
+      {#each projectsQuery.data.projects as project (project.id)}
         <p>{project.name}</p>
       {/each}
     </div>
@@ -50,14 +51,14 @@
   </button>
   <button
     onclick={() => {
-      page = query.data?.hasMore ? page + 1 : page
+      page = projectsQuery.data?.hasMore ? page + 1 : page
     }}
-    disabled={query.isPlaceholderData || !query.data?.hasMore}
+    disabled={projectsQuery.isPlaceholderData || !projectsQuery.data?.hasMore}
   >
     Next Page
   </button>
   <!-- Since the last page's data potentially sticks around between page requests,
   we can use `isFetching` to show a background loading
   indicator since our `status === 'pending'` state won't be triggered -->
-  {#if query.isFetching}<span> Loading...</span>{/if}
+  {#if projectsQuery.isFetching}<span> Loading...</span>{/if}
 </div>

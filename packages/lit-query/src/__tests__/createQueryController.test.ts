@@ -1,5 +1,11 @@
 import { QueryClientProvider, createQueryController } from '@tanstack/lit-query'
-import { QueryClient, keepPreviousData } from '@tanstack/query-core'
+import {
+  QueryClient,
+  clear,
+  invalidateQueries,
+  keepPreviousData,
+  setQueryData,
+} from '@tanstack/query-core'
 import { createKey, sleep } from '@tanstack/query-test-utils'
 import { LitElement, html } from 'lit'
 import {
@@ -33,7 +39,7 @@ describe('createQueryController', () => {
 
   afterEach(() => {
     container.remove()
-    queryClient.clear()
+    clear(queryClient)
     vi.useRealTimers()
   })
 
@@ -316,7 +322,7 @@ describe('createQueryController', () => {
 
       host.updatesRequested = 0
 
-      queryClient.setQueryData(key, 'updated-data')
+      setQueryData(queryClient, key, 'updated-data')
       await host.updateComplete
       expect(host.updatesRequested).toBe(0)
 
@@ -919,7 +925,7 @@ describe('createQueryController', () => {
     expect(callCount).toBe(1)
     expect(host.shadowRoot).toHaveTextContent('data: v1')
 
-    void queryClient.invalidateQueries({ queryKey: key })
+    void invalidateQueries(queryClient, { queryKey: key })
     await vi.advanceTimersByTimeAsync(10)
     expect(callCount).toBe(2)
     expect(query().data).toBe('v2')
@@ -1270,7 +1276,7 @@ describe('createQueryController', () => {
     expect(oldCacheQueryAfterSwitch?.getObserversCount()).toBe(0)
     expect(newCacheQueryAfterSwitch?.getObserversCount()).toBe(1)
 
-    void clientB.invalidateQueries({ queryKey: consumer.queryKey })
+    void invalidateQueries(clientB, { queryKey: consumer.queryKey })
     expect(consumer.queryCalls).toBe(3)
 
     consumer.query.destroy()
@@ -1660,7 +1666,7 @@ describe('createQueryController', () => {
     const key = createKey()
     let queryFnCalls = 0
 
-    queryClient.setQueryData(key, 'hydrated-value')
+    setQueryData(queryClient, key, 'hydrated-value')
 
     class Host extends LitElement {
       query?: QueryResultAccessor<string, Error>

@@ -1,7 +1,10 @@
 import {
   InfiniteQueryObserver,
   QueryClient,
+  clear,
   fetchOptimistic,
+  removeQueries,
+  setQueryData,
 } from '@tanstack/query-core'
 import { createKey, sleep } from '@tanstack/query-test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -22,7 +25,7 @@ describe('InfiniteQueryObserver', () => {
   })
 
   afterEach(() => {
-    queryClient.clear()
+    clear(queryClient)
     vi.useRealTimers()
   })
 
@@ -141,7 +144,7 @@ describe('InfiniteQueryObserver', () => {
     getNextPageParam.mockClear()
     getPreviousPageParam.mockClear()
 
-    queryClient.setQueryData(key, { pages: [], pageParams: [] })
+    setQueryData(queryClient, key, { pages: [], pageParams: [] })
     expect(getNextPageParam).toHaveBeenCalledTimes(0)
     expect(getPreviousPageParam).toHaveBeenCalledTimes(0)
 
@@ -234,9 +237,10 @@ describe('InfiniteQueryObserver', () => {
 
     const result = observer.createResultReader(options).getSnapshot()
 
-    expect(options._type).toBeUndefined()
+    expect(options._behavior).toBeUndefined()
     expect(
-      queryClient.getQueryCache().get(options.queryHash)?.options._type,
+      queryClient.getQueryCache().get(options.queryHash)?.options._behavior
+        ?.type,
     ).toBe('infinite')
 
     expect(result).toMatchObject({
@@ -264,7 +268,7 @@ describe('InfiniteQueryObserver', () => {
     const unsubscribe = observer.subscribe(() => {})
     await vi.advanceTimersByTimeAsync(10)
 
-    queryClient.removeQueries({ queryKey: key })
+    removeQueries(queryClient, { queryKey: key })
     queryClient.getQueryCache().build(queryClient, {
       queryKey: key,
       queryFn: () => sleep(10).then(() => 'recreated-page'),

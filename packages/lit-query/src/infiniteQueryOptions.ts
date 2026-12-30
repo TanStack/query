@@ -9,7 +9,7 @@ import type {
 /**
  * You can generally pass everything to `infiniteQueryOptions` that you can also
  * pass to `createInfiniteQueryController`. These options can be shared across
- * controllers and imperative APIs such as `queryClient.infiniteQuery`.
+ * controllers and imperative APIs such as `infiniteQuery`.
  * `options.queryKey` is required and is the query key to generate options for.
  * @param options - The infinite query options to use — everything you can pass
  * to `createInfiniteQueryController`.

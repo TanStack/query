@@ -2,6 +2,7 @@ import { createKey } from '@tanstack/query-test-utils'
 import {
   QueryCache,
   QueryClient,
+  clear,
   useQuery,
   useSuspenseQuery,
 } from '@tanstack/react-query'
@@ -21,7 +22,7 @@ describe('useBaseQuery', () => {
   })
 
   afterEach(() => {
-    queryClient.clear()
+    clear(queryClient)
     vi.useRealTimers()
   })
 

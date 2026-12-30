@@ -1,6 +1,7 @@
 /* istanbul ignore file */
 
 import type { DehydrateOptions, HydrateOptions } from './hydration'
+import type { infiniteQueryBehavior } from './infiniteQueryBehavior'
 import type { MutationState } from './mutation'
 import type { MutationCache } from './mutationCache'
 import type { Query } from './query'
@@ -13,6 +14,9 @@ import type {
   QueryTypeFilter,
   SkipToken,
 } from './utils'
+
+/** @internal */
+export type QueryBehavior = typeof infiniteQueryBehavior
 
 /**
  * Excludes `undefined` from `T`. Used where a value must be defined, such as the data type that a
@@ -135,7 +139,7 @@ export type AnyDataTag = {
 }
 /**
  * Tags `TType` (usually a query key) with a data type and an optional error type, so that APIs that
- * receive it, like `queryClient.getQueryData`, can infer them. A type that is already tagged is
+ * receive it, like `getQueryData`, can infer them. A type that is already tagged is
  * returned as is.
  */
 export type DataTag<
@@ -245,7 +249,8 @@ export type QueryPersister<
 /**
  * The object passed to `queryFn`: the `QueryClient`, the `queryKey`, an `AbortSignal` that aborts
  * when the query is cancelled, the query's `meta`, and for infinite queries the `pageParam` of the
- * page being fetched.
+ * page being fetched. The client has the minimal type even when the provider uses a full client.
+ * Use named functions such as `setQueryData(client, key, data)` in shared callbacks.
  */
 export type QueryFunctionContext<
   TQueryKey extends QueryKey = QueryKey,
@@ -367,7 +372,7 @@ export type NotifyOnChangeProps = 'all' | 'none'
 
 /**
  * The options of a query itself — its `queryKey`, `queryFn`, retries, `gcTime`, `initialData`,
- * `meta`, and so on — shared by observers and the `QueryClient` methods that fetch queries.
+ * `meta`, and so on — shared by observers and the `query` and `infiniteQuery` functions.
  */
 export interface QueryOptions<
   TQueryFnData = unknown,
@@ -473,7 +478,7 @@ export interface QueryOptions<
   /** @internal */
   _defaulted?: boolean
   /** @internal */
-  _type?: 'infinite'
+  _behavior?: QueryBehavior
   /**
    * Additional payload to be stored on each query.
    * Use this property to pass information that can be used in other places.
@@ -745,7 +750,7 @@ export type DefaultedInfiniteQueryObserverOptions<
   InfiniteQueryPageParamsOptions<TQueryFnData, TPageParam>
 
 /**
- * The options of `queryClient.query`: the {@link QueryOptions} of the query, plus a `staleTime`
+ * The options of `query`: the {@link QueryOptions} of the query, plus a `staleTime`
  * that decides whether cached data is returned instead of fetching, and a `select` that only
  * transforms the value the call resolves with.
  */
@@ -788,7 +793,7 @@ type InfiniteQueryFetchPageOptions<TQueryFnData, TPageParam> = Pick<
 }
 
 /**
- * The options of `queryClient.infiniteQuery`. Extends {@link QueryExecuteOptions}
+ * The options of `infiniteQuery`. Extends {@link QueryExecuteOptions}
  * with `initialPageParam`, `getNextPageParam`, and the optional `pages` count.
  */
 export type InfiniteQueryExecuteOptions<
@@ -824,7 +829,7 @@ export interface ResultOptions {
 }
 
 /**
- * Options of the methods that refetch queries, like `refetch` and `queryClient.refetchQueries`.
+ * Options of the methods that refetch queries, like `refetch` and `refetchQueries`.
  */
 export interface RefetchOptions extends ResultOptions {
   /**
@@ -837,7 +842,7 @@ export interface RefetchOptions extends ResultOptions {
 }
 
 /**
- * The filters of `queryClient.invalidateQueries`: the {@link QueryFilters} that select the queries
+ * The filters of `invalidateQueries`: the {@link QueryFilters} that select the queries
  * to invalidate, plus `refetchType` to choose which of them are refetched.
  */
 export interface InvalidateQueryFilters<
@@ -856,18 +861,18 @@ export interface InvalidateQueryFilters<
 }
 
 /**
- * The filters of `queryClient.refetchQueries`, which select the queries to refetch.
+ * The filters of `refetchQueries`, which select the queries to refetch.
  */
 export interface RefetchQueryFilters<
   TQueryKey extends QueryKey = QueryKey,
 > extends QueryFilters<TQueryKey> {}
 
 /**
- * Options of `queryClient.invalidateQueries`, applied to the refetch that follows the invalidation.
+ * Options of `invalidateQueries`, applied to the refetch that follows the invalidation.
  */
 export interface InvalidateOptions extends RefetchOptions {}
 /**
- * Options of `queryClient.resetQueries`, applied to the refetch of the active queries after the
+ * Options of `resetQueries`, applied to the refetch of the active queries after the
  * reset.
  */
 export interface ResetOptions extends RefetchOptions {}
@@ -1800,7 +1805,8 @@ export type MutationMeta = Register extends {
  */
 export type MutationFunctionContext = {
   /**
-   * The `QueryClient` the mutation runs in.
+   * The client the mutation runs in. Its type is always the minimal client, including
+   * when using `/full`. Use named functions such as `invalidateQueries(client, filters)`.
    */
   client: QueryClient
   /**
@@ -1841,7 +1847,7 @@ export interface MutationOptions<
   /**
    * The key to use for this mutation. Optional, but required to inherit defaults registered with
    * `queryClient.setMutationDefaults`, and to match this mutation with `useMutationState` or
-   * `queryClient.isMutating`.
+   * `isMutating`.
    */
   mutationKey?: MutationKey
   /**
@@ -2343,7 +2349,7 @@ export interface CancelOptions {
 }
 
 /**
- * Options for writing data into the cache, e.g. via `queryClient.setQueryData()`.
+ * Options for writing data into the cache, e.g. via `setQueryData()`.
  * `updatedAt` overrides the timestamp the data is recorded with, which is what staleness is measured from;
  * omit it to use the current time.
  */

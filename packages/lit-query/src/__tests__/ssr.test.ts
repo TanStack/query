@@ -10,7 +10,14 @@ import {
   useIsFetching,
   useMutationState,
 } from '@tanstack/lit-query'
-import { QueryCache, QueryClient, noop } from '@tanstack/query-core'
+import {
+  QueryCache,
+  QueryClient,
+  clear,
+  infiniteQuery,
+  noop,
+  query as runQuery,
+} from '@tanstack/query-core'
 import { createKey, sleep } from '@tanstack/query-test-utils'
 import { LitElement, html } from 'lit'
 import { html as staticHtml, unsafeStatic } from 'lit/static-html.js'
@@ -38,7 +45,7 @@ describe('Server Side Rendering', () => {
   })
 
   afterEach(() => {
-    queryClient.clear()
+    clear(queryClient)
     vi.useRealTimers()
   })
 
@@ -84,7 +91,7 @@ describe('Server Side Rendering', () => {
       }
     }
 
-    queryClient.query({ queryKey: key, queryFn }).catch(noop)
+    runQuery(queryClient, { queryKey: key, queryFn }).catch(noop)
     await vi.advanceTimersByTimeAsync(10)
 
     const markup = await renderToString(Page)
@@ -145,14 +152,12 @@ describe('Server Side Rendering', () => {
       }
     }
 
-    queryClient
-      .infiniteQuery({
-        queryKey: key,
-        queryFn,
-        getNextPageParam: () => undefined,
-        initialPageParam: 0,
-      })
-      .catch(noop)
+    infiniteQuery(queryClient, {
+      queryKey: key,
+      queryFn,
+      getNextPageParam: () => undefined,
+      initialPageParam: 0,
+    }).catch(noop)
     await vi.advanceTimersByTimeAsync(10)
 
     const markup = await renderToString(Page)
@@ -180,7 +185,7 @@ describe('Server Side Rendering', () => {
       }
     }
 
-    queryClient.query({ queryKey: key, queryFn }).catch(noop)
+    runQuery(queryClient, { queryKey: key, queryFn }).catch(noop)
     await vi.advanceTimersByTimeAsync(10)
 
     const markup = await renderToString(Page)
@@ -216,8 +221,8 @@ describe('Server Side Rendering', () => {
       }
     }
 
-    queryClient.query({ queryKey: key1, queryFn: queryFn1 }).catch(noop)
-    queryClient.query({ queryKey: key2, queryFn: queryFn2 }).catch(noop)
+    runQuery(queryClient, { queryKey: key1, queryFn: queryFn1 }).catch(noop)
+    runQuery(queryClient, { queryKey: key2, queryFn: queryFn2 }).catch(noop)
     await vi.advanceTimersByTimeAsync(10)
 
     const markup = await renderToString(Page)

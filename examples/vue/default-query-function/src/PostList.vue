@@ -1,5 +1,10 @@
 <script setup lang="ts">
-import { defaultQueryFn, useQuery, useQueryClient } from '@tanstack/vue-query'
+import {
+  defaultQueryFn,
+  getQueryData,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/vue-query'
 import type { Post } from './types'
 
 defineEmits<{ setPostId: [id: number] }>()
@@ -25,7 +30,7 @@ const { isPending, isError, isFetching, data, error } = useQuery<Array<Post>>({
             <a
               :href="`#${post.id}`"
               :style="
-                queryClient.getQueryData([`/posts/${post.id}`])
+                getQueryData(queryClient, [`/posts/${post.id}`])
                   ? { fontWeight: 'bold', color: 'green' }
                   : {}
               "

@@ -1,7 +1,13 @@
 import {
   MutationObserver,
   QueryClient,
+  cancelQueries,
+  getQueryData,
+  getQueryState,
+  invalidateQueries,
+  isMutating,
   notifyManager,
+  setQueryData,
 } from '@tanstack/query-core'
 import { expect } from 'vitest'
 import { createIssue, range } from '../../fixtures'
@@ -17,15 +23,15 @@ const issues = range(50, createIssue)
 // refetch. More work per mutation shows up here.
 benchmark('50 optimistic updates of a list of 50 issues', () => {
   const client = new QueryClient()
-  client.setQueryData(queryKey, issues)
+  setQueryData(client, queryKey, issues)
 
   const createOptions = () => ({
     mutationKey,
     mutationFn: (id: number) => Promise.resolve(id),
     async onMutate(id: number) {
-      await client.cancelQueries({ queryKey })
-      const previous = client.getQueryData(queryKey)
-      client.setQueryData<typeof issues>(queryKey, (list) =>
+      await cancelQueries(client, { queryKey })
+      const previous = getQueryData(client, queryKey)
+      setQueryData<typeof issues>(client, queryKey, (list) =>
         list?.map((issue) =>
           issue.id === id ? { ...issue, title: 'Changed' } : issue,
         ),
@@ -33,8 +39,8 @@ benchmark('50 optimistic updates of a list of 50 issues', () => {
       return { previous }
     },
     onSettled: () =>
-      client.isMutating({ mutationKey }) === 1
-        ? client.invalidateQueries({ queryKey })
+      isMutating(client, { mutationKey }) === 1
+        ? invalidateQueries(client, { queryKey })
         : undefined,
   })
   const observer = new MutationObserver(client, createOptions())
@@ -53,10 +59,10 @@ benchmark('50 optimistic updates of a list of 50 issues', () => {
       }
     },
     verify() {
-      expect(client.getQueryData(queryKey)).toEqual(
+      expect(getQueryData(client, queryKey)).toEqual(
         issues.map((issue) => ({ ...issue, title: 'Changed' })),
       )
-      expect(client.getQueryState(queryKey)?.isInvalidated).toBe(true)
+      expect(getQueryState(client, queryKey)?.isInvalidated).toBe(true)
       expect(
         client.getMutationCache().findAll({ status: 'success' }),
       ).toHaveLength(50)

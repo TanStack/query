@@ -1,4 +1,9 @@
-import { QueryClient, useQuery, useQueryClient } from '@tanstack/preact-query'
+import {
+  QueryClient,
+  getQueryData,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/preact-query'
 import { PreactQueryDevtools } from '@tanstack/preact-query-devtools'
 import { PersistQueryClientProvider } from '@tanstack/preact-query-persist-client'
 import { createAsyncStoragePersister } from '@tanstack/query-async-storage-persister'
@@ -41,7 +46,8 @@ function Posts({ setPostId }: { setPostId: (postId: number) => void }) {
                     style={
                       // We can access the query data here to show bold links for
                       // ones that are cached
-                      queryClient.getQueryData(
+                      getQueryData(
+                        queryClient,
                         postsQueries.detail(post.id).queryKey,
                       )
                         ? {

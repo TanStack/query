@@ -2,7 +2,7 @@ import {
   QueryClientProvider,
   createMutationController,
 } from '@tanstack/lit-query'
-import { QueryClient, noop } from '@tanstack/query-core'
+import { QueryClient, clear, noop } from '@tanstack/query-core'
 import { createKey, sleep } from '@tanstack/query-test-utils'
 import { LitElement, html } from 'lit'
 import {
@@ -36,7 +36,7 @@ describe('createMutationController', () => {
 
   afterEach(() => {
     container.remove()
-    queryClient.clear()
+    clear(queryClient)
     vi.useRealTimers()
   })
 

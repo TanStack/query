@@ -1,4 +1,9 @@
-import { QueryClient, useMutation, useQuery } from '@tanstack/react-query'
+import {
+  QueryClient,
+  setQueryData,
+  useMutation,
+  useQuery,
+} from '@tanstack/react-query'
 import { expect } from 'vitest'
 import { createIssue, range } from '../../fixtures'
 import { benchmark } from '../../harness'
@@ -39,7 +44,7 @@ function List() {
 benchmark('render 100 rows with a query and a mutation again', () => {
   const client = new QueryClient()
   for (const issue of issues) {
-    client.setQueryData(['issues', 'detail', issue.id], issue)
+    setQueryData(client, ['issues', 'detail', issue.id], issue)
   }
   const app = createApp(client)
   app.render(<List />)

@@ -57,7 +57,7 @@ function App() {
 ```tsx
 async function App() {
   const queryClient = new QueryClient()
-  await queryClient.query(options)
+  await query(queryClient, options)
 }
 ```
 

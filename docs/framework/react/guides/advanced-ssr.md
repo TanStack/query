@@ -106,9 +106,10 @@ Next, let’s look at how to actually prefetch data, then dehydrate and hydrate 
 ```tsx
 // pages/posts.tsx
 import {
-  dehydrate,
   HydrationBoundary,
   QueryClient,
+  dehydrate,
+  query,
   useQuery,
 } from '@tanstack/react-query'
 
@@ -116,12 +117,10 @@ import {
 export async function getStaticProps() {
   const queryClient = new QueryClient()
 
-  await queryClient
-    .query({
-      queryKey: ['posts'],
-      queryFn: getPosts,
-    })
-    .catch(noop)
+  await query(queryClient, {
+    queryKey: ['posts'],
+    queryFn: getPosts,
+  }).catch(noop)
 
   return {
     props: {
@@ -165,21 +164,20 @@ Converting this to the app router actually looks pretty similar, we just need to
 ```tsx
 // app/posts/page.tsx
 import {
-  dehydrate,
   HydrationBoundary,
   QueryClient,
+  dehydrate,
+  query,
 } from '@tanstack/react-query'
 import Posts from './posts'
 
 export default async function PostsPage() {
   const queryClient = new QueryClient()
 
-  await queryClient
-    .query({
-      queryKey: ['posts'],
-      queryFn: getPosts,
-    })
-    .catch(noop)
+  await query(queryClient, {
+    queryKey: ['posts'],
+    queryFn: getPosts,
+  }).catch(noop)
 
   return (
     // Neat! Serialization is now as easy as passing props.
@@ -231,9 +229,10 @@ A nice thing about Server Components is that they can be nested and exist on man
 ```tsx
 // app/posts/page.tsx
 import {
-  dehydrate,
   HydrationBoundary,
   QueryClient,
+  dehydrate,
+  query,
 } from '@tanstack/react-query'
 import CommentsServerComponent from './comments-server'
 import Posts from './posts'
@@ -241,12 +240,10 @@ import Posts from './posts'
 export default async function PostsPage() {
   const queryClient = new QueryClient()
 
-  await queryClient
-    .query({
-      queryKey: ['posts'],
-      queryFn: getPosts,
-    })
-    .catch(noop)
+  await query(queryClient, {
+    queryKey: ['posts'],
+    queryFn: getPosts,
+  }).catch(noop)
 
   return (
     <HydrationBoundary state={dehydrate(queryClient)}>
@@ -267,12 +264,10 @@ import Comments from './comments'
 export default async function CommentsServerComponent() {
   const queryClient = new QueryClient()
 
-  await queryClient
-    .query({
-      queryKey: ['posts-comments'],
-      queryFn: getComments,
-    })
-    .catch(noop)
+  await query(queryClient, {
+    queryKey: ['posts-comments'],
+    queryFn: getComments,
+  }).catch(noop)
 
   return (
     <HydrationBoundary state={dehydrate(queryClient)}>
@@ -324,9 +319,10 @@ With Server Components, it's important to think about data ownership and revalid
 ```tsx
 // app/posts/page.tsx
 import {
-  dehydrate,
   HydrationBoundary,
   QueryClient,
+  dehydrate,
+  query,
 } from '@tanstack/react-query'
 import Posts from './posts'
 
@@ -334,7 +330,7 @@ export default async function PostsPage() {
   const queryClient = new QueryClient()
 
   // Note we are getting the result from query
-  const posts = await queryClient.query({
+  const posts = await query(queryClient, {
     queryKey: ['posts'],
     queryFn: getPosts,
   })
@@ -363,7 +359,7 @@ Using React Query with Server Components makes most sense if:
 
 It's hard to give general advice on when it makes sense to pair React Query with Server Components and not. **If you are just starting out with a new Server Components app, we suggest you start out with any tools for data fetching your framework provides you with and avoid bringing in React Query until you actually need it.** This might be never, and that's fine, use the right tool for the job!
 
-If you do use it, a good rule of thumb is to avoid rendering the result of `queryClient.query` on the server or passing it to another component, even a Client Component one.
+If you do use it, a good rule of thumb is to avoid rendering the result of `query` on the server or passing it to another component, even a Client Component one.
 
 From the React Query perspective, treat Server Components as a place to prefetch data, nothing more.
 
@@ -436,7 +432,7 @@ Then, all we need to do is provide a `HydrationBoundary`, but we don't need to `
 
 ```tsx
 // app/posts/page.tsx
-import { dehydrate, HydrationBoundary } from '@tanstack/react-query'
+import { HydrationBoundary, dehydrate, query } from '@tanstack/react-query'
 import { getQueryClient } from './get-query-client'
 import Posts from './posts'
 
@@ -445,12 +441,10 @@ export default function PostsPage() {
   const queryClient = getQueryClient()
 
   // look ma, no await
-  void queryClient
-    .query({
-      queryKey: ['posts'],
-      queryFn: getPosts,
-    })
-    .catch(noop)
+  void query(queryClient, {
+    queryKey: ['posts'],
+    queryFn: getPosts,
+  }).catch(noop)
 
   return (
     <HydrationBoundary state={dehydrate(queryClient)}>
@@ -502,9 +496,10 @@ function makeQueryClient() {
 ```tsx
 // app/posts/page.tsx
 import {
-  dehydrate,
   HydrationBoundary,
   QueryClient,
+  dehydrate,
+  query,
 } from '@tanstack/react-query'
 import { getQueryClient } from './get-query-client'
 import Posts from './posts'
@@ -514,12 +509,10 @@ export default function PostsPage() {
   const queryClient = getQueryClient()
 
   // look ma, no await
-  void queryClient
-    .query({
-      queryKey: ['posts'],
-      queryFn: () => getPosts().then(serialize), // <-- serialize the data on the server
-    })
-    .catch(noop)
+  void query(queryClient, {
+    queryKey: ['posts'],
+    queryFn: () => getPosts().then(serialize), // <-- serialize the data on the server
+  }).catch(noop)
 
   return (
     <HydrationBoundary state={dehydrate(queryClient)}>

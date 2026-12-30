@@ -2,6 +2,7 @@ import { createKey, sleep } from '@tanstack/query-test-utils'
 import {
   QueryCache,
   QueryClient,
+  clear,
   keepPreviousData,
   skipToken,
   useSuspenseInfiniteQuery,
@@ -26,7 +27,7 @@ describe('useSuspenseInfiniteQuery', () => {
   })
 
   afterEach(() => {
-    queryClient.clear()
+    clear(queryClient)
     vi.useRealTimers()
   })
 

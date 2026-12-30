@@ -1,6 +1,7 @@
 import {
   QueryCache,
   QueryClient,
+  clear,
   hashKey,
   useQuery,
 } from '@tanstack/preact-query'
@@ -24,7 +25,7 @@ describe('fine grained persister', () => {
   })
 
   afterEach(() => {
-    queryClient.clear()
+    clear(queryClient)
     vi.useRealTimers()
   })
 

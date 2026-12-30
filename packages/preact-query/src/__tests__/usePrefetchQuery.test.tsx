@@ -1,7 +1,10 @@
 import {
   QueryCache,
   QueryClient,
+  clear,
+  getQueryState,
   noop,
+  query,
   usePrefetchQuery,
   useQueryErrorResetBoundary,
   useSuspenseQuery,
@@ -25,7 +28,7 @@ describe('usePrefetchQuery', () => {
   })
 
   afterEach(() => {
-    queryClient.clear()
+    clear(queryClient)
     vi.useRealTimers()
   })
 
@@ -88,7 +91,7 @@ describe('usePrefetchQuery', () => {
       )
     }
 
-    void queryClient.query(queryOpts).catch(noop)
+    void query(queryClient, queryOpts).catch(noop)
     await vi.advanceTimersByTimeAsync(10)
     queryOpts.queryFn.mockClear()
     const rendered = renderWithClient(queryClient, <App />)
@@ -136,7 +139,7 @@ describe('usePrefetchQuery', () => {
       )
     }
 
-    void queryClient.query(queryOpts).catch(noop)
+    void query(queryClient, queryOpts).catch(noop)
     await vi.advanceTimersByTimeAsync(10)
     queryFn.mockClear()
     const rendered = renderWithClient(queryClient, <App />)
@@ -228,7 +231,7 @@ describe('usePrefetchQuery', () => {
       )
     }
 
-    void queryClient.query(queryOpts).catch(noop)
+    void query(queryClient, queryOpts).catch(noop)
     await vi.advanceTimersByTimeAsync(10)
     queryFn.mockClear()
 
@@ -314,13 +317,13 @@ describe('usePrefetchQuery', () => {
     const rendered = renderWithClient(queryClient, <App />)
 
     expect(
-      queryClient.getQueryState(firstQueryOpts.queryKey)?.fetchStatus,
+      getQueryState(queryClient, firstQueryOpts.queryKey)?.fetchStatus,
     ).toBe('fetching')
     expect(
-      queryClient.getQueryState(secondQueryOpts.queryKey)?.fetchStatus,
+      getQueryState(queryClient, secondQueryOpts.queryKey)?.fetchStatus,
     ).toBe('fetching')
     expect(
-      queryClient.getQueryState(thirdQueryOpts.queryKey)?.fetchStatus,
+      getQueryState(queryClient, thirdQueryOpts.queryKey)?.fetchStatus,
     ).toBe('fetching')
     expect(rendered.getByText('Loading...')).toBeInTheDocument()
     await act(async () => {

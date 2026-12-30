@@ -1,5 +1,9 @@
 import { createAsyncStoragePersister } from '@tanstack/query-async-storage-persister'
-import { MutationCache, QueryClient } from '@tanstack/react-query'
+import {
+  MutationCache,
+  QueryClient,
+  invalidateQueries,
+} from '@tanstack/react-query'
 import { ReactQueryDevtools } from '@tanstack/react-query-devtools'
 import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client'
 import { toast } from 'react-hot-toast'
@@ -67,7 +71,7 @@ export default function App() {
         isRestoring = false
         // resume mutations after initial restore from localStorage was successful
         queryClient.resumePausedMutations().then(() => {
-          queryClient.invalidateQueries()
+          invalidateQueries(queryClient)
         })
       }}
       onError={() => {

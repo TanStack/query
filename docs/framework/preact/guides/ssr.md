@@ -105,7 +105,7 @@ Setting up the full hydration solution is straightforward and does not have thes
 With just a little more setup, you can use a `queryClient` to prefetch queries during a server render pass, serialize that `queryClient` and send it down with the initial markup, then reuse it to hydrate the client render. This avoids the drawbacks above. At a general level these are the extra steps:
 
 - On the server, create a `const queryClient = new QueryClient(options)`
-- Do `await queryClient.query(...)` for each query you want to prefetch
+- Do `await query(queryClient, ...)` for each query you want to prefetch
   - You want to use `await Promise.all(...)` to fetch the queries in parallel when possible
   - It's fine to have queries that aren't prefetched. These won't be server rendered, instead they will be fetched on the client after the application is interactive. This can be great for content that is shown only after user interaction, or is far down on the page to avoid blocking more critical content.
 - Call `dehydrate(queryClient)` and embed the result in the markup you send to the client, alongside the html produced by `renderToString`
@@ -125,6 +125,7 @@ import {
   dehydrate,
   hydrate,
   noop,
+  query,
 } from '@tanstack/preact-query'
 import { renderToString } from 'preact-render-to-string'
 
@@ -145,12 +146,10 @@ export async function render(url) {
   // The prefetching client: only used to fetch and dehydrate
   const prefetchClient = makeQueryClient()
 
-  await prefetchClient
-    .query({
-      queryKey: ['posts'],
-      queryFn: getPosts,
-    })
-    .catch(noop)
+  await query(prefetchClient, {
+    queryKey: ['posts'],
+    queryFn: getPosts,
+  }).catch(noop)
 
   const dehydratedState = dehydrate(prefetchClient)
 
@@ -265,13 +264,13 @@ How would we prefetch this so it can be server rendered? Here's an example:
 ```tsx
 const queryClient = new QueryClient()
 
-const user = await queryClient.query({
+const user = await query(queryClient, {
   queryKey: ['user', email],
   queryFn: getUserByEmail,
 })
 
 if (user?.id) {
-  await queryClient.query({
+  await query(queryClient, {
     queryKey: ['projects', user.id],
     queryFn: getProjectsByUser,
   })
@@ -287,17 +286,17 @@ This can get more complex of course, but since prefetching just happens with pla
 Preact Query defaults to a graceful degradation strategy. This means:
 
 - `dehydrate(...)` only includes successful queries, not failed ones
-- We can intentionally ignore the returned promise from `void queryClient.query(...)` and add `.catch(noop)` to swallow any errors, so surrounding server code will not observe query errors
+- We can intentionally ignore the returned promise from `void query(queryClient, ...)` and add `.catch(noop)` to swallow any errors, so surrounding server code will not observe query errors
 
 This will lead to any failed queries being retried on the client and that the server rendered output will include loading states instead of the full content.
 
-While a good default, sometimes this is not what you want. When critical content is missing, you might want to respond with a 404 or 500 status code depending on the situation. For these cases, use `await queryClient.query(...)` without the noop catch, which will throw errors when it fails, letting you handle things in a suitable way.
+While a good default, sometimes this is not what you want. When critical content is missing, you might want to respond with a 404 or 500 status code depending on the situation. For these cases, use `await query(queryClient, ...)` without the noop catch, which will throw errors when it fails, letting you handle things in a suitable way.
 
 ```tsx
 let result
 
 try {
-  result = await queryClient.query(...)
+  result = await query(queryClient, ...)
 } catch (error) {
   // Handle the error in whatever way fits your server setup
 }
@@ -349,23 +348,28 @@ This transforms each query's `data` on the way out of `dehydrate` and on the way
 To combine this with `useSuspenseQuery`, the rule from [the note on Suspense](#a-quick-note-on-suspense) still applies: prefetch every query you render. Start all of them before rendering, without awaiting them, so each `<Suspense>` boundary only waits for its own query instead of starting it after the previous boundary resolved:
 
 ```tsx
-void queryClient.query(postsQueries.list()).catch(noop)
-void queryClient.query(commentsQueries.list()).catch(noop)
+void query(queryClient, postsQueries.list()).catch(noop)
+void query(queryClient, commentsQueries.list()).catch(noop)
 ```
 
 Since the html is sent in chunks, there is no single point where you could `dehydrate` the whole cache and embed it. Instead, `dehydrate` each query as soon as it succeeds and send its state along with the next chunk, so that by the time the client hydrates, it has the data of every boundary:
 
 ```tsx
 import { Transform } from 'node:stream'
-import { QueryClientProvider, dehydrate, noop } from '@tanstack/preact-query'
+import {
+  QueryClientProvider,
+  dehydrate,
+  noop,
+  query,
+} from '@tanstack/preact-query'
 import { uneval } from 'devalue'
 import { renderToPipeableStream } from 'preact-render-to-string/stream-node'
 
 export function render({ onShellReady, onError }) {
   const queryClient = makeQueryClient()
 
-  void queryClient.query(postsQueries.list()).catch(noop)
-  void queryClient.query(commentsQueries.list()).catch(noop)
+  void query(queryClient, postsQueries.list()).catch(noop)
+  void query(queryClient, commentsQueries.list()).catch(noop)
 
   // Collect each query's state as soon as it succeeds
   const states = []

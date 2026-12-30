@@ -56,7 +56,7 @@ export type VueQueryEnabledOption<
 
 /**
  * The plain, unwrapped options that `queryOptions` hands back, and what `useQuery`, `useQueries`, and the
- * `queryClient` methods see once `ref`s have been resolved. To pass options in, use
+ * standalone functions see once `ref`s have been resolved. To pass options in, use
  * {@link UseQueryOptions}, which accepts the same options as `ref`s and `computed`s too.
  * @template TQueryFnData - The type your `queryFn` resolves to.
  * @template TError - The type of errors your `queryFn` may throw.
@@ -264,7 +264,7 @@ export type DefinedInitialQueryOptionsWithDataTag<
 
 /**
  * You can generally pass everything to `queryOptions` that you can also pass to `useQuery`. These options can
- * be shared across hooks and imperative APIs such as `queryClient.query`. `options.queryKey` is required and
+ * be shared across hooks and imperative APIs such as `query`. `options.queryKey` is required and
  * is the query key to generate options for.
  *
  * This overload is selected when `initialData` is known to be defined, so the resulting `data` is never
@@ -301,8 +301,8 @@ export function queryOptions<
 
 /**
  * Same as the plain-object overload, but for options that close over reactive state (`ref`s read inside the
- * function body). Wrap them in a getter so `queryClient` methods like `invalidateQueries` always
- * read the current values. Call the getter before passing its options to `queryClient.query`.
+ * function body). Wrap them in a getter so functions like `invalidateQueries` always
+ * read the current values. Call the getter before passing its options to `query`.
  * @param options - A function returning the {@link DefinedInitialQueryOptions} to use, re-evaluated on demand.
  * @returns A function that returns the same options object, typed so that `queryKey` carries the inferred data
  * type.
@@ -346,7 +346,7 @@ export function queryOptions<
 
 /**
  * You can generally pass everything to `queryOptions` that you can also pass to `useQuery`. These options can
- * be shared across hooks and imperative APIs such as `queryClient.query`. `options.queryKey` is required and
+ * be shared across hooks and imperative APIs such as `query`. `options.queryKey` is required and
  * is the query key to generate options for.
  * @param options - The {@link UndefinedInitialQueryOptions} to use — everything you can pass to `useQuery`.
  * @returns The same options object, typed so that `queryKey` carries the inferred data type.
@@ -385,8 +385,8 @@ export function queryOptions<
 /**
  * Same as the plain-object overload, but for options that close over reactive state (`ref`s read inside the
  * function body). Wrap them in a getter so the `queryKey` — and anything else derived from a `ref` — reacts
- * to changes, and so `queryClient` methods like `invalidateQueries` always read the current
- * values. Call the getter before passing its options to `queryClient.query`.
+ * to changes, and so functions like `invalidateQueries` always read the current
+ * values. Call the getter before passing its options to `query`.
  * @param options - A function returning the {@link UndefinedInitialQueryOptions} to use, re-evaluated on
  * demand.
  * @returns A function that returns the same options object, typed so that `queryKey` carries the inferred
@@ -396,7 +396,7 @@ export function queryOptions<
  * ```vue
  * <script setup lang="ts">
  * import { ref } from 'vue'
- * import { queryOptions, useQuery, useQueryClient } from '@tanstack/vue-query'
+ * import { invalidateQueries, queryOptions, useQuery, useQueryClient } from '@tanstack/vue-query'
  *
  * const postId = ref(1)
  * const postOptions = queryOptions(() => ({
@@ -408,7 +408,7 @@ export function queryOptions<
  * const { data } = useQuery(postOptions)
  * const queryClient = useQueryClient()
  * // `invalidateQueries` calls the getter once to read the current key.
- * queryClient.invalidateQueries(postOptions)
+ * invalidateQueries(queryClient, postOptions)
  * </script>
  * ```
  * @example

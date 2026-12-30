@@ -1,4 +1,10 @@
-import { Mutation, QueryClient, dehydrate } from '@tanstack/query-core'
+import {
+  Mutation,
+  QueryClient,
+  clear,
+  dehydrate,
+  setQueryData,
+} from '@tanstack/query-core'
 import { removeOldestQuery } from '@tanstack/query-persist-client-core'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { PersistedClient } from '@tanstack/query-persist-client-core'
@@ -13,14 +19,14 @@ describe('removeOldestQuery', () => {
   })
 
   afterEach(() => {
-    queryClient.clear()
+    clear(queryClient)
   })
 
   function createQuery(
     queryHash: string,
     dataUpdatedAt: number,
   ): PersistedQuery {
-    queryClient.setQueryData([queryHash], 'data')
+    setQueryData(queryClient, [queryHash], 'data')
     const query = dehydrate(queryClient).queries.find(
       (dehydratedQuery) => dehydratedQuery.queryHash === `["${queryHash}"]`,
     )!

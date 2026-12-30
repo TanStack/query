@@ -30,13 +30,24 @@
   "types": "./build/index.d.ts",
   "browser": {},
   "exports": {
-    "@tanstack/custom-condition": "./src/index.ts",
-    "development": {
+    ".": {
+      "@tanstack/custom-condition": "./src/index.ts",
+      "development": {
+        "types": "./build/index.d.ts",
+        "default": "./build/dev.js"
+      },
       "types": "./build/index.d.ts",
-      "default": "./build/dev.js"
+      "default": "./build/index.js"
     },
-    "types": "./build/index.d.ts",
-    "default": "./build/index.js"
+    "./full": {
+      "@tanstack/custom-condition": "./src/full.ts",
+      "development": {
+        "types": "./build/full.d.ts",
+        "default": "./build/full-dev.js"
+      },
+      "types": "./build/full.d.ts",
+      "default": "./build/full.js"
+    }
   },
   "files": [
     "build",

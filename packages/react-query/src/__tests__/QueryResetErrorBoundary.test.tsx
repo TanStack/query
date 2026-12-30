@@ -3,6 +3,7 @@ import {
   QueryCache,
   QueryClient,
   QueryErrorResetBoundary,
+  clear,
   useQueries,
   useQuery,
   useSuspenseQueries,
@@ -25,7 +26,7 @@ describe('QueryErrorResetBoundary', () => {
   })
 
   afterEach(() => {
-    queryClient.clear()
+    clear(queryClient)
     vi.useRealTimers()
   })
 

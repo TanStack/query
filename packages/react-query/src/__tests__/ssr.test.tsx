@@ -3,7 +3,11 @@ import {
   QueryCache,
   QueryClient,
   QueryClientProvider,
+  clear,
+  infiniteQuery,
   noop,
+  query as runQuery,
+  setQueryData,
   useInfiniteQuery,
   useIsFetching,
   useMutation,
@@ -44,7 +48,7 @@ describe('Server Side Rendering', () => {
   })
 
   afterEach(() => {
-    queryClient.clear()
+    clear(queryClient)
     vi.useRealTimers()
   })
 
@@ -83,7 +87,7 @@ describe('Server Side Rendering', () => {
   it('should add prefetched data to cache', async () => {
     const key = createKey()
 
-    const promise = queryClient.query({
+    const promise = runQuery(queryClient, {
       queryKey: key,
       queryFn: () => sleep(10).then(() => 'data'),
     })
@@ -113,7 +117,7 @@ describe('Server Side Rendering', () => {
       )
     }
 
-    void queryClient.query({ queryKey: key, queryFn }).catch(noop)
+    void runQuery(queryClient, { queryKey: key, queryFn }).catch(noop)
     await vi.advanceTimersByTimeAsync(10)
 
     const markup = renderToString(
@@ -178,14 +182,12 @@ describe('Server Side Rendering', () => {
       )
     }
 
-    void queryClient
-      .infiniteQuery({
-        queryKey: key,
-        queryFn,
-        getNextPageParam: () => undefined,
-        initialPageParam: 0,
-      })
-      .catch(noop)
+    void infiniteQuery(queryClient, {
+      queryKey: key,
+      queryFn,
+      getNextPageParam: () => undefined,
+      initialPageParam: 0,
+    }).catch(noop)
     await vi.advanceTimersByTimeAsync(10)
 
     const markup = renderToString(
@@ -214,7 +216,7 @@ describe('Server Side Rendering', () => {
       )
     }
 
-    void queryClient.query({ queryKey: key, queryFn }).catch(noop)
+    void runQuery(queryClient, { queryKey: key, queryFn }).catch(noop)
     await vi.advanceTimersByTimeAsync(10)
 
     const markup = renderToString(
@@ -251,8 +253,12 @@ describe('Server Side Rendering', () => {
       )
     }
 
-    void queryClient.query({ queryKey: key1, queryFn: queryFn1 }).catch(noop)
-    void queryClient.query({ queryKey: key2, queryFn: queryFn2 }).catch(noop)
+    void runQuery(queryClient, { queryKey: key1, queryFn: queryFn1 }).catch(
+      noop,
+    )
+    void runQuery(queryClient, { queryKey: key2, queryFn: queryFn2 }).catch(
+      noop,
+    )
     await vi.advanceTimersByTimeAsync(10)
 
     const markup = renderToString(
@@ -398,7 +404,7 @@ describe('Server Side Rendering', () => {
 
       const page = await renderOnServer(() => <Posts />, {
         beforeRender: (client) =>
-          client.setQueryData([key, 'post', 1], 'post 1'),
+          setQueryData(client, [key, 'post', 1], 'post 1'),
       })
 
       expect(page.container.innerHTML).toBe('<p>Posts: post 1,post 2</p>')
@@ -420,7 +426,7 @@ describe('Server Side Rendering', () => {
 
       const page = await renderOnServer(() => <Post />, {
         beforeRender: (client) =>
-          client.setQueryData([key, 'post', 1], 'post 1'),
+          setQueryData(client, [key, 'post', 1], 'post 1'),
       })
 
       expect(page.container.innerHTML).toBe('<p>Post: post 2</p>')

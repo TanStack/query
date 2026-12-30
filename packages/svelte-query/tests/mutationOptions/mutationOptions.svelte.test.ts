@@ -1,4 +1,4 @@
-import { QueryClient } from '@tanstack/query-core'
+import { QueryClient, clear } from '@tanstack/query-core'
 import { createKey, sleep } from '@tanstack/query-test-utils'
 import { mutationOptions } from '@tanstack/svelte-query'
 import { fireEvent, render } from '@testing-library/svelte'
@@ -15,7 +15,7 @@ describe('mutationOptions', () => {
   })
 
   afterEach(() => {
-    queryClient.clear()
+    clear(queryClient)
     vi.useRealTimers()
   })
 
@@ -131,7 +131,7 @@ describe('mutationOptions', () => {
     expect(rendered.getByText('isMutating: 0')).toBeInTheDocument()
   })
 
-  it('should return the number of fetching mutations when used with queryClient.isMutating (with mutationKey in mutationOptions)', async () => {
+  it('should return the number of pending mutations with isMutating (with mutationKey in mutationOptions)', async () => {
     const key = createKey()
     const mutationOpts = mutationOptions({
       mutationKey: key,
@@ -155,7 +155,7 @@ describe('mutationOptions', () => {
     expect(rendered.getByText('clientIsMutating: 0')).toBeInTheDocument()
   })
 
-  it('should return the number of fetching mutations when used with queryClient.isMutating (without mutationKey in mutationOptions)', async () => {
+  it('should return the number of pending mutations with isMutating (without mutationKey in mutationOptions)', async () => {
     const mutationOpts = mutationOptions({
       mutationFn: () => sleep(500).then(() => 'data'),
     })
@@ -173,7 +173,7 @@ describe('mutationOptions', () => {
     expect(rendered.getByText('clientIsMutating: 0')).toBeInTheDocument()
   })
 
-  it('should return the number of fetching mutations when used with queryClient.isMutating', async () => {
+  it('should return the number of fetching mutations when used with isMutating', async () => {
     const key = createKey()
     const mutationOpts1 = mutationOptions({
       mutationKey: key,
@@ -201,7 +201,7 @@ describe('mutationOptions', () => {
     expect(rendered.getByText('clientIsMutating: 0')).toBeInTheDocument()
   })
 
-  it('should return the number of fetching mutations when used with queryClient.isMutating (filter mutationOpts1.mutationKey)', async () => {
+  it('should return the number of pending mutations with isMutating (filter mutationOpts1.mutationKey)', async () => {
     const key = createKey()
     const mutationOpts1 = mutationOptions({
       mutationKey: key,

@@ -72,7 +72,7 @@ export default defineConfig({
     minify: false,
     sourcemap: true,
     lib: {
-      entry: ['./src/index.ts', './src/internal.ts'],
+      entry: ['./src/index.ts', './src/full.ts', './src/internal.ts'],
       formats: ['es'],
       fileName: () => '[name].mjs',
     },

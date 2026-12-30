@@ -1,6 +1,6 @@
 import { createKey } from '@tanstack/query-test-utils'
 import { afterEach, beforeEach, describe, expectTypeOf, it } from 'vitest'
-import { QueryClient } from '..'
+import { QueryClient, clear } from '..'
 import type { QueryOptions, QueryState } from '..'
 import type {
   Action,
@@ -24,7 +24,7 @@ describe('query', () => {
   })
 
   afterEach(() => {
-    queryClient.clear()
+    clear(queryClient)
   })
 
   describe('QueryState', () => {

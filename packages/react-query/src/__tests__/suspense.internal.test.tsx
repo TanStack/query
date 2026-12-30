@@ -1,7 +1,7 @@
 import { QueryObserver } from '@tanstack/query-core'
 import { createKey, sleep } from '@tanstack/query-test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { QueryClient } from '..'
+import { QueryClient, clear, resetQueries } from '..'
 import { getSuspensePromise } from '../suspense'
 
 describe('getSuspensePromise', () => {
@@ -15,7 +15,7 @@ describe('getSuspensePromise', () => {
   })
 
   afterEach(() => {
-    queryClient.clear()
+    clear(queryClient)
     vi.useRealTimers()
   })
 
@@ -69,7 +69,7 @@ describe('getSuspensePromise', () => {
 
     await vi.advanceTimersByTimeAsync(10)
     await firstPromise
-    await queryClient.resetQueries({ queryKey: key })
+    await resetQueries(queryClient, { queryKey: key })
 
     const secondPromise = getSuspensePromise(
       observer.createResultReader(options).getSnapshot(),

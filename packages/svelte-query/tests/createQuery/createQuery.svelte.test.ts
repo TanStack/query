@@ -1,10 +1,17 @@
 import { createKey, sleep } from '@tanstack/query-test-utils'
 import {
   QueryClient,
+  clear,
   createQuery,
   defaultQueryFn,
+  getQueryState,
+  invalidateQueries,
   keepPreviousData,
   noop,
+  refetchQueries,
+  removeQueries,
+  query as runQuery,
+  setQueryData,
 } from '@tanstack/svelte-query'
 import { fireEvent, render } from '@testing-library/svelte'
 import { flushSync } from 'svelte'
@@ -28,7 +35,7 @@ describe('createQuery', () => {
   })
 
   afterEach(() => {
-    queryClient.clear()
+    clear(queryClient)
     vi.useRealTimers()
   })
 
@@ -215,12 +222,10 @@ describe('createQuery', () => {
   it('should set isFetchedAfterMount to true after a query has been fetched', async () => {
     const key = createKey()
 
-    await queryClient
-      .query({
-        queryKey: key,
-        queryFn: () => Promise.resolve('prefetched'),
-      })
-      .catch(noop)
+    await runQuery(queryClient, {
+      queryKey: key,
+      queryFn: () => Promise.resolve('prefetched'),
+    }).catch(noop)
 
     const { promise, resolve } = promiseWithResolvers<string>()
 
@@ -475,7 +480,7 @@ describe('createQuery', () => {
 
     // Simulate rerender by removing the query and mounting again
     await withEffectRoot(async () => {
-      queryClient.removeQueries({ queryKey: key })
+      removeQueries(queryClient, { queryKey: key })
 
       const query = createQuery<string>(
         () => ({
@@ -547,7 +552,7 @@ describe('createQuery', () => {
     const key = createKey()
     const queryFn = vi.fn<() => string>(() => 'test')
 
-    queryClient.setQueryData(key, 'prefetched')
+    setQueryData(queryClient, key, 'prefetched')
 
     const rendered = render(Base, {
       props: {
@@ -631,7 +636,7 @@ describe('createQuery', () => {
     expect(rendered.getByTestId('data')).toHaveTextContent('1')
 
     // Remove the query, then refetch — it should reset to pending first
-    queryClient.removeQueries({ queryKey: key })
+    removeQueries(queryClient, { queryKey: key })
     fireEvent.click(rendered.getByRole('button', { name: /^refetch$/i }))
     expect(rendered.getByTestId('status')).toHaveTextContent('pending')
     expect(rendered.getByTestId('data')).toHaveTextContent('undefined')
@@ -695,7 +700,7 @@ describe('createQuery', () => {
     expect(rendered.getByTestId('data')).toHaveTextContent('1')
 
     // Remove the query, then refetch — a new query starts from scratch
-    queryClient.removeQueries({ queryKey: key })
+    removeQueries(queryClient, { queryKey: key })
     fireEvent.click(rendered.getByRole('button', { name: /^refetch$/i }))
     expect(rendered.getByTestId('data')).toHaveTextContent('undefined')
     expect(rendered.getByTestId('dataUpdatedAt')).toHaveTextContent('0')
@@ -765,7 +770,7 @@ describe('createQuery', () => {
   it('should use query function from hook when the existing query does not have a query function', async () => {
     const key = createKey()
 
-    queryClient.setQueryData(key, 'set')
+    setQueryData(queryClient, key, 'set')
 
     const rendered = render(Base, {
       props: {
@@ -782,7 +787,7 @@ describe('createQuery', () => {
     await vi.advanceTimersByTimeAsync(0)
     expect(rendered.getByTestId('data')).toHaveTextContent('set')
 
-    queryClient.refetchQueries({ queryKey: key })
+    refetchQueries(queryClient, { queryKey: key })
 
     await vi.advanceTimersByTimeAsync(10)
     expect(rendered.getByTestId('data')).toHaveTextContent('fetched')
@@ -808,7 +813,7 @@ describe('createQuery', () => {
     expect(rendered.getByTestId('isStale')).toHaveTextContent('false')
     expect(rendered.getByTestId('isFetching')).toHaveTextContent('false')
 
-    queryClient.invalidateQueries({ queryKey: key })
+    invalidateQueries(queryClient, { queryKey: key })
 
     await vi.advanceTimersByTimeAsync(10)
     expect(rendered.getByTestId('data')).toHaveTextContent('2')
@@ -856,7 +861,7 @@ describe('createQuery', () => {
       },
     })
 
-    queryClient.invalidateQueries({ queryKey: key })
+    invalidateQueries(queryClient, { queryKey: key })
 
     // Wait long enough for the invalidation and potential refetch
     await vi.advanceTimersByTimeAsync(100)
@@ -1006,7 +1011,7 @@ describe('createQuery', () => {
     const key = createKey()
 
     // Set initial query data
-    queryClient.setQueryData([...key, 10], 10)
+    setQueryData(queryClient, [...key, 10], 10)
 
     const rendered = render(Counter, {
       props: {
@@ -1091,15 +1096,13 @@ describe('createQuery', () => {
     const key = createKey()
 
     // Prefetch the query
-    const prefetchPromise = queryClient
-      .query({
-        queryKey: key,
-        queryFn: () => sleep(10).then(() => 'prefetch'),
-      })
-      .catch(noop)
+    const prefetchPromise = runQuery(queryClient, {
+      queryKey: key,
+      queryFn: () => sleep(10).then(() => 'prefetch'),
+    }).catch(noop)
     await vi.advanceTimersByTimeAsync(10)
     await prefetchPromise
-    expect(queryClient.getQueryState(key)?.data).toBe('prefetch')
+    expect(getQueryState(queryClient, key)?.data).toBe('prefetch')
     // Advance time so secondQuery (staleTime: 10) sees prefetched data as stale
     await vi.advanceTimersByTimeAsync(10)
 
@@ -1450,12 +1453,10 @@ describe('createQuery', () => {
     const key = createKey()
 
     // Prefetch the query
-    await queryClient
-      .query({
-        queryKey: key,
-        queryFn: () => 'prefetched',
-      })
-      .catch(noop)
+    await runQuery(queryClient, {
+      queryKey: key,
+      queryFn: () => 'prefetched',
+    }).catch(noop)
 
     const rendered = render(Base, {
       props: {
@@ -1485,12 +1486,10 @@ describe('createQuery', () => {
     const key = createKey()
 
     // Prefetch the query
-    await queryClient
-      .query({
-        queryKey: key,
-        queryFn: () => 'prefetched',
-      })
-      .catch(noop)
+    await runQuery(queryClient, {
+      queryKey: key,
+      queryFn: () => 'prefetched',
+    }).catch(noop)
 
     const rendered = render(Base, {
       props: {

@@ -1,3 +1,4 @@
+import { isFetching } from '@tanstack/query-core'
 import { ReactiveValue } from './containers.svelte.js'
 import { useQueryClient } from './useQueryClient.js'
 import type { QueryClient, QueryFilters } from '@tanstack/query-core'
@@ -45,7 +46,7 @@ export function useIsFetching(
   const queryCache = client.getQueryCache()
 
   return new ReactiveValue(
-    () => client.isFetching(filters),
+    () => isFetching(client, filters),
     (update) => queryCache.subscribe(update),
   )
 }

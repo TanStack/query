@@ -3,7 +3,11 @@ import {
   createQueryController,
   useIsFetching,
 } from '@tanstack/lit-query'
-import { QueryClient } from '@tanstack/query-core'
+import {
+  QueryClient,
+  clear,
+  isFetching as countFetching,
+} from '@tanstack/query-core'
 import { createKey, sleep } from '@tanstack/query-test-utils'
 import { LitElement, html } from 'lit'
 import {
@@ -37,7 +41,7 @@ describe('useIsFetching', () => {
 
   afterEach(() => {
     container.remove()
-    queryClient.clear()
+    clear(queryClient)
     vi.useRealTimers()
   })
 
@@ -459,7 +463,7 @@ describe('useIsFetching', () => {
     container.append(producer)
 
     await vi.advanceTimersByTimeAsync(0)
-    expect(queryClient.isFetching()).toBe(1)
+    expect(countFetching(queryClient)).toBe(1)
 
     class Host extends LitElement {
       isFetching?: IsFetchingAccessor

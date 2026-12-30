@@ -1,4 +1,9 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import {
+  invalidateQueries,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query'
 import { ReactQueryDevtools } from '@tanstack/react-query-devtools'
 import React from 'react'
 import { todosMutations, todosQueries } from '../services/todos/queries'
@@ -17,13 +22,13 @@ export default function Example() {
   const addMutation = useMutation({
     ...todosMutations.create(),
     onSuccess: () =>
-      queryClient.invalidateQueries({ queryKey: todosQueries.all() }),
+      invalidateQueries(queryClient, { queryKey: todosQueries.all() }),
   })
 
   const clearMutation = useMutation({
     ...todosMutations.deleteAll(),
     onSuccess: () =>
-      queryClient.invalidateQueries({ queryKey: todosQueries.all() }),
+      invalidateQueries(queryClient, { queryKey: todosQueries.all() }),
   })
 
   if (status === 'pending') return <h1>Loading...</h1>

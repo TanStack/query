@@ -2,6 +2,7 @@ import { fireEvent } from '@solidjs/testing-library'
 import { createKey, sleep } from '@tanstack/query-test-utils'
 import {
   QueryClient,
+  clear,
   useMutation,
   useMutationState,
 } from '@tanstack/solid-query'
@@ -18,7 +19,7 @@ describe('useMutationState', () => {
   })
 
   afterEach(() => {
-    queryClient.clear()
+    clear(queryClient)
     vi.useRealTimers()
   })
 

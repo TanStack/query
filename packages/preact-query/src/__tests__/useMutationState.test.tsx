@@ -1,5 +1,7 @@
 import {
   QueryClient,
+  clear,
+  isMutating as countMutating,
   useIsMutating,
   useMutation,
   useMutationState,
@@ -89,7 +91,7 @@ describe('useIsMutating', () => {
         <div>
           <div>mutating: {isMutating}</div>
           <button onClick={() => mutate()}>mutate</button>
-          <button onClick={() => queryClient.clear()}>clear</button>
+          <button onClick={() => clear(queryClient)}>clear</button>
         </div>
       )
     }
@@ -101,7 +103,7 @@ describe('useIsMutating', () => {
 
     fireEvent.click(rendered.getByRole('button', { name: 'clear' }))
     await vi.advanceTimersByTimeAsync(1)
-    expect(queryClient.isMutating()).toBe(0)
+    expect(countMutating(queryClient)).toBe(0)
     expect(rendered.getByText('mutating: 0')).toBeInTheDocument()
 
     await vi.advanceTimersByTimeAsync(1000)
@@ -537,7 +539,7 @@ describe('useMutationState', () => {
         <div>
           <div>data: {JSON.stringify(data)}</div>
           <button onClick={() => mutate()}>mutate</button>
-          <button onClick={() => queryClient.clear()}>clear</button>
+          <button onClick={() => clear(queryClient)}>clear</button>
         </div>
       )
     }

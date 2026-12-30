@@ -1,6 +1,7 @@
 import { createKey, sleep } from '@tanstack/query-test-utils'
 import {
   QueryClient,
+  clear,
   useQueries,
   useQuery,
   useSuspenseQueries,
@@ -44,7 +45,7 @@ describe.each([
   })
 
   afterEach(() => {
-    queryClient.clear()
+    clear(queryClient)
     vi.useRealTimers()
   })
 

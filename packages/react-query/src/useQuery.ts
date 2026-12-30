@@ -23,7 +23,7 @@ import type {
  * resolves to `pending` in this overload's type, since `initialData` guarantees data upfront). `status` is
  * `error` if the query has an error from a fetch that failed after its retries or if `select` threw, and
  * `success` otherwise. `isSuccess`/`isError` are derived booleans for convenience.
- * @see {@link queryOptions} to share these options between `useQuery` and imperative APIs like `queryClient.query`.
+ * @see {@link queryOptions} to share these options between `useQuery` and imperative APIs like `query`.
  * @example
  * ```tsx
  * import { useQuery } from '@tanstack/react-query'
@@ -68,7 +68,7 @@ export function useQuery<
  * after its retries or if `select` threw, `success` if the query has cached data (even if `select` returns
  * `undefined`) or data from `placeholderData`, and `pending` otherwise. `isPending`/`isSuccess`/`isError`
  * are derived booleans for convenience.
- * @see {@link queryOptions} to share these options between `useQuery` and imperative APIs like `queryClient.query`.
+ * @see {@link queryOptions} to share these options between `useQuery` and imperative APIs like `query`.
  * @example
  * ```tsx
  * import { useQuery } from '@tanstack/react-query'
@@ -137,7 +137,7 @@ export function useQuery<
  * after its retries or if `select` threw, `success` if the query has cached data (even if `select` returns
  * `undefined`) or data from `placeholderData`, and `pending` otherwise. `isPending`/`isSuccess`/`isError`
  * are derived booleans for convenience.
- * @see {@link queryOptions} to share these options between `useQuery` and imperative APIs like `queryClient.query`.
+ * @see {@link queryOptions} to share these options between `useQuery` and imperative APIs like `query`.
  * @example
  * ```tsx
  * import { useQuery } from '@tanstack/react-query'
@@ -228,7 +228,7 @@ export function useQuery<
  * over the list's own fetch time, so that if you set a `staleTime`, it's measured from when the list was
  * fetched rather than from now:
  * ```tsx
- * import { useQuery, useQueryClient } from '@tanstack/react-query'
+ * import { getQueryData, getQueryState, useQuery, useQueryClient } from '@tanstack/react-query'
  *
  * function Post({ postId }: { postId: number }) {
  *   const queryClient = useQueryClient()
@@ -237,11 +237,10 @@ export function useQuery<
  *     queryKey: ['post', postId],
  *     queryFn: () => fetchPost(postId),
  *     initialData: () =>
- *       queryClient
- *         .getQueryData<Array<Post>>(['posts'])
+ *       getQueryData<Array<Post>>(queryClient, ['posts'])
  *         ?.find((post) => post.id === postId),
  *     initialDataUpdatedAt: () =>
- *       queryClient.getQueryState(['posts'])?.dataUpdatedAt,
+ *       getQueryState(queryClient, ['posts'])?.dataUpdatedAt,
  *   })
  *
  *   if (isError) return <span>Error: {error.message}</span>

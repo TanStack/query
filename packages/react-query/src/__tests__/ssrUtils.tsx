@@ -2,6 +2,7 @@ import { text } from 'node:stream/consumers'
 import {
   QueryClient,
   QueryClientProvider,
+  clear,
   defaultShouldDehydrateQuery,
   dehydrate,
   hashKey,
@@ -84,7 +85,7 @@ export function HydrateLate({ children }: { children: React.ReactNode }) {
  * ```tsx
  * const page = await renderOnServer(
  *   (state) => <HydrationBoundary state={state}>...</HydrationBoundary>,
- *   { prefetch: (client) => void client.query({ queryKey, queryFn }) },
+ *   { prefetch: (client) => void query(client, { queryKey, queryFn }) },
  * )
  * await page.hydrate()
  * await vi.advanceTimersByTimeAsync(10) // The server's fetch is done
@@ -168,7 +169,7 @@ export async function renderOnServer(
 
   onTestFinished(() => {
     act(() => root?.unmount())
-    browserClient.clear()
+    clear(browserClient)
     container.remove()
 
     // Vitest restores a spy from after the render to the wrapper, so let it do that first

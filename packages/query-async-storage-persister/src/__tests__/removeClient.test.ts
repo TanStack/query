@@ -1,5 +1,5 @@
 import { createAsyncStoragePersister } from '@tanstack/query-async-storage-persister'
-import { QueryClient } from '@tanstack/query-core'
+import { QueryClient, clear, setQueryData } from '@tanstack/query-core'
 import { persistQueryClientSubscribe } from '@tanstack/query-persist-client-core'
 import { sleep } from '@tanstack/query-test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -37,12 +37,12 @@ describe('removeClient', () => {
     })
     const unsubscribe = persistQueryClientSubscribe({ queryClient, persister })
 
-    queryClient.setQueryData(['user'], 'user-a')
+    setQueryData(queryClient, ['user'], 'user-a')
     await vi.advanceTimersByTimeAsync(0)
 
     unsubscribe()
     await persister.removeClient()
-    queryClient.clear()
+    clear(queryClient)
 
     await vi.advanceTimersByTimeAsync(1000)
     await expect(persister.restoreClient()).resolves.toBeUndefined()

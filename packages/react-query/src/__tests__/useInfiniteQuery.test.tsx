@@ -3,7 +3,11 @@ import {
   QueryCache,
   QueryClient,
   QueryClientProvider,
+  clear,
+  getQueryState,
+  invalidateQueries,
   keepPreviousData,
+  setQueryData,
   skipToken,
   useInfiniteQuery,
 } from '@tanstack/react-query'
@@ -44,7 +48,7 @@ describe('useInfiniteQuery', () => {
   })
 
   afterEach(() => {
-    queryClient.clear()
+    clear(queryClient)
     vi.useRealTimers()
     cleanupRenderStream()
   })
@@ -1135,7 +1139,7 @@ describe('useInfiniteQuery', () => {
 
     await vi.advanceTimersByTimeAsync(125)
     expect(fetches).toBe(2)
-    expect(queryClient.getQueryState(key)).toMatchObject({
+    expect(getQueryState(queryClient, key)).toMatchObject({
       data: initialData,
       status: 'success',
       error: null,
@@ -1162,7 +1166,7 @@ describe('useInfiniteQuery', () => {
         <div>
           <button
             onClick={() => {
-              queryClient.setQueryData(key, {
+              setQueryData(queryClient, key, {
                 pages: [7, 8],
                 pageParams: [7, 8],
               })
@@ -1538,7 +1542,7 @@ describe('useInfiniteQuery', () => {
                     // makes an actual network request
                     // and calls invalidateQueries in an onSuccess
                     items.splice(4, 1)
-                    queryClient.invalidateQueries({ queryKey: key })
+                    invalidateQueries(queryClient, { queryKey: key })
                   }}
                 >
                   Remove item

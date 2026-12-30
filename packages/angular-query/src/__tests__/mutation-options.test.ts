@@ -1,6 +1,6 @@
 import { Component } from '@angular/core'
 import { TestBed } from '@angular/core/testing'
-import { QueryClient } from '@tanstack/query-core'
+import { QueryClient, isMutating as countMutating } from '@tanstack/query-core'
 import { createKey, sleep } from '@tanstack/query-test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
@@ -163,7 +163,7 @@ describe('mutationOptions', () => {
     expect(isMutating()).toBe(0)
   })
 
-  it('should return the number of fetching mutations when used with queryClient.isMutating (with mutationKey in mutationOptions)', async () => {
+  it('should return the number of pending mutations with isMutating (with mutationKey in mutationOptions)', async () => {
     const key = createKey()
     const mutationOpts = mutationOptions({
       mutationKey: key,
@@ -174,15 +174,15 @@ describe('mutationOptions', () => {
       injectMutation(() => mutationOpts),
     )
 
-    expect(queryClient.isMutating(mutationOpts)).toBe(0)
+    expect(countMutating(queryClient, mutationOpts)).toBe(0)
 
     mutation.mutate()
-    expect(queryClient.isMutating(mutationOpts)).toBe(1)
+    expect(countMutating(queryClient, mutationOpts)).toBe(1)
     await vi.advanceTimersByTimeAsync(501)
-    expect(queryClient.isMutating(mutationOpts)).toBe(0)
+    expect(countMutating(queryClient, mutationOpts)).toBe(0)
   })
 
-  it('should return the number of fetching mutations when used with queryClient.isMutating (without mutationKey in mutationOptions)', async () => {
+  it('should return the number of pending mutations with isMutating (without mutationKey in mutationOptions)', async () => {
     const mutationOpts = mutationOptions({
       mutationFn: () => sleep(500).then(() => 'data'),
     })
@@ -191,15 +191,15 @@ describe('mutationOptions', () => {
       injectMutation(() => mutationOpts),
     )
 
-    expect(queryClient.isMutating()).toBe(0)
+    expect(countMutating(queryClient)).toBe(0)
 
     mutation.mutate()
-    expect(queryClient.isMutating()).toBe(1)
+    expect(countMutating(queryClient)).toBe(1)
     await vi.advanceTimersByTimeAsync(501)
-    expect(queryClient.isMutating()).toBe(0)
+    expect(countMutating(queryClient)).toBe(0)
   })
 
-  it('should return the number of fetching mutations when used with queryClient.isMutating', async () => {
+  it('should return the number of fetching mutations when used with isMutating', async () => {
     const key = createKey()
     const mutationOpts1 = mutationOptions({
       mutationKey: key,
@@ -214,16 +214,16 @@ describe('mutationOptions', () => {
       injectMutation(() => mutationOpts2),
     ])
 
-    expect(queryClient.isMutating()).toBe(0)
+    expect(countMutating(queryClient)).toBe(0)
 
     mutation1.mutate()
     mutation2.mutate()
-    expect(queryClient.isMutating()).toBe(2)
+    expect(countMutating(queryClient)).toBe(2)
     await vi.advanceTimersByTimeAsync(501)
-    expect(queryClient.isMutating()).toBe(0)
+    expect(countMutating(queryClient)).toBe(0)
   })
 
-  it('should return the number of fetching mutations when used with queryClient.isMutating (filter mutationOpts1.mutationKey)', async () => {
+  it('should return the number of pending mutations with isMutating (filter mutationOpts1.mutationKey)', async () => {
     const key = createKey()
     const mutationOpts1 = mutationOptions({
       mutationKey: key,
@@ -239,17 +239,17 @@ describe('mutationOptions', () => {
     ])
 
     expect(
-      queryClient.isMutating({ mutationKey: mutationOpts1.mutationKey }),
+      countMutating(queryClient, { mutationKey: mutationOpts1.mutationKey }),
     ).toBe(0)
 
     mutation1.mutate()
     mutation2.mutate()
     expect(
-      queryClient.isMutating({ mutationKey: mutationOpts1.mutationKey }),
+      countMutating(queryClient, { mutationKey: mutationOpts1.mutationKey }),
     ).toBe(1)
     await vi.advanceTimersByTimeAsync(501)
     expect(
-      queryClient.isMutating({ mutationKey: mutationOpts1.mutationKey }),
+      countMutating(queryClient, { mutationKey: mutationOpts1.mutationKey }),
     ).toBe(0)
   })
 

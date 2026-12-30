@@ -13,7 +13,7 @@ const queryClient = useQueryClient()
 const mutation = useMutation(() => ({
   mutationFn: editTodo,
   onSuccess: (data) => {
-    queryClient.setQueryData(['todo', { id: 5 }], data)
+    setQueryData(queryClient, ['todo', { id: 5 }], data)
   },
 }))
 
@@ -41,7 +41,7 @@ const useMutateTodo = () => {
     mutationFn: editTodo,
     // Notice the second argument is the variables object that the `mutate` function receives
     onSuccess: (data, variables) => {
-      queryClient.setQueryData(['todo', { id: variables.id }], data)
+      setQueryData(queryClient, ['todo', { id: variables.id }], data)
     },
   }))
 }

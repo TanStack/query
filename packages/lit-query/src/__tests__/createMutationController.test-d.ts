@@ -4,6 +4,7 @@ import { LitElement } from 'lit'
 import { describe, expectTypeOf, it } from 'vitest'
 import type { MutationResultAccessor } from '@tanstack/lit-query'
 import type {
+  QueryClient as CoreQueryClient,
   DefaultError,
   MutationFunctionContext,
   MutationKey,
@@ -201,7 +202,7 @@ describe('createMutationController', () => {
       {
         mutationFn: (_variables, context) => {
           expectTypeOf(context).toEqualTypeOf<MutationFunctionContext>()
-          expectTypeOf(context.client).toEqualTypeOf<QueryClient>()
+          expectTypeOf(context.client).toEqualTypeOf<CoreQueryClient>()
           return Promise.resolve('data')
         },
         onMutate: (_variables, context) => {

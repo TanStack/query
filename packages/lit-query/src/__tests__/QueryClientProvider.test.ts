@@ -5,7 +5,7 @@ import {
   resolveQueryClient,
   useQueryClient,
 } from '@tanstack/lit-query'
-import { QueryClient } from '@tanstack/query-core'
+import { QueryClient, clear } from '@tanstack/query-core'
 import { createKey, sleep } from '@tanstack/query-test-utils'
 import { LitElement } from 'lit'
 import {
@@ -38,7 +38,7 @@ describe('QueryClientProvider/context', () => {
 
   afterEach(() => {
     container.remove()
-    queryClient.clear()
+    clear(queryClient)
     vi.useRealTimers()
   })
 

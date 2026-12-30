@@ -1,6 +1,9 @@
 import {
   QueryClient,
+  getQueryData,
+  getQueryState,
   hashKey,
+  invalidateQueries,
   keepPreviousData,
   matchMutation,
   matchQuery,
@@ -44,10 +47,10 @@ describe('QueryFilters', () => {
 
     const queryClient = new QueryClient()
 
-    const data = queryClient.getQueryData(filters.queryKey!)
+    const data = getQueryData(queryClient, filters.queryKey!)
     expectTypeOf(data).toEqualTypeOf<TData | undefined>()
 
-    const error = queryClient.getQueryState(filters.queryKey!)?.error
+    const error = getQueryState(queryClient, filters.queryKey!)?.error
     expectTypeOf(error).toEqualTypeOf<TError | null | undefined>()
   })
 
@@ -63,10 +66,10 @@ describe('QueryFilters', () => {
     }
 
     const queryClient = new QueryClient()
-    const data = queryClient.getQueryData(a.queryKey!)
+    const data = getQueryData(queryClient, a.queryKey!)
     expectTypeOf(data).toEqualTypeOf<unknown>()
 
-    const error = queryClient.getQueryState(a.queryKey!)?.error
+    const error = getQueryState(queryClient, a.queryKey!)?.error
     expectTypeOf(error).toEqualTypeOf<Error | null | undefined>()
   })
 
@@ -109,7 +112,7 @@ describe('QueryFilters', () => {
 
     const queryKey: Key = ['foo', 'bar'] as any as Key
 
-    expectTypeOf(new QueryClient().invalidateQueries).toBeCallableWith({
+    expectTypeOf(invalidateQueries).toBeCallableWith(new QueryClient(), {
       queryKey,
     })
   })

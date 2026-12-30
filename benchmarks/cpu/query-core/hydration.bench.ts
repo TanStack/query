@@ -1,4 +1,10 @@
-import { QueryClient, dehydrate, hydrate } from '@tanstack/query-core'
+import {
+  QueryClient,
+  dehydrate,
+  getQueryState,
+  hydrate,
+  setQueryData,
+} from '@tanstack/query-core'
 import { expect } from 'vitest'
 import { createIssue, range } from '../../fixtures'
 import { benchmark } from '../../harness'
@@ -12,7 +18,7 @@ const createPages = (updatedAt: number) =>
   range(15, (page) => {
     const client = new QueryClient()
     for (const issue of issues) {
-      client.setQueryData(['page', page, { issue: issue.id }], issue, {
+      setQueryData(client, ['page', page, { issue: issue.id }], issue, {
         updatedAt,
       })
     }
@@ -43,7 +49,7 @@ benchmark('hydrate 15 pages of 20 queries: new, same and newer data', () => {
       for (const visit of [pages, pages, laterPages]) {
         visit.forEach((state) => hydrate(client, state))
         dates.push(
-          client.getQueryState(['page', 14, { issue: 19 }])?.dataUpdatedAt,
+          getQueryState(client, ['page', 14, { issue: 19 }])?.dataUpdatedAt,
         )
       }
     },

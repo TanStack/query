@@ -7,7 +7,7 @@ title: SSR and SvelteKit
 
 SvelteKit defaults to rendering routes with SSR. Because of this, you need to disable the query on the server. Otherwise, your query will continue executing on the server asynchronously, even after the HTML has been sent to the client.
 
-The recommended way to achieve this is to use the `browser` module from SvelteKit in your `QueryClient` object. This will not disable `queryClient.query()`, which is used in one of the solutions below.
+The recommended way to achieve this is to use the `browser` module from SvelteKit in your `QueryClient` object. This will not disable `query(queryClient, options)`, which is used in one of the solutions below.
 
 **src/routes/+layout.svelte**
 
@@ -123,18 +123,16 @@ export async function load() {
 **src/routes/+page.ts**
 
 ```ts
-import { noop } from '@tanstack/svelte-query'
+import { query, noop } from '@tanstack/svelte-query'
 
 export async function load({ parent, fetch }) {
   const { queryClient } = await parent()
 
   // You need to use the SvelteKit fetch function here
-  await queryClient
-    .query({
-      queryKey: ['posts'],
-      queryFn: async () => (await fetch('/api/posts')).json(),
-    })
-    .catch(noop)
+  await query(queryClient, {
+    queryKey: ['posts'],
+    queryFn: async () => (await fetch('/api/posts')).json(),
+  }).catch(noop)
 }
 ```
 

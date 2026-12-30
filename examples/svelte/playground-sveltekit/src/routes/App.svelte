@@ -1,6 +1,6 @@
 <script lang="ts">
-  import { useQueryClient } from '@tanstack/svelte-query'
-  import { views, editingIndex } from '../lib/stores.svelte'
+  import { invalidateQueries, useQueryClient } from '@tanstack/svelte-query'
+  import { editingIndex, views } from '../lib/stores.svelte'
   import AddTodo from './AddTodo.svelte'
   import EditTodo from './EditTodo.svelte'
   import TodosList from './TodosList.svelte'
@@ -10,7 +10,7 @@
 
 <div>
   <div>
-    <button onclick={() => queryClient.invalidateQueries()}>
+    <button onclick={() => invalidateQueries(queryClient)}>
       Force Refetch All
     </button>
   </div>

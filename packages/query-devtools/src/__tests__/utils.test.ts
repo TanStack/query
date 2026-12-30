@@ -3,6 +3,7 @@ import {
   Mutation,
   QueryClient,
   QueryObserver,
+  clear,
   defaultQueryFn,
 } from '@tanstack/query-core'
 import { createRoot } from 'solid-js'
@@ -1055,7 +1056,7 @@ describe('Utils tests', () => {
     })
 
     afterEach(() => {
-      queryClient.clear()
+      clear(queryClient)
     })
 
     describe("'last updated'", () => {
@@ -1216,7 +1217,7 @@ describe('Utils tests', () => {
     })
 
     afterEach(() => {
-      queryClient.clear()
+      clear(queryClient)
     })
 
     describe("'last updated'", () => {
@@ -1439,7 +1440,7 @@ describe('Utils tests', () => {
     })
 
     afterEach(() => {
-      queryClient.clear()
+      clear(queryClient)
     })
 
     it('should return "fetching" when fetchStatus is "fetching"', () => {
@@ -1545,7 +1546,7 @@ describe('Utils tests', () => {
     })
 
     afterEach(() => {
-      queryClient.clear()
+      clear(queryClient)
     })
 
     it('should return "blue" when fetchStatus is "fetching"', () => {

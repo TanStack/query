@@ -1,5 +1,5 @@
 import { skipToken } from '@tanstack/query-core'
-import { QueryClient, queryOptions, useQuery } from '@tanstack/vue-query'
+import { QueryClient, query, queryOptions, useQuery } from '@tanstack/vue-query'
 import { describe, expectTypeOf, it } from 'vitest'
 import { computed, ref } from 'vue'
 import type { UseQueryOptions } from '@tanstack/vue-query'
@@ -16,7 +16,7 @@ describe('shared query options', () => {
       select: (data) => data.length,
     }
 
-    expectTypeOf(queryClient.query(options)).toEqualTypeOf<
+    expectTypeOf(query(queryClient, options)).toEqualTypeOf<
       Promise<number | undefined>
     >()
   })
@@ -28,7 +28,7 @@ describe('shared query options', () => {
       queryFn: () => Promise.resolve('value'),
     })
 
-    expectTypeOf(queryClient.query(options)).toEqualTypeOf<
+    expectTypeOf(query(queryClient, options)).toEqualTypeOf<
       Promise<string | undefined>
     >()
   })
@@ -42,7 +42,10 @@ describe('shared query options', () => {
     }
 
     expectTypeOf(
-      queryClient.query<string, Error, number, string, ['key'], never>(options),
+      query<string, Error, number, string, ['key'], never>(
+        queryClient,
+        options,
+      ),
     ).toEqualTypeOf<Promise<number | undefined>>()
   })
 
@@ -54,7 +57,7 @@ describe('shared query options', () => {
     useQuery(options)
     queryOptions(options)
 
-    expectTypeOf(queryClient.query(sharedOptions)).toEqualTypeOf<
+    expectTypeOf(query(queryClient, sharedOptions)).toEqualTypeOf<
       Promise<number | undefined>
     >()
   })

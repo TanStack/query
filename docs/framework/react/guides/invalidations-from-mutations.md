@@ -15,12 +15,16 @@ const mutation = useMutation({ mutationFn: postTodo })
 
 [//]: # 'Example'
 
-When a successful `postTodo` mutation happens, we likely want all `todos` queries to get invalidated and possibly refetched to show the new todo item. To do this, you can use `useMutation`'s `onSuccess` options and the `client`'s `invalidateQueries` function:
+After `postTodo` succeeds, call `invalidateQueries` in the `onSuccess` callback to mark the related queries as stale and refetch active matches.
 
 [//]: # 'Example2'
 
 ```tsx
-import { useMutation, useQueryClient } from '@tanstack/react-query'
+import {
+  invalidateQueries,
+  useMutation,
+  useQueryClient,
+} from '@tanstack/react-query'
 
 const queryClient = useQueryClient()
 
@@ -29,12 +33,12 @@ const mutation = useMutation({
   mutationFn: addTodo,
   onSuccess: async () => {
     // If you're invalidating a single query
-    await queryClient.invalidateQueries({ queryKey: ['todos'] })
+    await invalidateQueries(queryClient, { queryKey: ['todos'] })
 
     // If you're invalidating multiple queries
     await Promise.all([
-      queryClient.invalidateQueries({ queryKey: ['todos'] }),
-      queryClient.invalidateQueries({ queryKey: ['reminders'] }),
+      invalidateQueries(queryClient, { queryKey: ['todos'] }),
+      invalidateQueries(queryClient, { queryKey: ['reminders'] }),
     ])
   },
 })

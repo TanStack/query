@@ -86,7 +86,7 @@ interface NotifyEventQueryObserverOptionsUpdated extends NotifyEvent {
 
 /**
  * The event passed to a `QueryCache` subscriber. Fired whenever a query is added or removed from
- * the cache, its state is updated (e.g. via `query.setState` or `queryClient.removeQueries`), or
+ * the cache, its state is updated (e.g. via `query.setState` or `removeQueries`), or
  * one of its observers is added, removed, or has its results or options updated.
  */
 export type QueryCacheNotifyEvent =

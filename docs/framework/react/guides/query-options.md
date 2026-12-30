@@ -8,7 +8,7 @@ One of the best ways to share `queryKey` and `queryFn` between multiple places, 
 [//]: # 'Example1'
 
 ```ts
-import { queryOptions } from '@tanstack/react-query'
+import { query, queryOptions, setQueryData } from '@tanstack/react-query'
 
 function groupOptions(id: number) {
   return queryOptions({
@@ -25,8 +25,8 @@ useSuspenseQuery(groupOptions(5))
 useQueries({
   queries: [groupOptions(1), groupOptions(2)],
 })
-queryClient.query(groupOptions(23))
-queryClient.setQueryData(groupOptions(42).queryKey, newGroups)
+query(queryClient, groupOptions(23))
+setQueryData(queryClient, groupOptions(42).queryKey, newGroups)
 ```
 
 [//]: # 'Example1'

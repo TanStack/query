@@ -1,4 +1,4 @@
-import { QueryClient, QueryObserver } from '@tanstack/query-core'
+import { QueryClient, QueryObserver, clear } from '@tanstack/query-core'
 import { expect } from 'vitest'
 import { createIssue, range } from '../../fixtures'
 import { flushMicrotasks, memoryBenchmark } from '../../harness'
@@ -15,7 +15,7 @@ const client = new QueryClient()
 memoryBenchmark(
   'visit 100 pages, their 5,000 queries stay in the cache',
   () => {
-    client.clear()
+    clear(client)
 
     return {
       async run() {

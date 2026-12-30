@@ -1,5 +1,10 @@
+import * as core from '@tanstack/query-core'
 import { createKey } from '@tanstack/query-test-utils'
-import { QueryClient, usePrefetchQuery } from '@tanstack/vue-query'
+import {
+  QueryClient,
+  setQueryData,
+  usePrefetchQuery,
+} from '@tanstack/vue-query'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick, ref } from 'vue'
 
@@ -14,7 +19,7 @@ describe('usePrefetchQuery', () => {
 
   it('should prefetch query if query state does not exist', () => {
     const queryClient = new QueryClient()
-    const querySpy = vi.spyOn(queryClient, 'query')
+    const querySpy = vi.spyOn(core, 'query')
     const queryFn = () => Promise.resolve('prefetched')
     const key = createKey()
 
@@ -27,7 +32,7 @@ describe('usePrefetchQuery', () => {
     )
 
     expect(querySpy).toHaveBeenCalledTimes(1)
-    expect(querySpy).toHaveBeenCalledWith({
+    expect(querySpy).toHaveBeenCalledWith(queryClient, {
       queryKey: key,
       queryFn,
     })
@@ -35,10 +40,10 @@ describe('usePrefetchQuery', () => {
 
   it('should not prefetch query if query state exists', () => {
     const queryClient = new QueryClient()
-    const querySpy = vi.spyOn(queryClient, 'query')
+    const querySpy = vi.spyOn(core, 'query')
     const queryFn = () => Promise.resolve('prefetched')
     const key = createKey()
-    queryClient.setQueryData(key, 'existing')
+    setQueryData(queryClient, key, 'existing')
 
     usePrefetchQuery(
       {
@@ -53,7 +58,7 @@ describe('usePrefetchQuery', () => {
 
   it('should unwrap refs in query options', () => {
     const queryClient = new QueryClient()
-    const querySpy = vi.spyOn(queryClient, 'query')
+    const querySpy = vi.spyOn(core, 'query')
     const nestedRef = ref('value')
     const key = createKey()
     const queryFn = () => Promise.resolve('prefetched')
@@ -66,7 +71,7 @@ describe('usePrefetchQuery', () => {
       queryClient,
     )
 
-    expect(querySpy).toHaveBeenCalledWith({
+    expect(querySpy).toHaveBeenCalledWith(queryClient, {
       queryKey: [...key, 'value'],
       queryFn,
     })
@@ -74,7 +79,7 @@ describe('usePrefetchQuery', () => {
 
   it('should prefetch again when query key changes reactively', async () => {
     const queryClient = new QueryClient()
-    const querySpy = vi.spyOn(queryClient, 'query')
+    const querySpy = vi.spyOn(core, 'query')
     const keyRef = ref('first')
     const key = createKey()
     const queryFn = () => Promise.resolve(keyRef.value)
@@ -88,7 +93,7 @@ describe('usePrefetchQuery', () => {
     )
 
     expect(querySpy).toHaveBeenCalledTimes(1)
-    expect(querySpy).toHaveBeenNthCalledWith(1, {
+    expect(querySpy).toHaveBeenNthCalledWith(1, queryClient, {
       queryKey: [...key, 'first'],
       queryFn,
     })
@@ -96,7 +101,7 @@ describe('usePrefetchQuery', () => {
     keyRef.value = 'second'
     await nextTick()
     expect(querySpy).toHaveBeenCalledTimes(2)
-    expect(querySpy).toHaveBeenNthCalledWith(2, {
+    expect(querySpy).toHaveBeenNthCalledWith(2, queryClient, {
       queryKey: [...key, 'second'],
       queryFn,
     })

@@ -39,7 +39,7 @@ bun add @tanstack/query-persist-client-core
 - Pass that `persister` as an option to your Query. This can be done either by passing it to the `defaultOptions` of the `QueryClient` or to any `useQuery` hook instance.
   - If you pass this `persister` as `defaultOptions`, all queries will be persisted to the provided `storage`. You can additionally narrow this down by passing `filters`. In contrast to the `persistClient` plugin, this will not persist the whole query client as a single item, but each query separately. As a key, the query hash is used.
   - If you provide this `persister` to a single `useQuery` hook, only this Query will be persisted.
-- The persister saves the fetched data even if you call `queryClient.setQueryData()` before the save runs. To save your manual update instead, call `persister.persistQueryByKey(queryKey, queryClient)`. See [#6310](https://github.com/TanStack/query/issues/6310).
+- The persister saves the fetched data even if you call `setQueryData(queryClient, queryKey, data)` before the save runs. To save your manual update instead, call `persister.persistQueryByKey(queryKey, queryClient)`. See [#6310](https://github.com/TanStack/query/issues/6310).
 
 This way, you do not need to store whole `QueryClient`, but choose what is worth to be persisted in your application. Each query is lazily restored (when the Query is first used) and persisted (after each run of the `queryFn`), so it does not need to be throttled. `staleTime` is also respected after restoring the Query, so if data is considered `stale`, it will be refetched immediately after restoring. If data is `fresh`, the `queryFn` will not run.
 
@@ -75,7 +75,7 @@ Invoking `experimental_createQueryPersister` returns additional utilities in add
 
 ### `persistQueryByKey(queryKey: QueryKey, queryClient: QueryClient): Promise<void>`
 
-This function will persist `Query` to storage and key defined when creating persister.  
+This function will persist `Query` to storage and key defined when creating persister.
 This utility might be used along `setQueryData` to persist optimistic update to storage without waiting for invalidation.
 
 ```tsx
@@ -91,7 +91,7 @@ useMutation({
   onMutate: async (newTodo) => {
     ...
     // Optimistically update to the new value
-    queryClient.setQueryData(['todos'], (old) => [...old, newTodo])
+    setQueryData(queryClient, ['todos'], (old) => [...old, newTodo])
     // And persist it to storage
     persister.persistQueryByKey(['todos'], queryClient)
     ...
@@ -109,7 +109,7 @@ Persisted entries must have a string `queryHash`, an array `queryKey`, and a `st
 
 This function can be used to sporadically clean up storage from `expired`, `busted` or `malformed` entries.
 
-For this function to work, your storage must expose `entries` method that would return a `key-value tuple array`.  
+For this function to work, your storage must expose `entries` method that would return a `key-value tuple array`.
 For example `Object.entries(localStorage)` for `localStorage` or `entries` from `idb-keyval`.
 
 ### `restoreQueries(queryClient: QueryClient, filters?): Promise<void>`
@@ -129,12 +129,12 @@ The filter object supports the following properties:
 
 The persister uses the client's `QueryCache` settings for all key filters, including the `filters` option on `experimental_createQueryPersister`. Configure `queryKey.hashFn` for exact matches and `queryKey.equalityFn` for partial matches. Use the same hash function when saving and restoring queries.
 
-For this function to work, your storage must expose `entries` method that would return a `key-value tuple array`.  
+For this function to work, your storage must expose `entries` method that would return a `key-value tuple array`.
 For example `Object.entries(localStorage)` for `localStorage` or `entries` from `idb-keyval`.
 
 ### `removeQueries(queryClient: QueryClient, filters?): Promise<void>`
 
-`queryClient.removeQueries()` removes queries from memory and leaves the stored data in place. If you remove a query or update its data just after a restore, the persister skips the scheduled timestamp update and refetch.
+`removeQueries(queryClient)` removes queries from memory and leaves the stored data in place. If you remove a query or update its data just after a restore, the persister skips the scheduled timestamp update and refetch.
 
 `persister.removeQueries(queryClient, filters)` removes matching records from storage and leaves the in-memory cache unchanged. It also cancels matching saves that this persister has scheduled but has not started. It cannot stop a write that is already in progress.
 
@@ -154,7 +154,7 @@ The filter object supports the following properties:
 - `exact?: boolean`
   - Set `exact: true` to match the stored hash. By default, the filter matches partial keys.
 
-For this function to work, your storage must expose `entries` method that would return a `key-value tuple array`.  
+For this function to work, your storage must expose `entries` method that would return a `key-value tuple array`.
 For example `Object.entries(localStorage)` for `localStorage` or `entries` from `idb-keyval`.
 
 ## API

@@ -3,7 +3,12 @@ import {
   QueryCache,
   QueryClient,
   QueryErrorResetBoundary,
+  clear,
+  getQueryData,
   keepPreviousData,
+  query,
+  resetQueries,
+  setQueryData,
   skipToken,
   streamedQuery,
   useQueryErrorResetBoundary,
@@ -32,7 +37,7 @@ describe('useSuspenseQuery', () => {
   })
 
   afterEach(() => {
-    queryClient.clear()
+    clear(queryClient)
     vi.useRealTimers()
   })
 
@@ -682,7 +687,7 @@ describe('useSuspenseQuery', () => {
       return (
         <div>
           <span>rendered</span> <span>{result.data}</span>
-          <button aria-label="fail" onClick={() => queryClient.resetQueries()}>
+          <button aria-label="fail" onClick={() => resetQueries(queryClient)}>
             fail
           </button>
         </div>
@@ -905,16 +910,17 @@ describe('useSuspenseQuery', () => {
     const states: Array<UseSuspenseQueryResult<{ id: number; text: string }>> =
       []
 
-    queryClient.setQueryData([...key, 'list'], [{ id: 1, text: 'preview' }])
+    setQueryData(queryClient, [...key, 'list'], [{ id: 1, text: 'preview' }])
 
     function Page() {
       const state = useSuspenseQuery({
         queryKey: [...key, 'detail', 1],
         queryFn,
         placeholderData: () =>
-          queryClient
-            .getQueryData<Array<{ id: number; text: string }>>([...key, 'list'])
-            ?.find((item) => item.id === 1),
+          getQueryData<Array<{ id: number; text: string }>>(queryClient, [
+            ...key,
+            'list',
+          ])?.find((item) => item.id === 1),
       })
 
       states.push(state)
@@ -1157,7 +1163,7 @@ describe('useSuspenseQuery', () => {
     const error = new Error('query failed')
 
     await expect(
-      queryClient.query({
+      query(queryClient, {
         queryKey,
         queryFn: () => Promise.reject(error),
         retry: false,
@@ -1181,7 +1187,7 @@ describe('useSuspenseQuery', () => {
 
   it('should observe cached data while queryFn is skipToken', async () => {
     const key = createKey()
-    queryClient.setQueryData(key, 'cached')
+    setQueryData(queryClient, key, 'cached')
 
     function Page() {
       const { data } = useSuspenseQuery<string>({
@@ -1196,7 +1202,7 @@ describe('useSuspenseQuery', () => {
     expect(rendered.getByText('cached')).toBeInTheDocument()
 
     await act(async () => {
-      queryClient.setQueryData(key, 'updated')
+      setQueryData(queryClient, key, 'updated')
       await vi.advanceTimersByTimeAsync(0)
     })
 
@@ -1244,7 +1250,7 @@ describe('useSuspenseQuery', () => {
     function Page() {
       return (
         <div>
-          <button onClick={() => queryClient.setQueryData(key, 'manual data')}>
+          <button onClick={() => setQueryData(queryClient, key, 'manual data')}>
             set data
           </button>
           <React.Suspense fallback="loading">
@@ -1298,7 +1304,7 @@ describe('useSuspenseQuery', () => {
 
   it('should release suspense when setQueryData is called before component mounts', async () => {
     const key = createKey()
-    queryClient.setQueryData(key, 'preloaded')
+    setQueryData(queryClient, key, 'preloaded')
 
     function Page() {
       const { data } = useSuspenseQuery({
@@ -1328,7 +1334,7 @@ describe('useSuspenseQuery', () => {
     function Page() {
       return (
         <div>
-          <button onClick={() => queryClient.setQueryData(key, undefined)}>
+          <button onClick={() => setQueryData(queryClient, key, undefined)}>
             set undefined
           </button>
           <React.Suspense fallback="loading">

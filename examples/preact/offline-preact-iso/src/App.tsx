@@ -1,8 +1,13 @@
 import {
   MutationCache,
   QueryClient,
+  cancelQueries,
+  getQueryData,
+  invalidateQueries,
   noop,
   onlineManager,
+  query,
+  setQueryData,
   useIsRestoring,
   useMutation,
   useQuery,
@@ -51,7 +56,7 @@ export default function App() {
       onSuccess={() => {
         // resume mutations after initial restore from localStorage was successful
         queryClient.resumePausedMutations().then(() => {
-          queryClient.invalidateQueries()
+          invalidateQueries(queryClient)
         })
       }}
     >
@@ -93,9 +98,9 @@ function List() {
                   // do not prefetch if we are offline or hydrating because it returns a promise that is pending until we go online again
                   // we just let the Detail component handle it
                   if (onlineManager.isOnline() && !isRestoring) {
-                    queryClient
-                      .query(moviesQueries.detail(movie.id))
-                      .catch(noop)
+                    query(queryClient, moviesQueries.detail(movie.id)).catch(
+                      noop,
+                    )
                   }
                 }}
               >
@@ -135,16 +140,17 @@ function Detail() {
     ...moviesMutations.update(),
     mutationKey: moviesQueries.detail(movieId).queryKey,
     onMutate: async (variables) => {
-      await queryClient.cancelQueries({
+      await cancelQueries(queryClient, {
         queryKey: moviesQueries.detail(movieId).queryKey,
       })
       const { queryKey } = moviesQueries.detail(movieId)
-      const previousData = queryClient.getQueryData(queryKey)
+      const previousData = getQueryData(queryClient, queryKey)
 
       // remove local state so that server state is taken instead
       setCommentDraft(undefined)
 
-      queryClient.setQueryData(
+      setQueryData(
+        queryClient,
         queryKey,
         (old) =>
           old && {
@@ -159,13 +165,14 @@ function Detail() {
       return { previousData }
     },
     onError: (_, __, onMutateResult) => {
-      queryClient.setQueryData(
+      setQueryData(
+        queryClient,
         moviesQueries.detail(movieId).queryKey,
         onMutateResult?.previousData,
       )
     },
     onSettled: () => {
-      queryClient.invalidateQueries({
+      invalidateQueries(queryClient, {
         queryKey: moviesQueries.detail(movieId).queryKey,
       })
     },

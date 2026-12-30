@@ -65,12 +65,13 @@ function useFooQuery(id) {
 }
 ```
 
-The rule also enforces reusing `queryKey` from a `queryOptions` result instead of typing it manually in `QueryClient` methods or filters.
+The rule also enforces reusing `queryKey` from a `queryOptions` result instead of typing it manually in standalone client functions, filters, or methods from `/full`.
 
 Examples of **incorrect** `queryKey` references for this rule:
 
 ```tsx
 /* eslint "@tanstack/query/prefer-query-options": "error" */
+import { getQueryData } from '@tanstack/react-query'
 
 function todoOptions(id) {
   return queryOptions({
@@ -81,12 +82,13 @@ function todoOptions(id) {
 
 function Component({ id }) {
   const queryClient = useQueryClient()
-  return queryClient.getQueryData(['todo', id])
+  return getQueryData(queryClient, ['todo', id])
 }
 ```
 
 ```tsx
 /* eslint "@tanstack/query/prefer-query-options": "error" */
+import { invalidateQueries } from '@tanstack/react-query'
 
 function todoOptions(id) {
   return queryOptions({
@@ -97,7 +99,7 @@ function todoOptions(id) {
 
 function Component({ id }) {
   const queryClient = useQueryClient()
-  return queryClient.invalidateQueries({ queryKey: ['todo', id] })
+  return invalidateQueries(queryClient, { queryKey: ['todo', id] })
 }
 ```
 
@@ -105,6 +107,7 @@ Examples of **correct** `queryKey` references for this rule:
 
 ```tsx
 /* eslint "@tanstack/query/prefer-query-options": "error" */
+import { getQueryData } from '@tanstack/react-query'
 
 function todoOptions(id) {
   return queryOptions({
@@ -115,12 +118,13 @@ function todoOptions(id) {
 
 function Component({ id }) {
   const queryClient = useQueryClient()
-  return queryClient.getQueryData(todoOptions(id).queryKey)
+  return getQueryData(queryClient, todoOptions(id).queryKey)
 }
 ```
 
 ```tsx
 /* eslint "@tanstack/query/prefer-query-options": "error" */
+import { invalidateQueries } from '@tanstack/react-query'
 
 function todoOptions(id) {
   return queryOptions({
@@ -131,7 +135,7 @@ function todoOptions(id) {
 
 function Component({ id }) {
   const queryClient = useQueryClient()
-  return queryClient.invalidateQueries({ queryKey: todoOptions(id).queryKey })
+  return invalidateQueries(queryClient, { queryKey: todoOptions(id).queryKey })
 }
 ```
 

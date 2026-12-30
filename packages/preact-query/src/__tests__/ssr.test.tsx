@@ -2,7 +2,10 @@ import {
   QueryCache,
   QueryClient,
   QueryClientProvider,
+  clear,
+  infiniteQuery,
   noop,
+  query as runQuery,
   useInfiniteQuery,
   useMutationState,
   useQuery,
@@ -38,7 +41,7 @@ describe('Server Side Rendering', () => {
   })
 
   afterEach(() => {
-    queryClient.clear()
+    clear(queryClient)
     vi.useRealTimers()
   })
 
@@ -77,7 +80,7 @@ describe('Server Side Rendering', () => {
   it('should add prefetched data to cache', async () => {
     const key = createKey()
 
-    const promise = queryClient.query({
+    const promise = runQuery(queryClient, {
       queryKey: key,
       queryFn: () => sleep(10).then(() => 'data'),
     })
@@ -107,7 +110,7 @@ describe('Server Side Rendering', () => {
       )
     }
 
-    void queryClient.query({ queryKey: key, queryFn }).catch(noop)
+    void runQuery(queryClient, { queryKey: key, queryFn }).catch(noop)
     await vi.advanceTimersByTimeAsync(10)
 
     const markup = renderToString(
@@ -188,14 +191,12 @@ describe('Server Side Rendering', () => {
       )
     }
 
-    void queryClient
-      .infiniteQuery({
-        queryKey: key,
-        queryFn,
-        getNextPageParam: () => undefined,
-        initialPageParam: 0,
-      })
-      .catch(noop)
+    void infiniteQuery(queryClient, {
+      queryKey: key,
+      queryFn,
+      getNextPageParam: () => undefined,
+      initialPageParam: 0,
+    }).catch(noop)
     await vi.advanceTimersByTimeAsync(10)
 
     const markup = renderToString(

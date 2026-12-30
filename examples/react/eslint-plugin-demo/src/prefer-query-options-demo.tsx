@@ -1,4 +1,9 @@
-import { useQuery, useQueryClient } from '@tanstack/react-query'
+import {
+  getQueryData,
+  invalidateQueries,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query'
 import { todoOptions, todosOptions } from './queries'
 
 // ✅ passes: consuming imported queryOptions result directly
@@ -19,7 +24,7 @@ export function Todo({ id }: { id: string }) {
 // ✅ passes: referencing queryKey from imported queryOptions result
 export function invalidateTodos() {
   const queryClient = useQueryClient()
-  queryClient.invalidateQueries({ queryKey: todosOptions.queryKey })
+  invalidateQueries(queryClient, { queryKey: todosOptions.queryKey })
 }
 
 // ❌ fails: inline queryKey + queryFn should use queryOptions()
@@ -38,12 +43,12 @@ export function TodosBad() {
 export function InvalidateTodosBad() {
   const queryClient = useQueryClient()
   // eslint-disable-next-line @tanstack/query/prefer-query-options -- Prefer referencing a queryKey from a queryOptions() result instead of typing it manually.
-  queryClient.invalidateQueries({ queryKey: ['todos'] })
+  invalidateQueries(queryClient, { queryKey: ['todos'] })
 }
 
 // ❌ fails: inline queryKey as direct parameter
 export function GetTodosDataBad() {
   const queryClient = useQueryClient()
   // eslint-disable-next-line @tanstack/query/prefer-query-options -- Prefer referencing a queryKey from a queryOptions() result instead of typing it manually.
-  return queryClient.getQueryData(['todos'])
+  return getQueryData(queryClient, ['todos'])
 }

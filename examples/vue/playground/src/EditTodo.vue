@@ -1,5 +1,11 @@
 <script setup lang="ts">
-import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query'
+import {
+  invalidateQueries,
+  setQueryData,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/vue-query'
 import { computed, ref } from 'vue'
 import { todosMutations, todosQueries } from './services/todos/queries'
 import type { Todo } from './services/todos/types'
@@ -23,8 +29,9 @@ const {
   ...todosMutations.update(),
   onSuccess: (todo) => {
     // Update `todos` and the individual todo queries when this mutation succeeds
-    queryClient.invalidateQueries({ queryKey: todosQueries.lists() })
-    queryClient.setQueryData(
+    invalidateQueries(queryClient, { queryKey: todosQueries.lists() })
+    setQueryData(
+      queryClient,
       todosQueries.detail(props.editingIndex).queryKey,
       todo,
     )

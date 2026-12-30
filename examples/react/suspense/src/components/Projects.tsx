@@ -1,4 +1,9 @@
-import { noop, useQueryClient, useSuspenseQuery } from '@tanstack/react-query'
+import {
+  noop,
+  query,
+  useQueryClient,
+  useSuspenseQuery,
+} from '@tanstack/react-query'
 import React from 'react'
 import { projectsQueries } from '../services/projects/queries'
 import Button from './Button'
@@ -20,9 +25,10 @@ export default function Projects({
           <Button
             onClick={() => {
               // Prefetch the project query
-              queryClient
-                .query(projectsQueries.detail(project.full_name))
-                .catch(noop)
+              query(
+                queryClient,
+                projectsQueries.detail(project.full_name),
+              ).catch(noop)
               setActiveProject(project.full_name)
             }}
           >

@@ -148,7 +148,7 @@ const todosQuery = createQuery(() => ({
 
 <button
   onclick={() => {
-    queryClient.cancelQueries({ queryKey: ['todos'] })
+    cancelQueries(queryClient, { queryKey: ['todos'] })
   }}
 >
   Cancel

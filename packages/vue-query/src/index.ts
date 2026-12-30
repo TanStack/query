@@ -5,6 +5,22 @@ export { useQueryClient } from './useQueryClient'
 export { VueQueryPlugin } from './vueQueryPlugin'
 
 export { QueryClient } from './queryClient'
+export {
+  isFetching,
+  isMutating,
+  getQueryData,
+  getQueriesData,
+  setQueryData,
+  setQueriesData,
+  getQueryState,
+  removeQueries,
+  resetQueries,
+  cancelQueries,
+  invalidateQueries,
+  refetchQueries,
+  query,
+  infiniteQuery,
+} from './clientFunctions'
 export { QueryCache } from './queryCache'
 export { queryOptions } from './queryOptions'
 export type {

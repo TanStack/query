@@ -2,8 +2,12 @@ import {
   QueryCache,
   QueryClient,
   QueryObserver,
+  clear,
   hashKey,
+  invalidateQueries,
   noop,
+  query as runQuery,
+  setQueryData,
 } from '@tanstack/query-core'
 import { createKey, sleep } from '@tanstack/query-test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -24,7 +28,7 @@ describe('queryCache', () => {
   })
 
   afterEach(() => {
-    queryClient.clear()
+    clear(queryClient)
     vi.useRealTimers()
   })
 
@@ -33,7 +37,7 @@ describe('queryCache', () => {
       const key = createKey()
       const subscriber = vi.fn<(event: QueryCacheNotifyEvent) => void>()
       const unsubscribe = queryCache.subscribe(subscriber)
-      queryClient.setQueryData(key, 'foo')
+      setQueryData(queryClient, key, 'foo')
       const query = queryCache.find({ queryKey: key })
       expect(subscriber).toHaveBeenNthCalledWith(1, { query, type: 'added' })
 
@@ -44,12 +48,10 @@ describe('queryCache', () => {
       const key = createKey()
       const callback = vi.fn<(event: QueryCacheNotifyEvent) => void>()
       queryCache.subscribe(callback)
-      void queryClient
-        .query({
-          queryKey: key,
-          queryFn: () => sleep(100).then(() => 'data'),
-        })
-        .catch(noop)
+      void runQuery(queryClient, {
+        queryKey: key,
+        queryFn: () => sleep(100).then(() => 'data'),
+      }).catch(noop)
       await vi.advanceTimersByTimeAsync(100)
       const query = queryCache.find({ queryKey: key })
       expect(callback).toHaveBeenNthCalledWith(1, { query, type: 'added' })
@@ -98,12 +100,10 @@ describe('queryCache', () => {
       const key = createKey()
       const callback = vi.fn<(event: QueryCacheNotifyEvent) => void>()
       queryCache.subscribe(callback)
-      void queryClient
-        .query({
-          queryKey: key,
-          queryFn: () => sleep(100).then(() => 'data'),
-        })
-        .catch(noop)
+      void runQuery(queryClient, {
+        queryKey: key,
+        queryFn: () => sleep(100).then(() => 'data'),
+      }).catch(noop)
       await vi.advanceTimersByTimeAsync(100)
       const query = queryCache.find({ queryKey: key })
       expect(callback).toHaveBeenNthCalledWith(1, { query, type: 'added' })
@@ -113,13 +113,11 @@ describe('queryCache', () => {
       const key = createKey()
       const callback = vi.fn<(event: QueryCacheNotifyEvent) => void>()
       queryCache.subscribe(callback)
-      void queryClient
-        .query({
-          queryKey: key,
-          queryFn: () => sleep(100).then(() => 'data'),
-          initialData: 'initial',
-        })
-        .catch(noop)
+      void runQuery(queryClient, {
+        queryKey: key,
+        queryFn: () => sleep(100).then(() => 'data'),
+        initialData: 'initial',
+      }).catch(noop)
       await vi.advanceTimersByTimeAsync(100)
       const query = queryCache.find({ queryKey: key })
       expect(callback).toHaveBeenNthCalledWith(1, { query, type: 'added' })
@@ -148,26 +146,20 @@ describe('queryCache', () => {
       const key1 = createKey()
       const key2 = createKey()
       const key3 = createKey()
-      void testClient
-        .query({
-          queryKey: key1,
-          queryFn: () => sleep(100).then(() => 'data1'),
-        })
-        .catch(noop)
+      void runQuery(testClient, {
+        queryKey: key1,
+        queryFn: () => sleep(100).then(() => 'data1'),
+      }).catch(noop)
       expect(testCache.findAll()).toHaveLength(1)
-      void testClient
-        .query({
-          queryKey: key2,
-          queryFn: () => sleep(100).then(() => 'data2'),
-        })
-        .catch(noop)
+      void runQuery(testClient, {
+        queryKey: key2,
+        queryFn: () => sleep(100).then(() => 'data2'),
+      }).catch(noop)
       expect(testCache.findAll()).toHaveLength(2)
-      void testClient
-        .query({
-          queryKey: key3,
-          queryFn: () => sleep(100).then(() => 'data3'),
-        })
-        .catch(noop)
+      void runQuery(testClient, {
+        queryKey: key3,
+        queryFn: () => sleep(100).then(() => 'data3'),
+      }).catch(noop)
       await vi.advanceTimersByTimeAsync(100)
       expect(testCache.findAll()).toHaveLength(1)
       expect(testCache.findAll()[0]!.state.data).toBe('data3')
@@ -179,12 +171,10 @@ describe('queryCache', () => {
   describe('find', () => {
     it('should filter correctly with find', async () => {
       const key = createKey()
-      void queryClient
-        .query({
-          queryKey: key,
-          queryFn: () => sleep(100).then(() => 'data1'),
-        })
-        .catch(noop)
+      void runQuery(queryClient, {
+        queryKey: key,
+        queryFn: () => sleep(100).then(() => 'data1'),
+      }).catch(noop)
       await vi.advanceTimersByTimeAsync(100)
       const query = queryCache.find({ queryKey: key })!
       expect(query.state.data).toBe('data1')
@@ -192,12 +182,10 @@ describe('queryCache', () => {
 
     it('should filter correctly with find when exact is set to false', async () => {
       const key = createKey()
-      void queryClient
-        .query({
-          queryKey: key,
-          queryFn: () => sleep(100).then(() => 'data1'),
-        })
-        .catch(noop)
+      void runQuery(queryClient, {
+        queryKey: key,
+        queryFn: () => sleep(100).then(() => 'data1'),
+      }).catch(noop)
       await vi.advanceTimersByTimeAsync(100)
       const query = queryCache.find({ queryKey: key, exact: false })!
       expect(query.state.data).toBe('data1')
@@ -209,7 +197,7 @@ describe('queryCache', () => {
       )
       const cache = new QueryCache({ queryKey: { hashFn } })
       const client = new QueryClient({ queryCache: cache })
-      client.setQueryData(['posts'], 1)
+      setQueryData(client, ['posts'], 1)
       const todos = cache.build(client, { queryKey: ['todos'] })
 
       hashFn.mockClear()
@@ -226,7 +214,7 @@ describe('queryCache', () => {
       )
       expect(hashFn).toHaveBeenCalledTimes(1)
 
-      client.clear()
+      clear(client)
     })
 
     it('should use the QueryCache equality function for partial query key matching', () => {
@@ -250,14 +238,14 @@ describe('queryCache', () => {
         testCache.findAll({ queryKey: ['TODOS', { status: 'DONE' }] }),
       ).toStrictEqual([query])
 
-      testClient.clear()
+      clear(testClient)
     })
   })
 
   describe('findAll', () => {
     it('should apply the remaining filters to the exact match', () => {
-      queryClient.setQueryData(['posts'], 1)
-      queryClient.setQueryData(['todos'], 2)
+      setQueryData(queryClient, ['posts'], 1)
+      setQueryData(queryClient, ['todos'], 2)
       const filters = { queryKey: ['todos'], exact: true }
       const predicate = vi.fn<(query: Query) => boolean>(() => false)
 
@@ -278,32 +266,24 @@ describe('queryCache', () => {
       const key1 = createKey()
       const key2 = createKey()
       const keyFetching = createKey()
-      void queryClient
-        .query({
-          queryKey: key1,
-          queryFn: () => sleep(100).then(() => 'data1'),
-        })
-        .catch(noop)
-      void queryClient
-        .query({
-          queryKey: key2,
-          queryFn: () => sleep(100).then(() => 'data2'),
-        })
-        .catch(noop)
-      void queryClient
-        .query({
-          queryKey: [{ a: 'a', b: 'b' }],
-          queryFn: () => sleep(100).then(() => 'data3'),
-        })
-        .catch(noop)
-      void queryClient
-        .query({
-          queryKey: ['posts', 1],
-          queryFn: () => sleep(100).then(() => 'data4'),
-        })
-        .catch(noop)
+      void runQuery(queryClient, {
+        queryKey: key1,
+        queryFn: () => sleep(100).then(() => 'data1'),
+      }).catch(noop)
+      void runQuery(queryClient, {
+        queryKey: key2,
+        queryFn: () => sleep(100).then(() => 'data2'),
+      }).catch(noop)
+      void runQuery(queryClient, {
+        queryKey: [{ a: 'a', b: 'b' }],
+        queryFn: () => sleep(100).then(() => 'data3'),
+      }).catch(noop)
+      void runQuery(queryClient, {
+        queryKey: ['posts', 1],
+        queryFn: () => sleep(100).then(() => 'data4'),
+      }).catch(noop)
       await vi.advanceTimersByTimeAsync(100)
-      queryClient.invalidateQueries({ queryKey: key2 })
+      invalidateQueries(queryClient, { queryKey: key2 })
       const query1 = queryCache.find({ queryKey: key1 })!
       const query2 = queryCache.find({ queryKey: key2 })!
       const query3 = queryCache.find({ queryKey: [{ a: 'a', b: 'b' }] })!
@@ -412,12 +392,10 @@ describe('queryCache', () => {
         queryCache.findAll({ queryKey: key2, fetchStatus: undefined }),
       ).toStrictEqual([query2])
 
-      void queryClient
-        .query({
-          queryKey: keyFetching,
-          queryFn: () => sleep(20).then(() => 'dataFetching'),
-        })
-        .catch(noop)
+      void runQuery(queryClient, {
+        queryKey: keyFetching,
+        queryFn: () => sleep(20).then(() => 'dataFetching'),
+      }).catch(noop)
       expect(queryCache.findAll({ fetchStatus: 'fetching' })).toStrictEqual([
         queryCache.find({ queryKey: keyFetching }),
       ])
@@ -428,18 +406,14 @@ describe('queryCache', () => {
     it('should return all the queries when no filters are defined', async () => {
       const key1 = createKey()
       const key2 = createKey()
-      await queryClient
-        .query({
-          queryKey: key1,
-          queryFn: () => 'data1',
-        })
-        .catch(noop)
-      await queryClient
-        .query({
-          queryKey: key2,
-          queryFn: () => 'data2',
-        })
-        .catch(noop)
+      await runQuery(queryClient, {
+        queryKey: key1,
+        queryFn: () => 'data1',
+      }).catch(noop)
+      await runQuery(queryClient, {
+        queryKey: key2,
+        queryFn: () => 'data2',
+      }).catch(noop)
       expect(queryCache.findAll()).toHaveLength(2)
     })
 
@@ -456,8 +430,8 @@ describe('queryCache', () => {
 
       const keyForId = (id?: number) => [{ ...baseKey, a: id }]
 
-      await client.query({ queryKey: keyForId(1), queryFn: () => 'data1' })
-      await client.query({
+      await runQuery(client, { queryKey: keyForId(1), queryFn: () => 'data1' })
+      await runQuery(client, {
         queryKey: keyForId(),
         queryFn: () => 'data-nothing',
       })
@@ -480,11 +454,11 @@ describe('queryCache', () => {
         }),
       })
 
-      await client.query({
+      await runQuery(client, {
         queryKey: ['report', { from: new Date('2020-01-01') }],
         queryFn: () => 'data1',
       })
-      await client.query({
+      await runQuery(client, {
         queryKey: ['report', { from: new Date('2021-06-25') }],
         queryFn: () => 'data2',
       })
@@ -518,13 +492,10 @@ describe('queryCache', () => {
         >()
       const testCache = new QueryCache({ onSuccess, onError, onSettled })
       const testClient = new QueryClient({ queryCache: testCache })
-      void testClient
-        .query({
-          queryKey: key,
-          queryFn: () =>
-            sleep(100).then(() => Promise.reject<unknown>('error')),
-        })
-        .catch(noop)
+      void runQuery(testClient, {
+        queryKey: key,
+        queryFn: () => sleep(100).then(() => Promise.reject<unknown>('error')),
+      }).catch(noop)
       await vi.advanceTimersByTimeAsync(100)
       const query = testCache.find({ queryKey: key })
       expect(onError).toHaveBeenCalledWith('error', query)
@@ -556,12 +527,10 @@ describe('queryCache', () => {
         >()
       const testCache = new QueryCache({ onSuccess, onError, onSettled })
       const testClient = new QueryClient({ queryCache: testCache })
-      void testClient
-        .query({
-          queryKey: key,
-          queryFn: () => sleep(100).then(() => ({ data: 5 })),
-        })
-        .catch(noop)
+      void runQuery(testClient, {
+        queryKey: key,
+        queryFn: () => sleep(100).then(() => ({ data: 5 })),
+      }).catch(noop)
       await vi.advanceTimersByTimeAsync(100)
       const query = testCache.find({ queryKey: key })
       expect(onSuccess).toHaveBeenCalledWith({ data: 5 }, query)
@@ -636,12 +605,10 @@ describe('queryCache', () => {
     it('should not try to add a query already added to the cache', async () => {
       const key = createKey()
 
-      void queryClient
-        .query({
-          queryKey: key,
-          queryFn: () => sleep(100).then(() => 'data1'),
-        })
-        .catch(noop)
+      void runQuery(queryClient, {
+        queryKey: key,
+        queryFn: () => sleep(100).then(() => 'data1'),
+      }).catch(noop)
       await vi.advanceTimersByTimeAsync(100)
 
       const query = queryCache.findAll()[0]!

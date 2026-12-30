@@ -1,3 +1,4 @@
+import { isFetching } from '@tanstack/query-core'
 import { createEffect, createMemo, createSignal, onCleanup } from 'solid-js'
 import { useQueryClientResolver } from './QueryClientProvider'
 import type { QueryFilters } from '@tanstack/query-core'
@@ -32,13 +33,13 @@ export function useIsFetching(
   const client = createMemo(() => resolveClient())
   const queryCache = createMemo(() => client().getQueryCache())
 
-  const [fetches, setFetches] = createSignal(client().isFetching(filters?.()))
+  const [fetches, setFetches] = createSignal(isFetching(client(), filters?.()))
 
   createEffect(() => {
-    setFetches(client().isFetching(filters?.()))
+    setFetches(isFetching(client(), filters?.()))
 
     const unsubscribe = queryCache().subscribe(() => {
-      setFetches(client().isFetching(filters?.()))
+      setFetches(isFetching(client(), filters?.()))
     })
 
     onCleanup(unsubscribe)

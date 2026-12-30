@@ -1,4 +1,4 @@
-import { QueryClient } from '@tanstack/query-core'
+import { QueryClient, setQueryData } from '@tanstack/query-core'
 import { expect } from 'vitest'
 import { createIssue, range } from '../../fixtures'
 import { benchmark } from '../../harness'
@@ -24,12 +24,12 @@ benchmark('update a list of 100 issues 5 times, one changed each time', () => {
   const [firstList, ...refetchedLists] = responses.map((json): typeof issues =>
     JSON.parse(json),
   )
-  const results = [client.setQueryData<typeof issues>(queryKey, firstList)]
+  const results = [setQueryData<typeof issues>(client, queryKey, firstList)]
 
   return {
     run() {
       for (const list of refetchedLists) {
-        results.push(client.setQueryData<typeof issues>(queryKey, list))
+        results.push(setQueryData<typeof issues>(client, queryKey, list))
       }
     },
     verify() {

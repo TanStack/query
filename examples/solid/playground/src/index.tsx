@@ -3,6 +3,8 @@
 import {
   QueryClient,
   QueryClientProvider,
+  invalidateQueries,
+  setQueryData,
   useMutation,
   useQuery,
   useQueryClient,
@@ -159,7 +161,7 @@ function App() {
   return (
     <div class="App">
       <div>
-        <button onClick={() => queryClient.invalidateQueries()}>
+        <button onClick={() => invalidateQueries(queryClient)}>
           Force Refetch All
         </button>
       </div>
@@ -268,8 +270,9 @@ function EditTodo(props: {
     ...todosMutations.update(),
     onSuccess: (todo) => {
       // Update `todos` and the individual todo queries when this mutation succeeds
-      queryClient.invalidateQueries({ queryKey: todosQueries.lists() })
-      queryClient.setQueryData(
+      invalidateQueries(queryClient, { queryKey: todosQueries.lists() })
+      setQueryData(
+        queryClient,
         todosQueries.detail(props.editingIndex).queryKey,
         todo,
       )
@@ -372,7 +375,7 @@ function AddTodo() {
   const addMutation = useMutation(() => ({
     ...todosMutations.create(),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: todosQueries.lists() })
+      invalidateQueries(queryClient, { queryKey: todosQueries.lists() })
     },
   }))
 

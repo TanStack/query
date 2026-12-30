@@ -1,5 +1,11 @@
 import { broadcastQueryClient } from '@tanstack/query-broadcast-client-experimental'
-import { QueryClient } from '@tanstack/query-core'
+import {
+  QueryClient,
+  getQueryData,
+  getQueryState,
+  query,
+  setQueryData,
+} from '@tanstack/query-core'
 import { createKey, sleep } from '@tanstack/query-test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { BroadcastErrorEvent } from '@tanstack/query-broadcast-client-experimental'
@@ -105,7 +111,7 @@ describe('broadcastQueryClient', () => {
 
       // A later local change must still be broadcast to other tabs, instead
       // of being silently swallowed because the transaction flag got stuck.
-      queryClient.setQueryData(localKey, { value: 1 })
+      setQueryData(queryClient, localKey, { value: 1 })
       expect(mockPostMessage).toHaveBeenCalledWith(
         expect.objectContaining({ queryKey: localKey }),
       )
@@ -122,7 +128,7 @@ describe('broadcastQueryClient', () => {
 
       // Populate the cache with an existing query so the incoming message
       // below is applied via `query.setState` rather than `queryCache.build`.
-      queryClient.setQueryData(existingKey, { value: 0 })
+      setQueryData(queryClient, existingKey, { value: 0 })
       const existingQuery = queryCache.find({ queryKey: existingKey })!
 
       const explodingUnsubscribe = queryCache.subscribe(() => {
@@ -141,7 +147,7 @@ describe('broadcastQueryClient', () => {
       explodingUnsubscribe()
       mockPostMessage.mockClear()
 
-      queryClient.setQueryData(localKey, { value: 1 })
+      setQueryData(queryClient, localKey, { value: 1 })
       expect(mockPostMessage).toHaveBeenCalledWith(
         expect.objectContaining({ queryKey: localKey }),
       )
@@ -157,7 +163,7 @@ describe('broadcastQueryClient', () => {
 
       // A query that already resolved in this tab (e.g. it fetched before
       // another tab mounted the same key).
-      queryClient.setQueryData(existingKey, { value: 'resolved' })
+      setQueryData(queryClient, existingKey, { value: 'resolved' })
       const existingQuery = queryCache.find({ queryKey: existingKey })!
 
       // Another tab just mounted the same key for the first time, so its
@@ -169,10 +175,10 @@ describe('broadcastQueryClient', () => {
         queryKey: existingKey,
         state: { status: 'pending', data: undefined },
       })
-      expect(queryClient.getQueryData(existingKey)).toStrictEqual({
+      expect(getQueryData(queryClient, existingKey)).toStrictEqual({
         value: 'resolved',
       })
-      expect(queryClient.getQueryState(existingKey)?.status).toBe('success')
+      expect(getQueryState(queryClient, existingKey)?.status).toBe('success')
     })
 
     it('should accept newer incoming data for an errored query without data', () => {
@@ -215,7 +221,7 @@ describe('broadcastQueryClient', () => {
         broadcastChannel: 'test_channel',
       })
 
-      queryClient.setQueryData(key, { value: 'cached' })
+      setQueryData(queryClient, key, { value: 'cached' })
       const q = queryCache.find({ queryKey: key })!
       q.setState({ status: 'pending' })
 
@@ -297,14 +303,14 @@ describe('broadcastQueryClient', () => {
 
       // A newly mounted query in the other tab starts with this idle state.
       const { queryHash, state } = queryCache.build(queryClient, { queryKey })
-      const first = queryClient.query(options)
+      const first = query(queryClient, options)
       lastCreatedChannel.onmessage?.({
         type: 'added',
         queryHash,
         queryKey,
         state,
       })
-      const second = queryClient.query(options)
+      const second = query(queryClient, options)
 
       await Promise.all([first, second])
       expect(queryFn).toHaveBeenCalledTimes(1)
@@ -332,7 +338,7 @@ describe('broadcastQueryClient', () => {
         queryKey: existingKey,
         state: { status: 'success', data: { value: 'from other tab' } },
       })
-      expect(queryClient.getQueryData(existingKey)).toStrictEqual({
+      expect(getQueryData(queryClient, existingKey)).toStrictEqual({
         value: 'from other tab',
       })
     })
@@ -371,7 +377,7 @@ describe('broadcastQueryClient', () => {
           onBroadcastError,
         })
 
-        queryClient.setQueryData(key, { value: 1 })
+        setQueryData(queryClient, key, { value: 1 })
         await sleep(0)
         expect(onBroadcastError).toHaveBeenCalledWith(
           cloneError,
@@ -406,7 +412,7 @@ describe('broadcastQueryClient', () => {
         },
       })
 
-      queryClient.setQueryData(key, { value: 1 })
+      setQueryData(queryClient, key, { value: 1 })
       await sleep(0)
       expect(consoleWarnMock).toHaveBeenCalledWith(
         expect.stringContaining('onBroadcastError threw while handling'),
@@ -436,7 +442,7 @@ describe('broadcastQueryClient', () => {
           onBroadcastError,
         })
 
-        queryClient.setQueryData(key, { value: 1 })
+        setQueryData(queryClient, key, { value: 1 })
         await sleep(10)
         expect(onBroadcastError).toHaveBeenCalledWith(
           cloneError,
@@ -469,7 +475,7 @@ describe('broadcastQueryClient', () => {
         onBroadcastError: () => Promise.reject(asyncError),
       })
 
-      queryClient.setQueryData(key, { value: 1 })
+      setQueryData(queryClient, key, { value: 1 })
       await sleep(10)
       expect(consoleWarnMock).toHaveBeenCalledWith(
         expect.stringContaining('onBroadcastError threw while handling'),
@@ -492,7 +498,7 @@ describe('broadcastQueryClient', () => {
         onBroadcastError,
       })
 
-      queryClient.setQueryData(key, { value: 1 })
+      setQueryData(queryClient, key, { value: 1 })
       await sleep(0)
       expect(onBroadcastError).toHaveBeenCalledWith(
         cloneError,
@@ -519,7 +525,7 @@ describe('broadcastQueryClient', () => {
         broadcastChannel: 'test_channel',
       })
 
-      queryClient.setQueryData(key, { value: 1 })
+      setQueryData(queryClient, key, { value: 1 })
       await sleep(0)
       expect(consoleWarnMock).toHaveBeenCalledWith(
         expect.stringContaining('cross-tab sync for this query was skipped'),
@@ -542,7 +548,7 @@ describe('broadcastQueryClient', () => {
         broadcastChannel: 'test_channel',
       })
 
-      queryClient.setQueryData(key, { value: 1 })
+      setQueryData(queryClient, key, { value: 1 })
       await sleep(0)
       expect(consoleWarnMock).not.toHaveBeenCalled()
     })

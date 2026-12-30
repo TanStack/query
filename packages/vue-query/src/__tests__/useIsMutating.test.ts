@@ -1,6 +1,7 @@
 import { createKey, sleep } from '@tanstack/query-test-utils'
 import {
   QueryClient,
+  isMutating as countMutating,
   useIsMutating,
   useMutation,
   useQueryClient,
@@ -59,10 +60,10 @@ describe('useIsMutating', () => {
     mutation.mutateAsync('a')
     mutation2.mutateAsync('b')
     await vi.advanceTimersByTimeAsync(0)
-    expect(queryClient.isMutating({ mutationKey: key })).toBe(2)
+    expect(countMutating(queryClient, { mutationKey: key })).toBe(2)
     expect(isMutating.value).toBe(0)
     await vi.advanceTimersByTimeAsync(10)
-    expect(queryClient.isMutating({ mutationKey: key })).toBe(0)
+    expect(countMutating(queryClient, { mutationKey: key })).toBe(0)
     expect(isMutating.value).toBe(0)
 
     onScopeDisposeMock.mockReset()

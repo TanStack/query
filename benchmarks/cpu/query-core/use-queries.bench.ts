@@ -1,4 +1,8 @@
-import { QueriesObserver, QueryClient } from '@tanstack/query-core'
+import {
+  QueriesObserver,
+  QueryClient,
+  setQueryData,
+} from '@tanstack/query-core'
 import { expect } from 'vitest'
 import { createIssue, range } from '../../fixtures'
 import { benchmark, flushMicrotasks } from '../../harness'
@@ -39,7 +43,7 @@ benchmark('combine 20 queries that load, then change one by one', () => {
       })
       await flushMicrotasks()
       for (const [index, issue] of changedIssues.entries()) {
-        client.setQueryData(['issues', 'detail', index], issue)
+        setQueryData(client, ['issues', 'detail', index], issue)
         await flushMicrotasks()
       }
     },

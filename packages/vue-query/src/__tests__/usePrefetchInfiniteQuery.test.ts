@@ -1,5 +1,10 @@
+import * as core from '@tanstack/query-core'
 import { createKey } from '@tanstack/query-test-utils'
-import { QueryClient, usePrefetchInfiniteQuery } from '@tanstack/vue-query'
+import {
+  QueryClient,
+  setQueryData,
+  usePrefetchInfiniteQuery,
+} from '@tanstack/vue-query'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick, ref } from 'vue'
 
@@ -14,7 +19,7 @@ describe('usePrefetchInfiniteQuery', () => {
 
   it('should prefetch infinite query if query state does not exist', () => {
     const queryClient = new QueryClient()
-    const infiniteQuerySpy = vi.spyOn(queryClient, 'infiniteQuery')
+    const infiniteQuerySpy = vi.spyOn(core, 'infiniteQuery')
     const queryFn = () =>
       Promise.resolve({ data: 'prefetched', currentPage: 1 })
     const getNextPageParam = () => undefined
@@ -32,7 +37,7 @@ describe('usePrefetchInfiniteQuery', () => {
     )
 
     expect(infiniteQuerySpy).toHaveBeenCalledTimes(1)
-    expect(infiniteQuerySpy).toHaveBeenCalledWith({
+    expect(infiniteQuerySpy).toHaveBeenCalledWith(queryClient, {
       queryKey: key,
       queryFn,
       initialPageParam: 1,
@@ -42,12 +47,12 @@ describe('usePrefetchInfiniteQuery', () => {
 
   it('should not prefetch infinite query if query state exists', () => {
     const queryClient = new QueryClient()
-    const infiniteQuerySpy = vi.spyOn(queryClient, 'infiniteQuery')
+    const infiniteQuerySpy = vi.spyOn(core, 'infiniteQuery')
     const queryFn = () =>
       Promise.resolve({ data: 'prefetched', currentPage: 1 })
 
     const key = createKey()
-    queryClient.setQueryData(key, {
+    setQueryData(queryClient, key, {
       pages: [{ data: 'existing', currentPage: 1 }],
       pageParams: [1],
     })
@@ -67,7 +72,7 @@ describe('usePrefetchInfiniteQuery', () => {
 
   it('should unwrap refs in infinite query options', () => {
     const queryClient = new QueryClient()
-    const infiniteQuerySpy = vi.spyOn(queryClient, 'infiniteQuery')
+    const infiniteQuerySpy = vi.spyOn(core, 'infiniteQuery')
     const nestedRef = ref('value')
     const key = createKey()
     const queryFn = () =>
@@ -84,7 +89,7 @@ describe('usePrefetchInfiniteQuery', () => {
       queryClient,
     )
 
-    expect(infiniteQuerySpy).toHaveBeenCalledWith({
+    expect(infiniteQuerySpy).toHaveBeenCalledWith(queryClient, {
       queryKey: [...key, 'value'],
       queryFn,
       initialPageParam: 1,
@@ -94,7 +99,7 @@ describe('usePrefetchInfiniteQuery', () => {
 
   it('should prefetch infinite query again when query key changes reactively', async () => {
     const queryClient = new QueryClient()
-    const infiniteQuerySpy = vi.spyOn(queryClient, 'infiniteQuery')
+    const infiniteQuerySpy = vi.spyOn(core, 'infiniteQuery')
     const keyRef = ref('first')
     const key = createKey()
     const queryFn = () =>
@@ -112,7 +117,7 @@ describe('usePrefetchInfiniteQuery', () => {
     )
 
     expect(infiniteQuerySpy).toHaveBeenCalledTimes(1)
-    expect(infiniteQuerySpy).toHaveBeenNthCalledWith(1, {
+    expect(infiniteQuerySpy).toHaveBeenNthCalledWith(1, queryClient, {
       queryKey: [...key, 'first'],
       queryFn,
       initialPageParam: 1,
@@ -122,7 +127,7 @@ describe('usePrefetchInfiniteQuery', () => {
     keyRef.value = 'second'
     await nextTick()
     expect(infiniteQuerySpy).toHaveBeenCalledTimes(2)
-    expect(infiniteQuerySpy).toHaveBeenNthCalledWith(2, {
+    expect(infiniteQuerySpy).toHaveBeenNthCalledWith(2, queryClient, {
       queryKey: [...key, 'second'],
       queryFn,
       initialPageParam: 1,

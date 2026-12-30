@@ -54,7 +54,7 @@ import type {
  *
  *   readonly addMutation = injectMutation(() => ({
  *     mutationFn: addTodo,
- *     onSuccess: () => this.#queryClient.invalidateQueries({ queryKey: ['todos'] }),
+ *     onSuccess: () => invalidateQueries(this.#queryClient, { queryKey: ['todos'] }),
  *   }))
  * }
  * ```
@@ -71,10 +71,10 @@ import type {
  *   readonly addMutation = injectMutation(() => ({
  *     mutationFn: addTodo,
  *     onMutate: async (newTodo) => {
- *       await this.#queryClient.cancelQueries({ queryKey: ['todos'] })
- *       const previousTodos = this.#queryClient.getQueryData<Array<string>>(['todos'])
+ *       await cancelQueries(this.#queryClient, { queryKey: ['todos'] })
+ *       const previousTodos = getQueryData<Array<string>>(this.#queryClient, ['todos'])
  *
- *       this.#queryClient.setQueryData<Array<string>>(['todos'], (old) => [
+ *       setQueryData<Array<string>>(this.#queryClient, ['todos'], (old) => [
  *         ...(old ?? []),
  *         newTodo,
  *       ])
@@ -83,10 +83,10 @@ import type {
  *       return { previousTodos }
  *     },
  *     onError: (_err, _newTodo, onMutateResult) => {
- *       this.#queryClient.setQueryData(['todos'], onMutateResult?.previousTodos)
+ *       setQueryData(this.#queryClient, ['todos'], onMutateResult?.previousTodos)
  *     },
  *     onSettled: () => {
- *       this.#queryClient.invalidateQueries({ queryKey: ['todos'] })
+ *       invalidateQueries(this.#queryClient, { queryKey: ['todos'] })
  *     },
  *   }))
  * }
@@ -106,7 +106,7 @@ import type {
  *
  *   readonly addMutation = injectMutation(() => ({
  *     mutationFn: addTodo,
- *     onSuccess: () => this.#queryClient.invalidateQueries({ queryKey: ['todos'] }),
+ *     onSuccess: () => invalidateQueries(this.#queryClient, { queryKey: ['todos'] }),
  *   }))
  *
  *   async handleAddAll(todos: Array<string>) {
@@ -134,7 +134,7 @@ import type {
  *
  *   readonly addMutation = injectMutation(() => ({
  *     mutationFn: addTodo,
- *     onSuccess: () => this.#queryClient.invalidateQueries({ queryKey: ['todos'] }),
+ *     onSuccess: () => invalidateQueries(this.#queryClient, { queryKey: ['todos'] }),
  *   }))
  *
  *   async handleAddAll(todos: Array<string>) {

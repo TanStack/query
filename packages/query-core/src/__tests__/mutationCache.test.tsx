@@ -3,6 +3,7 @@ import {
   MutationCache,
   MutationObserver,
   QueryClient,
+  clear,
 } from '@tanstack/query-core'
 import { createKey, sleep } from '@tanstack/query-test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -397,7 +398,7 @@ describe('mutationCache', () => {
         }),
       ).toStrictEqual([mutation])
 
-      testClient.clear()
+      clear(testClient)
     })
 
     it('should use the MutationCache mutation key hash function for exact matching', () => {
@@ -413,7 +414,7 @@ describe('mutationCache', () => {
       expect(testCache.find({ mutationKey: [...key] })).toBe(mutation)
       expect(hashFn).toHaveBeenCalledWith(key)
 
-      testClient.clear()
+      clear(testClient)
     })
   })
 

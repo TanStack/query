@@ -2,6 +2,7 @@ import { createKey, sleep } from '@tanstack/query-test-utils'
 import {
   QueryClient,
   QueryClientProvider,
+  clear,
   useSuspenseQuery,
 } from '@tanstack/react-query'
 import { act } from '@testing-library/react'
@@ -47,7 +48,7 @@ describe('Suspense Timer Tests', () => {
   })
 
   afterEach(() => {
-    queryClient.clear()
+    clear(queryClient)
     vi.useRealTimers()
   })
 

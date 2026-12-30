@@ -2,9 +2,11 @@ import {
   QueryCache,
   QueryClient,
   QueryClientProvider,
+  clear,
   dehydrate,
   hydrate,
   noop,
+  query,
   useQuery,
 } from '@tanstack/preact-query'
 import { createKey } from '@tanstack/query-test-utils'
@@ -72,12 +74,10 @@ describe('Server side rendering with de/rehydration', () => {
     const prefetchClient = new QueryClient({
       queryCache: prefetchCache,
     })
-    await prefetchClient
-      .query({
-        queryKey: successKey,
-        queryFn: () => fetchDataSuccess('success'),
-      })
-      .catch(noop)
+    await query(prefetchClient, {
+      queryKey: successKey,
+      queryFn: () => fetchDataSuccess('success'),
+    }).catch(noop)
     const dehydratedStateServer = dehydrate(prefetchClient)
     const renderCache = new QueryCache()
     const renderClient = new QueryClient({
@@ -90,7 +90,7 @@ describe('Server side rendering with de/rehydration', () => {
       </QueryClientProvider>,
     )
     const stringifiedState = JSON.stringify(dehydratedStateServer)
-    renderClient.clear()
+    clear(renderClient)
     setIsServer(false)
 
     const expectedMarkup =
@@ -121,7 +121,7 @@ describe('Server side rendering with de/rehydration', () => {
     expect(el.innerHTML).toBe(expectedMarkup)
 
     unmount()
-    queryClient.clear()
+    clear(queryClient)
   })
 
   it('should not mismatch on error', async () => {
@@ -150,12 +150,10 @@ describe('Server side rendering with de/rehydration', () => {
     const prefetchClient = new QueryClient({
       queryCache: prefetchCache,
     })
-    await prefetchClient
-      .query({
-        queryKey: errorKey,
-        queryFn: () => fetchDataError(),
-      })
-      .catch(noop)
+    await query(prefetchClient, {
+      queryKey: errorKey,
+      queryFn: () => fetchDataError(),
+    }).catch(noop)
     const dehydratedStateServer = dehydrate(prefetchClient)
     const renderCache = new QueryCache()
     const renderClient = new QueryClient({
@@ -168,7 +166,7 @@ describe('Server side rendering with de/rehydration', () => {
       </QueryClientProvider>,
     )
     const stringifiedState = JSON.stringify(dehydratedStateServer)
-    renderClient.clear()
+    clear(renderClient)
     setIsServer(false)
 
     const expectedMarkup =
@@ -201,7 +199,7 @@ describe('Server side rendering with de/rehydration', () => {
     )
 
     unmount()
-    queryClient.clear()
+    clear(queryClient)
   })
 
   it('should not mismatch on queries that were not prefetched', async () => {
@@ -234,7 +232,7 @@ describe('Server side rendering with de/rehydration', () => {
       </QueryClientProvider>,
     )
     const stringifiedState = JSON.stringify(dehydratedStateServer)
-    renderClient.clear()
+    clear(renderClient)
     setIsServer(false)
 
     const expectedMarkup =
@@ -268,6 +266,6 @@ describe('Server side rendering with de/rehydration', () => {
     )
 
     unmount()
-    queryClient.clear()
+    clear(queryClient)
   })
 })

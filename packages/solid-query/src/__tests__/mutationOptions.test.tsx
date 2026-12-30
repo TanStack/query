@@ -2,6 +2,8 @@ import { fireEvent } from '@solidjs/testing-library'
 import { createKey, sleep } from '@tanstack/query-test-utils'
 import {
   QueryClient,
+  clear,
+  isMutating as countMutating,
   mutationOptions,
   useIsMutating,
   useMutation,
@@ -21,7 +23,7 @@ describe('mutationOptions', () => {
   })
 
   afterEach(() => {
-    queryClient.clear()
+    clear(queryClient)
     vi.useRealTimers()
   })
 
@@ -189,7 +191,7 @@ describe('mutationOptions', () => {
     expect(isMutatingArray[isMutatingArray.length - 1]).toBe(0)
   })
 
-  it('should return the number of fetching mutations when used with queryClient.isMutating (with mutationKey in mutationOptions)', async () => {
+  it('should return the number of pending mutations with isMutating (with mutationKey in mutationOptions)', async () => {
     const isMutatingArray: Array<number> = []
     const key = createKey()
     const mutationOpts = mutationOptions({
@@ -211,10 +213,10 @@ describe('mutationOptions', () => {
 
     const mutationCache = queryClient.getMutationCache()
     const unsubscribe = mutationCache.subscribe(() => {
-      isMutatingArray.push(queryClient.isMutating(mutationOpts))
+      isMutatingArray.push(countMutating(queryClient, mutationOpts))
     })
 
-    isMutatingArray.push(queryClient.isMutating(mutationOpts))
+    isMutatingArray.push(countMutating(queryClient, mutationOpts))
 
     fireEvent.click(rendered.getByRole('button', { name: /mutate/i }))
     expect(isMutatingArray[0]).toBe(0)
@@ -227,7 +229,7 @@ describe('mutationOptions', () => {
     unsubscribe()
   })
 
-  it('should return the number of fetching mutations when used with queryClient.isMutating (without mutationKey in mutationOptions)', async () => {
+  it('should return the number of pending mutations with isMutating (without mutationKey in mutationOptions)', async () => {
     const isMutatingArray: Array<number> = []
     const mutationOpts = mutationOptions({
       mutationFn: () => sleep(500).then(() => 'data'),
@@ -247,10 +249,10 @@ describe('mutationOptions', () => {
 
     const mutationCache = queryClient.getMutationCache()
     const unsubscribe = mutationCache.subscribe(() => {
-      isMutatingArray.push(queryClient.isMutating())
+      isMutatingArray.push(countMutating(queryClient))
     })
 
-    isMutatingArray.push(queryClient.isMutating())
+    isMutatingArray.push(countMutating(queryClient))
 
     fireEvent.click(rendered.getByRole('button', { name: /mutate/i }))
     expect(isMutatingArray[0]).toBe(0)
@@ -263,7 +265,7 @@ describe('mutationOptions', () => {
     unsubscribe()
   })
 
-  it('should return the number of fetching mutations when used with queryClient.isMutating', async () => {
+  it('should return the number of fetching mutations when used with isMutating', async () => {
     const isMutatingArray: Array<number> = []
     const key = createKey()
     const mutationOpts1 = mutationOptions({
@@ -290,10 +292,10 @@ describe('mutationOptions', () => {
 
     const mutationCache = queryClient.getMutationCache()
     const unsubscribe = mutationCache.subscribe(() => {
-      isMutatingArray.push(queryClient.isMutating())
+      isMutatingArray.push(countMutating(queryClient))
     })
 
-    isMutatingArray.push(queryClient.isMutating())
+    isMutatingArray.push(countMutating(queryClient))
 
     fireEvent.click(rendered.getByRole('button', { name: /mutate1/i }))
     fireEvent.click(rendered.getByRole('button', { name: /mutate2/i }))
@@ -307,7 +309,7 @@ describe('mutationOptions', () => {
     unsubscribe()
   })
 
-  it('should return the number of fetching mutations when used with queryClient.isMutating (filter mutationOpts1.mutationKey)', async () => {
+  it('should return the number of pending mutations with isMutating (filter mutationOpts1.mutationKey)', async () => {
     const isMutatingArray: Array<number> = []
     const key = createKey()
     const mutationOpts1 = mutationOptions({
@@ -335,14 +337,14 @@ describe('mutationOptions', () => {
     const mutationCache = queryClient.getMutationCache()
     const unsubscribe = mutationCache.subscribe(() => {
       isMutatingArray.push(
-        queryClient.isMutating({
+        countMutating(queryClient, {
           mutationKey: mutationOpts1.mutationKey,
         }),
       )
     })
 
     isMutatingArray.push(
-      queryClient.isMutating({
+      countMutating(queryClient, {
         mutationKey: mutationOpts1.mutationKey,
       }),
     )

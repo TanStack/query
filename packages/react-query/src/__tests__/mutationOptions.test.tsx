@@ -1,4 +1,4 @@
-import { QueryClient } from '@tanstack/query-core'
+import { QueryClient, isMutating as countMutating } from '@tanstack/query-core'
 import { createKey, sleep } from '@tanstack/query-test-utils'
 import {
   mutationOptions,
@@ -218,7 +218,7 @@ describe('mutationOptions', () => {
     expect(rendered.getByText('mutating: 0')).toBeInTheDocument()
   })
 
-  it('should return the number of fetching mutations when used with queryClient.isMutating (with mutationKey in mutationOptions)', async () => {
+  it('should return the number of pending mutations with isMutating (with mutationKey in mutationOptions)', async () => {
     const isMutatingArray: Array<number> = []
     const queryClient = new QueryClient()
     const mutationOpts = mutationOptions({
@@ -227,7 +227,7 @@ describe('mutationOptions', () => {
     })
 
     function Mutation() {
-      const isMutating = queryClient.isMutating(mutationOpts)
+      const isMutating = countMutating(queryClient, mutationOpts)
       const { mutate } = useMutation(mutationOpts)
 
       isMutatingArray.push(isMutating)
@@ -250,7 +250,7 @@ describe('mutationOptions', () => {
     expect(isMutatingArray[isMutatingArray.length - 1]).toBe(0)
   })
 
-  it('should return the number of fetching mutations when used with queryClient.isMutating (without mutationKey in mutationOptions)', async () => {
+  it('should return the number of pending mutations with isMutating (without mutationKey in mutationOptions)', async () => {
     const isMutatingArray: Array<number> = []
     const queryClient = new QueryClient()
     const mutationOpts = mutationOptions({
@@ -258,7 +258,7 @@ describe('mutationOptions', () => {
     })
 
     function Mutation() {
-      const isMutating = queryClient.isMutating()
+      const isMutating = countMutating(queryClient)
       const { mutate } = useMutation(mutationOpts)
 
       isMutatingArray.push(isMutating)
@@ -281,7 +281,7 @@ describe('mutationOptions', () => {
     expect(isMutatingArray[isMutatingArray.length - 1]).toBe(0)
   })
 
-  it('should return the number of fetching mutations when used with queryClient.isMutating', async () => {
+  it('should return the number of fetching mutations when used with isMutating', async () => {
     const isMutatingArray: Array<number> = []
     const queryClient = new QueryClient()
     const mutationOpts1 = mutationOptions({
@@ -293,7 +293,7 @@ describe('mutationOptions', () => {
     })
 
     function Mutation() {
-      const isMutating = queryClient.isMutating()
+      const isMutating = countMutating(queryClient)
       const { mutate: mutate1 } = useMutation(mutationOpts1)
       const { mutate: mutate2 } = useMutation(mutationOpts2)
 
@@ -318,7 +318,7 @@ describe('mutationOptions', () => {
     expect(isMutatingArray[isMutatingArray.length - 1]).toBe(0)
   })
 
-  it('should return the number of fetching mutations when used with queryClient.isMutating (filter mutationOpts1.mutationKey)', async () => {
+  it('should return the number of pending mutations with isMutating (filter mutationOpts1.mutationKey)', async () => {
     const isMutatingArray: Array<number> = []
     const queryClient = new QueryClient()
     const mutationOpts1 = mutationOptions({
@@ -330,7 +330,7 @@ describe('mutationOptions', () => {
     })
 
     function Mutation() {
-      const isMutating = queryClient.isMutating({
+      const isMutating = countMutating(queryClient, {
         mutationKey: mutationOpts1.mutationKey,
       })
       const { mutate: mutate1 } = useMutation(mutationOpts1)

@@ -6,12 +6,21 @@ import {
   QueryCache,
   QueryClient,
   QueryObserver,
+  cancelQueries,
+  clear,
   defaultQueryFn,
   dehydrate,
   focusManager,
+  getQueryData,
+  getQueryState,
   hashKey,
   hydrate,
+  invalidateQueries,
   noop,
+  refetchQueries,
+  resetQueries,
+  query as runQuery,
+  setQueryData,
 } from '@tanstack/query-core'
 import {
   createKey,
@@ -39,13 +48,13 @@ describe('query', () => {
   })
 
   afterEach(() => {
-    queryClient.clear()
+    clear(queryClient)
     vi.useRealTimers()
   })
 
   it('should not let a cancelled retry pause its replacement fetch', async () => {
     const key = createKey()
-    const initial = queryClient.query({
+    const initial = runQuery(queryClient, {
       queryKey: key,
       queryFn: () => Promise.reject(new Error('synthetic failure')),
       retry: 1,
@@ -53,15 +62,15 @@ describe('query', () => {
     })
     initial.catch(noop)
     await vi.advanceTimersByTimeAsync(0)
-    await queryClient.cancelQueries({ queryKey: key })
+    await cancelQueries(queryClient, { queryKey: key })
     focusManager.setFocused(false)
     try {
-      const replacement = queryClient.query({
+      const replacement = runQuery(queryClient, {
         queryKey: key,
         queryFn: () => sleep(200).then(() => 'fresh'),
       })
       await vi.advanceTimersByTimeAsync(100)
-      const fetchStatus = queryClient.getQueryState(key)?.fetchStatus
+      const fetchStatus = getQueryState(queryClient, key)?.fetchStatus
       await vi.advanceTimersByTimeAsync(100)
       await expect(replacement).resolves.toBe('fresh')
       expect(fetchStatus).toBe('fetching')
@@ -94,12 +103,12 @@ describe('query', () => {
       await first
 
       // An undefined update leaves the cache untouched.
-      queryClient.setQueryData(queryKey, manualUpdate)
+      setQueryData(queryClient, queryKey, manualUpdate)
       secondResult.reject(new Error('transient'))
       await vi.advanceTimersByTimeAsync(0)
-      expect(queryClient.getQueryState(queryKey)?.fetchFailureCount).toBe(1)
+      expect(getQueryState(queryClient, queryKey)?.fetchFailureCount).toBe(1)
 
-      await queryClient.cancelQueries({ queryKey })
+      await cancelQueries(queryClient, { queryKey })
       await expect(replacement).resolves.toMatchObject({
         data: manualUpdate ?? 'initial',
         failureCount: 0,
@@ -111,7 +120,7 @@ describe('query', () => {
 
   it('should collect a cancelled query after its retry delay expires', async () => {
     const key = createKey()
-    const initial = queryClient.query({
+    const initial = runQuery(queryClient, {
       queryKey: key,
       queryFn: () => Promise.reject(new Error('synthetic failure')),
       retry: 1,
@@ -120,11 +129,11 @@ describe('query', () => {
     })
     initial.catch(noop)
     await vi.advanceTimersByTimeAsync(0)
-    await queryClient.cancelQueries({ queryKey: key })
+    await cancelQueries(queryClient, { queryKey: key })
     focusManager.setFocused(false)
     try {
       await vi.advanceTimersByTimeAsync(250)
-      expect(queryClient.getQueryState(key)).toBeUndefined()
+      expect(getQueryState(queryClient, key)).toBeUndefined()
     } finally {
       focusManager.setFocused(undefined)
     }
@@ -133,17 +142,17 @@ describe('query', () => {
   it('should use the garbage collection time of the options that were applied last', async () => {
     const key = createKey()
 
-    await queryClient.query({
+    await runQuery(queryClient, {
       queryKey: key,
       queryFn: () => 'data',
       gcTime: 100,
     })
-    await queryClient.query({
+    await runQuery(queryClient, {
       queryKey: key,
       queryFn: () => 'data',
       gcTime: 200,
     })
-    await queryClient.query({
+    await runQuery(queryClient, {
       queryKey: key,
       queryFn: () => 'data',
       gcTime: 10,
@@ -190,7 +199,7 @@ describe('query', () => {
     let count = 0
     let result
 
-    const promise = queryClient.query({
+    const promise = runQuery(queryClient, {
       queryKey: key,
       queryFn: () => {
         count++
@@ -236,7 +245,7 @@ describe('query', () => {
     let count = 0
     let result
 
-    const promise = queryClient.query({
+    const promise = runQuery(queryClient, {
       queryKey: key,
       queryFn: () => {
         count++
@@ -282,7 +291,7 @@ describe('query', () => {
     mockVisibilityState('hidden')
     let count = 0
 
-    const promise = queryClient.query({
+    const promise = runQuery(queryClient, {
       queryKey: key,
       queryFn: (): Promise<unknown> => {
         count++
@@ -356,7 +365,7 @@ describe('query', () => {
     await vi.advanceTimersByTimeAsync(100)
     expect(queryCache.find({ queryKey: key })?.state.data).toBe('data')
 
-    const promise = queryClient.query({
+    const promise = runQuery(queryClient, {
       queryKey: key,
       queryFn: ({ signal }) => sleep(100).then(() => 'data2' + String(signal)),
     })
@@ -366,7 +375,7 @@ describe('query', () => {
 
     // Unsubscribe while fetch is in progress
     unsubscribe()
-    // await queryClient.cancelQueries()
+    // await cancelQueries(queryClient)
 
     await vi.advanceTimersByTimeAsync(90)
 
@@ -387,7 +396,7 @@ describe('query', () => {
       >()
       .mockResolvedValue('data')
 
-    void queryClient.query({ queryKey: key, queryFn }).catch(noop)
+    void runQuery(queryClient, { queryKey: key, queryFn }).catch(noop)
     expect(queryFn).toHaveBeenCalledTimes(1)
     const args = queryFn.mock.calls[0]![0]
     expect(args.pageParam).toBeUndefined()
@@ -399,12 +408,10 @@ describe('query', () => {
   it('should continue if cancellation is not supported and signal is not consumed', async () => {
     const key = createKey()
 
-    void queryClient
-      .query({
-        queryKey: key,
-        queryFn: () => sleep(100).then(() => 'data'),
-      })
-      .catch(noop)
+    void runQuery(queryClient, {
+      queryKey: key,
+      queryFn: () => sleep(100).then(() => 'data'),
+    }).catch(noop)
     await vi.advanceTimersByTimeAsync(10)
 
     // Subscribe and unsubscribe to simulate cancellation because the last observer unsubscribed
@@ -429,13 +436,11 @@ describe('query', () => {
   it('should not continue when last observer unsubscribed if the signal was consumed', async () => {
     const key = createKey()
 
-    void queryClient
-      .query({
-        queryKey: key,
-        queryFn: ({ signal }) =>
-          sleep(100).then(() => (signal.aborted ? 'aborted' : 'data')),
-      })
-      .catch(noop)
+    void runQuery(queryClient, {
+      queryKey: key,
+      queryFn: ({ signal }) =>
+        sleep(100).then(() => (signal.aborted ? 'aborted' : 'data')),
+    }).catch(noop)
     await vi.advanceTimersByTimeAsync(10)
 
     // Subscribe and unsubscribe to simulate cancellation because the last observer unsubscribed
@@ -479,7 +484,7 @@ describe('query', () => {
       throw new Error()
     })
 
-    const promise = queryClient.query({
+    const promise = runQuery(queryClient, {
       queryKey: key,
       queryFn,
       retry: 3,
@@ -519,7 +524,7 @@ describe('query', () => {
 
     let error
 
-    const promise = queryClient.query({
+    const promise = runQuery(queryClient, {
       queryKey: key,
       queryFn,
       retry: 3,
@@ -549,16 +554,14 @@ describe('query', () => {
 
     let error
 
-    queryClient
-      .query({
-        queryKey: key,
-        queryFn,
-        retry: 3,
-        retryDelay: 10,
-      })
-      .catch((e) => {
-        error = e
-      })
+    runQuery(queryClient, {
+      queryKey: key,
+      queryFn,
+      retry: 3,
+      retryDelay: 10,
+    }).catch((e) => {
+      error = e
+    })
 
     // Ensure the query is pending
     const query = queryCache.find({ queryKey: key })!
@@ -583,23 +586,21 @@ describe('query', () => {
   it('should reset to default state when created from hydration', async () => {
     const key = createKey()
     const client = new QueryClient()
-    await client
-      .query({
-        queryKey: key,
-        queryFn: () => Promise.resolve('string'),
-      })
-      .catch(noop)
+    await runQuery(client, {
+      queryKey: key,
+      queryFn: () => Promise.resolve('string'),
+    }).catch(noop)
 
     const dehydrated = dehydrate(client)
 
     const hydrationClient = new QueryClient()
     hydrate(hydrationClient, dehydrated)
-    expect(hydrationClient.getQueryData(key)).toBe('string')
+    expect(getQueryData(hydrationClient, key)).toBe('string')
 
     const query = hydrationClient.getQueryCache().find({ queryKey: key })
     query?.reset()
 
-    expect(hydrationClient.getQueryData(key)).toBeUndefined()
+    expect(getQueryData(hydrationClient, key)).toBeUndefined()
   })
 
   it('should be able to refetch a cancelled query', async () => {
@@ -609,7 +610,7 @@ describe('query', () => {
       sleep(50).then(() => 'data'),
     )
 
-    void queryClient.query({ queryKey: key, queryFn }).catch(noop)
+    void runQuery(queryClient, { queryKey: key, queryFn }).catch(noop)
     const query = queryCache.find({ queryKey: key })!
     await vi.advanceTimersByTimeAsync(10)
     query.cancel()
@@ -626,12 +627,10 @@ describe('query', () => {
 
   it('should not have any effect when cancelling a resolved query', async () => {
     const key = createKey()
-    await queryClient
-      .query({
-        queryKey: key,
-        queryFn: () => 'data',
-      })
-      .catch(noop)
+    await runQuery(queryClient, {
+      queryKey: key,
+      queryFn: () => 'data',
+    }).catch(noop)
     const query = queryCache.find({ queryKey: key })!
     query.cancel()
     await vi.advanceTimersByTimeAsync(10)
@@ -642,12 +641,10 @@ describe('query', () => {
     const key = createKey()
     const error = new Error('error')
 
-    await queryClient
-      .query({
-        queryKey: key,
-        queryFn: () => Promise.reject(error),
-      })
-      .catch(noop)
+    await runQuery(queryClient, {
+      queryKey: key,
+      queryFn: () => Promise.reject(error),
+    }).catch(noop)
     const query = queryCache.find({ queryKey: key })!
     query.cancel()
     await vi.advanceTimersByTimeAsync(10)
@@ -665,12 +662,10 @@ describe('query', () => {
     })
     const testClient = new QueryClient({ queryCache: testCache })
 
-    const prefetch = testClient
-      .query({
-        queryKey: key,
-        queryFn: () => sleep(10).then(() => 'data'),
-      })
-      .catch(noop)
+    const prefetch = runQuery(testClient, {
+      queryKey: key,
+      queryFn: () => sleep(10).then(() => 'data'),
+    }).catch(noop)
     const query = testCache.find({ queryKey: key })!
     const firstPromise = query.promise
     expect(firstPromise).toBeDefined()
@@ -687,28 +682,24 @@ describe('query', () => {
   it('should keep the previous query status when refetching', async () => {
     const key = createKey()
 
-    await queryClient
-      .query({ queryKey: key, queryFn: () => 'data' })
-      .catch(noop)
+    await runQuery(queryClient, { queryKey: key, queryFn: () => 'data' }).catch(
+      noop,
+    )
     const query = queryCache.find({ queryKey: key })!
     expect(query.state.status).toBe('success')
 
-    await queryClient
-      .query({
-        queryKey: key,
-        queryFn: () => Promise.reject<string>('reject'),
-        retry: false,
-      })
-      .catch(noop)
+    await runQuery(queryClient, {
+      queryKey: key,
+      queryFn: () => Promise.reject<string>('reject'),
+      retry: false,
+    }).catch(noop)
     expect(query.state.status).toBe('error')
 
-    void queryClient
-      .query({
-        queryKey: key,
-        queryFn: () => sleep(10).then(() => Promise.reject<unknown>('reject')),
-        retry: false,
-      })
-      .catch(noop)
+    void runQuery(queryClient, {
+      queryKey: key,
+      queryFn: () => sleep(10).then(() => Promise.reject<unknown>('reject')),
+      retry: false,
+    }).catch(noop)
     expect(query.state.status).toBe('error')
     await vi.advanceTimersByTimeAsync(10)
     expect(query.state.status).toBe('error')
@@ -794,7 +785,7 @@ describe('query', () => {
     await vi.advanceTimersByTimeAsync(100)
     expect(queryCache.find({ queryKey: key })).toBeUndefined()
 
-    queryClient.setQueryData(key, 'data')
+    setQueryData(queryClient, key, 'data')
     await vi.advanceTimersByTimeAsync(100)
     expect(queryCache.find({ queryKey: key })?.state.data).toBe('data')
   })
@@ -831,13 +822,11 @@ describe('query', () => {
 
     const key = createKey()
 
-    await queryClient
-      .query({
-        queryKey: key,
-        queryFn: () => 'data',
-        meta,
-      })
-      .catch(noop)
+    await runQuery(queryClient, {
+      queryKey: key,
+      queryFn: () => 'data',
+      meta,
+    }).catch(noop)
 
     const query = queryCache.find({ queryKey: key })!
 
@@ -853,11 +842,13 @@ describe('query', () => {
     const key = createKey()
     const queryFn = () => 'data'
 
-    await queryClient.query({ queryKey: key, queryFn, meta }).catch(noop)
+    await runQuery(queryClient, { queryKey: key, queryFn, meta }).catch(noop)
 
-    await queryClient
-      .query({ queryKey: key, queryFn, meta: undefined })
-      .catch(noop)
+    await runQuery(queryClient, {
+      queryKey: key,
+      queryFn,
+      meta: undefined,
+    }).catch(noop)
 
     const query = queryCache.find({ queryKey: key })!
 
@@ -875,7 +866,7 @@ describe('query', () => {
 
     queryClient.setQueryDefaults(key, { meta })
 
-    await queryClient.query({ queryKey: key, queryFn }).catch(noop)
+    await runQuery(queryClient, { queryKey: key, queryFn }).catch(noop)
 
     const query = queryCache.find({ queryKey: key })!
 
@@ -891,7 +882,7 @@ describe('query', () => {
 
     const key = createKey()
 
-    await queryClient.query({ queryKey: key, queryFn, meta }).catch(noop)
+    await runQuery(queryClient, { queryKey: key, queryFn, meta }).catch(noop)
     expect(queryFn).toHaveBeenCalledWith(
       expect.objectContaining({
         meta,
@@ -920,9 +911,9 @@ describe('query', () => {
   it('should not add an existing observer', async () => {
     const key = createKey()
 
-    await queryClient
-      .query({ queryKey: key, queryFn: () => 'data' })
-      .catch(noop)
+    await runQuery(queryClient, { queryKey: key, queryFn: () => 'data' }).catch(
+      noop,
+    )
     const query = queryCache.find({ queryKey: key })!
     expect(query.getObserversCount()).toBe(0)
 
@@ -943,9 +934,9 @@ describe('query', () => {
   it('should not try to remove an observer that does not exist', async () => {
     const key = createKey()
 
-    await queryClient
-      .query({ queryKey: key, queryFn: () => 'data' })
-      .catch(noop)
+    await runQuery(queryClient, { queryKey: key, queryFn: () => 'data' }).catch(
+      noop,
+    )
     const query = queryCache.find({ queryKey: key })!
     const observer = new QueryObserver(queryClient, {
       queryKey: key,
@@ -977,7 +968,7 @@ describe('query', () => {
     })
     const unsubscribeSecond = secondObserver.subscribe(secondListener)
 
-    queryClient.setQueryData(key, 'data')
+    setQueryData(queryClient, key, 'data')
     expect(secondListener).toHaveBeenCalledTimes(1)
     expect(secondObserver.getCurrentResult().data).toBe('data')
 
@@ -987,9 +978,9 @@ describe('query', () => {
   it('should not change state on invalidate() if already invalidated', async () => {
     const key = createKey()
 
-    await queryClient
-      .query({ queryKey: key, queryFn: () => 'data' })
-      .catch(noop)
+    await runQuery(queryClient, { queryKey: key, queryFn: () => 'data' }).catch(
+      noop,
+    )
     const query = queryCache.find({ queryKey: key })!
 
     query.invalidate()
@@ -1009,7 +1000,7 @@ describe('query', () => {
 
     const updates: Array<string> = []
 
-    void queryClient.query({ queryKey: key, queryFn }).catch(noop)
+    void runQuery(queryClient, { queryKey: key, queryFn }).catch(noop)
     await vi.advanceTimersByTimeAsync(10)
     const query = queryCache.find({ queryKey: key })!
 
@@ -1112,29 +1103,25 @@ describe('query', () => {
 
     const initialDataUpdatedAtSpy = vi.fn<() => number | undefined>()
 
-    await queryClient
-      .query({
-        queryKey: key,
-        queryFn: () => 'data',
-        initialData: 'initial',
-        initialDataUpdatedAt: initialDataUpdatedAtSpy,
-      })
-      .catch(noop)
+    await runQuery(queryClient, {
+      queryKey: key,
+      queryFn: () => 'data',
+      initialData: 'initial',
+      initialDataUpdatedAt: initialDataUpdatedAtSpy,
+    }).catch(noop)
     expect(initialDataUpdatedAtSpy).toHaveBeenCalledWith()
   })
 
   it('should work with initialDataUpdatedAt set to zero', async () => {
     const key = createKey()
 
-    await queryClient
-      .query({
-        queryKey: key,
-        queryFn: () => 'data',
-        staleTime: Infinity,
-        initialData: 'initial',
-        initialDataUpdatedAt: 0,
-      })
-      .catch(noop)
+    await runQuery(queryClient, {
+      queryKey: key,
+      queryFn: () => 'data',
+      staleTime: Infinity,
+      initialData: 'initial',
+      initialDataUpdatedAt: 0,
+    }).catch(noop)
     expect(queryCache.find({ queryKey: key })?.state).toMatchObject({
       data: 'initial',
       status: 'success',
@@ -1151,7 +1138,7 @@ describe('query', () => {
 
     const unsubscribe = queryClient.getQueryCache().subscribe(fn)
 
-    queryClient.setQueryData(key, 'data')
+    setQueryData(queryClient, key, 'data')
     const query = queryClient.getQueryCache().find({ queryKey: key })
 
     await vi.advanceTimersByTimeAsync(10)
@@ -1200,9 +1187,9 @@ describe('query', () => {
 
     mockedData = [1, 2] // update "server" state in the background
 
-    void queryClient.invalidateQueries({ queryKey: key })
+    void invalidateQueries(queryClient, { queryKey: key })
     await vi.advanceTimersByTimeAsync(5)
-    void queryClient.invalidateQueries({ queryKey: key })
+    void invalidateQueries(queryClient, { queryKey: key })
     await vi.advanceTimersByTimeAsync(5)
     unsubscribe() // unsubscribe to simulate unmount
     await vi.advanceTimersByTimeAsync(5)
@@ -1230,12 +1217,12 @@ describe('query', () => {
 
     let x = 0
 
-    queryClient.setQueryData(key, 'initial')
+    setQueryData(queryClient, key, 'initial')
     const queryFn = vi
       .fn<() => Promise<string>>()
       .mockImplementation(() => sleep(100).then(() => 'data' + x))
 
-    const promise = queryClient.query({
+    const promise = runQuery(queryClient, {
       queryKey: key,
       queryFn,
     })
@@ -1245,7 +1232,7 @@ describe('query', () => {
     x = 1
 
     // cancel ongoing re-fetches
-    void queryClient.refetchQueries({ queryKey: key }, { cancelRefetch: true })
+    void refetchQueries(queryClient, { queryKey: key }, { cancelRefetch: true })
 
     // The promise should not reject
     await vi.advanceTimersByTimeAsync(100)
@@ -1262,7 +1249,7 @@ describe('query', () => {
       await sleep(100)
       return data
     })
-    queryClient.setQueryData(key, 'initial')
+    setQueryData(queryClient, key, 'initial')
     const observer = new QueryObserver(queryClient, {
       queryKey: key,
       queryFn,
@@ -1271,19 +1258,19 @@ describe('query', () => {
     const unsubscribe = observer.subscribe(noop)
     const options = { queryKey: key, queryFn }
     const results = Promise.allSettled([
-      queryClient.query(options),
-      queryClient.query(options),
+      runQuery(queryClient, options),
+      runQuery(queryClient, options),
     ])
 
     await vi.advanceTimersByTimeAsync(10)
-    void queryClient.invalidateQueries({ queryKey: key })
+    void invalidateQueries(queryClient, { queryKey: key })
     await vi.advanceTimersByTimeAsync(100)
 
     await expect(results).resolves.toStrictEqual([
       { status: 'fulfilled', value: 'data2' },
       { status: 'fulfilled', value: 'data2' },
     ])
-    expect(queryClient.getQueryData(key)).toBe('data2')
+    expect(getQueryData(queryClient, key)).toBe('data2')
     expect(queryFn).toHaveBeenCalledTimes(2)
     unsubscribe()
   })
@@ -1296,7 +1283,7 @@ describe('query', () => {
       await sleep(100)
       return data
     })
-    queryClient.setQueryData(key, 'initial')
+    setQueryData(queryClient, key, 'initial')
     const observer = new QueryObserver(queryClient, {
       queryKey: key,
       queryFn,
@@ -1304,19 +1291,19 @@ describe('query', () => {
     })
     const unsubscribe = observer.subscribe(noop)
     const results = Promise.allSettled([
-      queryClient.query({ queryKey: key, queryFn }),
+      runQuery(queryClient, { queryKey: key, queryFn }),
     ])
 
     await vi.advanceTimersByTimeAsync(10)
-    void queryClient.invalidateQueries({ queryKey: key })
+    void invalidateQueries(queryClient, { queryKey: key })
     await vi.advanceTimersByTimeAsync(10)
-    void queryClient.invalidateQueries({ queryKey: key })
+    void invalidateQueries(queryClient, { queryKey: key })
     await vi.advanceTimersByTimeAsync(100)
 
     await expect(results).resolves.toStrictEqual([
       { status: 'fulfilled', value: 'data3' },
     ])
-    expect(queryClient.getQueryData(key)).toBe('data3')
+    expect(getQueryData(queryClient, key)).toBe('data3')
     expect(queryFn).toHaveBeenCalledTimes(3)
     unsubscribe()
   })
@@ -1342,13 +1329,11 @@ describe('query', () => {
       },
     }
 
-    void queryClient
-      .query({
-        queryKey: key,
-        queryFn,
-        initialData,
-      })
-      .catch(noop)
+    void runQuery(queryClient, {
+      queryKey: key,
+      queryFn,
+      initialData,
+    }).catch(noop)
     await vi.advanceTimersByTimeAsync(10)
 
     const query = queryCache.find({ queryKey: key })!
@@ -1374,15 +1359,13 @@ describe('query', () => {
       sleep(10).then(() => 'data'),
     )
 
-    void queryClient
-      .query({
-        queryKey: key,
-        queryFn,
-        structuralSharing: () => {
-          throw Error('Any error')
-        },
-      })
-      .catch(noop)
+    void runQuery(queryClient, {
+      queryKey: key,
+      queryFn,
+      structuralSharing: () => {
+        throw Error('Any error')
+      },
+    }).catch(noop)
 
     const query = queryCache.find({ queryKey: key })!
 
@@ -1394,13 +1377,11 @@ describe('query', () => {
   it('should use persister if provided', async () => {
     const key = createKey()
 
-    await queryClient
-      .query({
-        queryKey: key,
-        queryFn: () => 'data',
-        persister: () => Promise.resolve('persisted data'),
-      })
-      .catch(noop)
+    await runQuery(queryClient, {
+      queryKey: key,
+      queryFn: () => 'data',
+      persister: () => Promise.resolve('persisted data'),
+    }).catch(noop)
 
     const query = queryCache.find({ queryKey: key })!
     expect(query.state.data).toBe('persisted data')
@@ -1416,7 +1397,7 @@ describe('query', () => {
       }
     })
 
-    await queryClient.query({
+    await runQuery(queryClient, {
       queryKey: key,
       queryFn: () => 'data',
       persister: (_queryFn, _context, _query, setDataUpdatedAt) => {
@@ -1478,15 +1459,13 @@ describe('query', () => {
       sleep(100).then(() => 'data'),
     )
 
-    const promise = queryClient
-      .query({
-        queryKey: key,
-        queryFn,
-        staleTime: 1000,
-      })
-      .catch(noop)
+    const promise = runQuery(queryClient, {
+      queryKey: key,
+      queryFn,
+      staleTime: 1000,
+    }).catch(noop)
     vi.advanceTimersByTime(50)
-    expect(queryClient.getQueryState(key)).toMatchObject({
+    expect(getQueryState(queryClient, key)).toMatchObject({
       data: undefined,
       status: 'pending',
       fetchStatus: 'fetching',
@@ -1501,7 +1480,7 @@ describe('query', () => {
     })
 
     const unsubscribe = observer.subscribe(vi.fn())
-    expect(queryClient.getQueryState(key)).toMatchObject({
+    expect(getQueryState(queryClient, key)).toMatchObject({
       data: 'initialData',
       dataUpdatedAt: 10,
       status: 'success',
@@ -1509,7 +1488,7 @@ describe('query', () => {
     })
     vi.advanceTimersByTime(50)
     await promise
-    expect(queryClient.getQueryState(key)).toMatchObject({
+    expect(getQueryState(queryClient, key)).toMatchObject({
       data: 'data',
       status: 'success',
       fetchStatus: 'idle',
@@ -1522,7 +1501,7 @@ describe('query', () => {
     // resetting should get us back ot 'initialData'
     queryClient.getQueryCache().find({ queryKey: key })!.reset()
 
-    expect(queryClient.getQueryState(key)).toMatchObject({
+    expect(getQueryState(queryClient, key)).toMatchObject({
       data: 'initialData',
       status: 'success',
       fetchStatus: 'idle',
@@ -1585,12 +1564,10 @@ describe('query', () => {
     const queryFn = vi.fn<() => string>().mockReturnValue('fetched-data')
 
     // First prefetch the query (creates query without data)
-    void queryClient
-      .query({
-        queryKey: key,
-        queryFn,
-      })
-      .catch(noop)
+    void runQuery(queryClient, {
+      queryKey: key,
+      queryFn,
+    }).catch(noop)
 
     const query = queryCache.find({ queryKey: key })!
     expect(query.state.data).toBeUndefined()
@@ -1636,7 +1613,7 @@ describe('query', () => {
         payload: Array.from({ length: 1024 }, () => 'x'),
       }
       weakData = new WeakRef(bigData)
-      queryClient.setQueryData(key, bigData)
+      setQueryData(queryClient, key, bigData)
       bigData = null
     }
 
@@ -1649,7 +1626,7 @@ describe('query', () => {
       })
       .catch(noop)
 
-    await queryClient.resetQueries({ queryKey: key })
+    await resetQueries(queryClient, { queryKey: key })
     await vi.advanceTimersByTimeAsync(0)
     gc()
     await vi.advanceTimersByTimeAsync(0)
@@ -1669,11 +1646,11 @@ describe('query', () => {
         payload: Array.from({ length: 1024 }, () => 'x'),
       }
       weakData = new WeakRef(bigData)
-      queryClient.setQueryData(key, bigData)
+      setQueryData(queryClient, key, bigData)
       bigData = null
     }
 
-    await queryClient.resetQueries({ queryKey: key })
+    await resetQueries(queryClient, { queryKey: key })
     await vi.advanceTimersByTimeAsync(0)
     gc()
     await vi.advanceTimersByTimeAsync(0)
@@ -1684,7 +1661,7 @@ describe('query', () => {
 
   it('should preserve manual setQueryData made during a fetch event when a failed retry is reverted', async () => {
     const key = createKey()
-    queryClient.setQueryData(key, 'initial')
+    setQueryData(queryClient, key, 'initial')
 
     let updatedOnce = false
     const unsubscribe = queryCache.subscribe((event) => {
@@ -1695,11 +1672,11 @@ describe('query', () => {
         event.query.queryHash === hashKey(key)
       ) {
         updatedOnce = true
-        queryClient.setQueryData(key, 'from-listener')
+        setQueryData(queryClient, key, 'from-listener')
       }
     })
 
-    const fetchPromise = queryClient.query({
+    const fetchPromise = runQuery(queryClient, {
       queryKey: key,
       queryFn: () => Promise.reject(new Error('transient')),
       retry: 1,
@@ -1713,7 +1690,7 @@ describe('query', () => {
     const query = queryCache.find({ queryKey: key })!
     expect(query.state.fetchFailureCount).toBe(1)
 
-    await queryClient.cancelQueries({ queryKey: key }, { revert: true })
+    await cancelQueries(queryClient, { queryKey: key }, { revert: true })
     unsubscribe()
 
     expect(query.state).toMatchObject({

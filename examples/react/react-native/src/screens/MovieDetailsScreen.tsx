@@ -1,4 +1,4 @@
-import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { getQueryData, useQuery, useQueryClient } from '@tanstack/react-query'
 import * as React from 'react'
 import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native'
 import { Text } from 'react-native-paper'
@@ -34,9 +34,9 @@ export function MovieDetailsScreen({ route }: Props) {
     queryKey: movieDetailQuery.queryKey,
     queryFn: movieDetailQuery.queryFn,
     placeholderData: () =>
-      queryClient
-        .getQueryData(moviesQueries.list().queryKey)
-        ?.find((movie) => movie.title === title),
+      getQueryData(queryClient, moviesQueries.list().queryKey)?.find(
+        (movie) => movie.title === title,
+      ),
   })
 
   const { isRefetchingByUser, refetchByUser } = useRefreshByUser(refetch)

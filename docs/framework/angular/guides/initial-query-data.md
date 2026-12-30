@@ -84,9 +84,9 @@ todoQuery = injectQuery(() => ({
   queryFn: () => fetch('/todos'),
   initialData: () => {
     // Use a todo from the 'todos' query as the initial data for this todo query
-    return this.queryClient
-      .getQueryData(['todos'])
-      ?.find((d) => d.id === this.todoId())
+    return getQueryData(this.queryClient, ['todos'])?.find(
+      (d) => d.id === this.todoId(),
+    )
   },
 }))
 ```
@@ -99,9 +99,9 @@ todoQuery = injectQuery(() => ({
   queryKey: ['todos', this.todoId()],
   queryFn: () => fetch(`/todos/${this.todoId()}`),
   initialData: () =>
-    queryClient.getQueryData(['todos'])?.find((d) => d.id === this.todoId()),
+    getQueryData(queryClient, ['todos'])?.find((d) => d.id === this.todoId()),
   initialDataUpdatedAt: () =>
-    queryClient.getQueryState(['todos'])?.dataUpdatedAt,
+    getQueryState(queryClient, ['todos'])?.dataUpdatedAt,
 }))
 ```
 
@@ -114,7 +114,7 @@ todoQuery = injectQuery(() => ({
   queryFn: () => fetch(`/todos/${this.todoId()}`),
   initialData: () => {
     // Get the query state
-    const state = queryClient.getQueryState(['todos'])
+    const state = getQueryState(queryClient, ['todos'])
 
     // If the query exists and has data that is no older than 10 seconds...
     if (state && Date.now() - state.dataUpdatedAt <= 10 * 1000) {

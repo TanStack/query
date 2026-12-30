@@ -7,6 +7,7 @@ Unlike queries, mutations are used to create, update, delete, or otherwise perfo
 
 ```ts
 import {
+  invalidateQueries,
   QueryClient,
   QueryClientProvider,
   createMutationController,
@@ -34,7 +35,7 @@ class TodosView extends LitElement {
   private readonly addTodo = createMutationController(this, {
     mutationFn: createTodo,
     onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: ['todos'] })
+      await invalidateQueries(queryClient, { queryKey: ['todos'] })
     },
   })
 
@@ -131,11 +132,11 @@ private readonly addTodoMutation = createMutationController<
 >(this, () => ({
   ...todosMutations.create(),
   onMutate: async (text, { client }) => {
-    await client.cancelQueries({ queryKey: todosQueries.list().queryKey })
+    await cancelQueries(client, { queryKey: todosQueries.list().queryKey })
 
-    const previousTodos = client.getQueryData(todosQueries.list().queryKey)
+    const previousTodos = getQueryData(client, todosQueries.list().queryKey)
 
-    client.setQueryData(todosQueries.list().queryKey, (old = []) => [
+    setQueryData(client, todosQueries.list().queryKey, (old = []) => [
       ...old,
       { id: `optimistic-${Date.now()}`, text, createdAt: Date.now() },
     ])
@@ -143,13 +144,13 @@ private readonly addTodoMutation = createMutationController<
     return { previousTodos }
   },
   onError: (_error, _text, onMutateResult, { client }) => {
-    client.setQueryData(
+    setQueryData(client,
       todosQueries.list().queryKey,
       onMutateResult?.previousTodos,
     )
   },
   onSettled: (_data, _error, _text, _onMutateResult, { client }) =>
-    client.invalidateQueries({ queryKey: todosQueries.list().queryKey }),
+    invalidateQueries(client, { queryKey: todosQueries.list().queryKey }),
 }))
 ```
 

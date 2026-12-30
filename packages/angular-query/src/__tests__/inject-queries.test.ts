@@ -13,7 +13,15 @@ import { TestBed } from '@angular/core/testing'
 import { createKey, sleep } from '@tanstack/query-test-utils'
 import { render } from '@testing-library/angular'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { QueryClient, onlineManager, provideTanStackQuery, skipToken } from '..'
+import {
+  QueryClient,
+  cancelQueries,
+  invalidateQueries,
+  onlineManager,
+  provideTanStackQuery,
+  setQueryData,
+  skipToken,
+} from '..'
 import { injectQueries } from '../inject-queries'
 import { provideIsRestoring } from '../internal'
 import {
@@ -450,7 +458,7 @@ describe('injectQueries', () => {
   it('should combine fresh raw results when a signal changes what combine selects', () => {
     const showData = signal(false)
     const key = ['reactive-combine-selection']
-    queryClient.setQueryData(key, 1)
+    setQueryData(queryClient, key, 1)
     const queries = TestBed.runInInjectionContext(() =>
       injectQueries(() => ({
         queries: [{ queryKey: key, queryFn: skipToken }],
@@ -460,9 +468,9 @@ describe('injectQueries', () => {
 
     expect(queries()).toStrictEqual({ value: 0 })
     TestBed.tick()
-    queryClient.setQueryData(key, 2)
+    setQueryData(queryClient, key, 2)
     const previous = queries()
-    queryClient.setQueryData(key, 3)
+    setQueryData(queryClient, key, 3)
     expect(queries()).toStrictEqual(previous)
     expect(queries()).not.toBe(previous)
     showData.set(true)
@@ -715,7 +723,7 @@ describe('injectQueries', () => {
     const initialQuery = rendered.fixture.componentInstance.queries()[0]
     const initialDataSignal = initialQuery.data
 
-    queryClient.setQueryData(['proxy-cache-update'], 'updated')
+    setQueryData(queryClient, ['proxy-cache-update'], 'updated')
     await vi.advanceTimersByTimeAsync(0)
 
     const updatedQuery = rendered.fixture.componentInstance.queries()[0]
@@ -1058,7 +1066,7 @@ describe('injectQueries', () => {
       })
       expect(isStable).toBe(true)
 
-      const invalidation = queryClient.invalidateQueries({ queryKey: key })
+      const invalidation = invalidateQueries(queryClient, { queryKey: key })
       expect(isStable).toBe(false)
       complete(2)
       await invalidation
@@ -1207,7 +1215,7 @@ describe('injectQueries', () => {
       const query = fixture.componentInstance.queries()[0]
 
       await vi.advanceTimersByTimeAsync(20)
-      await queryClient.cancelQueries({ queryKey: ['queries-cancel'] })
+      await cancelQueries(queryClient, { queryKey: ['queries-cancel'] })
       await app.whenStable()
 
       expect(query.status()).toBe('pending')
@@ -1460,7 +1468,7 @@ describe('injectQueries', () => {
       queryClient.getQueryCache().find({ queryKey: newQueryKey }),
     ).toBeDefined()
 
-    queryClient.setQueryData(newQueryKey, 'early data')
+    setQueryData(queryClient, newQueryKey, 'early data')
     const newQuery = queryClient
       .getQueryCache()
       .find({ queryKey: newQueryKey })!
@@ -1505,7 +1513,7 @@ describe('injectQueries', () => {
       queryClient.getQueryCache().find({ queryKey: newQueryKey }),
     ).toBeDefined()
 
-    queryClient.setQueryData(newQueryKey, 'early data')
+    setQueryData(queryClient, newQueryKey, 'early data')
     const newQuery = queryClient
       .getQueryCache()
       .find({ queryKey: newQueryKey })!

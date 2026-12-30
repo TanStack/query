@@ -1,8 +1,10 @@
 import {
+  getQueryState,
   hashKey,
   matchQuery,
   noop,
   partialMatchKey,
+  setQueryData,
 } from '@tanstack/query-core'
 import type {
   Query,
@@ -479,7 +481,7 @@ export function experimental_createQueryPersister<TStorageValue = string>({
 
   /**
    * Restores persisted queries matching `filters` into the client's cache with
-   * `queryClient.setQueryData`. Requires the storage to implement `entries`.
+   * `setQueryData`. Requires the storage to implement `entries`.
    * Replaces cached data only when the stored entry has a later `dataUpdatedAt` timestamp.
    * If removing an expired, busted, or unreadable entry fails, restoration continues with
    * the remaining entries.
@@ -518,7 +520,7 @@ export function experimental_createQueryPersister<TStorageValue = string>({
             continue
           }
 
-          const current = queryClient.getQueryState(persistedQuery.queryKey)
+          const current = getQueryState(queryClient, persistedQuery.queryKey)
           if (
             current &&
             current.dataUpdatedAt >= persistedQuery.state.dataUpdatedAt
@@ -526,7 +528,8 @@ export function experimental_createQueryPersister<TStorageValue = string>({
             continue
           }
 
-          queryClient.setQueryData(
+          setQueryData(
+            queryClient,
             persistedQuery.queryKey,
             persistedQuery.state.data,
             {

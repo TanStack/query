@@ -1,4 +1,4 @@
-import { QueryClient } from '@tanstack/vue-query'
+import { QueryClient, isMutating } from '@tanstack/vue-query'
 import { assertType, expectTypeOf } from 'vitest'
 import { ref } from 'vue'
 import type {
@@ -11,10 +11,10 @@ const queryClient = new QueryClient()
 assertType<CoreQueryClient>(queryClient)
 
 expectTypeOf(
-  queryClient.isMutating({ exact: ref(true) }),
+  isMutating(queryClient, { exact: ref(true) }),
 ).toEqualTypeOf<number>()
 
-queryClient.isMutating({
+isMutating(queryClient, {
   predicate(mutation) {
     expectTypeOf(mutation.state.data).toBeUnknown()
     expectTypeOf(mutation.state.error).toEqualTypeOf<DefaultError | null>()

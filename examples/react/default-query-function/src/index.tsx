@@ -2,6 +2,7 @@ import {
   QueryClient,
   QueryClientProvider,
   defaultQueryFn,
+  getQueryData,
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query'
@@ -90,7 +91,7 @@ function Posts({
                     style={
                       // We can use the queryCache here to show bold links for
                       // ones that are cached
-                      queryClient.getQueryData([`/posts/${post.id}`])
+                      getQueryData(queryClient, [`/posts/${post.id}`])
                         ? {
                             fontWeight: 'bold',
                             color: 'green',

@@ -2,6 +2,7 @@ import { createAsyncStoragePersister } from '@tanstack/query-async-storage-persi
 import {
   MutationCache,
   QueryClient,
+  invalidateQueries,
   useIsRestoring,
 } from '@tanstack/solid-query'
 import { SolidQueryDevtools } from '@tanstack/solid-query-devtools'
@@ -72,7 +73,7 @@ export default function App() {
       onSuccess={() => {
         // resume mutations after initial restore from localStorage was successful
         queryClient.resumePausedMutations().then(() => {
-          queryClient.invalidateQueries()
+          invalidateQueries(queryClient)
         })
       }}
     >

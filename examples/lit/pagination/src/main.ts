@@ -4,6 +4,7 @@ import {
   createQueryController,
   keepPreviousData,
   noop,
+  query,
 } from '@tanstack/lit-query'
 import { LitElement, html } from 'lit'
 import { worker } from './mocks'
@@ -39,7 +40,7 @@ class PaginationExample extends LitElement {
 
     // Prefetch the next page!
     if (!isPlaceholderData && data?.hasMore) {
-      queryClient.query(projectsQueries.list(this.page + 1)).catch(noop)
+      query(queryClient, projectsQueries.list(this.page + 1)).catch(noop)
     }
   }
 

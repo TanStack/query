@@ -1,5 +1,5 @@
 import { useDebouncedCallback } from '@tanstack/react-pacer/debouncer'
-import { useIsFetching, useSuspenseQuery } from '@tanstack/react-query'
+import { query, useIsFetching, useSuspenseQuery } from '@tanstack/react-query'
 import {
   Link,
   NavLink,
@@ -17,7 +17,10 @@ export const loader =
   async ({ request }: LoaderFunctionArgs) => {
     const url = new URL(request.url)
     const q = url.searchParams.get('q') ?? ''
-    await queryClient.query({ ...contactsQueries.list(q), staleTime: 'static' })
+    await query(queryClient, {
+      ...contactsQueries.list(q),
+      staleTime: 'static',
+    })
     return { q }
   }
 

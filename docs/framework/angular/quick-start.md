@@ -30,6 +30,7 @@ bootstrapApplication(AppComponent, {
 import { HttpClient } from '@angular/common/http'
 import { Component, Injectable, inject } from '@angular/core'
 import {
+  invalidateQueries,
   injectMutation,
   injectQuery,
   QueryClient,
@@ -61,7 +62,7 @@ export class TodosComponent {
   readonly addTodoMutation = injectMutation(() => ({
     mutationFn: (todo: Todo) => this.todoService.addTodo(todo),
     onSuccess: () => {
-      this.queryClient.invalidateQueries({ queryKey: ['todos'] })
+      invalidateQueries(this.queryClient, { queryKey: ['todos'] })
     },
   }))
 
@@ -97,3 +98,11 @@ interface Todo {
 ```
 
 [//]: # 'Example'
+
+## Migrating an existing app to v6
+
+The default `QueryClient` stores caches and default options. Import operations from `@tanstack/angular-query` and pass the client first, as in `invalidateQueries(client, { queryKey: ['todos'] })`. Bundlers can remove unused operations.
+
+To keep existing method calls during migration, import `QueryClient` and `provideTanStackQuery` from `@tanstack/angular-query/full`. The provider registers both injection tokens for the same client. Inject the full token where you still call methods.
+
+The full client also works with standalone functions. Use them in query and mutation callbacks, where the client always has the minimal type. Switch the constructor to the default import after you migrate the last method call.

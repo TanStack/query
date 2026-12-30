@@ -16,7 +16,7 @@ replace:
 [//]: # 'Example1'
 
 ```ts
-import { queryOptions } from '@tanstack/solid-query'
+import { query, setQueryData, queryOptions } from '@tanstack/solid-query'
 
 function groupOptions(id: number) {
   return queryOptions({
@@ -32,8 +32,8 @@ useQuery(() => groupOptions(1))
 useQueries(() => ({
   queries: [groupOptions(1), groupOptions(2)],
 }))
-queryClient.query(groupOptions(23))
-queryClient.setQueryData(groupOptions(42).queryKey, newGroups)
+query(queryClient, groupOptions(23))
+setQueryData(queryClient, groupOptions(42).queryKey, newGroups)
 ```
 
 [//]: # 'Example1'

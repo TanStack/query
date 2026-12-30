@@ -53,6 +53,11 @@
       "types": "./dist/index.d.ts",
       "default": "./dist/index.mjs"
     },
+    "./full": {
+      "@tanstack/custom-condition": "./src/full.ts",
+      "types": "./dist/full.d.ts",
+      "default": "./dist/full.mjs"
+    },
     "./internal": {
       "@tanstack/custom-condition": "./src/internal.ts",
       "types": "./dist/internal.d.ts",

@@ -23,8 +23,10 @@ import {
   QueryCache,
   QueryClient,
   injectQuery,
+  invalidateQueries,
   keepPreviousData,
   provideTanStackQuery,
+  setQueryData,
   skipToken,
   toResource,
 } from '..'
@@ -902,8 +904,8 @@ describe('injectQuery', () => {
   it('should render with an initial value for input signal if available before change detection', async () => {
     const key1 = createKey() as [string]
     const key2 = createKey() as [string]
-    queryClient.setQueryData(key1, 'value 1')
-    queryClient.setQueryData(key2, 'value 2')
+    setQueryData(queryClient, key1, 'value 1')
+    setQueryData(queryClient, key2, 'value 2')
 
     @Component({
       selector: 'app-test',
@@ -994,7 +996,7 @@ describe('injectQuery', () => {
     TestBed.tick()
 
     expect(query.data()).toBe('initial data')
-    queryClient.setQueryData(['test'], 'new data')
+    setQueryData(queryClient, ['test'], 'new data')
     expect(query.data()).toBe('new data')
   })
 
@@ -1214,7 +1216,7 @@ describe('injectQuery', () => {
     expect(queryCache.find({ queryKey: newQueryKey })).toBeDefined()
 
     // A cache write to the optimistic query is adopted after configuration.
-    queryClient.setQueryData(newQueryKey, 'early data')
+    setQueryData(queryClient, newQueryKey, 'early data')
     const newQuery = queryCache.find({ queryKey: newQueryKey })!
     expect(newQuery.getObserversCount()).toBe(0)
     TestBed.tick()
@@ -1253,7 +1255,7 @@ describe('injectQuery', () => {
     expect(oldQuery.getObserversCount()).toBe(1)
     expect(queryCache.find({ queryKey: newQueryKey })).toBeDefined()
 
-    queryClient.setQueryData(newQueryKey, 'early data')
+    setQueryData(queryClient, newQueryKey, 'early data')
     const newQuery = queryCache.find({ queryKey: newQueryKey })!
     expect(newQuery.getObserversCount()).toBe(0)
     TestBed.tick()
@@ -1502,7 +1504,7 @@ describe('injectQuery', () => {
       expect(query.data()).toBe('sync-data-1')
       expect(component.callCount).toBe(1)
 
-      await queryClient.invalidateQueries({ queryKey: testKey })
+      await invalidateQueries(queryClient, { queryKey: testKey })
       await app.whenStable()
       expect(query.status()).toBe('success')
       expect(query.data()).toBe('sync-data-2')
@@ -1534,7 +1536,7 @@ describe('injectQuery', () => {
       const app = TestBed.inject(ApplicationRef)
       await app.whenStable()
 
-      const invalidation = queryClient.invalidateQueries({
+      const invalidation = invalidateQueries(queryClient, {
         queryKey: ['pending-invalidation'],
       })
       const stable = app.whenStable()

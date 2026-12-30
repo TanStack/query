@@ -1,6 +1,7 @@
 import {
   keepPreviousData,
   noop,
+  query,
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query'
@@ -20,7 +21,7 @@ export default function Example() {
   // Prefetch the next page!
   React.useEffect(() => {
     if (!isPlaceholderData && data?.hasMore) {
-      queryClient.query(projectsQueries.list(page + 1)).catch(noop)
+      query(queryClient, projectsQueries.list(page + 1)).catch(noop)
     }
   }, [data, isPlaceholderData, page, queryClient])
 

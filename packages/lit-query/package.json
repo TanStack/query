@@ -33,6 +33,11 @@
       "types": "./build/index.d.ts",
       "default": "./build/index.js"
     },
+    "./full": {
+      "@tanstack/custom-condition": "./src/full.ts",
+      "types": "./build/full.d.ts",
+      "default": "./build/full.js"
+    },
     "./package.json": "./package.json"
   },
   "sideEffects": false,
