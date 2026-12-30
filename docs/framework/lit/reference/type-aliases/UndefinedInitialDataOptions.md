@@ -12,7 +12,7 @@ type UndefinedInitialDataOptions<TQueryFnData = unknown, TError = DefaultError, 
 };
 ```
 
-Defined in: [packages/lit-query/src/queryOptions.ts:78](https://github.com/TanStack/query/blob/main/packages/lit-query/src/queryOptions.ts#L78)
+Defined in: [packages/lit-query/src/queryOptions.ts:79](https://github.com/TanStack/query/blob/main/packages/lit-query/src/queryOptions.ts#L79)
 
 The options accepted by the `queryOptions` overload selected when
 `initialData` is omitted, may be `undefined`, or is a function that may

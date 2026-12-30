@@ -1,5 +1,6 @@
 import {
   createInfiniteQueryController,
+  createQueryController,
   infiniteQueryOptions,
 } from '@tanstack/lit-query'
 import {
@@ -219,6 +220,14 @@ describe('infiniteQueryOptions', () => {
       getNextPageParam: () => 1,
       initialPageParam: 1,
     })
+    assertType(
+      // @ts-expect-error cannot pass infinite options to non-infinite query functions
+      createQueryController(new Host(), options, queryClient),
+    )
+    assertType(
+      // @ts-expect-error cannot pass infinite options to non-infinite query functions
+      createQueryController(new Host(), () => options, queryClient),
+    )
     assertType(
       // @ts-expect-error cannot pass infinite options to non-infinite query functions
       queryClient.query(options),
