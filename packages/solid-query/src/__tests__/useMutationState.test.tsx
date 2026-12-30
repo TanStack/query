@@ -1,8 +1,12 @@
 import { fireEvent } from '@solidjs/testing-library'
 import { createKey, sleep } from '@tanstack/query-test-utils'
+import {
+  QueryClient,
+  useMutation,
+  useMutationState,
+} from '@tanstack/solid-query'
 import { createEffect } from 'solid-js'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { QueryClient, useMutation, useMutationState } from '..'
 import { renderWithClient } from './utils'
 
 describe('useMutationState', () => {

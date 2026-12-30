@@ -1,11 +1,15 @@
 import { QueryClient } from '@tanstack/query-core'
 import { createKey, sleep } from '@tanstack/query-test-utils'
+import {
+  mutationOptions,
+  useIsMutating,
+  useMutation,
+  useMutationState,
+} from '@tanstack/react-query'
 import { fireEvent } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { useIsMutating, useMutation, useMutationState } from '..'
-import { mutationOptions } from '../mutationOptions'
 import { renderWithClient } from './utils'
-import type { UseMutationOptions } from '../types'
+import type { UseMutationOptions } from '@tanstack/react-query'
 
 describe('mutationOptions', () => {
   beforeEach(() => {

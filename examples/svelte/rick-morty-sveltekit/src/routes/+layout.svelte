@@ -2,7 +2,7 @@
   import { QueryClientProvider, QueryClient } from '@tanstack/svelte-query'
   import '../app.css'
   import { SvelteQueryDevtools } from '@tanstack/svelte-query-devtools'
-  import { browser } from '$app/environment'
+  import { browser } from '$app/env'
   import { resolve } from '$app/paths'
   import type { LayoutProps } from './$types'
 
@@ -26,11 +26,12 @@
     class="bg-gray-300 w-full flex flex-row gap-6 justify-center items-center h-12"
   >
     <a class="uppercase hover:underline" href={resolve('/')}>Home</a>
-    <a class="uppercase hover:underline" href={resolve('/episodes')}>Episodes</a
-    >
-    <a class="uppercase hover:underline" href={resolve('/characters')}
-      >Characters</a
-    >
+    <a class="uppercase hover:underline" href={resolve('/episodes')}>
+      Episodes
+    </a>
+    <a class="uppercase hover:underline" href={resolve('/characters')}>
+      Characters
+    </a>
   </nav>
   <div class="p-2">
     {@render children()}

@@ -12,6 +12,7 @@ export default defineConfig([
     languageOptions: {
       parserOptions: {
         parser: tsParser,
+        projectService: true,
         extraFileExtensions: ['.svelte'],
       },
     },
@@ -20,6 +21,11 @@ export default defineConfig([
     rules: {
       'svelte/block-lang': ['error', { script: ['ts'] }],
       'svelte/no-svelte-internal': 'error',
+      // Deprecated and does nothing, but stays in the public type until v6
+      'svelte/no-unused-props': [
+        'error',
+        { ignorePropertyPatterns: ['styleNonce'] },
+      ],
       'svelte/valid-compile': 'off',
     },
   },

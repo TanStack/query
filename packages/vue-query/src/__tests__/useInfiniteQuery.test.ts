@@ -1,11 +1,10 @@
 import { skipToken } from '@tanstack/query-core'
 import { createKey, sleep } from '@tanstack/query-test-utils'
+import { infiniteQueryOptions, useInfiniteQuery } from '@tanstack/vue-query'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { computed, isVue2, isVue3, ref } from 'vue-demi'
-import { infiniteQueryOptions } from '../infiniteQueryOptions'
-import { useInfiniteQuery } from '../useInfiniteQuery'
 
-vi.mock(import('../useQueryClient'))
+vi.mock('../useQueryClient')
 
 describe('useInfiniteQuery', () => {
   beforeEach(() => {

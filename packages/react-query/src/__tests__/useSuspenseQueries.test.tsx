@@ -1,4 +1,10 @@
 import { createKey, sleep } from '@tanstack/query-test-utils'
+import {
+  QueryClient,
+  skipToken,
+  useSuspenseQueries,
+  useSuspenseQuery,
+} from '@tanstack/react-query'
 import { act, fireEvent, render } from '@testing-library/react'
 import * as React from 'react'
 import { ErrorBoundary } from 'react-error-boundary'
@@ -12,14 +18,11 @@ import {
   it,
   vi,
 } from 'vitest'
-import {
-  QueryClient,
-  skipToken,
-  useSuspenseQueries,
-  useSuspenseQuery,
-} from '..'
 import { renderWithClient } from './utils'
-import type { UseSuspenseQueryOptions, UseSuspenseQueryResult } from '..'
+import type {
+  UseSuspenseQueryOptions,
+  UseSuspenseQueryResult,
+} from '@tanstack/react-query'
 
 describe('useSuspenseQueries', () => {
   let queryClient: QueryClient
@@ -272,6 +275,7 @@ describe('useSuspenseQueries', () => {
     await act(() => vi.advanceTimersByTimeAsync(30))
     expect(rendered.getByText('data')).toBeInTheDocument()
 
+    expect(spy).toHaveBeenCalledTimes(1)
     expect(spy).toHaveBeenCalledWith([
       expect.objectContaining({ data: { value: 10 } }),
       expect.objectContaining({ data: { value: 20 } }),

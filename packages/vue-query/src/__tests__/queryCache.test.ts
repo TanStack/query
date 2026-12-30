@@ -1,7 +1,7 @@
 import { QueryCache as QueryCacheOrigin } from '@tanstack/query-core'
+import { QueryCache } from '@tanstack/vue-query'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ref } from 'vue-demi'
-import { QueryCache } from '../queryCache'
 
 describe('QueryCache', () => {
   beforeEach(() => {

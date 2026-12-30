@@ -8,7 +8,7 @@ import { provideAngularQueryChangeDetection } from './test-utils'
 describe('injectIsRestoring', () => {
   let queryClient: QueryClient
 
-  it('returns false by default when provideIsRestoring is not used', () => {
+  it('should return false by default when provideIsRestoring is not used', () => {
     queryClient = new QueryClient()
 
     TestBed.configureTestingModule({
@@ -25,7 +25,7 @@ describe('injectIsRestoring', () => {
     expect(isRestoring()).toBe(false)
   })
 
-  it('resolves a restoration signal factory in the injection context', () => {
+  it('should resolve a restoration signal factory in the injection context', () => {
     const state = signal(true)
     const token = new InjectionToken<typeof state>('restoration state')
     TestBed.configureTestingModule({
@@ -43,7 +43,7 @@ describe('injectIsRestoring', () => {
     expect(TestBed.runInInjectionContext(injectIsRestoring)).toBe(isRestoring)
   })
 
-  it('throws NG0203 with descriptive error outside injection context', () => {
+  it('should throw NG0203 with descriptive error outside injection context', () => {
     expect(() => {
       injectIsRestoring()
     }).toThrow(/NG0203(.*?)injectIsRestoring/)

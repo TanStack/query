@@ -1,5 +1,5 @@
+import { environmentManager, isServer } from '@tanstack/query-core'
 import { afterEach, describe, expect, it } from 'vitest'
-import { environmentManager, isServer } from '..'
 
 describe('environmentManager', () => {
   afterEach(() => {

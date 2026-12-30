@@ -1,6 +1,6 @@
 import { createKey } from '@tanstack/query-test-utils'
+import { skipToken, usePrefetchInfiniteQuery } from '@tanstack/react-query'
 import { assertType, describe, expectTypeOf, it } from 'vitest'
-import { skipToken, usePrefetchInfiniteQuery } from '..'
 
 describe('usePrefetchInfiniteQuery', () => {
   it('should return nothing', () => {

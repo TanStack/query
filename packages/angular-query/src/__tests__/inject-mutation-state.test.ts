@@ -35,7 +35,7 @@ describe('injectMutationState', () => {
     vi.useRealTimers()
   })
 
-  it('publishes selected mutation values unchanged and compares snapshot entries by identity', () => {
+  it('should publish selected mutation values unchanged and compare snapshot entries by identity', () => {
     const version = signal('before')
     queryClient.getMutationCache().build(queryClient, { mutationKey: ['a'] })
     queryClient.getMutationCache().build(queryClient, { mutationKey: ['b'] })
@@ -100,7 +100,7 @@ describe('injectMutationState', () => {
       expect(mutationState()).toStrictEqual([variables])
     })
 
-    it('reactive options should update injectMutationState', () => {
+    it('should update injectMutationState with reactive options', () => {
       const mutationKey1 = ['mutation1']
       const mutationKey2 = ['mutation2']
       const variables1 = 'foo123'
@@ -137,7 +137,7 @@ describe('injectMutationState', () => {
       expect(mutationState()).toStrictEqual([variables2])
     })
 
-    it('preserves result identity when an unrelated mutation changes', () => {
+    it('should preserve result identity when an unrelated mutation changes', () => {
       const mutationState = TestBed.runInInjectionContext(() =>
         injectMutationState(() => ({
           filters: { mutationKey: ['matching'] },
@@ -242,7 +242,7 @@ describe('injectMutationState', () => {
     })
 
     describe('injection context', () => {
-      it('throws NG0203 with descriptive error outside injection context', () => {
+      it('should throw NG0203 with descriptive error outside injection context', () => {
         expect(() => {
           injectMutationState()
         }).toThrow(/NG0203(.*?)injectMutationState/)

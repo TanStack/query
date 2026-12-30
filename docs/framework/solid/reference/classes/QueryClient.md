@@ -36,9 +36,7 @@ Defined in: [packages/solid-query/src/QueryClient.ts:118](https://github.com/Tan
 
 #### Overrides
 
-```ts
-QueryCoreClient.constructor
-```
+`QueryCoreClient.constructor`
 
 ## Methods
 
@@ -48,7 +46,7 @@ QueryCoreClient.constructor
 cancelQueries<TTaggedQueryKey extends readonly unknown[] = readonly unknown[]>(filters?: QueryFilters<TTaggedQueryKey>, cancelOptions?: CancelOptions): Promise<void>;
 ```
 
-Defined in: [packages/query-core/src/queryClient.ts:462](https://github.com/TanStack/query/blob/main/packages/query-core/src/queryClient.ts#L462)
+Defined in: [packages/query-core/src/queryClient.ts:466](https://github.com/TanStack/query/blob/main/packages/query-core/src/queryClient.ts#L466)
 
 Cancels outgoing fetches for queries matching the given filters. Most useful when performing
 optimistic updates, since any outgoing refetch that resolves afterwards would otherwise
@@ -93,9 +91,7 @@ await queryClient.cancelQueries({ queryKey: ['posts'], exact: true })
 
 #### Inherited from
 
-```ts
-QueryCoreClient.cancelQueries
-```
+`QueryCoreClient.cancelQueries`
 
 ***
 
@@ -105,7 +101,7 @@ QueryCoreClient.cancelQueries
 clear(): void;
 ```
 
-Defined in: [packages/query-core/src/queryClient.ts:1175](https://github.com/TanStack/query/blob/main/packages/query-core/src/queryClient.ts#L1175)
+Defined in: [packages/query-core/src/queryClient.ts:1179](https://github.com/TanStack/query/blob/main/packages/query-core/src/queryClient.ts#L1179)
 
 Clears both the query cache and the mutation cache this client is connected to.
 This clears their garbage collection timers and cancels in-flight query fetches.
@@ -126,9 +122,7 @@ queryClient.clear()
 
 #### Inherited from
 
-```ts
-QueryCoreClient.clear
-```
+`QueryCoreClient.clear`
 
 ***
 
@@ -138,7 +132,7 @@ QueryCoreClient.clear
 defaultMutationOptions<T extends MutationOptions<any, any, any, any>>(options?: T): T;
 ```
 
-Defined in: [packages/query-core/src/queryClient.ts:1148](https://github.com/TanStack/query/blob/main/packages/query-core/src/queryClient.ts#L1148)
+Defined in: [packages/query-core/src/queryClient.ts:1152](https://github.com/TanStack/query/blob/main/packages/query-core/src/queryClient.ts#L1152)
 
 The mutation counterpart of [QueryClient#defaultQueryOptions](#defaultqueryoptions). Called by framework
 adapters (e.g. inside `useMutation`) to merge the client's `defaultOptions.mutations`, then
@@ -167,9 +161,7 @@ The defaulted options.
 
 #### Inherited from
 
-```ts
-QueryCoreClient.defaultMutationOptions
-```
+`QueryCoreClient.defaultMutationOptions`
 
 ***
 
@@ -181,7 +173,7 @@ defaultQueryOptions<TQueryFnData = unknown, TError = Error, TData = TQueryFnData
 | DefaultedQueryObserverOptions<TQueryFnData, TError, TData, TQueryData, TQueryKey>): DefaultedQueryObserverOptions<TQueryFnData, TError, TData, TQueryData, TQueryKey>;
 ```
 
-Defined in: [packages/query-core/src/queryClient.ts:1059](https://github.com/TanStack/query/blob/main/packages/query-core/src/queryClient.ts#L1059)
+Defined in: [packages/query-core/src/queryClient.ts:1063](https://github.com/TanStack/query/blob/main/packages/query-core/src/queryClient.ts#L1063)
 
 Called by framework adapters (e.g. inside `useQuery`) to resolve the options passed by the
 caller into their final, defaulted form: merging the client's own `defaultOptions.queries`,
@@ -232,9 +224,7 @@ The defaulted options, with `queryHash` and dependent defaults (e.g.
 
 #### Inherited from
 
-```ts
-QueryCoreClient.defaultQueryOptions
-```
+`QueryCoreClient.defaultQueryOptions`
 
 ***
 
@@ -244,7 +234,7 @@ QueryCoreClient.defaultQueryOptions
 ensureInfiniteQueryData<TQueryFnData, TError = Error, TData = TQueryFnData, TQueryKey extends readonly unknown[] = readonly unknown[], TPageParam = unknown>(options: EnsureInfiniteQueryDataOptions<TQueryFnData, TError, TData, TQueryKey, TPageParam>): Promise<InfiniteData<TData, TPageParam>>;
 ```
 
-Defined in: [packages/query-core/src/queryClient.ts:814](https://github.com/TanStack/query/blob/main/packages/query-core/src/queryClient.ts#L814)
+Defined in: [packages/query-core/src/queryClient.ts:818](https://github.com/TanStack/query/blob/main/packages/query-core/src/queryClient.ts#L818)
 
 Returns the cached data of an infinite query, or fetches it if there is none. With
 `revalidateIfStale`, stale cached data is also refetched in the background.
@@ -292,9 +282,7 @@ Use queryClient.infiniteQuery({ ...options, staleTime: 'static' }) instead. This
 
 #### Inherited from
 
-```ts
-QueryCoreClient.ensureInfiniteQueryData
-```
+`QueryCoreClient.ensureInfiniteQueryData`
 
 ***
 
@@ -304,7 +292,7 @@ QueryCoreClient.ensureInfiniteQueryData
 ensureQueryData<TQueryFnData, TError = Error, TData = TQueryFnData, TQueryKey extends readonly unknown[] = readonly unknown[]>(options: EnsureQueryDataOptions<TQueryFnData, TError, TData, TQueryKey>): Promise<TData>;
 ```
 
-Defined in: [packages/query-core/src/queryClient.ts:208](https://github.com/TanStack/query/blob/main/packages/query-core/src/queryClient.ts#L208)
+Defined in: [packages/query-core/src/queryClient.ts:211](https://github.com/TanStack/query/blob/main/packages/query-core/src/queryClient.ts#L211)
 
 Returns the cached data of a query, or fetches it if there is none. With `revalidateIfStale`,
 stale cached data is also refetched in the background.
@@ -349,9 +337,7 @@ Use queryClient.query({ ...options, staleTime: 'static' }) instead. This method 
 
 #### Inherited from
 
-```ts
-QueryCoreClient.ensureQueryData
-```
+`QueryCoreClient.ensureQueryData`
 
 ***
 
@@ -361,7 +347,7 @@ QueryCoreClient.ensureQueryData
 fetchInfiniteQuery<TQueryFnData, TError = Error, TData = TQueryFnData, TQueryKey extends readonly unknown[] = readonly unknown[], TPageParam = unknown>(options: FetchInfiniteQueryOptions<TQueryFnData, TError, TData, TQueryKey, TPageParam>): Promise<InfiniteData<TData, TPageParam>>;
 ```
 
-Defined in: [packages/query-core/src/queryClient.ts:760](https://github.com/TanStack/query/blob/main/packages/query-core/src/queryClient.ts#L760)
+Defined in: [packages/query-core/src/queryClient.ts:764](https://github.com/TanStack/query/blob/main/packages/query-core/src/queryClient.ts#L764)
 
 Fetches and caches an infinite query, or returns its cached data if it isn't stale.
 
@@ -408,9 +394,7 @@ Use queryClient.infiniteQuery(options) instead. This method will be removed in t
 
 #### Inherited from
 
-```ts
-QueryCoreClient.fetchInfiniteQuery
-```
+`QueryCoreClient.fetchInfiniteQuery`
 
 ***
 
@@ -420,7 +404,7 @@ QueryCoreClient.fetchInfiniteQuery
 fetchQuery<TQueryFnData, TError = Error, TData = TQueryFnData, TQueryKey extends readonly unknown[] = readonly unknown[], TPageParam = never>(options: FetchQueryOptions<TQueryFnData, TError, TData, TQueryKey, TPageParam>): Promise<TData>;
 ```
 
-Defined in: [packages/query-core/src/queryClient.ts:651](https://github.com/TanStack/query/blob/main/packages/query-core/src/queryClient.ts#L651)
+Defined in: [packages/query-core/src/queryClient.ts:655](https://github.com/TanStack/query/blob/main/packages/query-core/src/queryClient.ts#L655)
 
 Fetches and caches a query, or returns its cached data if it isn't stale. Unlike in observers,
 the fetch isn't retried unless `retry` is set.
@@ -469,9 +453,7 @@ Use queryClient.query(options) instead. This method will be removed in the next 
 
 #### Inherited from
 
-```ts
-QueryCoreClient.fetchQuery
-```
+`QueryCoreClient.fetchQuery`
 
 ***
 
@@ -481,7 +463,7 @@ QueryCoreClient.fetchQuery
 getDefaultOptions(): DefaultOptions;
 ```
 
-Defined in: [packages/query-core/src/queryClient.ts:898](https://github.com/TanStack/query/blob/main/packages/query-core/src/queryClient.ts#L898)
+Defined in: [packages/query-core/src/queryClient.ts:902](https://github.com/TanStack/query/blob/main/packages/query-core/src/queryClient.ts#L902)
 
 Returns the default options that were set when creating the client, or via
 [QueryClient#setDefaultOptions](#setdefaultoptions).
@@ -503,9 +485,7 @@ const defaultOptions = queryClient.getDefaultOptions()
 
 #### Inherited from
 
-```ts
-QueryCoreClient.getDefaultOptions
-```
+`QueryCoreClient.getDefaultOptions`
 
 ***
 
@@ -515,7 +495,7 @@ QueryCoreClient.getDefaultOptions
 getMutationCache(): MutationCache;
 ```
 
-Defined in: [packages/query-core/src/queryClient.ts:882](https://github.com/TanStack/query/blob/main/packages/query-core/src/queryClient.ts#L882)
+Defined in: [packages/query-core/src/queryClient.ts:886](https://github.com/TanStack/query/blob/main/packages/query-core/src/queryClient.ts#L886)
 
 Returns the mutation cache this client is connected to.
 
@@ -537,9 +517,7 @@ const mutations = mutationCache.findAll({ status: 'pending' })
 
 #### Inherited from
 
-```ts
-QueryCoreClient.getMutationCache
-```
+`QueryCoreClient.getMutationCache`
 
 ***
 
@@ -549,7 +527,7 @@ QueryCoreClient.getMutationCache
 getMutationDefaults(mutationKey: readonly unknown[]): OmitKeyof<MutationObserverOptions<any, any, any, any>, "mutationKey">;
 ```
 
-Defined in: [packages/query-core/src/queryClient.ts:1031](https://github.com/TanStack/query/blob/main/packages/query-core/src/queryClient.ts#L1031)
+Defined in: [packages/query-core/src/queryClient.ts:1035](https://github.com/TanStack/query/blob/main/packages/query-core/src/queryClient.ts#L1035)
 
 Returns the default options registered for mutations whose mutation key partially matches
 the given `mutationKey`, via [QueryClient#setMutationDefaults](#setmutationdefaults). If multiple registered
@@ -578,9 +556,7 @@ const defaultOptions = queryClient.getMutationDefaults(['addPost'])
 
 #### Inherited from
 
-```ts
-QueryCoreClient.getMutationDefaults
-```
+`QueryCoreClient.getMutationDefaults`
 
 ***
 
@@ -590,7 +566,7 @@ QueryCoreClient.getMutationDefaults
 getQueriesData<TQueryFnData = unknown, TQueryFilters extends QueryFilters<any> = QueryFilters<readonly unknown[]>>(filters: TQueryFilters): [readonly unknown[], TQueryFnData | undefined][];
 ```
 
-Defined in: [packages/query-core/src/queryClient.ts:254](https://github.com/TanStack/query/blob/main/packages/query-core/src/queryClient.ts#L254)
+Defined in: [packages/query-core/src/queryClient.ts:257](https://github.com/TanStack/query/blob/main/packages/query-core/src/queryClient.ts#L257)
 
 Imperative (non-reactive) way to retrieve the cached data of multiple queries at once.
 Only queries matching the given filters are returned; if none match, an empty array is
@@ -638,9 +614,7 @@ const data = queryClient.getQueriesData({ queryKey: ['posts'] })
 
 #### Inherited from
 
-```ts
-QueryCoreClient.getQueriesData
-```
+`QueryCoreClient.getQueriesData`
 
 ***
 
@@ -650,7 +624,7 @@ QueryCoreClient.getQueriesData
 getQueryCache(): QueryCache;
 ```
 
-Defined in: [packages/query-core/src/queryClient.ts:866](https://github.com/TanStack/query/blob/main/packages/query-core/src/queryClient.ts#L866)
+Defined in: [packages/query-core/src/queryClient.ts:870](https://github.com/TanStack/query/blob/main/packages/query-core/src/queryClient.ts#L870)
 
 Returns the query cache this client is connected to.
 
@@ -672,9 +646,7 @@ const queries = queryCache.findAll({ queryKey: ['posts'] })
 
 #### Inherited from
 
-```ts
-QueryCoreClient.getQueryCache
-```
+`QueryCoreClient.getQueryCache`
 
 ***
 
@@ -684,7 +656,7 @@ QueryCoreClient.getQueryCache
 getQueryData<TQueryFnData = unknown, TTaggedQueryKey extends readonly unknown[] = readonly unknown[], TInferredQueryFnData = InferDataFromTag<TQueryFnData, TTaggedQueryKey>>(queryKey: TTaggedQueryKey): TInferredQueryFnData | undefined;
 ```
 
-Defined in: [packages/query-core/src/queryClient.ts:188](https://github.com/TanStack/query/blob/main/packages/query-core/src/queryClient.ts#L188)
+Defined in: [packages/query-core/src/queryClient.ts:191](https://github.com/TanStack/query/blob/main/packages/query-core/src/queryClient.ts#L191)
 
 Imperative (non-reactive) way to retrieve data for a QueryKey.
 Should only be used in callbacks or functions where reading the latest data is necessary, e.g. for optimistic updates.
@@ -726,9 +698,7 @@ The cached data for the query, or `undefined` if no query with this key has been
 
 #### Inherited from
 
-```ts
-QueryCoreClient.getQueryData
-```
+`QueryCoreClient.getQueryData`
 
 ***
 
@@ -738,7 +708,7 @@ QueryCoreClient.getQueryData
 getQueryDefaults(queryKey: readonly unknown[]): OmitKeyof<QueryObserverOptions<any, any, any, any, any>, "queryKey">;
 ```
 
-Defined in: [packages/query-core/src/queryClient.ts:971](https://github.com/TanStack/query/blob/main/packages/query-core/src/queryClient.ts#L971)
+Defined in: [packages/query-core/src/queryClient.ts:975](https://github.com/TanStack/query/blob/main/packages/query-core/src/queryClient.ts#L975)
 
 Returns the default options registered for queries whose query key partially matches the
 given `queryKey`, via [QueryClient#setQueryDefaults](#setquerydefaults). If multiple registered defaults
@@ -767,9 +737,7 @@ const defaultOptions = queryClient.getQueryDefaults(['posts'])
 
 #### Inherited from
 
-```ts
-QueryCoreClient.getQueryDefaults
-```
+`QueryCoreClient.getQueryDefaults`
 
 ***
 
@@ -781,7 +749,7 @@ getQueryState<TQueryFnData = unknown, TError = Error, TTaggedQueryKey extends re
   | undefined;
 ```
 
-Defined in: [packages/query-core/src/queryClient.ts:371](https://github.com/TanStack/query/blob/main/packages/query-core/src/queryClient.ts#L371)
+Defined in: [packages/query-core/src/queryClient.ts:375](https://github.com/TanStack/query/blob/main/packages/query-core/src/queryClient.ts#L375)
 
 Imperative (non-reactive) way to retrieve an existing query's state. If the query does not
 exist, `undefined` is returned.
@@ -832,9 +800,7 @@ console.log(state?.dataUpdatedAt)
 
 #### Inherited from
 
-```ts
-QueryCoreClient.getQueryState
-```
+`QueryCoreClient.getQueryState`
 
 ***
 
@@ -844,7 +810,7 @@ QueryCoreClient.getQueryState
 infiniteQuery<TQueryFnData, TError = Error, TData = InfiniteData<TQueryFnData, unknown>, TQueryKey extends readonly unknown[] = readonly unknown[], TPageParam = unknown>(options: InfiniteQueryExecuteOptions<TQueryFnData, TError, TData, TQueryKey, TPageParam>): Promise<TData[] extends InfiniteData<TQueryFnData, unknown>[] ? InfiniteData<TQueryFnData, TPageParam> : TData>;
 ```
 
-Defined in: [packages/query-core/src/queryClient.ts:730](https://github.com/TanStack/query/blob/main/packages/query-core/src/queryClient.ts#L730)
+Defined in: [packages/query-core/src/queryClient.ts:734](https://github.com/TanStack/query/blob/main/packages/query-core/src/queryClient.ts#L734)
 
 Asynchronous method to fetch and cache an infinite query, resolving with an
 [InfiniteData](../interfaces/InfiniteData.md) object or throwing with the error.
@@ -911,9 +877,7 @@ try {
 
 #### Inherited from
 
-```ts
-QueryCoreClient.infiniteQuery
-```
+`QueryCoreClient.infiniteQuery`
 
 ***
 
@@ -923,7 +887,7 @@ QueryCoreClient.infiniteQuery
 invalidateQueries<TTaggedQueryKey extends readonly unknown[] = readonly unknown[]>(filters?: InvalidateQueryFilters<TTaggedQueryKey>, options?: InvalidateOptions): Promise<void>;
 ```
 
-Defined in: [packages/query-core/src/queryClient.ts:495](https://github.com/TanStack/query/blob/main/packages/query-core/src/queryClient.ts#L495)
+Defined in: [packages/query-core/src/queryClient.ts:499](https://github.com/TanStack/query/blob/main/packages/query-core/src/queryClient.ts#L499)
 
 Marks queries matching the given filters as invalidated. Unlike
 [QueryClient#removeQueries](#removequeries), invalidated queries stay in the cache.
@@ -969,9 +933,7 @@ await queryClient.invalidateQueries({ queryKey: ['posts'], refetchType: 'active'
 
 #### Inherited from
 
-```ts
-QueryCoreClient.invalidateQueries
-```
+`QueryCoreClient.invalidateQueries`
 
 ***
 
@@ -981,7 +943,7 @@ QueryCoreClient.invalidateQueries
 isFetching(filters?: Omit<QueryFilters<readonly unknown[]>, "fetchStatus">): number;
 ```
 
-Defined in: [packages/query-core/src/queryClient.ts:151](https://github.com/TanStack/query/blob/main/packages/query-core/src/queryClient.ts#L151)
+Defined in: [packages/query-core/src/queryClient.ts:154](https://github.com/TanStack/query/blob/main/packages/query-core/src/queryClient.ts#L154)
 
 Returns the number of queries in the cache that are currently fetching, optionally
 matching a set of filters. This includes background-fetching, loading new pages, and
@@ -1012,9 +974,7 @@ if (queryClient.isFetching()) {
 
 #### Inherited from
 
-```ts
-QueryCoreClient.isFetching
-```
+`QueryCoreClient.isFetching`
 
 ***
 
@@ -1024,7 +984,7 @@ QueryCoreClient.isFetching
 isMutating<TMutationFilters extends MutationFilters<any, any, unknown, unknown> = MutationFilters<any, any, unknown, unknown>>(filters?: NoInfer<Omit<TMutationFilters, "status">>): number;
 ```
 
-Defined in: [packages/query-core/src/queryClient.ts:169](https://github.com/TanStack/query/blob/main/packages/query-core/src/queryClient.ts#L169)
+Defined in: [packages/query-core/src/queryClient.ts:172](https://github.com/TanStack/query/blob/main/packages/query-core/src/queryClient.ts#L172)
 
 Returns the number of mutations in the cache that are currently pending, optionally
 matching a set of filters.
@@ -1060,9 +1020,7 @@ if (queryClient.isMutating()) {
 
 #### Inherited from
 
-```ts
-QueryCoreClient.isMutating
-```
+`QueryCoreClient.isMutating`
 
 ***
 
@@ -1072,7 +1030,7 @@ QueryCoreClient.isMutating
 mount(): void;
 ```
 
-Defined in: [packages/query-core/src/queryClient.ts:103](https://github.com/TanStack/query/blob/main/packages/query-core/src/queryClient.ts#L103)
+Defined in: [packages/query-core/src/queryClient.ts:106](https://github.com/TanStack/query/blob/main/packages/query-core/src/queryClient.ts#L106)
 
 Called by a framework adapter's `QueryClientProvider`-equivalent when it mounts, to start
 listening for focus/online events and resume paused mutations. Ref-counted via an internal
@@ -1085,9 +1043,7 @@ the shared listeners until the last one unmounts.
 
 #### Inherited from
 
-```ts
-QueryCoreClient.mount
-```
+`QueryCoreClient.mount`
 
 ***
 
@@ -1097,7 +1053,7 @@ QueryCoreClient.mount
 prefetchInfiniteQuery<TQueryFnData, TError = Error, TData = TQueryFnData, TQueryKey extends readonly unknown[] = readonly unknown[], TPageParam = unknown>(options: FetchInfiniteQueryOptions<TQueryFnData, TError, TData, TQueryKey, TPageParam>): Promise<void>;
 ```
 
-Defined in: [packages/query-core/src/queryClient.ts:787](https://github.com/TanStack/query/blob/main/packages/query-core/src/queryClient.ts#L787)
+Defined in: [packages/query-core/src/queryClient.ts:791](https://github.com/TanStack/query/blob/main/packages/query-core/src/queryClient.ts#L791)
 
 Fetches and caches an infinite query like [QueryClient#fetchInfiniteQuery](#fetchinfinitequery), but ignores
 the result and any error.
@@ -1144,9 +1100,7 @@ Use queryClient.infiniteQuery(options) instead. You can swallow errors with `.ca
 
 #### Inherited from
 
-```ts
-QueryCoreClient.prefetchInfiniteQuery
-```
+`QueryCoreClient.prefetchInfiniteQuery`
 
 ***
 
@@ -1156,7 +1110,7 @@ QueryCoreClient.prefetchInfiniteQuery
 prefetchQuery<TQueryFnData = unknown, TError = Error, TData = TQueryFnData, TQueryKey extends readonly unknown[] = readonly unknown[]>(options: FetchQueryOptions<TQueryFnData, TError, TData, TQueryKey>): Promise<void>;
 ```
 
-Defined in: [packages/query-core/src/queryClient.ts:690](https://github.com/TanStack/query/blob/main/packages/query-core/src/queryClient.ts#L690)
+Defined in: [packages/query-core/src/queryClient.ts:694](https://github.com/TanStack/query/blob/main/packages/query-core/src/queryClient.ts#L694)
 
 Fetches and caches a query like [QueryClient#fetchQuery](#fetchquery), but ignores the result and any
 error.
@@ -1200,9 +1154,7 @@ Use queryClient.query(options) instead. You can swallow errors with `.catch(noop
 
 #### Inherited from
 
-```ts
-QueryCoreClient.prefetchQuery
-```
+`QueryCoreClient.prefetchQuery`
 
 ***
 
@@ -1212,7 +1164,7 @@ QueryCoreClient.prefetchQuery
 query<TQueryFnData, TError = Error, TData = TQueryFnData, TQueryData = TQueryFnData, TQueryKey extends readonly unknown[] = readonly unknown[], TPageParam = never>(options: QueryExecuteOptions<TQueryFnData, TError, TData, TQueryData, TQueryKey, TPageParam>): Promise<TData>;
 ```
 
-Defined in: [packages/query-core/src/queryClient.ts:599](https://github.com/TanStack/query/blob/main/packages/query-core/src/queryClient.ts#L599)
+Defined in: [packages/query-core/src/queryClient.ts:603](https://github.com/TanStack/query/blob/main/packages/query-core/src/queryClient.ts#L603)
 
 Asynchronous method to fetch and cache a query, resolving with the data or throwing with
 the error.
@@ -1289,9 +1241,7 @@ try {
 
 #### Inherited from
 
-```ts
-QueryCoreClient.query
-```
+`QueryCoreClient.query`
 
 ***
 
@@ -1301,7 +1251,7 @@ QueryCoreClient.query
 refetchQueries<TTaggedQueryKey extends readonly unknown[] = readonly unknown[]>(filters?: RefetchQueryFilters<TTaggedQueryKey>, options?: RefetchOptions): Promise<void>;
 ```
 
-Defined in: [packages/query-core/src/queryClient.ts:540](https://github.com/TanStack/query/blob/main/packages/query-core/src/queryClient.ts#L540)
+Defined in: [packages/query-core/src/queryClient.ts:544](https://github.com/TanStack/query/blob/main/packages/query-core/src/queryClient.ts#L544)
 
 Refetches queries matching the given filters, regardless of whether they are stale. Without
 filters, every query in the cache is refetched. Queries that are disabled, or static (only
@@ -1352,9 +1302,7 @@ await queryClient.refetchQueries({ queryKey: ['posts'], type: 'active' })
 
 #### Inherited from
 
-```ts
-QueryCoreClient.refetchQueries
-```
+`QueryCoreClient.refetchQueries`
 
 ***
 
@@ -1364,7 +1312,7 @@ QueryCoreClient.refetchQueries
 removeQueries<TTaggedQueryKey extends readonly unknown[] = readonly unknown[]>(filters?: QueryFilters<TTaggedQueryKey>): void;
 ```
 
-Defined in: [packages/query-core/src/queryClient.ts:398](https://github.com/TanStack/query/blob/main/packages/query-core/src/queryClient.ts#L398)
+Defined in: [packages/query-core/src/queryClient.ts:402](https://github.com/TanStack/query/blob/main/packages/query-core/src/queryClient.ts#L402)
 
 Removes queries from the cache that match the given filters. Unlike
 [QueryClient#invalidateQueries](#invalidatequeries) or [QueryClient#refetchQueries](#refetchqueries), this removes
@@ -1398,9 +1346,7 @@ queryClient.removeQueries({ queryKey: ['posts'], exact: true })
 
 #### Inherited from
 
-```ts
-QueryCoreClient.removeQueries
-```
+`QueryCoreClient.removeQueries`
 
 ***
 
@@ -1410,7 +1356,7 @@ QueryCoreClient.removeQueries
 resetQueries<TTaggedQueryKey extends readonly unknown[] = readonly unknown[]>(filters?: QueryFilters<TTaggedQueryKey>, options?: ResetOptions): Promise<void>;
 ```
 
-Defined in: [packages/query-core/src/queryClient.ts:423](https://github.com/TanStack/query/blob/main/packages/query-core/src/queryClient.ts#L423)
+Defined in: [packages/query-core/src/queryClient.ts:427](https://github.com/TanStack/query/blob/main/packages/query-core/src/queryClient.ts#L427)
 
 Resets queries matching the given filters back to their initial state (e.g. any
 `initialData`), notifying subscribers rather than removing them. Active queries among the
@@ -1452,9 +1398,7 @@ await queryClient.resetQueries({ queryKey: ['posts'], exact: true })
 
 #### Inherited from
 
-```ts
-QueryCoreClient.resetQueries
-```
+`QueryCoreClient.resetQueries`
 
 ***
 
@@ -1464,7 +1408,7 @@ QueryCoreClient.resetQueries
 resumePausedMutations(): Promise<unknown>;
 ```
 
-Defined in: [packages/query-core/src/queryClient.ts:847](https://github.com/TanStack/query/blob/main/packages/query-core/src/queryClient.ts#L847)
+Defined in: [packages/query-core/src/queryClient.ts:851](https://github.com/TanStack/query/blob/main/packages/query-core/src/queryClient.ts#L851)
 
 Resumes mutations that were paused because there was no network connection. Does nothing
 (resolving immediately) if the client is currently offline.
@@ -1486,9 +1430,7 @@ await queryClient.resumePausedMutations()
 
 #### Inherited from
 
-```ts
-QueryCoreClient.resumePausedMutations
-```
+`QueryCoreClient.resumePausedMutations`
 
 ***
 
@@ -1498,7 +1440,7 @@ QueryCoreClient.resumePausedMutations
 setDefaultOptions(options: DefaultOptions): void;
 ```
 
-Defined in: [packages/query-core/src/queryClient.ts:919](https://github.com/TanStack/query/blob/main/packages/query-core/src/queryClient.ts#L919)
+Defined in: [packages/query-core/src/queryClient.ts:923](https://github.com/TanStack/query/blob/main/packages/query-core/src/queryClient.ts#L923)
 
 Dynamically sets the default options for this client, overwriting any previously defined
 default options.
@@ -1534,9 +1476,7 @@ queryClient.setDefaultOptions({
 
 #### Inherited from
 
-```ts
-QueryCoreClient.setDefaultOptions
-```
+`QueryCoreClient.setDefaultOptions`
 
 ***
 
@@ -1546,7 +1486,7 @@ QueryCoreClient.setDefaultOptions
 setMutationDefaults<TData = unknown, TError = Error, TVariables = void, TOnMutateResult = unknown>(mutationKey: readonly unknown[], options: OmitKeyof<MutationObserverOptions<TData, TError, TVariables, TOnMutateResult>, "mutationKey">): void;
 ```
 
-Defined in: [packages/query-core/src/queryClient.ts:1001](https://github.com/TanStack/query/blob/main/packages/query-core/src/queryClient.ts#L1001)
+Defined in: [packages/query-core/src/queryClient.ts:1005](https://github.com/TanStack/query/blob/main/packages/query-core/src/queryClient.ts#L1005)
 
 Sets default options for mutations whose mutation key partially matches the given
 `mutationKey`. As with [QueryClient#setQueryDefaults](#setquerydefaults), the order of registration
@@ -1600,9 +1540,7 @@ queryClient.setMutationDefaults(['addPost'], { mutationFn: addPost })
 
 #### Inherited from
 
-```ts
-QueryCoreClient.setMutationDefaults
-```
+`QueryCoreClient.setMutationDefaults`
 
 ***
 
@@ -1616,7 +1554,7 @@ setQueriesData<TQueryFnData, TQueryFilters extends QueryFilters<any> = QueryFilt
 ): [readonly unknown[], TQueryFnData | undefined][];
 ```
 
-Defined in: [packages/query-core/src/queryClient.ts:339](https://github.com/TanStack/query/blob/main/packages/query-core/src/queryClient.ts#L339)
+Defined in: [packages/query-core/src/queryClient.ts:343](https://github.com/TanStack/query/blob/main/packages/query-core/src/queryClient.ts#L343)
 
 Synchronous way to immediately update the cached data of multiple queries at once, using
 filters or partial query key matching. Only queries that already exist and match the given
@@ -1671,9 +1609,7 @@ queryClient.setQueriesData({ queryKey: ['posts'] }, (oldPosts) =>
 
 #### Inherited from
 
-```ts
-QueryCoreClient.setQueriesData
-```
+`QueryCoreClient.setQueriesData`
 
 ***
 
@@ -1684,12 +1620,12 @@ setQueryData<TQueryFnData = unknown, TTaggedQueryKey extends readonly unknown[] 
    queryKey: TTaggedQueryKey, 
    updater: Updater<
   | InferDataFromTag<NoInfer<TQueryFnData>, TTaggedQueryKey>
-  | undefined, NoInfer<TInferredQueryFnData> | undefined>, 
+  | undefined, DistributiveNoInfer<TInferredQueryFnData> | undefined>, 
    options?: SetDataOptions
 ): NoInfer<TInferredQueryFnData> | undefined;
 ```
 
-Defined in: [packages/query-core/src/queryClient.ts:286](https://github.com/TanStack/query/blob/main/packages/query-core/src/queryClient.ts#L286)
+Defined in: [packages/query-core/src/queryClient.ts:290](https://github.com/TanStack/query/blob/main/packages/query-core/src/queryClient.ts#L290)
 
 Synchronous way to immediately update a query's cached data. If the updater (or the value
 passed) resolves to `undefined`, the cache is left untouched and no query is created;
@@ -1725,10 +1661,11 @@ The query key to set data for.
 
 [`Updater`](../type-aliases/Updater.md)\<
   \| [`InferDataFromTag`](../type-aliases/InferDataFromTag.md)\<`NoInfer`\<`TQueryFnData`\>, `TTaggedQueryKey`\>
-  \| `undefined`, `NoInfer`\<`TInferredQueryFnData`\> \| `undefined`\>
+  \| `undefined`, `DistributiveNoInfer`\<`TInferredQueryFnData`\> \| `undefined`\>
 
 Either the new data, or a function that receives the current data (which
-may be `undefined`) and returns the new data.
+may be `undefined`) and returns the new data. The new data can be `null` if the query data
+type includes `null`.
 
 ##### options?
 
@@ -1754,9 +1691,7 @@ queryClient.setQueryData(['posts'], (oldPosts) => [...oldPosts, newPost])
 
 #### Inherited from
 
-```ts
-QueryCoreClient.setQueryData
-```
+`QueryCoreClient.setQueryData`
 
 ***
 
@@ -1766,7 +1701,7 @@ QueryCoreClient.setQueryData
 setQueryDefaults<TQueryFnData = unknown, TError = Error, TData = TQueryFnData, TQueryData = TQueryFnData>(queryKey: readonly unknown[], options: Partial<OmitKeyof<QueryObserverOptions<TQueryFnData, TError, TData, TQueryData>, "queryKey">>): void;
 ```
 
-Defined in: [packages/query-core/src/queryClient.ts:939](https://github.com/TanStack/query/blob/main/packages/query-core/src/queryClient.ts#L939)
+Defined in: [packages/query-core/src/queryClient.ts:943](https://github.com/TanStack/query/blob/main/packages/query-core/src/queryClient.ts#L943)
 
 Sets default options for queries whose query key partially matches the given `queryKey`.
 
@@ -1821,9 +1756,7 @@ await queryClient.query({ queryKey: ['posts'] })
 
 #### Inherited from
 
-```ts
-QueryCoreClient.setQueryDefaults
-```
+`QueryCoreClient.setQueryDefaults`
 
 ***
 
@@ -1833,7 +1766,7 @@ QueryCoreClient.setQueryDefaults
 unmount(): void;
 ```
 
-Defined in: [packages/query-core/src/queryClient.ts:126](https://github.com/TanStack/query/blob/main/packages/query-core/src/queryClient.ts#L126)
+Defined in: [packages/query-core/src/queryClient.ts:129](https://github.com/TanStack/query/blob/main/packages/query-core/src/queryClient.ts#L129)
 
 The inverse of [QueryClient#mount](#mount) — called by a framework adapter's
 `QueryClientProvider`-equivalent when it unmounts. Only tears down the focus/online
@@ -1845,6 +1778,4 @@ listeners once the mount count returns to `0`.
 
 #### Inherited from
 
-```ts
-QueryCoreClient.unmount
-```
+`QueryCoreClient.unmount`
