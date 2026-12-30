@@ -1,11 +1,16 @@
 import { createKey, sleep } from '@tanstack/query-test-utils'
+import {
+  IsRestoringProvider,
+  QueryCache,
+  QueryClient,
+  useQueries,
+} from '@tanstack/react-query'
 import { fireEvent, render } from '@testing-library/react'
 import * as React from 'react'
 import { ErrorBoundary } from 'react-error-boundary'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { IsRestoringProvider, QueryCache, QueryClient, useQueries } from '..'
 import { renderWithClient } from './utils'
-import type { QueryObserverResult, UseQueryResult } from '..'
+import type { QueryObserverResult, UseQueryResult } from '@tanstack/react-query'
 
 describe('useQueries', () => {
   let queryCache: QueryCache

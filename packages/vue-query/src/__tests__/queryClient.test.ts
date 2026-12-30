@@ -1,11 +1,18 @@
-import { QueryClient as QueryClientOrigin } from '@tanstack/query-core'
+import {
+  QueryCache as CoreQueryCache,
+  QueryClient as QueryClientOrigin,
+  QueryObserver,
+} from '@tanstack/query-core'
+import {
+  MutationCache,
+  QueryCache,
+  QueryClient,
+  infiniteQueryOptions,
+  queryOptions,
+} from '@tanstack/vue-query'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ref, unref } from 'vue-demi'
-import { infiniteQueryOptions } from '../infiniteQueryOptions'
-import { MutationCache } from '../mutationCache'
-import { QueryCache } from '../queryCache'
-import { QueryClient } from '../queryClient'
-import { queryOptions } from '../queryOptions'
+import type { InvalidateQueryFilters } from '@tanstack/query-core'
 
 // Get the prototype methods dynamically
 const prototypeMethods = Object.getOwnPropertyNames(
@@ -91,7 +98,7 @@ describe('QueryCache', () => {
     it('should properly unwrap parameter', () => {
       const queryClient = new QueryClient()
 
-      // oxlint-disable-next-line tanstack-query/no-restricted-syntax -- grandfathered direct test
+      // oxlint-disable-next-line eslint-js/no-restricted-syntax -- grandfathered direct test
       queryClient.ensureQueryData({
         queryKey: queryKeyRef,
         queryFn: fn,
@@ -239,6 +246,58 @@ describe('QueryCache', () => {
   })
 
   describe('invalidateQueries', () => {
+    it('should use the same getter filter for invalidation and refetch', async ({
+      onTestFinished,
+    }) => {
+      const queryClient = new QueryClient()
+      const fetchTodos = vi.fn<() => string>(() => 'updated todos')
+      const fetchProfile = vi.fn<() => string>(() => 'updated profile')
+      const todos = new QueryObserver(queryClient, {
+        queryKey: ['todos'],
+        queryFn: fetchTodos,
+        initialData: 'todos',
+        staleTime: Infinity,
+      })
+      const profile = new QueryObserver(queryClient, {
+        queryKey: ['profile'],
+        queryFn: fetchProfile,
+        initialData: 'profile',
+        staleTime: Infinity,
+      })
+      onTestFinished(todos.subscribe(() => {}))
+      onTestFinished(profile.subscribe(() => {}))
+
+      const target = ref('todos')
+      const getFilters = vi.fn<() => InvalidateQueryFilters>(() => ({
+        queryKey: [target.value],
+      }))
+      const invalidation = queryClient.invalidateQueries(getFilters)
+      target.value = 'profile'
+
+      expect(todos.getCurrentResult().isStale).toBe(true)
+      expect(profile.getCurrentResult().isStale).toBe(false)
+      await invalidation
+      expect(getFilters).toHaveBeenCalledTimes(1)
+      expect(fetchTodos).toHaveBeenCalledTimes(1)
+      expect(fetchProfile).not.toHaveBeenCalled()
+    })
+
+    it('should unwrap refs in a getter filter with a core query cache', async () => {
+      const queryClient = new QueryClient({ queryCache: new CoreQueryCache() })
+      queryClient.setQueryData(queryKeyUnref, 'data')
+      queryClient.setQueryData(['foo', 'other'], 'other')
+
+      await queryClient.invalidateQueries(() => ({
+        queryKey: queryKeyRef,
+        refetchType: 'none',
+      }))
+
+      expect(queryClient.getQueryState(queryKeyUnref)?.isInvalidated).toBe(true)
+      expect(queryClient.getQueryState(['foo', 'other'])?.isInvalidated).toBe(
+        false,
+      )
+    })
+
     it('should properly unwrap 2 parameter', () => {
       const queryClient = new QueryClient()
 
@@ -362,7 +421,7 @@ describe('QueryCache', () => {
     it('should properly unwrap parameter', () => {
       const queryClient = new QueryClient()
 
-      // oxlint-disable-next-line tanstack-query/no-restricted-syntax -- grandfathered direct test
+      // oxlint-disable-next-line eslint-js/no-restricted-syntax -- grandfathered direct test
       queryClient.fetchQuery({
         queryKey: queryKeyRef,
       })
@@ -422,7 +481,7 @@ describe('QueryCache', () => {
     it('should properly unwrap parameters', () => {
       const queryClient = new QueryClient()
 
-      // oxlint-disable-next-line tanstack-query/no-restricted-syntax -- grandfathered direct test
+      // oxlint-disable-next-line eslint-js/no-restricted-syntax -- grandfathered direct test
       queryClient.prefetchQuery({ queryKey: queryKeyRef, queryFn: fn })
 
       expect(QueryClientOrigin.prototype.prefetchQuery).toHaveBeenCalledWith({
@@ -436,7 +495,7 @@ describe('QueryCache', () => {
     it('should properly unwrap parameter', () => {
       const queryClient = new QueryClient()
 
-      // oxlint-disable-next-line tanstack-query/no-restricted-syntax -- grandfathered direct test
+      // oxlint-disable-next-line eslint-js/no-restricted-syntax -- grandfathered direct test
       queryClient.fetchInfiniteQuery({
         queryKey: queryKeyRef,
         getNextPageParam: () => undefined,
@@ -462,7 +521,7 @@ describe('QueryCache', () => {
         getNextPageParam: () => 12,
       })
 
-      // oxlint-disable-next-line tanstack-query/no-restricted-syntax -- grandfathered direct test
+      // oxlint-disable-next-line eslint-js/no-restricted-syntax -- grandfathered direct test
       queryClient.fetchInfiniteQuery(options)
 
       expect(
@@ -533,7 +592,7 @@ describe('QueryCache', () => {
       const queryClient = new QueryClient()
       const getNextPageParam = () => undefined
 
-      // oxlint-disable-next-line tanstack-query/no-restricted-syntax -- grandfathered direct test
+      // oxlint-disable-next-line eslint-js/no-restricted-syntax -- grandfathered direct test
       queryClient.prefetchInfiniteQuery({
         queryKey: queryKeyRef,
         queryFn: fn,

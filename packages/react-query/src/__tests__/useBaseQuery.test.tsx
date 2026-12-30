@@ -1,8 +1,13 @@
 import { createKey } from '@tanstack/query-test-utils'
+import {
+  QueryCache,
+  QueryClient,
+  useQuery,
+  useSuspenseQuery,
+} from '@tanstack/react-query'
 import * as React from 'react'
 import { ErrorBoundary } from 'react-error-boundary'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { QueryCache, QueryClient, useQuery, useSuspenseQuery } from '..'
 import { renderWithClient } from './utils'
 
 describe('useBaseQuery', () => {

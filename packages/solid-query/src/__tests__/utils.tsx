@@ -1,11 +1,11 @@
 import { render } from '@solidjs/testing-library'
 import { onlineManager } from '@tanstack/query-core'
+import { QueryClientProvider } from '@tanstack/solid-query'
 import { Show, createEffect, createSignal, onCleanup } from 'solid-js'
 import { vi } from 'vitest'
-import { QueryClientProvider } from '..'
+import type { QueryClient } from '@tanstack/solid-query'
 import type { JSX, ParentProps } from 'solid-js'
 import type { MockInstance } from 'vitest'
-import type { QueryClient } from '..'
 
 export function renderWithClient(
   client: QueryClient,

@@ -1,12 +1,14 @@
+import {
+  queryOptions,
+  useQueries,
+  useQuery,
+  useSuspenseQuery,
+} from '@tanstack/preact-query'
 import { QueryClient, dataTagSymbol, skipToken } from '@tanstack/query-core'
 import { createKey } from '@tanstack/query-test-utils'
 import { assertType, describe, expectTypeOf, it } from 'vitest'
-import { queryOptions } from '../queryOptions'
-import { useQueries } from '../useQueries'
-import { useQuery } from '../useQuery'
-import { useSuspenseQuery } from '../useSuspenseQuery'
+import type { AnyUseQueryOptions } from '@tanstack/preact-query'
 import type { DataTag, InitialDataFunction } from '@tanstack/query-core'
-import type { AnyUseQueryOptions } from '../types'
 
 // Regression test for exported queryOptions inference under declaration emit.
 // TypeScript should be able to name the return type without expanding the
@@ -106,7 +108,7 @@ describe('queryOptions', () => {
       queryFn: () => Promise.resolve(5),
     })
 
-    // oxlint-disable-next-line tanstack-query/no-restricted-syntax -- grandfathered direct test
+    // oxlint-disable-next-line eslint-js/no-restricted-syntax -- grandfathered direct test
     const data = await new QueryClient().fetchQuery(options)
     expectTypeOf(data).toEqualTypeOf<number>()
   })
