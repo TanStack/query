@@ -113,6 +113,7 @@ export class InfiniteQueryObserver<
    * belonging to an infinite query before delegating to the base
    * implementation.
    * @param options - The new infinite query observer options.
+   * @param query - Only for result readers: the query to observe, which can be removed already.
    */
   override setOptions(
     options: InfiniteObserverOptionsInput<
@@ -122,8 +123,14 @@ export class InfiniteQueryObserver<
       TQueryKey,
       TPageParam
     >,
+    query?: Query<
+      TQueryFnData,
+      TError,
+      InfiniteData<TQueryFnData, TPageParam>,
+      TQueryKey
+    >,
   ): void {
-    super.setOptions({ ...options, queryType: 'infinite' })
+    super.setOptions({ ...options, queryType: 'infinite' }, query)
   }
 
   /**

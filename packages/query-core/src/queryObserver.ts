@@ -205,6 +205,7 @@ export class QueryObserver<
    * refetch-interval timers as needed.
    * @param options - The new observer options. They are defaulted with {@link
    * QueryClient#defaultQueryOptions} before being applied.
+   * @param query - Only for result readers: the query to observe, which can be removed already.
    * @throws {Error} In development, if `enabled` is defined and is neither a boolean nor a function.
    * @example
    * ```ts
@@ -221,6 +222,7 @@ export class QueryObserver<
       TQueryData,
       TQueryKey
     >,
+    query?: Query<TQueryFnData, TError, TQueryData, TQueryKey>,
   ): void {
     // Both are undefined while the constructor applies the first options.
     const prevOptions = this.options as typeof this.options | undefined
@@ -243,7 +245,7 @@ export class QueryObserver<
       }
     }
 
-    this.#updateQuery()
+    this.#updateQuery(query)
     this.#currentQuery.setOptions(this.options)
 
     if (
@@ -274,7 +276,8 @@ export class QueryObserver<
    * Creates a result reader that captures the supplied query options.
    * Reads cache the complete result locally and retain its reference while its
    * fields are unchanged. They do not update this observer's committed result,
-   * options, or selection state. Missing queries are built in the query cache.
+   * options, or selection state. Missing queries are built in the query cache,
+   * unless the reader has read the query before and the observer is subscribed.
    * Call `commit` after the render commits to apply the options and reuse the
    * reader's computation. An abandoned reader needs no cleanup.
    * @param options - The defaulted options used to read and commit the query result.
@@ -290,20 +293,26 @@ export class QueryObserver<
     >,
   ): QueryObserverResultReader<QueryObserverResult<TData, TError>> {
     const view = { ...this.#view }
+    let query: Query<TQueryFnData, TError, TQueryData, TQueryKey> | undefined
+
+    // A subscribed observer keeps a query that was removed after this reader read it. Otherwise an update
+    // or a late commit would bring it back. Without a subscription it is created again, e.g. because a
+    // hidden component is shown.
+    const getQuery = () =>
+      (query =
+        this.client.getQueryCache().get(options.queryHash) ??
+        ((this.hasListeners() && query) ||
+          this.client.getQueryCache().build(this.client, options)))
 
     return {
       getSnapshot: () =>
         // A subscribed observer keeps the result of its own view current.
         view === this.#view && this.hasListeners()
           ? this.#currentResult
-          : this.#read(
-              this.client.getQueryCache().build(this.client, options),
-              options,
-              view,
-            ),
+          : this.#read(getQuery(), options, view),
       commit: () => {
         this.#view = view
-        this.setOptions(options)
+        this.setOptions(options, getQuery())
       },
     }
   }
@@ -669,9 +678,10 @@ export class QueryObserver<
     })
   }
 
-  #updateQuery(): void {
+  #updateQuery(
+    query = this.client.getQueryCache().build(this.client, this.options),
+  ): void {
     const prevQuery = this.#currentQuery
-    const query = this.client.getQueryCache().build(this.client, this.options)
 
     if (query !== prevQuery) {
       this.#currentQuery = query

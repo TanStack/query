@@ -1015,7 +1015,7 @@ describe('queriesObserver', () => {
     unsubscribe()
   })
 
-  it('should create a removed query again when the committed reader reads its results', () => {
+  it('should keep a removed query when the committed reader reads its results', () => {
     const key = createKey()
     queryClient.setQueryData(key, 1)
     const queries = [{ queryKey: key, queryFn: () => 2, enabled: false }]
@@ -1027,9 +1027,8 @@ describe('queriesObserver', () => {
 
     queryClient.removeQueries({ queryKey: key })
 
-    expect(reader.getSnapshot()).toMatchObject([
-      { status: 'pending', data: undefined },
-    ])
+    expect(reader.getSnapshot()).toMatchObject([{ data: 1 }])
+    expect(queryClient.getQueryCache().getAll()).toStrictEqual([])
 
     unsubscribe()
   })
