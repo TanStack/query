@@ -116,8 +116,6 @@ export function useBaseQuery<
     suspense?.canFetchOnQueryChange,
   )
 
-  suspense?.read(reader, defaultedOptions, client, errorResetBoundary, observer)
-
   React.useEffect(() => {
     reader.commit()
   }, [reader])
@@ -133,6 +131,10 @@ export function useBaseQuery<
     reader.getSnapshot,
     reader.getSnapshot,
   )
+
+  // Read after useSyncExternalStore, so that use() can wait for the snapshot React chose to render.
+  // It makes no difference yet, but it will when the server has a snapshot of its own.
+  suspense?.read(result, defaultedOptions, client, errorResetBoundary, observer)
 
   // Handle error boundary
   if (

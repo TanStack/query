@@ -140,6 +140,109 @@ describe('useSuspenseQueries', () => {
     expect(rendered.getByText('data: 1,2')).toBeInTheDocument()
   })
 
+  describe('when a mounted list changes in a transition', () => {
+    function renderList(initialIds: Array<string>) {
+      const key = createKey()
+      const seen: Array<unknown> = []
+      let setIds: (ids: Array<string>) => void
+      for (const id of initialIds) {
+        queryClient.setQueryData([key, id], id)
+      }
+
+      function Page() {
+        const [ids, setState] = React.useState(initialIds)
+        setIds = setState
+        const data = useSuspenseQueries({
+          queries: ids.map((id) => ({
+            queryKey: [key, id],
+            queryFn: () => sleep(id === 'slow' ? 100 : 10).then(() => id),
+          })),
+        }).map((result) => result.data)
+        seen.push(...data)
+        return <div>data: {data.map(String).join()}</div>
+      }
+
+      const rendered = renderWithClient(
+        queryClient,
+        <React.Suspense fallback={<SuspenseFallback />}>
+          <Page />
+        </React.Suspense>,
+      )
+      const changeIds = (ids: Array<string>) =>
+        act(async () => React.startTransition(() => setIds(ids)))
+      return { rendered, seen, changeIds }
+    }
+
+    it('should wait for the new query every time', async () => {
+      const { rendered, seen, changeIds } = renderList(['a'])
+
+      await changeIds(['b'])
+      await act(() => vi.advanceTimersByTimeAsync(10))
+      expect(rendered.getByText('data: b')).toBeInTheDocument()
+
+      await changeIds(['c'])
+      await act(() => vi.advanceTimersByTimeAsync(10))
+      expect(rendered.getByText('data: c')).toBeInTheDocument()
+      expect(seen).not.toContain(undefined)
+    })
+
+    it('should not wait for a query that is removed again', async () => {
+      const { rendered, changeIds } = renderList(['a'])
+
+      await changeIds(['b', 'slow'])
+      await changeIds(['b'])
+      await act(() => vi.advanceTimersByTimeAsync(10))
+
+      expect(rendered.getByText('data: b')).toBeInTheDocument()
+    })
+  })
+
+  it('should not suspend on queries that other components have loaded', async () => {
+    const key = createKey()
+    const getQuery = (id: string) => ({
+      queryKey: [key, id],
+      queryFn: () => sleep(10).then(() => id),
+    })
+
+    function One({ id }: { id: string }) {
+      return <div>{useSuspenseQuery(getQuery(id)).data}</div>
+    }
+
+    function Both() {
+      const results = useSuspenseQueries({
+        queries: [getQuery('a'), getQuery('b')],
+      })
+      return <div>{results.map((result) => result.data).join()}</div>
+    }
+
+    function App() {
+      const [show, setShow] = React.useState(false)
+      return (
+        <>
+          <button onClick={() => setShow(true)}>show</button>
+          <React.Suspense fallback="loading">
+            <One id="a" />
+          </React.Suspense>
+          <React.Suspense fallback="loading">
+            <One id="b" />
+          </React.Suspense>
+          <React.Suspense fallback={<SuspenseFallback />}>
+            {show && <Both />}
+          </React.Suspense>
+        </>
+      )
+    }
+
+    const rendered = renderWithClient(queryClient, <App />)
+    await act(() => vi.advanceTimersByTimeAsync(10))
+    await act(async () => {
+      fireEvent.click(rendered.getByRole('button', { name: 'show' }))
+    })
+
+    expect(rendered.getByText('a,b')).toBeInTheDocument()
+    expect(onSuspend).not.toHaveBeenCalled()
+  })
+
   it('should not suspend on mount if query has been already fetched', () => {
     const key = createKey()
     const queryFn = () => sleep(1000).then(() => 1)

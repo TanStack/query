@@ -9,7 +9,7 @@ import {
 import { fireEvent, screen } from '@testing-library/react'
 import * as React from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { HydrateLate, renderOnServer } from './hydrationUtils'
+import { HydrateLate, renderOnServer } from './ssrUtils'
 import type { QueryClient } from '@tanstack/react-query/full'
 
 function fetchData<TData>(value: TData): Promise<TData> {

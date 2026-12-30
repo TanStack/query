@@ -10,6 +10,8 @@ import {
   useMutationState,
   useQueries,
   useQuery,
+  useSuspenseQueries,
+  useSuspenseQuery,
 } from '@tanstack/react-query/full'
 import * as React from 'react'
 import { renderToString } from 'react-dom/server'
@@ -23,6 +25,7 @@ import {
   it,
   vi,
 } from 'vitest'
+import { renderOnServer } from './ssrUtils'
 import { setIsServer } from './utils'
 
 describe('Server Side Rendering', () => {
@@ -296,5 +299,131 @@ describe('Server Side Rendering', () => {
     )
 
     expect(markup).toContain('mutationState: 0')
+  })
+
+  describe('Suspense queries', () => {
+    it('should wait for every query in a component', async () => {
+      const key = createKey()
+
+      function Parallel() {
+        const [first, second] = useSuspenseQueries({
+          queries: [
+            {
+              queryKey: [key, 'fast'],
+              queryFn: () => sleep(10).then(() => 'fast'),
+            },
+            {
+              queryKey: [key, 'slow'],
+              queryFn: () => sleep(20).then(() => 'slow'),
+            },
+          ],
+        })
+        return <p>{`parallel: ${first.data},${second.data}`}</p>
+      }
+
+      function Dependent() {
+        const first = useSuspenseQuery({
+          queryKey: [key, 'first'],
+          queryFn: () => sleep(10).then(() => 'first'),
+        })
+        const second = useSuspenseQuery({
+          queryKey: [key, 'second', first.data],
+          queryFn: () => sleep(10).then(() => 'second'),
+        })
+        return <p>{`dependent: ${first.data},${second.data}`}</p>
+      }
+
+      const page = await renderOnServer(() => (
+        <>
+          <Parallel />
+          <Dependent />
+        </>
+      ))
+
+      expect(page.container.innerHTML).toBe(
+        '<p>parallel: fast,slow</p><p>dependent: first,second</p>',
+      )
+    })
+
+    // The ids change from the placeholder to the real ones while React waits for the title
+    function useIds(
+      key: ReadonlyArray<string>,
+      placeholder: Array<number>,
+      ids: Array<number>,
+    ) {
+      return useSuspenseQuery({
+        queryKey: [key, 'ids'],
+        placeholderData: placeholder,
+        queryFn: () => sleep(10).then(() => ids),
+      }).data
+    }
+
+    it('should read the next promise when a list of queries gets shorter', async () => {
+      const key = createKey()
+      const title = sleep(20).then(() => 'Posts')
+
+      function Posts() {
+        const ids = useIds(key, [1, 2], [1])
+        const posts = useSuspenseQueries({
+          queries: ids.map((id) => ({
+            queryKey: [key, 'post', id],
+            queryFn: () => `post ${id}`,
+            initialData: `post ${id}`,
+          })),
+        })
+        const heading = React.use(title)
+        return <p>{`${heading}: ${posts.map((post) => post.data).join()}`}</p>
+      }
+
+      const page = await renderOnServer(() => <Posts />)
+
+      expect(page.container.innerHTML).toBe('<p>Posts: post 1</p>')
+    })
+
+    it('should wait for a query that is added to a list', async () => {
+      const key = createKey()
+      const title = sleep(20).then(() => 'Posts')
+
+      function Posts() {
+        const ids = useIds(key, [1], [1, 2])
+        const posts = useSuspenseQueries({
+          queries: ids.map((id) => ({
+            queryKey: [key, 'post', id],
+            queryFn: () => sleep(10).then(() => `post ${id}`),
+          })),
+        })
+        const heading = React.use(title)
+        return <p>{`${heading}: ${posts.map((post) => post.data).join()}`}</p>
+      }
+
+      const page = await renderOnServer(() => <Posts />, {
+        beforeRender: (client) =>
+          client.setQueryData([key, 'post', 1], 'post 1'),
+      })
+
+      expect(page.container.innerHTML).toBe('<p>Posts: post 1,post 2</p>')
+    })
+
+    it('should wait for the new query when the key changes', async () => {
+      const key = createKey()
+      const title = sleep(20).then(() => 'Post')
+
+      function Post() {
+        const [id] = useIds(key, [1], [2])
+        const { data } = useSuspenseQuery({
+          queryKey: [key, 'post', id],
+          queryFn: () => sleep(10).then(() => `post ${id}`),
+        })
+        const heading = React.use(title)
+        return <p>{`${heading}: ${data}`}</p>
+      }
+
+      const page = await renderOnServer(() => <Post />, {
+        beforeRender: (client) =>
+          client.setQueryData([key, 'post', 1], 'post 1'),
+      })
+
+      expect(page.container.innerHTML).toBe('<p>Post: post 2</p>')
+    })
   })
 })
