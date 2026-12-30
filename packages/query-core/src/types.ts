@@ -224,9 +224,9 @@ export interface PersistedFetch {
    */
   updatedAt?: number
   /**
-   * Set by the query: its state right after it applied the data of this fetch.
+   * The query sets this read-only snapshot after it applies the fetched data.
    */
-  state?: QueryState
+  readonly state?: Readonly<QueryState>
 }
 
 /**

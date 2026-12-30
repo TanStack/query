@@ -359,8 +359,8 @@ export class Query<
    * @internal
    * @param newData - The data to write. Structural sharing with the current data is applied.
    * @param options - Set `updatedAt` to override the timestamp, and `manual` to mark the write as
-   * manual (e.g. from `queryClient.setQueryData`). Receives the new `state`.
-   * @param fetchEnd - The state changes that end a fetch. Other updates keep the fetch state.
+   * manual (e.g. from `queryClient.setQueryData`). Manual writes keep the current fetch state.
+   * Receives the new `state`.
    * @returns The data that was written.
    */
   setData(
@@ -369,27 +369,26 @@ export class Query<
       manual?: boolean
       state?: QueryState<TData, TError>
     },
-    fetchEnd?: {
-      fetchFailureCount: 0
-      fetchFailureReason: null
-      fetchStatus: 'idle'
-    },
   ): TData {
     const data = replaceData(this.state.data, newData, this.options)
 
     const state = {
       ...this.state,
-      ...fetchEnd,
       data,
       dataUpdateCount: this.state.dataUpdateCount + 1,
       dataUpdatedAt: options.updatedAt ?? Date.now(),
       error: null,
       isInvalidated: false,
       status: 'success',
+      ...(!options.manual && {
+        fetchStatus: 'idle' as const,
+        fetchFailureCount: 0,
+        fetchFailureReason: null,
+      }),
     } as const
 
-    // Other updates during a fetch are kept when it is cancelled
-    if (!fetchEnd) {
+    // Cancelling an in-flight fetch must preserve manual cache updates.
+    if (options.manual) {
       this.#revertState &&= state
     }
     this.#dispatch(
@@ -408,8 +407,11 @@ export class Query<
    */
   setState(state: Partial<QueryState<TData, TError>>): void {
     const newState = { ...this.state, ...state }
-    // New data is kept when the fetch is cancelled. A stream that resets the query brings none.
-    if (state.dataUpdateCount) {
+    // Hydrated initialData can be newer even though its update count is zero.
+    if (
+      state.dataUpdateCount ||
+      newState.dataUpdatedAt > this.state.dataUpdatedAt
+    ) {
       this.#revertState &&= newState
     }
     this.#dispatch({ type: 'setState', state }, newState)
@@ -420,7 +422,7 @@ export class Query<
    * - Returns a promise that resolves once the cancellation has settled.
    * - If no fetch is in progress, resolves immediately.
    * @param options - Set `revert` to restore the state from before the fetch started or the last
-   * manual cache update during that fetch. Set `silent` to suppress the cancellation error when
+   * cache update or hydration during that fetch. Set `silent` to suppress the cancellation error when
    * a new fetch replaces the cancelled one.
    * @returns A promise that resolves once the cancellation has settled.
    * @example
@@ -865,11 +867,7 @@ export class Query<
           throw new Error(`${this.queryHash} data is undefined`)
         }
 
-        this.setData(data, fetched, {
-          fetchFailureCount: 0,
-          fetchFailureReason: null,
-          fetchStatus: 'idle',
-        })
+        this.setData(data, fetched)
 
         // Notify cache callback
         this.#cache.config.onSuccess?.(data, this as Query<any, any, any, any>)

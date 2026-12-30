@@ -688,6 +688,14 @@ describe('queryObserver', () => {
             expectTypeOf(query).toEqualTypeOf<Query>()
             expectTypeOf(fetched).toEqualTypeOf<PersistedFetch>()
 
+            fetched.updatedAt = 1
+            if (fetched.state) {
+              // @ts-expect-error The persister can only read the fetched state
+              fetched.state.dataUpdatedAt = 2
+            }
+            // @ts-expect-error Only the query can set the fetched state
+            fetched.state = query.state
+
             return { value: 'data' }
           },
         })

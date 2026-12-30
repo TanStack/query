@@ -255,11 +255,6 @@ describe('query', () => {
             manual?: boolean
             state?: QueryState<{ value: string }, CustomError>
           },
-          fetchEnd?: {
-            fetchFailureCount: 0
-            fetchFailureReason: null
-            fetchStatus: 'idle'
-          },
         ]
       >()
     })

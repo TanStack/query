@@ -600,6 +600,40 @@ describe('dehydration and rehydration', () => {
     })
   })
 
+  it('should keep newer initialData hydrated during a cancelled refetch', async () => {
+    const key = createKey()
+    const serverClient = new QueryClient()
+    await serverClient.query({
+      queryKey: key,
+      queryFn: () => 'fetched',
+      initialData: 'hydrated',
+      initialDataUpdatedAt: 2,
+      staleTime: Infinity,
+    })
+
+    const client = new QueryClient()
+    client.setQueryData(key, 'old', { updatedAt: 1 })
+    const refetch = client.query({
+      queryKey: key,
+      queryFn: () => sleep(10).then(() => 'fetched'),
+    })
+    hydrate(client, dehydrate(serverClient))
+    expect(client.getQueryState(key)).toMatchObject({
+      data: 'hydrated',
+      fetchStatus: 'fetching',
+    })
+
+    await client.cancelQueries({ queryKey: key })
+
+    await expect(refetch).resolves.toBe('hydrated')
+    expect(client.getQueryState(key)).toMatchObject({
+      data: 'hydrated',
+      dataUpdatedAt: 2,
+      dataUpdateCount: 0,
+      fetchStatus: 'idle',
+    })
+  })
+
   it('should be able to dehydrate mutations and continue on hydration', async () => {
     const key = createKey()
     const consoleErrorMock = vi.spyOn(console, 'error')
