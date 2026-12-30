@@ -2232,6 +2232,51 @@ describe('queryClient', () => {
       expect(queryFn2).toHaveBeenCalledTimes(2)
     })
 
+    it('should refetch invalidated queries that no longer match the filters', async () => {
+      const queryFn = vi.fn<() => string>(() => 'data')
+      const observer = new QueryObserver(queryClient, {
+        queryKey: createKey(),
+        queryFn,
+        staleTime: Infinity,
+      })
+      const unsubscribe = observer.subscribe(() => undefined)
+      await vi.advanceTimersByTimeAsync(0)
+      expect(queryFn).toHaveBeenCalledTimes(1)
+
+      await queryClient.invalidateQueries({ stale: false })
+      expect(queryFn).toHaveBeenCalledTimes(2)
+
+      await queryClient.invalidateQueries({
+        predicate: (query) => !query.state.isInvalidated,
+      })
+      expect(queryFn).toHaveBeenCalledTimes(3)
+      unsubscribe()
+    })
+
+    it('should not refetch queries that it has not invalidated', async () => {
+      const key = createKey()
+      const activeQueryFn = vi.fn<() => string>(() => 'active')
+      const inactiveQueryFn = vi.fn<() => string>(() => 'inactive')
+      const observer = new QueryObserver(queryClient, {
+        queryKey: [...key, 'active'],
+        queryFn: activeQueryFn,
+      })
+      const unsubscribe = observer.subscribe(() => undefined)
+      await queryClient.query({
+        queryKey: [...key, 'inactive'],
+        queryFn: inactiveQueryFn,
+      })
+
+      await queryClient.invalidateQueries({
+        queryKey: key,
+        type: 'inactive',
+        refetchType: 'all',
+      })
+      expect(activeQueryFn).toHaveBeenCalledTimes(1)
+      expect(inactiveQueryFn).toHaveBeenCalledTimes(2)
+      unsubscribe()
+    })
+
     it('should not refetch disabled inactive queries even if "refetchType" is "all', async () => {
       const queryFn = vi
         .fn<(...args: Array<unknown>) => string>()

@@ -282,54 +282,55 @@ describe('QueryCache', () => {
       )
     })
 
-    it('should properly unwrap 2 parameter', () => {
+    it('should refetch exactly the queries that it has invalidated', async ({
+      onTestFinished,
+    }) => {
       const queryClient = new QueryClient()
+      const fetchActive = vi.fn<() => string>(() => 'active')
+      const fetchInactive = vi.fn<() => string>(() => 'inactive')
+      const active = new QueryObserver(queryClient, {
+        queryKey: ['active'],
+        queryFn: fetchActive,
+        initialData: 'active',
+        staleTime: Infinity,
+      })
+      onTestFinished(active.subscribe(() => {}))
+      await queryClient.query({
+        queryKey: ['inactive'],
+        queryFn: fetchInactive,
+      })
 
-      queryClient.invalidateQueries(
-        {
-          queryKey: queryKeyRef,
-        },
-        { cancelRefetch: ref(false) },
-      )
+      await queryClient.invalidateQueries({
+        type: 'inactive',
+        refetchType: 'all',
+      })
+      expect(fetchInactive).toHaveBeenCalledTimes(2)
+      expect(fetchActive).not.toHaveBeenCalled()
 
-      expect(
-        QueryClientOrigin.prototype.invalidateQueries,
-      ).toHaveBeenCalledWith(
-        {
-          queryKey: queryKeyUnref,
-          refetchType: 'none',
-        },
-        { cancelRefetch: false },
-      )
+      await queryClient.invalidateQueries({ stale: false })
+      expect(fetchActive).toHaveBeenCalledTimes(1)
     })
 
     // #7694
-    it('should call invalidateQueries immediately and refetchQueries after sleep', async () => {
-      const invalidateQueries = vi.spyOn(
-        QueryClientOrigin.prototype,
-        'invalidateQueries',
-      )
+    it('should invalidate immediately and call refetchQueries after sleep', async () => {
       const refetchQueries = vi.spyOn(
         QueryClientOrigin.prototype,
         'refetchQueries',
       )
 
       const queryClient = new QueryClient()
+      queryClient.setQueryData(queryKeyUnref, 'data')
 
       queryClient.invalidateQueries({
         queryKey: queryKeyRef,
       })
 
-      expect(invalidateQueries).toHaveBeenCalledTimes(1)
-      expect(invalidateQueries).toHaveBeenCalledWith(
-        { queryKey: queryKeyUnref, refetchType: 'none' },
-        {},
-      )
+      expect(queryClient.getQueryState(queryKeyUnref)?.isInvalidated).toBe(true)
       expect(refetchQueries).not.toHaveBeenCalled()
       await vi.advanceTimersByTimeAsync(0)
       expect(refetchQueries).toHaveBeenCalledTimes(1)
       expect(refetchQueries).toHaveBeenCalledWith(
-        { queryKey: queryKeyUnref, type: 'active' },
+        { type: 'active', predicate: expect.any(Function) },
         {},
       )
     })
@@ -349,32 +350,26 @@ describe('QueryCache', () => {
 
       await vi.advanceTimersByTimeAsync(0)
       expect(refetchQueries).toHaveBeenCalledWith(
-        { queryKey: queryKeyUnref, refetchType: 'all', type: 'all' },
+        { type: 'all', predicate: expect.any(Function) },
         { cancelRefetch: false },
       )
     })
 
-    it('should call invalidateQueries immediately and not call refetchQueries', async () => {
-      const invalidateQueries = vi.spyOn(
-        QueryClientOrigin.prototype,
-        'invalidateQueries',
-      )
+    it('should invalidate immediately and not call refetchQueries', async () => {
       const refetchQueries = vi.spyOn(
         QueryClientOrigin.prototype,
         'refetchQueries',
       )
 
       const queryClient = new QueryClient()
+      queryClient.setQueryData(queryKeyUnref, 'data')
 
       queryClient.invalidateQueries({
         queryKey: queryKeyRef,
         refetchType: 'none',
       })
 
-      expect(invalidateQueries).toHaveBeenCalledWith(
-        { queryKey: queryKeyUnref, refetchType: 'none' },
-        {},
-      )
+      expect(queryClient.getQueryState(queryKeyUnref)?.isInvalidated).toBe(true)
       expect(refetchQueries).not.toHaveBeenCalled()
       await vi.advanceTimersByTimeAsync(0)
       expect(refetchQueries).not.toHaveBeenCalled()
