@@ -263,17 +263,6 @@ describe('queryClient', () => {
         }).defaultQueryOptions({ queryKey: createKey() }).networkMode,
       ).toBe('always')
     })
-
-    it('should not default refetchOnReconnect to true when networkMode is always', () => {
-      const queryKey = createKey()
-      expect(
-        queryClient.defaultQueryOptions({ queryKey }).refetchOnReconnect,
-      ).toBe(true)
-      expect(
-        queryClient.defaultQueryOptions({ queryKey, networkMode: 'always' })
-          .refetchOnReconnect,
-      ).toBe(false)
-    })
   })
 
   describe('setQueryData', () => {

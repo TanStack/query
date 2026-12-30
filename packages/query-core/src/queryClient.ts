@@ -932,8 +932,8 @@ export class QueryClient {
    * then `queryClient.setQueryDefaults` for the given `queryKey`, then the caller's options on
    * top. A no-op if the options are already defaulted (`_defaulted: true`) and have a `queryHash`.
    * @param options - The query options passed by the caller.
-   * @returns The defaulted options, with `queryHash` and dependent defaults (e.g.
-   * `refetchOnReconnect`) filled in.
+   * @returns The defaulted options, with `queryHash` and dependent defaults (`networkMode` for a
+   * `persister`, `enabled` for `skipToken`) filled in.
    */
   defaultQueryOptions<
     TQueryFnData = unknown,
@@ -988,10 +988,6 @@ export class QueryClient {
       defaultedOptions.queryKey,
       this.#queryCache.config.queryKey,
     )
-
-    // dependent default values
-    defaultedOptions.refetchOnReconnect ??=
-      defaultedOptions.networkMode !== 'always'
 
     if (defaultedOptions.persister) {
       defaultedOptions.networkMode ||= 'offlineFirst'
