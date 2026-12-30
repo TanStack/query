@@ -24,16 +24,27 @@ export function createPageLoader(
 ): (
   fetchPage: (pageParam: unknown) => unknown,
 ) => Promise<InfiniteData<unknown>> {
-  const maxPages = options.maxPages || Infinity
   let { pages = [], pageParams = [] } = data ?? {}
   const previous = direction === 'backward'
   // `null` is a valid page param, so only a missing one falls back to the option
   let [pageParam = options.initialPageParam] = pageParams
   let remainingPages = 1
-  const addItem = <T>(items: Array<T>, item: T) =>
-    previous
-      ? [item, ...items].slice(0, maxPages)
-      : [...items, item].slice(-maxPages)
+
+  const maxPages = options.maxPages
+
+  /**
+   * Keeps pages and page params in the same order when loading in either direction.
+   * @param items - The current pages or page params.
+   * @param item - The new page or page param.
+   * @returns A new array with the item added and any excess removed from the other end.
+   */
+  function addItem<T>(items: Array<T>, item: T) {
+    const next = previous ? [item, ...items] : [...items, item]
+    if (maxPages) {
+      return previous ? next.slice(0, maxPages) : next.slice(-maxPages)
+    }
+    return next
+  }
 
   if (!direction) {
     remainingPages = (options.pages ?? pages.length) || 1
