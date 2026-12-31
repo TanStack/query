@@ -64,28 +64,35 @@ export function benchmark(
   })
 }
 
-function usedHeapSize() {
-  globalThis.gc!()
-  return getHeapStatistics().used_heap_size
-}
-
 /**
  * Measures the memory that is still in use after `run`. CodSpeed only sees
  * memory from `malloc`, which V8 does not use for JavaScript objects. The
  * measured part therefore allocates a buffer that is as large as they are.
+ *
+ * V8 collects new objects all the time, but the whole heap only rarely. With
+ * `minor`, the result includes garbage that has to wait for the latter.
  */
 export function memoryBenchmark(
   name: string,
   prepare: () => Workload | Promise<Workload>,
+  gcType: 'major' | 'minor' = 'major',
 ) {
   benchmark(name, async () => {
     const { run, verify } = await prepare()
     await flushMicrotasks()
 
-    const before = usedHeapSize()
+    globalThis.gc!()
+    const before = getHeapStatistics().used_heap_size
     await run()
     await flushMicrotasks()
-    const size = usedHeapSize() - before
+    if (gcType === 'minor') {
+      // What survives two of them is old and waits for a major one.
+      gc!({ type: 'minor' })
+      gc!({ type: 'minor' })
+    } else {
+      globalThis.gc!()
+    }
+    const size = getHeapStatistics().used_heap_size - before
 
     return { run: () => Buffer.allocUnsafeSlow(size), verify }
   })
