@@ -307,7 +307,7 @@ export class QueryCache extends Subscribable<QueryCacheListener> {
    * decide whether a query is fresh enough to be used as an initial value).
    * @param filters - The filters to match, including the required `queryKey`. `exact` defaults to
    * `true`. An exact lookup uses the cache's hash function once and checks the remaining
-   * filters only on the query with that hash.
+   * filters only on the query with that hash. A partial lookup stops at the first match.
    * @returns The first matching query, or `undefined`.
    * @see {@link QueryCache#findAll}
    * @example
@@ -320,8 +320,16 @@ export class QueryCache extends Subscribable<QueryCacheListener> {
   find<TQueryFnData = unknown, TError = DefaultError, TData = TQueryFnData>(
     filters: WithRequired<QueryFilters, 'queryKey'>,
   ): Query<TQueryFnData, TError, TData> | undefined {
-    return this.findAll({ exact: true, ...filters })[0] as
-      | Query<any, any, any>
+    const defaultedFilters = { exact: true, ...filters }
+    if (defaultedFilters.exact) {
+      const query = this.get<TQueryFnData, TError, TData>(
+        hashKeyByOptions(defaultedFilters.queryKey, this.config.queryKey),
+      )
+      return query?.matches(defaultedFilters) ? query : undefined
+    }
+
+    return this.getAll().find((query) => query.matches(defaultedFilters)) as
+      | Query<TQueryFnData, TError, TData>
       | undefined
   }
 
@@ -343,13 +351,13 @@ export class QueryCache extends Subscribable<QueryCacheListener> {
    * ```
    */
   findAll(filters?: QueryFilters<any>): Array<Query> {
-    const queries =
-      filters?.exact && filters.queryKey
-        ? [this.get(hashKeyByOptions(filters.queryKey, this.config.queryKey))]
-        : this.getAll()
-    return (
-      filters ? queries.filter((query) => query?.matches(filters)) : queries
-    ) as Array<Query>
+    if (filters?.exact && filters.queryKey) {
+      const query = this.find({ ...filters, queryKey: filters.queryKey })
+      return query ? [query] : []
+    }
+
+    const queries = this.getAll()
+    return filters ? queries.filter((query) => query.matches(filters)) : queries
   }
 
   /**

@@ -14,4 +14,3 @@ Some details change:
 - TypeScript rejects `skipToken` as a default query function on the client, for a query key, or during hydration. You can still pass it to individual queries.
 - `query.fetch(options)` needs complete options. It no longer adds the defaults of the query key, and the query keeps this object instead of a copy.
 - `query.onFocus()` and `query.onOnline()` are gone. The query cache does their work.
-- `queryCache.find()` with `exact: false` checks every query and no longer stops at the first match.

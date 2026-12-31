@@ -236,6 +236,17 @@ describe('queryCache', () => {
   })
 
   describe('find', () => {
+    it('should stop calling the predicate after the first partial match', () => {
+      const first = queryCache.build(queryClient, { queryKey: ['posts', 1] })
+      queryCache.build(queryClient, { queryKey: ['posts', 2] })
+      const predicate = vi.fn<() => boolean>(() => true)
+
+      expect(
+        queryCache.find({ queryKey: ['posts'], exact: false, predicate }),
+      ).toBe(first)
+      expect(predicate).toHaveBeenCalledTimes(1)
+    })
+
     it('should filter correctly with find', async () => {
       const key = createKey()
       void queryClient

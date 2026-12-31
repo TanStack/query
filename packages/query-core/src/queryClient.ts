@@ -957,16 +957,17 @@ export class QueryClient {
       >
     }
 
+    const queryDefaults = this.getQueryDefaults(options.queryKey)
     const defaultedOptions = {
       ...this.#defaultOptions.queries,
-      ...this.getQueryDefaults(options.queryKey),
+      ...queryDefaults,
       ...options,
     }
 
     // `defaultQueryFn` is undefined, so it has overwritten the configured function
     defaultedOptions.queryFn ??= {
       ...this.#defaultOptions.queries,
-      ...this.getQueryDefaults(options.queryKey),
+      ...queryDefaults,
     }.queryFn
 
     defaultedOptions.queryHash ||= hashKeyByOptions(

@@ -8,6 +8,7 @@ import {
   defaultQueryFn,
   dehydrate,
   focusManager,
+  hashKey,
   hydrate,
   noop,
   onlineManager,
@@ -237,21 +238,17 @@ describe('queryClient', () => {
     })
 
     it('should fill in the hash of defaulted options that were copied for another key', () => {
-      const key = createKey()
-      const observer = new QueryObserver(queryClient, {
-        queryKey: createKey(),
-        queryFn: () => 'data',
+      const { queryHash: _queryHash, ...options } =
+        queryClient.defaultQueryOptions({
+          queryKey: ['first'],
+        })
+
+      const next = queryClient.defaultQueryOptions({
+        ...options,
+        queryKey: ['second'],
       })
 
-      observer.setOptions({
-        ...observer.options,
-        queryKey: key,
-        queryHash: undefined as any,
-      })
-
-      expect(queryCache.find({ queryKey: key })).toBe(
-        observer.getCurrentQuery(),
-      )
+      expect(next.queryHash).toBe(hashKey(['second']))
     })
 
     it('should not default networkMode when already present', () => {
