@@ -1,4 +1,4 @@
-import { replaceEqualDeep } from '@tanstack/query-core'
+import { replaceEqualDeep, subscribeToSnapshot } from '@tanstack/query-core'
 import { createValueAccessor, readAccessor } from './accessor.js'
 import { BaseController } from './controllers/BaseController.js'
 import type {
@@ -90,10 +90,8 @@ class MutationStateController<
   }
 
   protected override onHostUpdate(): void {
-    if (!this.shouldRefreshOnHostUpdate() && this.queryClient) {
-      return
-    }
-
+    // Cache updates are batched, so always read the latest value before the
+    // host renders.
     this.setMutationState(this.syncClient() ? this.computeState() : [])
   }
 
@@ -107,6 +105,16 @@ class MutationStateController<
       this.subscribe()
       this.setMutationState(this.computeState())
     }
+  }
+
+  override get current(): Array<TResult> {
+    const current = super.current
+
+    // The batched update may not have run yet, so read the latest value. Don't
+    // store it, or the host would miss that update.
+    return this.unsubscribe
+      ? replaceEqualDeep(current, this.computeState())
+      : current
   }
 
   private syncClient(): boolean {
@@ -137,20 +145,15 @@ class MutationStateController<
       return
     }
 
-    this.unsubscribe = this.queryClient.getMutationCache().subscribe(() => {
-      this.setMutationState(this.computeState())
-    })
+    const cache = this.queryClient.getMutationCache()
+    this.unsubscribe = subscribeToSnapshot(
+      (listener) => cache.subscribe(listener),
+      () => this.setMutationState(this.computeState()),
+    )
   }
 
   private setMutationState(next: Array<TResult>): void {
     this.setResult(replaceEqualDeep(this.result, next))
-  }
-
-  private shouldRefreshOnHostUpdate(): boolean {
-    return (
-      typeof this.options.filters === 'function' ||
-      typeof this.options.select === 'function'
-    )
   }
 
   private computeState(): Array<TResult> {

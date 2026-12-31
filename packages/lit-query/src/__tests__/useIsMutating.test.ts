@@ -120,13 +120,48 @@ describe('useIsMutating', () => {
 
       expect(renders).toStrictEqual([1])
 
-      await vi.advanceTimersByTimeAsync(10)
+      await vi.advanceTimersByTimeAsync(11)
       expect(consumer.shadowRoot).toHaveTextContent('mutating: 0')
 
       consumer.mutating.destroy()
       provider.remove()
     },
   )
+
+  it('should render once when several mutations start or finish at the same time', async () => {
+    const key = createKey()
+    const renders: Array<number> = []
+
+    class Host extends LitElement {
+      readonly mutating = useIsMutating(this, { mutationKey: key }, queryClient)
+
+      override render() {
+        renders.push(this.mutating())
+        return html`count: ${this.mutating()}`
+      }
+    }
+
+    customElements.define(generateElementName(), Host)
+    const host = new Host()
+    container.append(host)
+    await vi.advanceTimersByTimeAsync(0)
+
+    for (let i = 0; i < 10; i++) {
+      void queryClient
+        .getMutationCache()
+        .build(queryClient, {
+          mutationKey: [...key, i],
+          mutationFn: () => sleep(10).then(() => i),
+        })
+        .execute(undefined)
+    }
+    await vi.advanceTimersByTimeAsync(0)
+    expect(host.shadowRoot).toHaveTextContent('count: 10')
+
+    await vi.advanceTimersByTimeAsync(11)
+    expect(host.shadowRoot).toHaveTextContent('count: 0')
+    expect(renders).toStrictEqual([0, 10, 0])
+  })
 
   it('should prefer an explicit client over the provider context', async () => {
     const mutationKey = createKey()
@@ -218,6 +253,7 @@ describe('useIsMutating', () => {
     expect(host.shadowRoot).toHaveTextContent('mutating: 1')
     await vi.advanceTimersByTimeAsync(10)
     expect(isMutating()).toBe(0)
+    await vi.advanceTimersByTimeAsync(1)
     expect(host.shadowRoot).toHaveTextContent('mutating: 0')
   })
 
@@ -303,7 +339,7 @@ describe('useIsMutating', () => {
     producer.mutation2.mutate()
     await vi.advanceTimersByTimeAsync(0)
     expect(host.shadowRoot).toHaveTextContent('mutating: 2')
-    await vi.advanceTimersByTimeAsync(10)
+    await vi.advanceTimersByTimeAsync(11)
     expect(host.shadowRoot).toHaveTextContent('mutating: 0')
   })
 

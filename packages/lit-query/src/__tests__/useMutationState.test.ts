@@ -222,13 +222,52 @@ describe('useMutationState', () => {
 
       expect(renders).toStrictEqual([['pending']])
 
-      await vi.advanceTimersByTimeAsync(10)
+      await vi.advanceTimersByTimeAsync(11)
       expect(consumer.shadowRoot).toHaveTextContent('statuses: success')
 
       consumer.mutations.destroy()
       provider.remove()
     },
   )
+
+  it('should render once when several mutations start or finish at the same time', async () => {
+    const key = createKey()
+    const renders: Array<number> = []
+
+    class Host extends LitElement {
+      readonly pending = useMutationState(
+        this,
+        { filters: { mutationKey: key, status: 'pending' } },
+        queryClient,
+      )
+
+      override render() {
+        renders.push(this.pending().length)
+        return html`count: ${this.pending().length}`
+      }
+    }
+
+    customElements.define(generateElementName(), Host)
+    const host = new Host()
+    container.append(host)
+    await vi.advanceTimersByTimeAsync(0)
+
+    for (let i = 0; i < 10; i++) {
+      void queryClient
+        .getMutationCache()
+        .build(queryClient, {
+          mutationKey: [...key, i],
+          mutationFn: () => sleep(10).then(() => i),
+        })
+        .execute(undefined)
+    }
+    await vi.advanceTimersByTimeAsync(0)
+    expect(host.shadowRoot).toHaveTextContent('count: 10')
+
+    await vi.advanceTimersByTimeAsync(11)
+    expect(host.shadowRoot).toHaveTextContent('count: 0')
+    expect(renders).toStrictEqual([0, 10, 0])
+  })
 
   it('should prefer an explicit client over the provider context', async () => {
     const mutationKey = createKey()
@@ -317,6 +356,7 @@ describe('useMutationState', () => {
     expect(host.shadowRoot).toHaveTextContent('statuses: pending')
     await vi.advanceTimersByTimeAsync(10)
     expect(mutationStatuses()).toContain('success')
+    await vi.advanceTimersByTimeAsync(1)
     expect(host.shadowRoot).toHaveTextContent('statuses: success')
   })
 
@@ -358,7 +398,7 @@ describe('useMutationState', () => {
     container.append(host)
     await vi.advanceTimersByTimeAsync(0)
     expect(host.shadowRoot).toHaveTextContent('pending: 1')
-    await vi.advanceTimersByTimeAsync(10)
+    await vi.advanceTimersByTimeAsync(11)
     expect(host.shadowRoot).toHaveTextContent('pending: 0')
   })
 
@@ -453,7 +493,7 @@ describe('useMutationState', () => {
     producer.mutation2.mutate()
     await vi.advanceTimersByTimeAsync(0)
     expect(host.shadowRoot).toHaveTextContent('statuses: pending, pending')
-    await vi.advanceTimersByTimeAsync(10)
+    await vi.advanceTimersByTimeAsync(11)
     expect(host.shadowRoot).toHaveTextContent('statuses: success, success')
   })
 

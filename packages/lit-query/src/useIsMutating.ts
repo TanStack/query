@@ -1,3 +1,4 @@
+import { subscribeToSnapshot } from '@tanstack/query-core'
 import { createValueAccessor, readAccessor } from './accessor.js'
 import { BaseController } from './controllers/BaseController.js'
 import type { MutationFilters, QueryClient } from '@tanstack/query-core'
@@ -48,10 +49,8 @@ class IsMutatingController extends BaseController<number> {
   }
 
   protected override onHostUpdate(): void {
-    if (typeof this.filters !== 'function' && this.queryClient) {
-      return
-    }
-
+    // Cache updates are batched, so always read the latest value before the
+    // host renders.
     this.setResult(this.syncClient() ? this.computeValue() : 0)
   }
 
@@ -65,6 +64,14 @@ class IsMutatingController extends BaseController<number> {
       this.subscribe()
       this.setResult(this.computeValue())
     }
+  }
+
+  override get current(): number {
+    const current = super.current
+
+    // The batched update may not have run yet, so read the latest value. Don't
+    // store it, or the host would miss that update.
+    return this.unsubscribe ? this.computeValue() : current
   }
 
   private syncClient(): boolean {
@@ -95,9 +102,11 @@ class IsMutatingController extends BaseController<number> {
       return
     }
 
-    this.unsubscribe = this.queryClient.getMutationCache().subscribe(() => {
-      this.setResult(this.computeValue())
-    })
+    const cache = this.queryClient.getMutationCache()
+    this.unsubscribe = subscribeToSnapshot(
+      (listener) => cache.subscribe(listener),
+      () => this.setResult(this.computeValue()),
+    )
   }
 
   private computeValue(): number {
