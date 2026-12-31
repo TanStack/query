@@ -104,6 +104,54 @@ describe('createQueriesController', () => {
     provider.remove()
   })
 
+  it.each(['object', 'function'] as const)(
+    'should render cached data on the first provider-backed render with %s options',
+    async (optionsType) => {
+      const key = createKey()
+      const renders: Array<string | undefined> = []
+      queryClient.setQueryData(key, 'cached')
+      const options = {
+        queries: [
+          {
+            queryKey: key,
+            queryFn: () => sleep(10).then(() => 'fetched'),
+            staleTime: Infinity,
+          },
+        ],
+      }
+
+      class Consumer extends LitElement {
+        readonly queries = createQueriesController(
+          this,
+          optionsType === 'object' ? options : () => options,
+        )
+
+        override render() {
+          renders.push(this.queries()[0]?.data)
+          return html`data: ${this.queries()[0]?.data}`
+        }
+      }
+
+      customElements.define(generateElementName(), Consumer)
+      const provider = document.createElement(
+        providerTagName,
+      ) as QueryClientProvider
+      provider.client = queryClient
+      const consumer = new Consumer()
+      provider.append(consumer)
+      container.append(provider)
+      await provider.updateComplete
+      await consumer.updateComplete
+
+      expect(renders[0]).toBe('cached')
+      expect(renders).not.toContain(undefined)
+      expect(consumer.shadowRoot).toHaveTextContent('data: cached')
+
+      consumer.queries.destroy()
+      provider.remove()
+    },
+  )
+
   it('should prefer an explicit client over the provider context', async () => {
     const key = createKey()
     const providerClient = new QueryClient()

@@ -90,7 +90,7 @@ class MutationStateController<
   }
 
   protected override onHostUpdate(): void {
-    if (!this.shouldRefreshOnHostUpdate()) {
+    if (!this.shouldRefreshOnHostUpdate() && this.queryClient) {
       return
     }
 

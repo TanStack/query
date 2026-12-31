@@ -48,7 +48,7 @@ class IsMutatingController extends BaseController<number> {
   }
 
   protected override onHostUpdate(): void {
-    if (typeof this.filters !== 'function') {
+    if (typeof this.filters !== 'function' && this.queryClient) {
       return
     }
 

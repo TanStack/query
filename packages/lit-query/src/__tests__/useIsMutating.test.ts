@@ -81,6 +81,53 @@ describe('useIsMutating', () => {
     provider.remove()
   })
 
+  it.each(['object', 'function'] as const)(
+    'should render the mutating count on the first provider-backed render with %s options',
+    async (optionsType) => {
+      const key = createKey()
+      const renders: Array<number> = []
+      const filters = { mutationKey: key }
+      void queryClient
+        .getMutationCache()
+        .build(queryClient, {
+          mutationKey: key,
+          mutationFn: () => sleep(10).then(() => 'data'),
+        })
+        .execute(undefined)
+
+      class Consumer extends LitElement {
+        readonly mutating = useIsMutating(
+          this,
+          optionsType === 'object' ? filters : () => filters,
+        )
+
+        override render() {
+          renders.push(this.mutating())
+          return html`mutating: ${this.mutating()}`
+        }
+      }
+
+      customElements.define(generateElementName(), Consumer)
+      const provider = document.createElement(
+        providerTagName,
+      ) as QueryClientProvider
+      provider.client = queryClient
+      const consumer = new Consumer()
+      provider.append(consumer)
+      container.append(provider)
+      await provider.updateComplete
+      await consumer.updateComplete
+
+      expect(renders).toStrictEqual([1])
+
+      await vi.advanceTimersByTimeAsync(10)
+      expect(consumer.shadowRoot).toHaveTextContent('mutating: 0')
+
+      consumer.mutating.destroy()
+      provider.remove()
+    },
+  )
+
   it('should prefer an explicit client over the provider context', async () => {
     const mutationKey = createKey()
     const providerClient = new QueryClient()
