@@ -307,7 +307,8 @@ export function experimental_createQueryPersister<TStorageValue = string>({
    * Persists the query with the given key, if it exists in the client's cache.
    * @param queryKey - The key of the query to persist.
    * @param queryClient - The client whose cache holds the query.
-   * @returns A promise that resolves once the query is persisted.
+   * @returns A promise that resolves once the query is persisted, or once a retry is skipped because
+   * the query was saved again or removed. It rejects if saving fails and is not retried.
    */
   async function persistQueryByKey(
     queryKey: QueryKey,
@@ -331,7 +332,8 @@ export function experimental_createQueryPersister<TStorageValue = string>({
   /**
    * Persists the current state in place of any scheduled save for the same key.
    * @param query - The query to persist.
-   * @returns A promise that resolves once the entry is written.
+   * @returns A promise that resolves once the entry is written, or once a retry is skipped because
+   * the query was saved again or removed. It rejects if saving fails and is not retried.
    */
   function persistQuery({ queryKey, queryHash, state }: Query) {
     scheduledSaves.delete(queryHash)
