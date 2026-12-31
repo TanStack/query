@@ -351,6 +351,23 @@ describe('query', () => {
     await expect(promise).rejects.toBeInstanceOf(CancelledError)
   })
 
+  it('should not continue a paused fetch that is cancelled right after the app is back online', async () => {
+    const key = createKey()
+    const queryFn = vi.fn<() => string>(() => 'data')
+    onlineManager.setOnline(false)
+    queryClient.query({ queryKey: key, queryFn }).catch(noop)
+    const query = queryCache.find({ queryKey: key })!
+    expect(query.state.fetchStatus).toBe('paused')
+
+    onlineManager.setOnline(true)
+    query.continue()
+    query.cancel()
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(query.state.fetchStatus).toBe('idle')
+    expect(queryFn).not.toHaveBeenCalled()
+  })
+
   it('should continue a fetch that was paused while the online state was unknown', async () => {
     const key = createKey()
     // Like `isConnected` of NetInfo in React Native
@@ -1080,6 +1097,30 @@ describe('query', () => {
 
     await expect(promise).resolves.toBe('data')
     expect(count).toBe(6)
+  })
+
+  it.each([
+    ['the window gets focus', focusManager.setFocused.bind(focusManager)],
+    ['the network is back', onlineManager.setOnline.bind(onlineManager)],
+  ])('should not restart a running refetch when %s', async (_, set) => {
+    const queryFn = vi.fn<() => Promise<string>>(() =>
+      sleep(10).then(() => 'data'),
+    )
+    const observer = new QueryObserver(queryClient, {
+      queryKey: createKey(),
+      queryFn,
+    })
+    const unsubscribe = observer.subscribe(noop)
+    await vi.advanceTimersByTimeAsync(10)
+
+    void observer.refetch()
+    set(false)
+    set(true)
+    await vi.advanceTimersByTimeAsync(5)
+    expect(queryFn).toHaveBeenCalledTimes(2)
+
+    unsubscribe()
+    focusManager.setFocused(undefined)
   })
 
   it('should not have any effect when cancelling a resolved query', async () => {

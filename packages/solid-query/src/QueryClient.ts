@@ -9,6 +9,7 @@ import type {
   InfiniteQueryObserverOptions as QueryCoreInfiniteQueryObserverOptions,
   QueryObserverOptions as QueryCoreObserverOptions,
   QueryKey,
+  WithoutSkipToken,
 } from '@tanstack/query-core'
 import type { MutationOptions, ThrowOnError } from './types'
 
@@ -160,7 +161,7 @@ export class QueryClient extends QueryCoreClient {
     TQueryData = TQueryFnData,
   >(
     queryKey: QueryKey,
-    options: Partial<
+    options: WithoutSkipToken<
       Omit<
         QueryObserverOptions<TQueryFnData, TError, TData, TQueryData>,
         'queryKey' | 'reconcile'

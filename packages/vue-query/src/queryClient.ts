@@ -24,9 +24,10 @@ import type {
   SetDataOptions,
   SkipToken,
   Updater,
+  WithoutSkipToken,
 } from '@tanstack/query-core'
 import type { Ref } from 'vue'
-import type { UseQueryOptions } from './queryOptions'
+import type { QueryDefaults } from './queryOptions'
 import type {
   DefaultOptions,
   MaybeRef,
@@ -39,10 +40,6 @@ import type {
 
 // Apply NoInfer to each member so TypeScript can check object literals against nullable data.
 type DistributiveNoInfer<T> = T extends unknown ? NoInfer<T> : never
-
-type WithoutSkipToken<T extends { queryFn?: unknown }> = Omit<T, 'queryFn'> & {
-  queryFn?: Exclude<T['queryFn'], SkipToken>
-}
 
 type VueQueryExecutionOptions<
   TOptions extends { queryKey: unknown },
@@ -482,16 +479,18 @@ export class QueryClient extends QC {
     TQueryData = TQueryFnData,
   >(
     queryKey: MaybeRefDeep<QueryKey>,
-    options: MaybeRefDeep<
-      Partial<
-        Omit<
-          UseQueryOptions<TQueryFnData, TError, TData, TQueryData>,
-          'queryKey'
-        >
-      >
-    >,
+    options:
+      | QueryDefaults<TQueryFnData, TError, TData, TQueryData>
+      | MaybeRefDeep<QueryDefaults<TQueryFnData, TError, TData, TQueryData>>,
   ): void {
-    super.setQueryDefaults(cloneDeepUnref(queryKey), cloneDeepUnref(options))
+    super.setQueryDefaults(
+      cloneDeepUnref(queryKey),
+      cloneDeepUnref(
+        options as MaybeRefDeep<
+          QueryDefaults<TQueryFnData, TError, TData, TQueryData>
+        >,
+      ),
+    )
   }
 
   override getQueryDefaults(

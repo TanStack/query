@@ -150,7 +150,8 @@ export function timeUntilStale(updatedAt: number, staleTime?: number): number {
  * Every filter that is specified must match; filters that are left unspecified are ignored.
  * @param filters - The filters to check the query against.
  * @param query - The query to check.
- * @param keyConfig - The cache configuration for key comparison and hashing.
+ * @param keyConfig - The query cache's configuration for hashing an `exact` key. A partial key is
+ * always compared with the `equalityFn` of the cache that owns the query.
  * @returns `true` if the query matches every specified filter.
  * @example
  * ```ts
@@ -166,18 +167,11 @@ export function matchQuery(
   query: Query<any, any, any, any>,
   keyConfig?: CacheKeyConfig<QueryKey>,
 ): boolean {
-  const { type, exact, fetchStatus, predicate, queryKey, stale } = filters
-
   return (
-    (!fetchStatus || fetchStatus === query.state.fetchStatus) &&
-    (!queryKey ||
-      (exact
-        ? query.queryHash === hashKeyByOptions(queryKey, keyConfig)
-        : partialMatchKey(query.queryKey, queryKey, keyConfig?.equalityFn))) &&
-    (type !== 'active' || query.isActive()) &&
-    (type !== 'inactive' || !query.isActive()) &&
-    (typeof stale !== 'boolean' || query.isStale() === stale) &&
-    (!predicate || predicate(query))
+    (!filters.exact ||
+      !filters.queryKey ||
+      query.queryHash === hashKeyByOptions(filters.queryKey, keyConfig)) &&
+    query.matches(filters)
   )
 }
 
@@ -533,10 +527,16 @@ export type SkipToken = typeof skipToken
  * The defaults for the query key take precedence over the client's global query defaults.
  * If no query function is configured, a fetch fails with a `Missing queryFn` error.
  */
-export const defaultQueryFn = Symbol()
+export const defaultQueryFn: DefaultQueryFn =
+  // `undefined`, so the client only has to fill in a missing `queryFn` and never needs this value.
+  // As a symbol, it takes no part in the inference of the data type.
+  undefined as never
 
-/** The type of the {@link defaultQueryFn} sentinel value. */
-export type DefaultQueryFn = typeof defaultQueryFn
+/**
+ * The type of the {@link defaultQueryFn} sentinel value. It is not a `unique symbol`, because
+ * TypeScript cannot write such a type into the declaration files of apps that export their options.
+ */
+export type DefaultQueryFn = symbol & { '~type': 'defaultQueryFn' }
 
 /**
  * Returns the function to call for a fetch. If there is no `queryFn` but the fetch was started from

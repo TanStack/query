@@ -6,6 +6,7 @@ import type {
   QueryBooleanOption,
   QueryKey,
   QueryKeyWithDataTag,
+  WithoutSkipToken,
 } from '@tanstack/query-core'
 import type {
   DeepUnwrapRef,
@@ -37,6 +38,16 @@ type QueryObserverOptions<
    */
   throwOnError?: ThrowOnError<TQueryFnData, TError, TQueryData, TQueryKey>
 }
+
+/** Options for a query key before Vue wraps them in refs. */
+export type QueryDefaults<TQueryFnData, TError, TData, TQueryData> =
+  WithoutSkipToken<
+    Omit<
+      QueryObserverOptions<TQueryFnData, TError, TData, TQueryData, QueryKey>,
+      'queryKey'
+    >
+  > &
+    ShallowOption
 
 /**
  * `enabled` for Vue Query. A `ref` or `computed` is reactive, while a plain boolean isn't tracked on its own. A

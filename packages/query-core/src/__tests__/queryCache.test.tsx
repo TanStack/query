@@ -125,6 +125,65 @@ describe('queryCache', () => {
       expect(callback).toHaveBeenNthCalledWith(1, { query, type: 'added' })
     })
 
+    it('should pass the action of every update', async () => {
+      const key = createKey()
+      const error = new Error('failed')
+      const actions: Array<unknown> = []
+      queryCache.subscribe((event) => {
+        if (event.type === 'updated') {
+          actions.push(event.action)
+        }
+      })
+
+      const promise = queryClient.query({
+        queryKey: key,
+        queryFn: () => Promise.reject(error),
+        retry: 1,
+        retryDelay: 10,
+      })
+      promise.catch(noop)
+      await vi.advanceTimersByTimeAsync(10)
+      await expect(promise).rejects.toBe(error)
+      queryClient.setQueryData(key, 'data', { updatedAt: 1 })
+      const query = queryCache.find({ queryKey: key })!
+      query.invalidate()
+      query.setState({ data: 'restored' })
+
+      expect(actions).toStrictEqual([
+        { type: 'fetch', meta: undefined },
+        { type: 'failed', failureCount: 1, error },
+        { type: 'error', error },
+        { type: 'success', data: 'data', updatedAt: 1, manual: true },
+        { type: 'invalidate' },
+        { type: 'setState', state: { data: 'restored' } },
+      ])
+    })
+
+    it('should pass the observer that is added or removed', () => {
+      const observer = new QueryObserver(queryClient, {
+        queryKey: createKey(),
+        queryFn: () => 'data',
+        enabled: false,
+      })
+      const query = observer.getCurrentQuery()
+      const callback = vi.fn<(event: QueryCacheNotifyEvent) => void>()
+      queryCache.subscribe(callback)
+
+      const unsubscribe = observer.subscribe(noop)
+      expect(callback).toHaveBeenCalledWith({
+        type: 'observerAdded',
+        query,
+        observer,
+      })
+
+      unsubscribe()
+      expect(callback).toHaveBeenLastCalledWith({
+        type: 'observerRemoved',
+        query,
+        observer,
+      })
+    })
+
     it('should be able to limit cache size', async () => {
       const testCache = new QueryCache()
 
@@ -177,6 +236,17 @@ describe('queryCache', () => {
   })
 
   describe('find', () => {
+    it('should stop calling the predicate after the first partial match', () => {
+      const first = queryCache.build(queryClient, { queryKey: ['posts', 1] })
+      queryCache.build(queryClient, { queryKey: ['posts', 2] })
+      const predicate = vi.fn<() => boolean>(() => true)
+
+      expect(
+        queryCache.find({ queryKey: ['posts'], exact: false, predicate }),
+      ).toBe(first)
+      expect(predicate).toHaveBeenCalledTimes(1)
+    })
+
     it('should filter correctly with find', async () => {
       const key = createKey()
       void queryClient
@@ -533,6 +603,28 @@ describe('queryCache', () => {
       expect(onSettled).toHaveBeenCalledTimes(1)
       expect(onSettled).toHaveBeenCalledWith(undefined, 'error', query)
     })
+
+    it('should keep the error when onError cancels all queries', async () => {
+      const key = createKey()
+      const testClient: QueryClient = new QueryClient({
+        queryCache: new QueryCache({
+          onError: () => void testClient.cancelQueries(),
+        }),
+      })
+
+      await expect(
+        testClient.query({
+          queryKey: key,
+          queryFn: () => Promise.reject<unknown>('error'),
+        }),
+      ).rejects.toBe('error')
+
+      expect(testClient.getQueryState(key)).toMatchObject({
+        status: 'error',
+        error: 'error',
+        errorUpdateCount: 1,
+      })
+    })
   })
 
   describe('QueryCacheConfig success callbacks', () => {
@@ -629,27 +721,6 @@ describe('queryCache', () => {
       expect(subscriber).not.toHaveBeenCalled()
 
       unsubscribe()
-    })
-  })
-
-  describe('QueryCache.add', () => {
-    it('should not try to add a query already added to the cache', async () => {
-      const key = createKey()
-
-      void queryClient
-        .query({
-          queryKey: key,
-          queryFn: () => sleep(100).then(() => 'data1'),
-        })
-        .catch(noop)
-      await vi.advanceTimersByTimeAsync(100)
-
-      const query = queryCache.findAll()[0]!
-      const queryClone = Object.assign({}, query)
-
-      queryCache.add(queryClone)
-
-      expect(queryCache.getAll()).toHaveLength(1)
     })
   })
 })

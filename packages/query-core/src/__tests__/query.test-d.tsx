@@ -490,7 +490,7 @@ describe('query', () => {
     })
   })
 
-  describe('onFocus', () => {
+  describe('continue', () => {
     it('should take no arguments and return void', () => {
       const query = queryClient
         .getQueryCache()
@@ -499,22 +499,8 @@ describe('query', () => {
           queryFn: () => Promise.resolve({ value: 'data' }),
         })
 
-      expectTypeOf(query.onFocus).parameters.toEqualTypeOf<[]>()
-      expectTypeOf(query.onFocus).returns.toEqualTypeOf<void>()
-    })
-  })
-
-  describe('onOnline', () => {
-    it('should take no arguments and return void', () => {
-      const query = queryClient
-        .getQueryCache()
-        .build<{ value: string }, CustomError>(queryClient, {
-          queryKey: createKey(),
-          queryFn: () => Promise.resolve({ value: 'data' }),
-        })
-
-      expectTypeOf(query.onOnline).parameters.toEqualTypeOf<[]>()
-      expectTypeOf(query.onOnline).returns.toEqualTypeOf<void>()
+      expectTypeOf(query.continue).parameters.toEqualTypeOf<[]>()
+      expectTypeOf(query.continue).returns.toEqualTypeOf<void>()
     })
   })
 
@@ -666,8 +652,8 @@ describe('query', () => {
         | 'isStatic'
         | 'isStale'
         | 'isStaleByTime'
-        | 'onFocus'
-        | 'onOnline'
+        | 'matches'
+        | 'continue'
         | 'addObserver'
         | 'removeObserver'
         | 'getObserversCount'

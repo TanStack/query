@@ -12,6 +12,7 @@ import type {
   QueryKey,
   QueryMeta,
   QueryOptions,
+  WithoutSkipToken,
 } from './types'
 
 // TYPES
@@ -73,8 +74,8 @@ export interface HydrateOptions {
   defaultOptions?: {
     /** Transforms a query's `data` after it is read from the dehydrated state, reversing `serializeData`. */
     deserializeData?: TransformerFn
-    /** Default options merged into every query restored from the dehydrated state. */
-    queries?: QueryOptions
+    /** Default options for restored queries. Only individual queries can use `skipToken`. */
+    queries?: WithoutSkipToken<QueryOptions>
     /** Default options merged into every mutation restored from the dehydrated state. */
     mutations?: MutationOptions<unknown, DefaultError, unknown, unknown>
   }
