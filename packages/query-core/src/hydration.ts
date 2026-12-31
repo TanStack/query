@@ -312,6 +312,10 @@ export function hydrateQueries(
     options?.defaultOptions?.deserializeData ??
     client.getDefaultOptions().hydrate?.deserializeData ??
     ((data: unknown) => data)
+  const queryDefaults = {
+    ...client.getDefaultOptions().hydrate?.queries,
+    ...options?.defaultOptions?.queries,
+  }
 
   return queries?.filter(
     ({
@@ -358,8 +362,7 @@ export function hydrateQueries(
           query = new Query(
             client,
             {
-              ...client.getDefaultOptions().hydrate?.queries,
-              ...options?.defaultOptions?.queries,
+              ...queryDefaults,
               queryKey,
               queryHash,
               meta,
