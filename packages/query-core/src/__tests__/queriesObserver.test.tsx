@@ -5,11 +5,21 @@ import {
   QueryClient,
   QueryObserver,
   defaultQueryFn,
+  defaultScheduler,
   noop,
   notifyManager,
 } from '@tanstack/query-core'
 import { createKey, sleep } from '@tanstack/query-test-utils'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi,
+} from 'vitest'
+import { setIsServer } from './utils'
 import type { QueryObserverResult } from '@tanstack/query-core'
 
 describe('queriesObserver', () => {
@@ -1498,6 +1508,50 @@ describe('queriesObserver', () => {
       data: 'data',
       error: null,
     })
+    unsubscribe()
+  })
+
+  it.each<[name: string, scheduler: typeof defaultScheduler]>([
+    ['a microtask', defaultScheduler],
+    ['a timer', (callback) => setTimeout(callback, 0)],
+  ])(
+    'should combine the data before a server renders the page when notifications use %s',
+    async (_, scheduler) => {
+      onTestFinished(setIsServer(true))
+      onTestFinished(() => notifyManager.setScheduler(defaultScheduler))
+      notifyManager.setScheduler(scheduler)
+      const query = {
+        queryKey: createKey(),
+        queryFn: () => sleep(10).then(() => 'data'),
+      }
+      const observer = new QueriesObserver(queryClient, [query], {
+        combine: ([result]) => result?.data,
+      })
+      // Vue keeps the results in the state of the page and renders it after the query.
+      let state: unknown
+      const unsubscribe = observer.subscribe(([result]) => {
+        state = result?.data
+      })
+      const page = queryClient.query(query).then(() => state)
+      await vi.advanceTimersByTimeAsync(10)
+
+      await expect(page).resolves.toBe('data')
+      unsubscribe()
+    },
+  )
+
+  it('should reject the query on a server when combine throws during an update', async () => {
+    onTestFinished(setIsServer(true))
+    const query = { queryKey: createKey(), queryFn: () => 'data' }
+    const error = new Error('combine')
+    const observer = new QueriesObserver(queryClient, [query], {
+      combine: () => {
+        throw error
+      },
+    })
+    const unsubscribe = observer.subscribe(noop)
+
+    await expect(queryClient.query(query)).rejects.toBe(error)
     unsubscribe()
   })
 
