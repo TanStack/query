@@ -218,7 +218,7 @@ describe('query', () => {
   })
 
   describe('setData', () => {
-    it('should return the data type it is given', () => {
+    it('should return the query state with its data and error types', () => {
       const query = queryClient
         .getQueryCache()
         .build<{ value: string }, CustomError>(queryClient, {
@@ -226,9 +226,9 @@ describe('query', () => {
           queryFn: () => Promise.resolve({ value: 'data' }),
         })
 
-      expectTypeOf(query.setData).returns.toEqualTypeOf<{
-        value: string
-      }>()
+      expectTypeOf(query.setData).returns.toEqualTypeOf<
+        QueryState<{ value: string }, CustomError>
+      >()
       expectTypeOf(query.setData)
         .parameter(0)
         .toEqualTypeOf<{ value: string }>()
@@ -651,7 +651,6 @@ describe('query', () => {
         | 'observers'
         | 'meta'
         | 'promise'
-        | 'fetchSnapshot'
         | 'queryType'
         | 'resetState'
         | 'gcTime'

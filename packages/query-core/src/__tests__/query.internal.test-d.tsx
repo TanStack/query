@@ -153,14 +153,14 @@ describe('query', () => {
   })
 
   describe('fetchState', () => {
-    it('should return the fetching fields it resets', () => {
-      expectTypeOf<ReturnType<typeof fetchState>>().toEqualTypeOf<{
-        readonly fetchFailureCount: 0
-        readonly fetchFailureReason: null
-        readonly fetchStatus: 'fetching' | 'paused'
-        readonly error?: null
-        readonly status?: 'pending'
-      }>()
+    it('should return a complete state with the fields of a new fetch', () => {
+      expectTypeOf<ReturnType<typeof fetchState>>().toExtend<
+        QueryState<unknown, unknown> & {
+          readonly fetchFailureCount: 0
+          readonly fetchFailureReason: null
+          readonly fetchStatus: 'fetching' | 'paused'
+        }
+      >()
     })
   })
 

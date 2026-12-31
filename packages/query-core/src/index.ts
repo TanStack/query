@@ -93,6 +93,7 @@ export type {
   StaleTime,
   StaleTimeFunction,
   QueryBooleanOption,
+  PersistedFetch,
   QueryPersister,
   QueryFunctionContext,
   InitialDataFunction,

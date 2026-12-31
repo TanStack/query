@@ -711,7 +711,7 @@ export class QueryObserver<
           )
         : shouldFetchOnMount(query, options))
     const newState = fetchOptimistically
-      ? { ...state, ...fetchState(state.data, query.options) }
+      ? fetchState(state, query.options)
       : state
     const fetchStatus =
       options._optimisticResults === 'isRestoring'

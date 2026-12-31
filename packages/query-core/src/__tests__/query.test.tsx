@@ -23,9 +23,11 @@ import {
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { mockOnlineManagerIsOnline, setIsServer } from './utils'
 import type {
+  PersistedFetch,
   QueryCacheNotifyEvent,
   QueryFunction,
   QueryFunctionContext,
+  QueryKey,
   QueryObserverResult,
 } from '@tanstack/query-core'
 
@@ -1875,8 +1877,8 @@ describe('query', () => {
     await queryClient.query({
       queryKey: key,
       queryFn: () => 'data',
-      persister: (_queryFn, _context, _query, setDataUpdatedAt) => {
-        setDataUpdatedAt(dataUpdatedAt)
+      persister: (_queryFn, _context, _query, fetched) => {
+        fetched.updatedAt = dataUpdatedAt
         return 'persisted data'
       },
     })
@@ -1885,6 +1887,43 @@ describe('query', () => {
       'persisted data',
     )
     expect(new Set(updates)).toStrictEqual(new Set([dataUpdatedAt]))
+    unsubscribe()
+  })
+
+  it('should give the persister the state of its own fetch', async () => {
+    const key = createKey()
+    const states: Array<PersistedFetch> = []
+    const unsubscribe = queryCache.subscribe((event) => {
+      if (
+        event.type === 'updated' &&
+        event.action.type === 'success' &&
+        !event.action.manual
+      ) {
+        queryClient.setQueryData(key, 'manual', { updatedAt: 2 })
+      }
+    })
+
+    await queryClient.query({
+      queryKey: key,
+      queryFn: () => 'fetched',
+      persister: (queryFn, context, _query, fetched) => {
+        fetched.updatedAt = 1
+        states.push(fetched)
+        return queryFn(context)
+      },
+    })
+
+    expect(queryClient.getQueryData(key)).toBe('manual')
+    expect(states).toMatchObject([
+      {
+        state: {
+          data: 'fetched',
+          dataUpdateCount: 1,
+          dataUpdatedAt: 1,
+          fetchStatus: 'idle',
+        },
+      },
+    ])
     unsubscribe()
   })
 
@@ -1985,6 +2024,34 @@ describe('query', () => {
     })
   })
 
+  it('should keep the state of failed fetches when initialData is set later', async () => {
+    const key = createKey()
+    const error = new Error('error')
+    await queryClient
+      .query({ queryKey: key, queryFn: () => Promise.reject(error) })
+      .catch(noop)
+    const { errorUpdateCount, errorUpdatedAt } = queryClient.getQueryState(key)!
+    expect(errorUpdateCount).toBe(1)
+
+    const observer = new QueryObserver(queryClient, {
+      queryKey: key,
+      queryFn: () => 'data',
+      enabled: false,
+      initialData: 'initialData',
+    })
+
+    expect(observer.getCurrentResult()).toMatchObject({
+      data: 'initialData',
+      status: 'success',
+      error: null,
+      errorUpdateCount,
+      errorUpdatedAt,
+      failureCount: 1,
+      failureReason: error,
+      isFetched: true,
+    })
+  })
+
   it('should not override fetching state when revert happens after new observer subscribes', async () => {
     const key = createKey()
     let count = 0
@@ -2081,6 +2148,42 @@ describe('query', () => {
     expect(updatedResult.isFetchedAfterMount).toBe(true)
   })
 
+  it.each([
+    {
+      type: 'success',
+      queryFn: () => Promise.resolve('data'),
+      result: { status: 'fulfilled', value: 'data' },
+    },
+    {
+      type: 'error',
+      queryFn: () => Promise.reject('error'),
+      result: { status: 'rejected', reason: 'error' },
+    },
+  ])(
+    'should have the promise of a fetch while the cache reports its $type',
+    async ({ type, queryFn, result }) => {
+      const promises: Array<Promise<unknown> | undefined> = []
+      queryCache.config = {
+        onSuccess: (_data, query) => promises.push(query.promise),
+        onError: (_error, query) => promises.push(query.promise),
+        onSettled: (_data, _error, query) => promises.push(query.promise),
+      }
+      queryCache.subscribe((event) => {
+        if (event.type === 'updated' && event.action.type === type) {
+          promises.push(event.query.promise)
+        }
+      })
+
+      await queryClient.query({ queryKey: createKey(), queryFn }).catch(noop)
+
+      await expect(Promise.allSettled(promises)).resolves.toStrictEqual([
+        result,
+        result,
+        result,
+      ])
+    },
+  )
+
   it('should not report an error that a query function throws right before its cancellation', async () => {
     const key = createKey()
     const onError = vi.fn<(error: Error) => void>()
@@ -2124,6 +2227,53 @@ describe('query', () => {
 
     await expect(cancelled).resolves.toMatchObject({ data: 'data' })
     await expect(replaced).resolves.toMatchObject({ data: 'data' })
+  })
+
+  describe('when a cache listener throws on the fetch event', () => {
+    const setup = async () => {
+      const queryFn = vi.fn<(context: QueryFunctionContext) => QueryKey>(
+        (context) => context.queryKey,
+      )
+      const observers = ['first', 'second'].map(
+        (key) => new QueryObserver(queryClient, { queryKey: [key], queryFn }),
+      )
+      observers.forEach((observer) => observer.subscribe(noop))
+      await vi.advanceTimersByTimeAsync(0)
+      queryFn.mockClear()
+      queryCache.subscribe((event) => {
+        if (
+          event.type === 'updated' &&
+          event.action.type === 'fetch' &&
+          event.query.queryKey[0] === 'first'
+        ) {
+          throw new Error('listener')
+        }
+      })
+      return { observer: observers[0]!, queryFn }
+    }
+
+    it.each(['invalidateQueries', 'refetchQueries', 'resetQueries'] as const)(
+      'should still fetch the other queries with %s',
+      async (method) => {
+        const { queryFn } = await setup()
+
+        await queryClient[method]()
+
+        expect(queryFn).toHaveBeenCalledTimes(1)
+      },
+    )
+
+    it('should fail instead of fetching forever', async () => {
+      const { observer } = await setup()
+
+      await expect(observer.refetch({ throwOnError: true })).rejects.toThrow(
+        'listener',
+      )
+      expect(observer.getCurrentResult()).toMatchObject({
+        status: 'error',
+        fetchStatus: 'idle',
+      })
+    })
   })
 
   it('should not retain reverted state data after a failed refetch is reset', async () => {
