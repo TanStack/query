@@ -57,7 +57,7 @@ async function resolveAuthorForPR(prNumber) {
 // This script runs right after the "ci: Version Packages" PR is merged,
 // so HEAD is the release commit.
 const releaseLogs = execSync(
-  'git log --oneline --grep="^ci: Version Packages" --grep="^ci: changeset release" --format=%H',
+  'git log --first-parent --oneline --grep="^ci: Version Packages" --grep="^ci: changeset release" --format=%H',
 )
   .toString()
   .trim()

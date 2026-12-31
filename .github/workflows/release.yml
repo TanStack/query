@@ -2,7 +2,7 @@ name: Release
 
 on:
   push:
-    branches: [main, 'v[0-9]', '*-pre', '*-maint']
+    branches: [main, query-v6, 'v[0-9]', '*-pre', '*-maint']
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -31,13 +31,17 @@ jobs:
           persist-credentials: true # changesets/action pushes version/release changes
       - name: Setup Tools
         uses: TanStack/config/.github/setup@e3cc8e6ec57318842dd54ffba909c99357530f67 # v1.0.0
+      # Without pre mode, this branch would publish to the `latest` dist-tag.
+      - name: Require Pre-Release Mode
+        if: github.ref_name == 'query-v6'
+        run: jq -e '.mode == "pre"' .changeset/pre.json
       - name: Run Build
         run: pnpm run build:all
       - name: Determine dist-tag
         id: dist-tag
         run: |
           BRANCH="${GITHUB_REF_NAME}"
-          if [[ "$BRANCH" == *-pre ]]; then
+          if [[ "$BRANCH" == *-pre || "$BRANCH" == "query-v6" ]]; then
             echo "prerelease=true" >> "$GITHUB_OUTPUT"
           elif [[ "$BRANCH" == *-maint ]]; then
             echo "tag=maint" >> "$GITHUB_OUTPUT"
