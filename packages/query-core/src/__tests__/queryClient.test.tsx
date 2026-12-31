@@ -17,11 +17,11 @@ import { createKey, sleep } from '@tanstack/query-test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { mockOnlineManagerIsOnline } from './utils'
 import type {
+  DefaultOptions,
   InfiniteData,
   Query,
   QueryCacheNotifyEvent,
   QueryFunction,
-  QueryObserverOptions,
 } from '@tanstack/query-core'
 
 describe('queryClient', () => {
@@ -60,25 +60,6 @@ describe('queryClient', () => {
           queryFn: () => 'override',
         }),
       ).resolves.toBe('override')
-    })
-
-    it('should disable a query when skipToken is its default query function', async () => {
-      const key = createKey()
-      queryClient.setDefaultOptions({ queries: { queryFn: () => 'data' } })
-      queryClient.setQueryDefaults(key, { queryFn: skipToken })
-      const observer = new QueryObserver(queryClient, {
-        queryKey: key,
-        queryFn: defaultQueryFn,
-      })
-      const unsubscribe = observer.subscribe(noop)
-      await vi.advanceTimersByTimeAsync(0)
-
-      expect(observer.getCurrentResult()).toMatchObject({
-        status: 'pending',
-        fetchStatus: 'idle',
-        isEnabled: false,
-      })
-      unsubscribe()
     })
 
     it('should reject defaultQueryFn when no query function is configured', async () => {
@@ -425,7 +406,7 @@ describe('queryClient', () => {
             ? prevData
             : newData
         },
-      } as QueryObserverOptions
+      } as DefaultOptions['queries']
 
       queryClient.setDefaultOptions({ queries: queryObserverOptions })
 

@@ -29,27 +29,22 @@ import type {
   QueryExecuteOptions,
   QueryKey,
   QueryObserverOptionsBase,
-  QueryOptions,
   RefetchOptions,
   RefetchQueryFilters,
   ResetOptions,
   SetDataOptions,
+  WithoutSkipToken,
 } from './types'
 import type { MutationFilters, QueryFilters, Updater } from './utils'
-
-type WithoutSkipToken<T extends { queryFn?: unknown }> = Omit<T, 'queryFn'> & {
-  queryFn?: Exclude<T['queryFn'], typeof skipToken>
-}
 
 // TYPES
 
 // Apply NoInfer to each member so TypeScript can check object literals against nullable data.
 type DistributiveNoInfer<T> = T extends unknown ? NoInfer<T> : never
 
-type QueryDefaults = [
-  queryKey: QueryKey,
-  options: OmitKeyof<QueryOptions<any, any, any>, 'queryKey'>,
-]
+type QueryDefaults = WithoutSkipToken<
+  OmitKeyof<QueryObserverOptionsBase<any, any, any, any, any>, 'queryKey'>
+>
 
 type MutationDefaults = [
   mutationKey: MutationKey,
@@ -79,7 +74,7 @@ export class QueryClient {
   #queryCache: QueryCache
   #mutationCache: MutationCache
   #defaultOptions: DefaultOptions
-  #queryDefaults = new Map<string, QueryDefaults>()
+  #queryDefaults = new Map<string, [QueryKey, QueryDefaults]>()
   #mutationDefaults = new Map<string, MutationDefaults>()
   #mountCount = 0
   #unsubscribeFocus!: () => void
@@ -794,7 +789,8 @@ export class QueryClient {
    * most generic key to the least generic one — more specific defaults should be registered
    * after more generic ones so they take precedence.
    * @param queryKey - The query key that query keys are partially matched against.
-   * @param options - The default options applied to matching queries.
+   * @param options - The default options applied to matching queries. Use `skipToken` only on
+   * individual queries.
    * @example
    * ```ts
    * queryClient.setQueryDefaults(['posts'], { queryFn: fetchPosts })
@@ -809,7 +805,7 @@ export class QueryClient {
     TQueryData = TQueryFnData,
   >(
     queryKey: QueryKey,
-    options: Partial<
+    options: WithoutSkipToken<
       OmitKeyof<
         QueryObserverOptionsBase<TQueryFnData, TError, TData, TQueryData>,
         'queryKey'
@@ -834,13 +830,8 @@ export class QueryClient {
    * const defaultOptions = queryClient.getQueryDefaults(['posts'])
    * ```
    */
-  getQueryDefaults(
-    queryKey: QueryKey,
-  ): OmitKeyof<QueryObserverOptionsBase<any, any, any, any, any>, 'queryKey'> {
-    const result: OmitKeyof<
-      QueryObserverOptionsBase<any, any, any, any, any>,
-      'queryKey'
-    > = {}
+  getQueryDefaults(queryKey: QueryKey): QueryDefaults {
+    const result: QueryDefaults = {}
 
     for (const [defaultKey, options] of this.#queryDefaults.values()) {
       if (

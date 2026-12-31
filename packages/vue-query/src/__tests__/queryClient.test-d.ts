@@ -1,7 +1,20 @@
-import { QueryClient } from '@tanstack/vue-query'
+import { QueryClient, skipToken } from '@tanstack/vue-query'
 import { assertType, describe, expectTypeOf, it } from 'vitest'
 import { ref } from 'vue'
 import type { DataTag, InfiniteData, QueryState } from '@tanstack/query-core'
+
+describe('setQueryDefaults', () => {
+  it('should reject skipToken and accept a reactive query function', () => {
+    const client = new QueryClient()
+    // @ts-expect-error skipToken is only valid on individual queries
+    client.setQueryDefaults(['key'], { queryFn: skipToken })
+    // @ts-expect-error wrapping skipToken in a ref cannot make it a default
+    client.setQueryDefaults(['key'], { queryFn: ref(skipToken) })
+    expectTypeOf(
+      client.setQueryDefaults(['key'], { queryFn: ref(() => 1) }),
+    ).toEqualTypeOf<void>()
+  })
+})
 
 describe('getQueryData', () => {
   it('should be typed if key is tagged', () => {

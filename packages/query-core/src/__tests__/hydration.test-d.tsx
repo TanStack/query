@@ -5,6 +5,7 @@ import {
   dehydrate,
   dehydrateQuery,
   hydrate,
+  skipToken,
 } from '@tanstack/query-core'
 import { beforeEach, describe, expectTypeOf, it } from 'vitest'
 import type {
@@ -23,6 +24,7 @@ import type {
   QueryMeta,
   QueryOptions,
   QueryState,
+  WithoutSkipToken,
 } from '@tanstack/query-core'
 
 type DehydratedQuery = DehydratedState['queries'][number]
@@ -432,7 +434,7 @@ describe('hydration', () => {
         expectTypeOf<HydrateOptions>().toEqualTypeOf<{
           defaultOptions?: {
             deserializeData?: (data: any) => any
-            queries?: QueryOptions
+            queries?: WithoutSkipToken<QueryOptions>
             mutations?: MutationOptions<unknown, DefaultError, unknown, unknown>
           }
         }>()
@@ -448,10 +450,19 @@ describe('hydration', () => {
     })
 
     describe('queries', () => {
-      it('should be optional query options', () => {
+      it('should reject skipToken as a hydration default', () => {
+        hydrate(
+          queryClient,
+          {},
+          {
+            // @ts-expect-error skipToken is only valid on individual queries
+            defaultOptions: { queries: { queryFn: skipToken } },
+          },
+        )
+
         expectTypeOf<
           NonNullable<HydrateOptions['defaultOptions']>['queries']
-        >().toEqualTypeOf<QueryOptions | undefined>()
+        >().toEqualTypeOf<WithoutSkipToken<QueryOptions> | undefined>()
       })
     })
 

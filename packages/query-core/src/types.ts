@@ -2334,14 +2334,24 @@ export interface QueryClientConfig {
  * (`mutations`), `hydrate`, and `dehydrate` call unless overridden.
  */
 export interface DefaultOptions<TError = DefaultError> {
-  /** Default options applied to every query, unless overridden per-query. */
-  queries?: OmitKeyof<QueryObserverOptionsBase<unknown, TError>, 'queryKey'>
+  /** Default options for all queries. Only individual queries can use `skipToken`. */
+  queries?: WithoutSkipToken<
+    OmitKeyof<QueryObserverOptionsBase<unknown, TError>, 'queryKey'>
+  >
   /** Default options applied to every mutation, unless overridden per-mutation. */
   mutations?: MutationObserverOptions<unknown, TError, unknown, unknown>
   /** Default options used when hydrating queries and mutations; see {@link HydrateOptions}. */
   hydrate?: HydrateOptions['defaultOptions']
   /** Default options used when dehydrating the client's caches; see {@link DehydrateOptions}. */
   dehydrate?: DehydrateOptions
+}
+
+/** Query options with an optional `queryFn` that cannot be `skipToken`. */
+export type WithoutSkipToken<T extends { queryFn?: unknown }> = Omit<
+  T,
+  'queryFn'
+> & {
+  queryFn?: Exclude<T['queryFn'], SkipToken>
 }
 
 /**

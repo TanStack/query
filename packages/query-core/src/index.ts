@@ -113,6 +113,7 @@ export type {
   InfiniteQueryPageParamsOptions,
   QueryObserverOptions,
   WithRequired,
+  WithoutSkipToken,
   DefaultedQueryObserverOptions,
   InfiniteQueryObserverOptions,
   DefaultedInfiniteQueryObserverOptions,

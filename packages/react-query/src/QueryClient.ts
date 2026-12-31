@@ -5,6 +5,7 @@ import type {
   DefaultError,
   MutationKey,
   QueryKey,
+  WithoutSkipToken,
 } from '@tanstack/query-core'
 import type {
   ThrowOnError,
@@ -45,7 +46,7 @@ export interface QueryClient extends CoreQueryClient {
     TQueryData = TQueryFnData,
   >(
     queryKey: QueryKey,
-    options: Partial<
+    options: WithoutSkipToken<
       Omit<
         UseBaseQueryOptions<TQueryFnData, TError, TData, TQueryData>,
         'queryKey' | 'subscribed'

@@ -903,6 +903,18 @@ describe('queryClient', () => {
   })
 
   describe('setDefaultOptions', () => {
+    it('should reject skipToken as the default query function', () => {
+      const client = new QueryClient({
+        // @ts-expect-error skipToken is only valid on individual queries
+        defaultOptions: { queries: { queryFn: skipToken } },
+      })
+      // @ts-expect-error skipToken cannot be set as a client default
+      client.setDefaultOptions({ queries: { queryFn: skipToken } })
+      expectTypeOf(skipToken).not.toExtend<
+        NonNullable<DefaultOptions['queries']>['queryFn']
+      >()
+    })
+
     it('should only accept DefaultOptions', () => {
       expectTypeOf<
         Parameters<QueryClient['setDefaultOptions']>[0]
@@ -916,6 +928,24 @@ describe('queryClient', () => {
   })
 
   describe('setQueryDefaults', () => {
+    it('should reject skipToken as a default for a query key', () => {
+      const client = new QueryClient()
+      // @ts-expect-error skipToken is only valid on individual queries
+      client.setQueryDefaults(['key'], { queryFn: skipToken })
+      const defaults = client.getQueryDefaults(['key'])
+      expectTypeOf(skipToken).not.toExtend<typeof defaults.queryFn>()
+    })
+
+    it('should infer the data type from a default query function', () => {
+      new QueryClient().setQueryDefaults(['key'], {
+        queryFn: () => Promise.resolve(1),
+        select: (data) => {
+          expectTypeOf(data).toEqualTypeOf<number>()
+          return data.toString()
+        },
+      })
+    })
+
     it('should only accept a QueryKey as its first argument', () => {
       const queryClient = new QueryClient()
 
