@@ -31,6 +31,7 @@ export abstract class BaseController<TResult> implements ReactiveController {
   private clientChangeQueued = false
   private connectionAttempt = 0
   private isHostUpdating = false
+  private hasUnannouncedResult = false
   private queryClientResolutionState: QueryClientResolutionState
 
   protected constructor(
@@ -105,8 +106,8 @@ export abstract class BaseController<TResult> implements ReactiveController {
 
   /**
    * Requests the `QueryClient` from context if it is still awaited, then calls
-   * `onHostUpdate` before the host renders. Results set during this call don't
-   * request another update.
+   * `onHostUpdate` before the host renders. Results set before or during this
+   * call don't request another update.
    */
   hostUpdate(): void {
     if (this.destroyed) {
@@ -114,6 +115,7 @@ export abstract class BaseController<TResult> implements ReactiveController {
     }
 
     this.isHostUpdating = true
+    this.hasUnannouncedResult = false
     try {
       if (
         this.connected &&
@@ -176,19 +178,35 @@ export abstract class BaseController<TResult> implements ReactiveController {
   }
 
   /**
-   * Stores a new result and requests a host update, unless it is the same
-   * result or the host is already updating.
+   * Stores a new result and requests a host update, unless the host is already
+   * updating, or the result is the same and the host already knows about it.
    * @param next - The new result.
    */
   protected setResult(next: TResult): void {
+    if (Object.is(this.result, next) && !this.hasUnannouncedResult) {
+      return
+    }
+
+    this.hasUnannouncedResult = false
+    this.result = next
+    if (!this.isHostUpdating) {
+      this.queueUpdate()
+    }
+  }
+
+  /**
+   * Stores a new result while it is being read, without requesting a host
+   * update. The host may have rendered another result, so the next `setResult`
+   * requests an update even if the result stays the same.
+   * @param next - The new result.
+   */
+  protected setResultOnRead(next: TResult): void {
     if (Object.is(this.result, next)) {
       return
     }
 
     this.result = next
-    if (!this.isHostUpdating) {
-      this.queueUpdate()
-    }
+    this.hasUnannouncedResult = true
   }
 
   /**

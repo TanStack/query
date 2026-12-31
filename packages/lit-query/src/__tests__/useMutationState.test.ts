@@ -17,6 +17,7 @@ import {
 } from 'vitest'
 import { generateElementName } from './utils.js'
 import type { MutationStateAccessor } from '@tanstack/lit-query'
+import type { PropertyValues } from 'lit'
 
 const providerTagName = generateElementName()
 
@@ -267,6 +268,143 @@ describe('useMutationState', () => {
     await vi.advanceTimersByTimeAsync(11)
     expect(host.shadowRoot).toHaveTextContent('count: 0')
     expect(renders).toStrictEqual([0, 10, 0])
+  })
+
+  it('should not keep mutation state that is outdated before the batched notification', async () => {
+    const key = createKey()
+
+    class Host extends LitElement {
+      static override properties = { saving: { attribute: false } }
+
+      declare saving: boolean
+
+      readonly pending = useMutationState(
+        this,
+        { filters: { mutationKey: key, status: 'pending' } },
+        queryClient,
+      )
+
+      // Runs after the controllers have read the state for the update
+      override update(changedProperties: PropertyValues) {
+        if (this.saving && changedProperties.has('saving')) {
+          void queryClient
+            .getMutationCache()
+            .build(queryClient, {
+              mutationKey: key,
+              mutationFn: () => Promise.resolve('data'),
+            })
+            .execute(undefined)
+        }
+        super.update(changedProperties)
+      }
+
+      override render() {
+        return html`count: ${this.pending().length}`
+      }
+    }
+
+    customElements.define(generateElementName(), Host)
+    const host = new Host()
+    host.saving = false
+    container.append(host)
+    await vi.advanceTimersByTimeAsync(0)
+    expect(host.shadowRoot).toHaveTextContent('count: 0')
+
+    host.saving = true
+    await host.updateComplete
+    expect(host.shadowRoot).toHaveTextContent('count: 1')
+
+    await vi.advanceTimersByTimeAsync(1)
+    expect(queryClient.isMutating({ mutationKey: key })).toBe(0)
+    expect(host.shadowRoot).toHaveTextContent('count: 0')
+  })
+
+  it('should only scan the mutation cache again after it has changed', async () => {
+    const key = createKey()
+    const predicate = vi.fn<() => boolean>(() => true)
+
+    class Host extends LitElement {
+      readonly pending = useMutationState(
+        this,
+        { filters: { mutationKey: key, status: 'pending', predicate } },
+        queryClient,
+      )
+
+      override render() {
+        return html`${this.pending().length} ${this.pending().length}
+        ${this.pending().length}`
+      }
+    }
+
+    customElements.define(generateElementName(), Host)
+    const host = new Host()
+    container.append(host)
+    await vi.advanceTimersByTimeAsync(11)
+    expect(host.shadowRoot).toHaveTextContent('0 0 0')
+
+    void queryClient
+      .getMutationCache()
+      .build(queryClient, {
+        mutationKey: key,
+        mutationFn: () => sleep(10).then(() => 'data'),
+      })
+      .execute(undefined)
+
+    predicate.mockClear()
+    expect([host.pending().length, host.pending().length]).toStrictEqual([1, 1])
+    expect(predicate).toHaveBeenCalledTimes(1)
+
+    await vi.advanceTimersByTimeAsync(0)
+    expect(host.shadowRoot).toHaveTextContent('1 1 1')
+    expect(predicate).toHaveBeenCalledTimes(1)
+
+    host.requestUpdate()
+    await host.updateComplete
+    expect(host.shadowRoot).toHaveTextContent('1 1 1')
+    expect(predicate).toHaveBeenCalledTimes(1)
+
+    await vi.advanceTimersByTimeAsync(11)
+    expect(host.shadowRoot).toHaveTextContent('0 0 0')
+  })
+
+  it('should return the same array on each read when selected values cannot be structurally shared', async () => {
+    const key = createKey()
+
+    class Host extends LitElement {
+      readonly dates = useMutationState(
+        this,
+        {
+          filters: { mutationKey: key },
+          select: (mutation) => new Date(mutation.state.submittedAt),
+        },
+        queryClient,
+      )
+
+      override render() {
+        return html`dates: ${this.dates().length}`
+      }
+    }
+
+    customElements.define(generateElementName(), Host)
+    const host = new Host()
+    container.append(host)
+    await vi.advanceTimersByTimeAsync(0)
+
+    void queryClient
+      .getMutationCache()
+      .build(queryClient, {
+        mutationKey: key,
+        mutationFn: () => sleep(10).then(() => 'data'),
+      })
+      .execute(undefined)
+    expect(host.dates()).toHaveLength(1)
+    expect(host.dates()).toBe(host.dates())
+
+    await vi.advanceTimersByTimeAsync(0)
+    expect(host.shadowRoot).toHaveTextContent('dates: 1')
+    expect(host.dates()).toBe(host.dates())
+
+    await vi.advanceTimersByTimeAsync(11)
   })
 
   it('should prefer an explicit client over the provider context', async () => {

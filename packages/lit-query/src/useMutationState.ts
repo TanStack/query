@@ -57,6 +57,7 @@ class MutationStateController<
 > extends BaseController<Array<TResult>> {
   private queryClient: QueryClient | undefined
   private unsubscribe: (() => void) | undefined
+  private isOutdated = false
 
   constructor(
     host: ReactiveControllerHost,
@@ -90,9 +91,17 @@ class MutationStateController<
   }
 
   protected override onHostUpdate(): void {
-    // Cache updates are batched, so always read the latest value before the
-    // host renders.
-    this.setMutationState(this.syncClient() ? this.computeState() : [])
+    this.syncClient()
+
+    if (
+      !this.shouldRefreshOnHostUpdate() &&
+      this.unsubscribe &&
+      !this.isOutdated
+    ) {
+      return
+    }
+
+    this.setMutationState(this.computeState())
   }
 
   protected override onQueryClientChanged(): void {
@@ -108,13 +117,12 @@ class MutationStateController<
   }
 
   override get current(): Array<TResult> {
-    const current = super.current
+    // The batched update may not have run yet, so read the latest value
+    if (this.unsubscribe && this.isOutdated) {
+      this.setResultOnRead(replaceEqualDeep(this.result, this.computeState()))
+    }
 
-    // The batched update may not have run yet, so read the latest value. Don't
-    // store it, or the host would miss that update.
-    return this.unsubscribe
-      ? replaceEqualDeep(current, this.computeState())
-      : current
+    return super.current
   }
 
   private syncClient(): boolean {
@@ -147,13 +155,27 @@ class MutationStateController<
 
     const cache = this.queryClient.getMutationCache()
     this.unsubscribe = subscribeToSnapshot(
-      (listener) => cache.subscribe(listener),
-      () => this.setMutationState(this.computeState()),
+      (listener) =>
+        cache.subscribe(() => {
+          this.isOutdated = true
+          listener()
+        }),
+      () =>
+        this.setMutationState(
+          this.isOutdated ? this.computeState() : this.result,
+        ),
     )
   }
 
   private setMutationState(next: Array<TResult>): void {
     this.setResult(replaceEqualDeep(this.result, next))
+  }
+
+  private shouldRefreshOnHostUpdate(): boolean {
+    return (
+      typeof this.options.filters === 'function' ||
+      typeof this.options.select === 'function'
+    )
   }
 
   private computeState(): Array<TResult> {
@@ -168,13 +190,15 @@ class MutationStateController<
     const select = this.options.select
     const mutations = this.queryClient.getMutationCache().findAll(filters)
 
-    return mutations.map((mutation) => {
+    const state = mutations.map((mutation) => {
       if (select) {
         return select(mutation as TMutation)
       }
 
       return mutation.state as TResult
     })
+    this.isOutdated = false
+    return state
   }
 }
 
