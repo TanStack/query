@@ -1,3 +1,4 @@
+import { isServer } from './environmentManager'
 import { schedule } from './notifyManager'
 import { QueryObserver } from './queryObserver'
 import { Subscribable } from './subscribable'
@@ -45,6 +46,8 @@ export interface QueriesObserverOptions<
    *
    * With this function, all queries that change before the notify manager
    * flushes (by default in a microtask) are one update for the listeners.
+   * On a server, every change is an update of its own, so that a page that is
+   * rendered right after a query contains its data.
    *
    * Defaults to returning the array of `QueryObserverResult`s unchanged.
    */
@@ -143,7 +146,7 @@ export class QueriesObserver<
    * Returns the most recently computed array of `QueryObserverResult`s, one
    * per observed query, in the same order as the queries passed to the
    * constructor or `setQueries`. With `combine`, it includes a change as soon
-   * as the notify manager has flushed.
+   * as the notify manager has flushed, and on a server immediately.
    * @returns The current results.
    * @example
    * ```ts
@@ -297,8 +300,9 @@ export class QueriesObserver<
         this.#observers = observersByKey
         // `combine` gets all results, so it runs once for all queries that change before a flush.
         // Otherwise every change is an update and replaces only one result, because reading all of
-        // them takes too long when many queries load at once.
-        this.#update = combine ? () => schedule(update) : update
+        // them takes too long when many queries load at once. A server never waits for the flush,
+        // because it may render the page before.
+        this.#update = combine && !isServer() ? () => schedule(update) : update
         try {
           previousObservers.forEach((observer, key) => {
             if (observersByKey.get(key) !== observer) {
