@@ -36,7 +36,7 @@ describe('QueryFilters', () => {
     const filters: QueryFilters<DataTag<QueryKey, TData, TError>> = {
       predicate(query) {
         expectTypeOf(
-          query.setData({ a: 1, b: '1' }, {}),
+          query.setData({ a: 1, b: '1' }, {}).data,
         ).toEqualTypeOf<unknown>()
         return true
       },
@@ -56,7 +56,7 @@ describe('QueryFilters', () => {
     const a: QueryFilters = {
       predicate(query) {
         expectTypeOf(
-          query.setData({ a: 1, b: '1' }, {}),
+          query.setData({ a: 1, b: '1' }, {}).data,
         ).toEqualTypeOf<unknown>()
         return true
       },

@@ -360,16 +360,12 @@ export class Query<
    * @param newData - The data to write. Structural sharing with the current data is applied.
    * @param options - Set `updatedAt` to override the timestamp, and `manual` to mark the write as
    * manual (e.g. from `queryClient.setQueryData`). Manual writes keep the current fetch state.
-   * Receives the new `state`.
-   * @returns The data that was written.
+   * @returns The state produced by this write, even if a listener updates the query again.
    */
   setData(
     newData: TData,
-    options: SetDataOptions & {
-      manual?: boolean
-      state?: QueryState<TData, TError>
-    },
-  ): TData {
+    options: SetDataOptions & { manual?: boolean },
+  ): QueryState<TData, TError> {
     const data = replaceData(this.state.data, newData, this.options)
 
     const state = {
@@ -391,12 +387,9 @@ export class Query<
     if (options.manual) {
       this.#revertState &&= state
     }
-    this.#dispatch(
-      { ...options, data, type: 'success' },
-      (options.state = state),
-    )
+    this.#dispatch({ ...options, data, type: 'success' }, state)
 
-    return data
+    return state
   }
 
   /**
@@ -867,7 +860,7 @@ export class Query<
           throw new Error(`${this.queryHash} data is undefined`)
         }
 
-        this.setData(data, fetched)
+        fetched.state = this.setData(data, fetched)
 
         // Notify cache callback
         this.#cache.config.onSuccess?.(data, this as Query<any, any, any, any>)

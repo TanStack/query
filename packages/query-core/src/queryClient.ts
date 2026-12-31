@@ -274,7 +274,7 @@ export class QueryClient {
 
     return this.#queryCache
       .build(this, defaultedOptions)
-      .setData(data, { ...options, manual: true })
+      .setData(data, { ...options, manual: true }).data
   }
 
   /**

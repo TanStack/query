@@ -224,7 +224,8 @@ export interface PersistedFetch {
    */
   updatedAt?: number
   /**
-   * The query sets this read-only snapshot after it applies the fetched data.
+   * The query sets this snapshot after it finishes notifying listeners of the successful write.
+   * It stays `undefined` if a listener throws during that update.
    */
   readonly state?: Readonly<QueryState>
 }
@@ -238,8 +239,8 @@ export interface PersistedFetch {
  * before returning the data. The query then applies the data and the timestamp in one update, so
  * no listener sees the restored data with the current time.
  *
- * To save the state the query got from this fetch, read `fetched.state` after the query has
- * applied the data, for example in a `setTimeout`. Later updates don't change it.
+ * To save the state produced by this fetch, read `fetched.state` after the query has notified
+ * listeners, for example in a `setTimeout`. Later updates don't change it.
  * @inline
  */
 export type QueryPersister<
