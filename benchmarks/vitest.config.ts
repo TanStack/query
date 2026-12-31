@@ -9,6 +9,7 @@ export default defineConfig({
     watch: false,
     // Without a `window`, Query behaves like on a server.
     environment: 'jsdom',
+    setupFiles: ['./setup.ts'],
     execArgv: [
       // Collect garbage only when CodSpeed or a benchmark asks for it.
       '--expose-gc',
