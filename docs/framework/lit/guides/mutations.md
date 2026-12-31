@@ -91,7 +91,7 @@ this.addTodo.mutate({
 })
 ```
 
-`mutate` throws synchronously if the controller cannot resolve a `QueryClient`, such as when the element is not under a connected `QueryClientProvider` and no explicit client was passed. `mutateAsync` reports the same setup problem as a rejected promise.
+`mutate` throws synchronously if the controller cannot resolve a `QueryClient`, such as when the element is not under a connected `QueryClientProvider` and no explicit client was passed. `mutateAsync` reports the same setup problem as a rejected promise. An element that was connected before and is now removed from the DOM keeps using its last `QueryClient`, so both still run the mutation.
 
 Use `mutateAsync` when you want a promise:
 
@@ -117,6 +117,8 @@ html`
   }
 `
 ```
+
+The mutation state is kept when the element is moved, or removed and reconnected with the same `QueryClient`. Call `reset` if you don't want to show the previous result again. The state is reset when the element reconnects with a different `QueryClient`.
 
 ## Side Effects
 
@@ -154,6 +156,8 @@ private readonly addTodoMutation = createMutationController<
 ```
 
 For the exact runnable flow, see the [Optimistic Updates example](../examples/optimistic-updates).
+
+You can also pass `onSuccess`, `onError`, and `onSettled` to `mutate` or `mutateAsync`. These callbacks don't run if the mutation finishes while the element is removed from the DOM. Use the callbacks in the mutation options for work that must always run.
 
 ## Rendering
 

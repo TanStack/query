@@ -40,7 +40,8 @@ export type MutationResultAccessor<TData, TError, TVariables, TOnMutateResult> =
     /**
      * Starts the mutation and swallows the returned promise.
      *
-     * Throws synchronously if no `QueryClient` can be resolved.
+     * Throws synchronously if no `QueryClient` can be resolved. A disconnected
+     * host keeps using its last client.
      */
     mutate: (
       ...args: Parameters<
@@ -50,7 +51,8 @@ export type MutationResultAccessor<TData, TError, TVariables, TOnMutateResult> =
     /**
      * Starts the mutation and returns the observer promise.
      *
-     * Rejects if no `QueryClient` can be resolved.
+     * Rejects if no `QueryClient` can be resolved. A disconnected host keeps
+     * using its last client.
      */
     mutateAsync: MutationObserverResult<
       TData,
@@ -168,19 +170,23 @@ class MutationController<
 
   protected override onDisconnected(): void {
     this.unsubscribeObserver()
-    this.syncClient()
   }
 
   protected override onHostUpdate(): void {
-    if (typeof this.options !== 'function') {
-      return
+    if (typeof this.options === 'function') {
+      this.refreshOptions()
+    } else {
+      this.syncClient()
     }
-
-    this.refreshOptions()
   }
 
   protected override onQueryClientChanged(): void {
-    if (!this.syncClient() || !this.connectedState) {
+    if (!this.connectedState) {
+      return
+    }
+
+    if (!this.syncClient()) {
+      this.clearObserver()
       return
     }
 
@@ -191,16 +197,27 @@ class MutationController<
     }
   }
 
+  override destroy(): void {
+    super.destroy()
+
+    // A destroyed controller never reconnects, so the observer that is kept for
+    // a move is no longer needed.
+    if (!this.tryGetQueryClient()) {
+      this.clearObserver()
+    }
+  }
+
   mutate = (
     ...args: Parameters<
       MutateFunction<TData, TError, TVariables, TOnMutateResult>
     >
   ): void => {
-    if (!this.syncClient() || !this.observer) {
+    const observer = this.getObserver()
+    if (!observer) {
       throw createMissingQueryClientError()
     }
 
-    void this.observer.mutate(args[0] as TVariables, args[1]).catch(() => {
+    void observer.mutate(args[0] as TVariables, args[1]).catch(() => {
       // Intentionally swallow in sync mutate path.
     })
   }
@@ -211,11 +228,12 @@ class MutationController<
     TVariables,
     TOnMutateResult
   >['mutate'] = (...args) => {
-    if (!this.syncClient() || !this.observer) {
+    const observer = this.getObserver()
+    if (!observer) {
       return Promise.reject(createMissingQueryClientError())
     }
 
-    return this.observer.mutate(args[0] as TVariables, args[1])
+    return observer.mutate(args[0] as TVariables, args[1])
   }
 
   reset: MutationObserverResult<
@@ -224,12 +242,27 @@ class MutationController<
     TVariables,
     TOnMutateResult
   >['reset'] = () => {
-    if (!this.syncClient() || !this.observer) {
+    // Resets the kept observer if the client isn't resolved yet, so the previous
+    // result doesn't come back after a move.
+    this.syncClient()
+    if (!this.observer) {
       return
     }
 
     this.observer.reset()
     this.setResult(this.observer.getCurrentResult())
+  }
+
+  private getObserver():
+    | MutationObserver<TData, TError, TVariables, TOnMutateResult>
+    | undefined {
+    if (this.syncClient()) {
+      return this.observer
+    }
+
+    // A disconnected host keeps using its last client. A connected host is
+    // still resolving its client, or has none.
+    return this.connectedState ? undefined : this.observer
   }
 
   private subscribe(): void {
@@ -251,13 +284,18 @@ class MutationController<
     this.unsubscribe = undefined
   }
 
+  private clearObserver(): void {
+    this.unsubscribeObserver()
+    this.queryClient = undefined
+    this.observer = undefined
+    this.setResult(createIdleMutationResult())
+  }
+
   private syncClient(): boolean {
     const nextClient = this.tryGetQueryClient()
     if (!nextClient) {
-      this.unsubscribeObserver()
-      this.queryClient = undefined
-      this.observer = undefined
-      this.setResult(createIdleMutationResult())
+      // After a move, the client from context isn't available yet. Keep the
+      // observer until 'onQueryClientChanged' knows which client to use.
       return false
     }
 
@@ -276,7 +314,8 @@ class MutationController<
   }
 
   private refreshOptions(): boolean {
-    if (!this.syncClient() || !this.observer || !this.queryClient) {
+    this.syncClient()
+    if (!this.observer || !this.queryClient) {
       return false
     }
 
@@ -303,6 +342,14 @@ class MutationController<
  * `mutateAsync`, `reset`, and `destroy`. When `options` is a function, it is
  * re-read during host updates so mutation options can follow reactive host
  * state.
+ *
+ * The result is kept when the host is disconnected, so moving the host doesn't
+ * lose an in-flight mutation. While disconnected, `mutate`, `mutateAsync` and
+ * `reset` keep using the last `QueryClient`, but the result doesn't follow the
+ * mutation until the host reconnects. Callbacks passed to `mutate` or
+ * `mutateAsync` don't run if the mutation settles while the host is
+ * disconnected. The result is reset when the host reconnects with a different
+ * `QueryClient` or without one. Call `reset` to clear it yourself.
  *
  * If `queryClient` is omitted, the controller resolves the client from the
  * nearest connected `QueryClientProvider`.
