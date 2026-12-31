@@ -1000,6 +1000,48 @@ describe('createPersister', () => {
     )
   })
 
+  describe('retry when serialize keeps failing', () => {
+    it.each(['a newer save', 'removeQueries'])(
+      'should stop after %s',
+      async (action) => {
+        const storage = getFreshStorage()
+        const retry = vi.fn<PersistQueryRetryer>(
+          async ({ persistedQuery, errorCount }) => {
+            if (action === 'removeQueries') {
+              await persister.removeQueries({ queryKey })
+            } else {
+              client.setQueryData(queryKey, 'new')
+              await persister.persistQueryByKey(queryKey, client)
+            }
+            return errorCount > 2 ? undefined : persistedQuery
+          },
+        )
+        const { client, persister, queryKey, storageKey } = setupPersister(
+          ['foo'],
+          {
+            storage,
+            serialize: (persistedQuery) => {
+              if (persistedQuery.state.data === 'old') {
+                throw new Error('cannot serialize')
+              }
+              return JSON.stringify(persistedQuery)
+            },
+            retry,
+          },
+        )
+        client.setQueryData(queryKey, 'old')
+
+        await persister.persistQueryByKey(queryKey, client)
+
+        expect(retry).toHaveBeenCalledTimes(1)
+        const stored = await storage.getItem(storageKey)
+        expect(stored && JSON.parse(stored).state.data).toBe(
+          action === 'removeQueries' ? undefined : 'new',
+        )
+      },
+    )
+  })
+
   describe('retrieveQuery', () => {
     it.each(getMalformedEntries())(
       'should remove malformed entry %s without restoring it',

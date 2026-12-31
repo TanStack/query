@@ -152,7 +152,12 @@ Saving a query can fail, for example when the storage is full. By default, the p
 
 ```tsx
 const persister = experimental_createQueryPersister({
-  storage: AsyncStorage,
+  storage: {
+    getItem: (key) => localStorage.getItem(key),
+    setItem: (key, value) => localStorage.setItem(key, value),
+    removeItem: (key) => localStorage.removeItem(key),
+    entries: () => Object.entries(localStorage), // required by `persisterGc`
+  },
   retry: async ({ persistedQuery, error, errorCount }) => {
     reportError(error)
     if (errorCount > 1) return undefined // give up

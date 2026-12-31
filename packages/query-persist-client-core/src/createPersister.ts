@@ -368,6 +368,9 @@ export function experimental_createQueryPersister<TStorageValue = string>({
             if (!nextQuery) {
               throw error
             }
+            if (startedSaves.get(queryHash) !== entry) {
+              return
+            }
             persistedQuery = nextQuery
           }
         }
