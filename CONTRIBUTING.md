@@ -177,8 +177,6 @@ Use an appropriate commit type. Be especially careful with breaking changes.
 
 For each new commit added to `main`, a GitHub Workflow is triggered which runs the [Changesets Action](https://github.com/changesets/action). This generates a preview PR showing the impact of all changesets. When this PR is merged, the package will be published to NPM.
 
-The `query-v6` branch works the same way, but publishes prereleases to the `next` dist-tag.
-
 ## 🧪 Test
 
 TanStack Query uses [Nx](https://nx.dev/) as its monorepo tool.
