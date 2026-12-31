@@ -131,7 +131,7 @@ For example `Object.entries(localStorage)` for `localStorage` or `entries` from 
 
 `queryClient.removeQueries()` removes queries from memory and leaves the stored data in place. If you remove a query or update its data just after a restore, the persister skips the scheduled timestamp update and refetch.
 
-`persister.removeQueries()` removes matching records from storage. It also cancels matching saves that this persister has scheduled but has not started. It cannot stop a write that is already in progress.
+`persister.removeQueries()` removes matching records from storage. It also cancels matching saves that this persister has scheduled but has not started. It cannot stop a write that is already in progress, but that write is not retried if it fails.
 
 The filter object supports the following properties:
 
@@ -142,6 +142,27 @@ The filter object supports the following properties:
 
 For this function to work, your storage must expose `entries` method that would return a `key-value tuple array`.  
 For example `Object.entries(localStorage)` for `localStorage` or `entries` from `idb-keyval`.
+
+## Handling failed saves
+
+Saving a query can fail, for example when the storage is full. By default, the persister does not try again. Pass a `retry` function to report the error, free up space, or change what is saved:
+
+```tsx
+const persister = experimental_createQueryPersister({
+  storage: localStorage,
+  retry: async ({ persistedQuery, error, errorCount }) => {
+    reportError(error)
+    if (errorCount > 1) return undefined // give up
+
+    await persister.persisterGc() // free up space
+    return persistedQuery // try saving again
+  },
+})
+```
+
+`retry` is called for errors from both `serialize` and `storage.setItem`. Return a query to try again, or `undefined` to give up. Always give up at some point, as the persister does not limit the number of retries.
+
+A retry is skipped if a newer save of the same query has started, or if `persister.removeQueries()` has removed the query in the meantime.
 
 ## API
 
@@ -197,7 +218,18 @@ export interface StoragePersisterOptions {
    * Filters to narrow down which Queries should be persisted.
    */
   filters?: QueryFilters
+  /**
+   * Called when serializing a query or writing it to storage fails.
+   * Return a query to try saving again, or `undefined` to give up.
+   */
+  retry?: PersistQueryRetryer
 }
+
+type PersistQueryRetryer = (props: {
+  persistedQuery: PersistedQuery
+  error: Error
+  errorCount: number
+}) => MaybePromise<PersistedQuery | undefined>
 
 interface AsyncStorage<TStorageValue = string> {
   getItem: (key: string) => MaybePromise<TStorageValue | undefined | null>

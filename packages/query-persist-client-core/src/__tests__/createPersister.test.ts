@@ -16,7 +16,9 @@ import type {
   QueryState,
 } from '@tanstack/query-core'
 import type {
+  AsyncStorage,
   MaybePromise,
+  PersistQueryRetryer,
   PersistedQuery,
   StoragePersisterOptions,
 } from '@tanstack/query-persist-client-core'
@@ -861,6 +863,141 @@ describe('createPersister', () => {
         persister.persistQueryByKey(queryKey, client),
       ).rejects.toThrow('storage is full')
     })
+  })
+
+  describe('retry', () => {
+    it('should save again after freeing up space', async () => {
+      const storage = getFreshStorage()
+      const error = new Error('storage is full')
+      const setItem = vi
+        .fn<typeof storage.setItem>(storage.setItem)
+        .mockRejectedValueOnce(error)
+      const onError = vi.fn<(props: unknown) => void>()
+      const persister = experimental_createQueryPersister({
+        storage: { ...storage, setItem },
+        retry: async (props) => {
+          onError(props)
+          await persister.persisterGc()
+          return props.persistedQuery
+        },
+      })
+      const client = new QueryClient()
+      client.setQueryData(['foo'], 'data')
+      await storage.setItem(`${PERSISTER_KEY_PREFIX}-expired`, 'invalid')
+
+      await persister.persistQueryByKey(['foo'], client)
+
+      expect(onError).toHaveBeenCalledExactlyOnceWith({
+        persistedQuery: expect.objectContaining({ queryKey: ['foo'] }),
+        error,
+        errorCount: 1,
+      })
+      const entries = await storage.entries()
+      expect(entries).toHaveLength(1)
+      expect(JSON.parse(entries[0]![1]).state.data).toBe('data')
+    })
+
+    it('should pass serialize errors to retry and save the returned query', async () => {
+      const storage = getFreshStorage()
+      const { client, persister, queryKey, storageKey } = setupPersister(
+        ['foo'],
+        {
+          storage,
+          serialize: (persistedQuery) => {
+            if (persistedQuery.state.data === 'bad') {
+              throw new Error('cannot serialize')
+            }
+            return JSON.stringify(persistedQuery)
+          },
+          retry: ({ persistedQuery }) => ({
+            ...persistedQuery,
+            state: { ...persistedQuery.state, data: 'good' },
+          }),
+        },
+      )
+      client.setQueryData(queryKey, 'bad')
+
+      await persister.persistQueryByKey(queryKey, client)
+
+      expect(JSON.parse(await storage.getItem(storageKey)).state.data).toBe(
+        'good',
+      )
+    })
+
+    it('should reject with the last error when retry gives up', async () => {
+      const setItem = vi
+        .fn<AsyncStorage['setItem']>()
+        .mockRejectedValue(new Error('storage is full'))
+      const retry = vi.fn<PersistQueryRetryer>(
+        ({ persistedQuery, errorCount }) =>
+          errorCount > 2 ? undefined : persistedQuery,
+      )
+      const { client, persister, queryKey } = setupPersister(['foo'], {
+        storage: { ...getFreshStorage(), setItem },
+        retry,
+      })
+      client.setQueryData(queryKey, 'data')
+
+      await expect(
+        persister.persistQueryByKey(queryKey, client),
+      ).rejects.toThrow('storage is full')
+      expect(setItem).toHaveBeenCalledTimes(3)
+      expect(retry.mock.calls.map(([props]) => props.errorCount)).toStrictEqual(
+        [1, 2, 3],
+      )
+    })
+
+    it('should call retry when the save after a fetch fails', async () => {
+      const storage = getFreshStorage()
+      const setItem = vi
+        .fn<typeof storage.setItem>(storage.setItem)
+        .mockRejectedValueOnce(new Error('full'))
+      const { fetchQuery, queryFn, storageKey } = setupPersister(['foo'], {
+        storage: { ...storage, setItem },
+        retry: ({ persistedQuery }) => persistedQuery,
+      })
+      queryFn.mockReturnValue('fetched')
+
+      await fetchQuery()
+      await vi.advanceTimersByTimeAsync(0)
+
+      expect(JSON.parse(await storage.getItem(storageKey)).state.data).toBe(
+        'fetched',
+      )
+    })
+
+    it.each(['a newer save', 'removeQueries'])(
+      'should skip the retry after %s',
+      async (action) => {
+        const storage = getFreshStorage()
+        const setItem = vi
+          .fn<typeof storage.setItem>(storage.setItem)
+          .mockRejectedValueOnce(new Error('full'))
+        const { client, persister, queryKey, storageKey } = setupPersister(
+          ['foo'],
+          {
+            storage: { ...storage, setItem },
+            retry: async ({ persistedQuery }) => {
+              if (action === 'removeQueries') {
+                await persister.removeQueries({ queryKey })
+              } else {
+                client.setQueryData(queryKey, 'new')
+                await persister.persistQueryByKey(queryKey, client)
+              }
+              return persistedQuery
+            },
+          },
+        )
+        client.setQueryData(queryKey, 'old')
+
+        await persister.persistQueryByKey(queryKey, client)
+
+        const stored = await storage.getItem(storageKey)
+        expect(stored && JSON.parse(stored).state.data).toBe(
+          action === 'removeQueries' ? undefined : 'new',
+        )
+      },
+    )
   })
 
   describe('retrieveQuery', () => {

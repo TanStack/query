@@ -64,6 +64,16 @@ export interface AsyncStorage<TStorageValue = string> {
 }
 
 /**
+ * Called when serializing a query or writing it to storage fails. Returns, or resolves to, a query
+ * to try saving again, or `undefined` to give up.
+ */
+export type PersistQueryRetryer = (props: {
+  persistedQuery: PersistedQuery
+  error: Error
+  errorCount: number
+}) => MaybePromise<PersistedQuery | undefined>
+
+/**
  * Options for {@link experimental_createQueryPersister}.
  */
 export interface StoragePersisterOptions<TStorageValue = string> {
@@ -113,6 +123,12 @@ export interface StoragePersisterOptions<TStorageValue = string> {
    * Filters to narrow down which Queries should be persisted.
    */
   filters?: QueryFilters
+  /**
+   * Called when saving a query fails, with the query, the error, and the number of failed attempts.
+   * Return a query to try again, or `undefined` to give up. A retry is skipped if a newer save of
+   * the query has started or `removeQueries` has removed it in the meantime.
+   */
+  retry?: PersistQueryRetryer
 }
 
 export const PERSISTER_KEY_PREFIX = 'tanstack-query'
@@ -168,11 +184,14 @@ export function experimental_createQueryPersister<TStorageValue = string>({
   prefix = PERSISTER_KEY_PREFIX,
   refetchOnRestore = true,
   filters: persistFilters,
+  retry,
 }: StoragePersisterOptions<TStorageValue>) {
   const scheduledSaves = new Map<
     string,
     Pick<PersistedQuery, 'queryKey' | 'queryHash'>
   >()
+  // The latest started save of each query, so that a retry cannot overwrite newer data.
+  const startedSaves = new Map<string, PersistedQuery>()
 
   /**
    * Checks the fields used to filter, expire, and restore a deserialized query.
@@ -320,16 +339,43 @@ export function experimental_createQueryPersister<TStorageValue = string>({
   }
 
   /**
-   * Writes a snapshot to storage.
+   * Writes a snapshot to storage. If that fails, `retry` decides whether to try again.
    * @param entry - The state and key to save.
-   * @returns A promise that resolves once the entry is written.
+   * @returns A promise that resolves once the entry is written or a retry is skipped, and rejects
+   * with the last error if no retry is left.
    */
   async function writeQuery(entry: PersistedQuery) {
     if (storage != null) {
-      await storage.setItem(
-        `${prefix}-${entry.queryHash}`,
-        await serialize(entry),
-      )
+      const { queryHash } = entry
+      let persistedQuery = entry
+      startedSaves.set(queryHash, entry)
+
+      try {
+        for (let errorCount = 1; ; errorCount++) {
+          try {
+            const serialized = await serialize(persistedQuery)
+            if (errorCount > 1 && startedSaves.get(queryHash) !== entry) {
+              return
+            }
+            await storage.setItem(`${prefix}-${queryHash}`, serialized)
+            return
+          } catch (error) {
+            const nextQuery = await retry?.({
+              persistedQuery,
+              error: error as Error,
+              errorCount,
+            })
+            if (!nextQuery) {
+              throw error
+            }
+            persistedQuery = nextQuery
+          }
+        }
+      } finally {
+        if (startedSaves.get(queryHash) === entry) {
+          startedSaves.delete(queryHash)
+        }
+      }
     }
   }
 
@@ -518,7 +564,7 @@ export function experimental_createQueryPersister<TStorageValue = string>({
 
   /**
    * Removes every persisted query matching `filters` from storage and cancels matching saves
-   * scheduled by this persister. Saves that have already started are unaffected.
+   * scheduled by this persister. A write in progress is unaffected, but is not retried if it fails.
    * Requires the storage to implement `entries`.
    * @param filters - The `queryKey` and `exact` filters to match. Without them, every query is
    * removed.
@@ -528,9 +574,11 @@ export function experimental_createQueryPersister<TStorageValue = string>({
     filters: Pick<QueryFilters, 'queryKey' | 'exact'> = {},
   ): Promise<void> {
     if (storage?.entries) {
-      for (const [queryHash, query] of scheduledSaves) {
-        if (matchesPersistedQuery(query, filters)) {
-          scheduledSaves.delete(queryHash)
+      for (const saves of [scheduledSaves, startedSaves]) {
+        for (const [queryHash, query] of saves) {
+          if (matchesPersistedQuery(query, filters)) {
+            saves.delete(queryHash)
+          }
         }
       }
 
