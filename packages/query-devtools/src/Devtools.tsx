@@ -607,7 +607,7 @@ const DraggablePanel: Component<DevtoolsPanelProps> = (props) => {
             }
           }
         }}
-      ></div>
+      />
       <button
         ref={closeBtnRef}
         aria-label="Close tanstack query devtools"
@@ -984,9 +984,9 @@ export const ContentView: Component<ContentViewProps> = (props) => {
                     props.setLocalStore('sort', e.currentTarget.value)
                   }}
                 >
-                  {Object.keys(sortFns).map((key) => (
-                    <option value={key}>Sort by {key}</option>
-                  ))}
+                  <For each={Object.keys(sortFns)}>
+                    {(key) => <option value={key}>Sort by {key}</option>}
+                  </For>
                 </select>
               </Show>
               <Show when={selectedView() === 'mutations'}>
@@ -998,9 +998,9 @@ export const ContentView: Component<ContentViewProps> = (props) => {
                     props.setLocalStore('mutationSort', e.currentTarget.value)
                   }}
                 >
-                  {Object.keys(mutationSortFns).map((key) => (
-                    <option value={key}>Sort by {key}</option>
-                  ))}
+                  <For each={Object.keys(mutationSortFns)}>
+                    {(key) => <option value={key}>Sort by {key}</option>}
+                  </For>
                 </select>
               </Show>
               <ChevronDown />
@@ -1773,7 +1773,7 @@ const QueryDetails = (props: { initialSearch?: string }) => {
             <span
               aria-hidden="true"
               class={themed('tsqd-style-action-dot-blue')}
-            ></span>
+            />
             Refetch
           </button>
           <button
@@ -1793,7 +1793,7 @@ const QueryDetails = (props: { initialSearch?: string }) => {
             <span
               aria-hidden="true"
               class={themed('tsqd-style-action-dot-yellow')}
-            ></span>
+            />
             Invalidate
           </button>
           <button
@@ -1813,7 +1813,7 @@ const QueryDetails = (props: { initialSearch?: string }) => {
             <span
               aria-hidden="true"
               class={themed('tsqd-style-action-dot-gray')}
-            ></span>
+            />
             Reset
           </button>
           <button
@@ -1834,7 +1834,7 @@ const QueryDetails = (props: { initialSearch?: string }) => {
             <span
               aria-hidden="true"
               class={themed('tsqd-style-action-dot-pink')}
-            ></span>
+            />
             Remove
           </button>
           <button
@@ -1876,7 +1876,7 @@ const QueryDetails = (props: { initialSearch?: string }) => {
             <span
               aria-hidden="true"
               class={themed('tsqd-style-action-dot-cyan')}
-            ></span>
+            />
             {queryStatus() === 'pending' ? 'Restore' : 'Trigger'} Loading
           </button>
           <Show when={errorTypes().length === 0 || queryStatus() === 'error'}>
@@ -1900,7 +1900,7 @@ const QueryDetails = (props: { initialSearch?: string }) => {
               <span
                 aria-hidden="true"
                 class={themed('tsqd-style-action-dot-red')}
-              ></span>
+              />
               {queryStatus() === 'error' ? 'Restore' : 'Trigger'} Error
             </button>
           </Show>
@@ -1910,10 +1910,7 @@ const QueryDetails = (props: { initialSearch?: string }) => {
             <div
               class={`${themed('tsqd-style-actions-select')} tsqd-query-details-actions-btn tsqd-query-details-action-error-multiple`}
             >
-              <span
-                aria-hidden="true"
-                class="tsqd-style-action-select-dot"
-              ></span>
+              <span aria-hidden="true" class="tsqd-style-action-select-dot" />
               Trigger Error
               <select
                 disabled={queryStatus() === 'pending'}
@@ -1926,7 +1923,7 @@ const QueryDetails = (props: { initialSearch?: string }) => {
                   triggerError(errorType)
                 }}
               >
-                <option value="" disabled selected></option>
+                <option value="" disabled selected />
                 <For each={errorTypes()}>
                   {(errorType) => (
                     <option value={errorType.name}>{errorType.name}</option>
@@ -1989,7 +1986,7 @@ const QueryDetails = (props: { initialSearch?: string }) => {
               onFocus={() => setDataEditError(false)}
               data-error={dataEditError()}
               value={JSON.stringify(activeQueryStateData(), null, 2)}
-            ></textarea>
+            />
             <div class="tsqd-style-devtools-edit-form-actions">
               <span class={themed('tsqd-style-devtools-edit-form-error')}>
                 {dataEditError() ? 'Invalid Value' : ''}
