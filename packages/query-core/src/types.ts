@@ -663,9 +663,6 @@ export interface QueryObserverOptionsBase<
         NonFunctionGuard<TQueryData>,
         TQueryKey
       >
-
-  /** @internal */
-  _optimisticResults?: 'optimistic' | 'isRestoring'
 }
 
 /**
@@ -721,7 +718,14 @@ export type DefaultedQueryObserverOptions<
     TPageParam
   >,
   'refetchOnReconnect' | 'queryHash'
->
+> & {
+  /**
+   * Set by the framework adapters: whether the component subscribes to the observer. If so, the
+   * result already shows the fetch that the subscription is going to start.
+   * @internal
+   */
+  _subscribed?: boolean
+}
 
 /**
  * The options of an `InfiniteQueryObserver`: {@link QueryObserverOptions} whose query data is

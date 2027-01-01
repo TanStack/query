@@ -319,8 +319,7 @@ function resolveQueriesOptions<TCombinedResult>(
       const defaulted = client.defaultQueryOptions(
         query as QueryObserverOptions,
       )
-      ;(defaulted as { _optimisticResults?: 'optimistic' })._optimisticResults =
-        'optimistic'
+      defaulted._subscribed = true
       return defaulted
     }),
     combine,

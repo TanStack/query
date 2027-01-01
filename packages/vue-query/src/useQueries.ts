@@ -406,9 +406,7 @@ export function useQueries<
       }
 
       const defaulted = client.defaultQueryOptions(clonedOptions)
-      defaulted._optimisticResults = client.isRestoring?.value
-        ? 'isRestoring'
-        : 'optimistic'
+      defaulted._subscribed = !client.isRestoring?.value
 
       return defaulted
     })

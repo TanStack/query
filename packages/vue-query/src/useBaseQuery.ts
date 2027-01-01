@@ -167,9 +167,7 @@ export function useBaseQuery<
         throwOnError?: ThrowOnError<TQueryFnData, TError, TQueryData, TQueryKey>
       } = client.defaultQueryOptions(clonedOptions)
 
-    defaulted._optimisticResults = client.isRestoring?.value
-      ? 'isRestoring'
-      : 'optimistic'
+    defaulted._subscribed = !client.isRestoring?.value
 
     return defaulted
   })

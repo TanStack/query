@@ -70,7 +70,7 @@ When the injector is created in the browser, `withPersistQueryClient`:
 2. Subscribes to the query cache and saves changes through the persister.
 3. Stops saving when the injector is destroyed.
 
-Restoring is asynchronous. Queries do not start fetching while the cache is being restored. They still render, with `fetchStatus: 'idle'`, until the data has been restored. Then they refetch unless the restored data is fresh enough. `initialData` is respected.
+Restoring is asynchronous. Queries still render while the cache is being restored, but they do not fetch until the data has been restored. Then they refetch unless the restored data is fresh enough. `initialData` is respected.
 
 ### Options
 

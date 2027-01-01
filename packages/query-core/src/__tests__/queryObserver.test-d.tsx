@@ -1775,14 +1775,14 @@ describe('queryObserver', () => {
     })
   })
 
-  describe('onQueryUpdate', () => {
+  describe('onUpdate', () => {
     it('should return void', () => {
       const observer = new QueryObserver(queryClient, {
         queryKey: createKey(),
         queryFn: () => Promise.resolve({ value: 'data' }),
       })
 
-      expectTypeOf(observer.onQueryUpdate).returns.toEqualTypeOf<void>()
+      expectTypeOf(observer.onUpdate).returns.toEqualTypeOf<void>()
     })
   })
 

@@ -8,7 +8,6 @@ import {
   replaceData,
   resolveValue,
   skipToken,
-  timeUntilStale,
 } from './utils'
 import type { PageLoaderOptions } from './infiniteQueryBehavior'
 import type { QueryCache } from './queryCache'
@@ -587,20 +586,13 @@ export class Query<
    * ```
    */
   isStaleByTime(staleTime: StaleTime = 0): boolean {
-    // no data is always stale
-    if (this.state.data === undefined) {
-      return true
-    }
-    // static is never stale
-    if (staleTime === 'static') {
-      return false
-    }
-    // if the query is invalidated, it is stale
-    if (this.state.isInvalidated) {
-      return true
-    }
-
-    return !timeUntilStale(this.state.dataUpdatedAt, staleTime)
+    // Without data it is always stale, with 'static' never, not even after an invalidation
+    return (
+      this.state.data === undefined ||
+      (staleTime !== 'static' &&
+        (this.state.isInvalidated ||
+          !(this.state.dataUpdatedAt + staleTime > Date.now())))
+    )
   }
 
   /**
@@ -946,7 +938,7 @@ export class Query<
     // Keep the current iteration stable if an observer unsubscribes
     // synchronously while it is being notified.
     this.observers.slice().forEach((observer) => {
-      observer.onQueryUpdate()
+      observer.onUpdate()
     })
 
     this.#cache.notify({ type: 'updated', query: this, action })

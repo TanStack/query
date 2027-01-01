@@ -228,6 +228,47 @@ describe('PersistQueryClientProvider', () => {
     })
   })
 
+  it('should show restored data in useQueries while another component fetches the same query', async () => {
+    const key = createKey()
+    const persister = createMockPersister()
+    const previousClient = new QueryClient()
+    previousClient.setQueryData(key, 'restored')
+    persistQueryClientSave({ queryClient: previousClient, persister })
+
+    const queryClient = new QueryClient()
+    const options = () => ({
+      queryKey: key,
+      queryFn: () => sleep(50).then(() => 'fetched'),
+    })
+
+    function Header() {
+      const state = useQuery(options)
+      return <div>header: {state.data}</div>
+    }
+
+    function Page() {
+      const queries = useQueries(() => ({ queries: [options()] }))
+      return <div>page: {queries[0].data}</div>
+    }
+
+    render(() => (
+      <PersistQueryClientProvider
+        client={queryClient}
+        persistOptions={{ persister }}
+      >
+        <Header />
+        <Page />
+      </PersistQueryClientProvider>
+    ))
+    await vi.advanceTimersByTimeAsync(11)
+    expect(screen.getByText('header: restored')).toBeInTheDocument()
+    expect(screen.getByText('page: restored')).toBeInTheDocument()
+
+    await vi.advanceTimersByTimeAsync(50)
+    expect(screen.getByText('header: fetched')).toBeInTheDocument()
+    expect(screen.getByText('page: fetched')).toBeInTheDocument()
+  })
+
   it('should show initialData while restoring', async () => {
     const key = createKey()
     const states: Array<{

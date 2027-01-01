@@ -36,7 +36,7 @@ export function createBaseQuery<
 
   const resolvedOptions = $derived.by(() => {
     const opts = client.defaultQueryOptions(options())
-    opts._optimisticResults = isRestoring.current ? 'isRestoring' : 'optimistic'
+    opts._subscribed = !isRestoring.current
     return opts
   })
 
