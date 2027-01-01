@@ -98,6 +98,7 @@ title: "@tanstack/lit-query"
 - [DefinedInfiniteQueryObserverResult](type-aliases/DefinedInfiniteQueryObserverResult.md)
 - [DefinedInitialDataOptions](type-aliases/DefinedInitialDataOptions.md)
 - [DefinedQueryObserverResult](type-aliases/DefinedQueryObserverResult.md)
+- [DefinedQueryResultAccessor](type-aliases/DefinedQueryResultAccessor.md)
 - [DistributiveOmit](type-aliases/DistributiveOmit.md)
 - [~~EnsureInfiniteQueryDataOptions~~](type-aliases/EnsureInfiniteQueryDataOptions.md)
 - [~~FetchInfiniteQueryOptions~~](type-aliases/FetchInfiniteQueryOptions.md)
