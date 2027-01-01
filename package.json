@@ -66,6 +66,7 @@
     "eslint": "catalog:",
     "eslint-plugin-jest-dom": "^5.10.1",
     "eslint-plugin-jsdoc": "^65.0.1",
+    "eslint-plugin-solid": "catalog:",
     "eslint-plugin-testing-library": "^7.16.2",
     "jsdom": "^27.0.0",
     "knip": "6.38.0",

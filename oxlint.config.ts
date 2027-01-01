@@ -2,6 +2,7 @@ import pluginReact from '@eslint-react/eslint-plugin'
 import { tanstackConfig } from '@tanstack/oxlint-config'
 import pluginVitest from '@vitest/eslint-plugin'
 import pluginJestDom from 'eslint-plugin-jest-dom'
+import pluginSolid from 'eslint-plugin-solid/configs/typescript'
 import pluginTestingLibrary from 'eslint-plugin-testing-library'
 import { defineConfig } from 'oxlint'
 
@@ -481,6 +482,17 @@ export const reactConfig = defineConfig({
       },
     },
   ],
+})
+
+/**
+ * 'eslint-plugin-solid' `typescript` config, applied on top of the root config.
+ */
+export const solidConfig = defineConfig({
+  jsPlugins: ['eslint-plugin-solid'],
+  rules: {
+    ...pluginSolid.rules,
+    'solid/jsx-uses-vars': 'off',
+  },
 })
 
 /**
