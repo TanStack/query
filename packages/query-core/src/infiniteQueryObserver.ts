@@ -239,7 +239,11 @@ export class InfiniteQueryObserver<
 
     const result: InfiniteQueryObserverBaseResult<TData, TError> = {
       ...parentResult,
-      // Created with the first result, which the constructor of the base class computes
+      // QueryObserver calls createResult before subclass field initializers run. The two
+      // `declare` fields start out undefined, so ??= gives every result the same functions.
+      // Object(fn) returns fn and helps V8 release the observer sooner (see Identity).
+      // The casts let us pass internal fetchMore metadata and narrow the result of refetch
+      // to the infinite query result that this observer creates.
       // oxlint-disable-next-line typescript/no-unnecessary-condition
       fetchNextPage: (this.fetchNextPage ??= (Object as Identity)(
         (fetchOptions) =>
