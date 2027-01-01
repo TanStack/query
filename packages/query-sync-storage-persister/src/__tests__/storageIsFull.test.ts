@@ -6,9 +6,9 @@ import {
   noop,
 } from '@tanstack/query-core'
 import { removeOldestQuery } from '@tanstack/query-persist-client-core'
+import { createSyncStoragePersister } from '@tanstack/query-sync-storage-persister'
 import { sleep } from '@tanstack/query-test-utils'
 import { describe, expect, it } from 'vitest'
-import { createSyncStoragePersister } from '../index'
 
 function getMockStorage(limitSize?: number) {
   const dataSet = new Map<string, string>()

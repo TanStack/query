@@ -1,8 +1,7 @@
 import { createKey } from '@tanstack/query-test-utils'
+import { QueryClient, usePrefetchQuery } from '@tanstack/vue-query'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick, ref } from 'vue-demi'
-import { QueryClient } from '../queryClient'
-import { usePrefetchQuery } from '../usePrefetchQuery'
 
 describe('usePrefetchQuery', () => {
   beforeEach(() => {

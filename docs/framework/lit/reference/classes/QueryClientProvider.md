@@ -78,9 +78,7 @@ Defined in: [packages/lit-query/src/QueryClientProvider.ts:80](https://github.co
 
 #### Overrides
 
-```ts
-LitElement.constructor
-```
+`LitElement.constructor`
 
 ## Properties
 

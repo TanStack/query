@@ -1,6 +1,6 @@
+import { useIsFetching } from '@tanstack/lit-query'
 import { LitElement } from 'lit'
 import { describe, expectTypeOf, it } from 'vitest'
-import { useIsFetching } from '../useIsFetching.js'
 
 class Host extends LitElement {}
 

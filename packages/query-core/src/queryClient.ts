@@ -46,6 +46,9 @@ import type { MutationFilters, QueryFilters, Updater } from './utils'
 
 // TYPES
 
+// Apply NoInfer to each member so TypeScript can check object literals against nullable data.
+type DistributiveNoInfer<T> = T extends unknown ? NoInfer<T> : never
+
 interface QueryDefaults {
   queryKey: QueryKey
   defaultOptions: OmitKeyof<QueryOptions<any, any, any>, 'queryKey'>
@@ -218,7 +221,7 @@ export class QueryClient {
     const cachedData = query.state.data
 
     if (cachedData === undefined) {
-      // oxlint-disable-next-line tanstack-query/no-restricted-syntax
+      // oxlint-disable-next-line eslint-js/no-restricted-syntax
       return this.fetchQuery(options)
     }
 
@@ -226,7 +229,7 @@ export class QueryClient {
       options.revalidateIfStale &&
       query.isStaleByTime(resolveQueryValue(defaultedOptions.staleTime, query))
     ) {
-      // oxlint-disable-next-line tanstack-query/no-restricted-syntax
+      // oxlint-disable-next-line eslint-js/no-restricted-syntax
       void this.prefetchQuery(defaultedOptions)
     }
 
@@ -271,7 +274,8 @@ export class QueryClient {
    * via {@link QueryClient#getQueryData}, in place.
    * @param queryKey - The query key to set data for.
    * @param updater - Either the new data, or a function that receives the current data (which
-   * may be `undefined`) and returns the new data.
+   * may be `undefined`) and returns the new data. The new data can be `null` if the query data
+   * type includes `null`.
    * @param options - Set `updatedAt` to override the timestamp the written data is recorded with.
    * @returns The data that was written, or `undefined` if the updater returned `undefined` — in that case
    * the write is skipped and the cache is left unchanged.
@@ -291,7 +295,7 @@ export class QueryClient {
     queryKey: TTaggedQueryKey,
     updater: Updater<
       InferDataFromTag<NoInfer<TQueryFnData>, TTaggedQueryKey> | undefined,
-      NoInfer<TInferredQueryFnData> | undefined
+      DistributiveNoInfer<TInferredQueryFnData> | undefined
     >,
     options?: SetDataOptions,
   ): NoInfer<TInferredQueryFnData> | undefined {
@@ -695,7 +699,7 @@ export class QueryClient {
   >(
     options: FetchQueryOptions<TQueryFnData, TError, TData, TQueryKey>,
   ): Promise<void> {
-    // oxlint-disable-next-line tanstack-query/no-restricted-syntax
+    // oxlint-disable-next-line eslint-js/no-restricted-syntax
     return this.fetchQuery(options).then(noop).catch(noop)
   }
 
@@ -773,7 +777,7 @@ export class QueryClient {
     >,
   ): Promise<InfiniteData<TData, TPageParam>> {
     options._type = 'infinite'
-    // oxlint-disable-next-line tanstack-query/no-restricted-syntax
+    // oxlint-disable-next-line eslint-js/no-restricted-syntax
     return this.fetchQuery(options as any)
   }
 
@@ -799,7 +803,7 @@ export class QueryClient {
       TPageParam
     >,
   ): Promise<void> {
-    // oxlint-disable-next-line tanstack-query/no-restricted-syntax
+    // oxlint-disable-next-line eslint-js/no-restricted-syntax
     return this.fetchInfiniteQuery(options).then(noop).catch(noop)
   }
 
@@ -828,7 +832,7 @@ export class QueryClient {
   ): Promise<InfiniteData<TData, TPageParam>> {
     options._type = 'infinite'
 
-    // oxlint-disable-next-line tanstack-query/no-restricted-syntax
+    // oxlint-disable-next-line eslint-js/no-restricted-syntax
     return this.ensureQueryData(options as any)
   }
 

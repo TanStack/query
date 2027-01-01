@@ -1,17 +1,17 @@
 import { fireEvent, render } from '@solidjs/testing-library'
 import * as QueryCore from '@tanstack/query-core'
 import { createKey, sleep } from '@tanstack/query-test-utils'
-import { createRenderEffect, createSignal } from 'solid-js'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   IsRestoringProvider,
   QueriesObserver,
   QueryCache,
   QueryClient,
   useQueries,
-} from '..'
+} from '@tanstack/solid-query'
+import { createRenderEffect, createSignal } from 'solid-js'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { renderWithClient } from './utils'
-import type { UseQueryResult } from '..'
+import type { UseQueryResult } from '@tanstack/solid-query'
 
 describe('useQueries', () => {
   let queryCache: QueryCache

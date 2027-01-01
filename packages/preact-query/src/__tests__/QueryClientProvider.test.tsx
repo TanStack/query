@@ -1,13 +1,13 @@
-import { createKey, sleep } from '@tanstack/query-test-utils'
-import { render } from '@testing-library/preact'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   QueryCache,
   QueryClient,
   QueryClientProvider,
   useQuery,
   useQueryClient,
-} from '..'
+} from '@tanstack/preact-query'
+import { createKey, sleep } from '@tanstack/query-test-utils'
+import { render } from '@testing-library/preact'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 describe('QueryClientProvider', () => {
   beforeEach(() => {

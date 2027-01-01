@@ -50,9 +50,7 @@ Defined in: [packages/query-core/src/mutationCache.ts:128](https://github.com/Ta
 
 #### Overrides
 
-```ts
-Subscribable<MutationCacheListener>.constructor
-```
+`Subscribable<MutationCacheListener>.constructor`
 
 ## Properties
 
@@ -243,9 +241,7 @@ Returns `true` while at least one listener is registered, `false` once they have
 
 #### Inherited from
 
-```ts
-Subscribable.hasListeners
-```
+`Subscribable.hasListeners`
 
 ***
 
@@ -287,6 +283,4 @@ unsubscribe()
 
 #### Inherited from
 
-```ts
-Subscribable.subscribe
-```
+`Subscribable.subscribe`

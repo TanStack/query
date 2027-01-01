@@ -1,8 +1,5 @@
 import * as coreModule from '@tanstack/query-core'
 import { sleep } from '@tanstack/query-test-utils'
-import { render } from '@testing-library/react'
-import * as React from 'react'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   HydrationBoundary,
   QueryClient,
@@ -10,7 +7,10 @@ import {
   dehydrate,
   noop,
   useQuery,
-} from '..'
+} from '@tanstack/react-query'
+import { render } from '@testing-library/react'
+import * as React from 'react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { hydrate } from '@tanstack/query-core'
 
 describe('React hydration', () => {

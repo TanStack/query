@@ -1,8 +1,3 @@
-import * as coreModule from '@tanstack/query-core'
-import { createKey, sleep } from '@tanstack/query-test-utils'
-import { render } from '@testing-library/preact'
-import { Suspense, startTransition } from 'preact/compat'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   HydrationBoundary,
   QueryClient,
@@ -10,7 +5,12 @@ import {
   dehydrate,
   noop,
   useQuery,
-} from '..'
+} from '@tanstack/preact-query'
+import * as coreModule from '@tanstack/query-core'
+import { createKey, sleep } from '@tanstack/query-test-utils'
+import { render } from '@testing-library/preact'
+import { Suspense, startTransition } from 'preact/compat'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { hydrate } from '@tanstack/query-core'
 
 describe('Preact hydration', () => {
