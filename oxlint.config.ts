@@ -1,17 +1,26 @@
-import { fileURLToPath } from 'node:url'
+import pluginReact from '@eslint-react/eslint-plugin'
 import { tanstackConfig } from '@tanstack/oxlint-config'
 import pluginVitest from '@vitest/eslint-plugin'
 import pluginJestDom from 'eslint-plugin-jest-dom'
 import pluginTestingLibrary from 'eslint-plugin-testing-library'
 import { defineConfig } from 'oxlint'
 
+const restrictSourceImports = (regex: string) => ({
+  patterns: [
+    {
+      regex,
+      message:
+        'integrations/typescript/compat checks this test against the built packages. Import the package by its name, or name the file `*.internal.test.*` or `*.internal.test-d.*`.',
+    },
+  ],
+})
+
 export default defineConfig({
   extends: [tanstackConfig],
   plugins: ['import', 'typescript', 'unicorn', 'vitest'],
   jsPlugins: [
     { name: 'cspell', specifier: '@cspell/eslint-plugin' },
-    // Absolute path so that package configs can extend this config
-    fileURLToPath(new URL('./scripts/oxlint-plugin.ts', import.meta.url)),
+    { name: 'eslint-js', specifier: 'oxlint-plugin-eslint' },
   ],
   env: tanstackConfig.env,
   settings: {
@@ -33,6 +42,7 @@ export default defineConfig({
             'Promisable', // Our public interface
             'TSES', // @typescript-eslint package's interface
             'codemod', // We support our codemod
+            'codspeed', // Runs our benchmarks
             'combinate', // Library name
             'datatag', // Query options tagging
             'extralight', // Our public interface
@@ -65,7 +75,7 @@ export default defineConfig({
      * will be grandfathered in and allowed to continue using the deprecated methods.
      * They should not be removed, but new tests should use the new methods instead.
      */
-    'tanstack-query/no-restricted-syntax': [
+    'eslint-js/no-restricted-syntax': [
       'error',
       {
         selector: 'ExportAllDeclaration',
@@ -148,7 +158,7 @@ export default defineConfig({
         'jsdoc-js/require-param': ['error', { checkDestructured: false }],
         'jsdoc/check-access': 'error',
         'jsdoc-js/check-alignment': 'error',
-        'jsdoc-js/check-property-names': 'error',
+        'jsdoc/check-property-names': 'error',
         'jsdoc-js/check-template-names': 'error',
         'jsdoc-js/check-types': 'error',
         'jsdoc-js/check-values': 'error',
@@ -275,20 +285,39 @@ export default defineConfig({
       rules: {
         // Type tests narrow results with `if` to check the type of each state
         'vitest-js/no-conditional-in-test': 'off',
-        // Native rules can skip import-free .test-d files outside __tests__,
-        // so the JS rules replace them here instead of running alongside them
-        'vitest/padding-around-after-all-blocks': 'off',
-        'vitest/padding-around-after-each-blocks': 'off',
-        'vitest/padding-around-before-all-blocks': 'off',
-        'vitest/padding-around-before-each-blocks': 'off',
-        'vitest/padding-around-describe-blocks': 'off',
-        'vitest/padding-around-test-blocks': 'off',
-        'vitest-js/padding-around-after-all-blocks': 'error',
-        'vitest-js/padding-around-after-each-blocks': 'error',
-        'vitest-js/padding-around-before-all-blocks': 'error',
-        'vitest-js/padding-around-before-each-blocks': 'error',
-        'vitest-js/padding-around-describe-blocks': 'error',
-        'vitest-js/padding-around-test-blocks': 'error',
+      },
+    },
+    {
+      files: ['**/__tests__/**/*.test.ts*', '**/__tests__/**/*.test-d.ts*'],
+      excludeFiles: ['**/*.internal.*'],
+      rules: {
+        'no-restricted-imports': [
+          'error',
+          restrictSourceImports('^\\.\\.(/|$)'),
+        ],
+      },
+    },
+    {
+      // Next to `src`, where a parent directory can also have test helpers
+      files: ['**/tests/**/*.test.ts*', '**/tests/**/*.test-d.ts*'],
+      excludeFiles: ['**/*.internal.*'],
+      rules: {
+        'no-restricted-imports': [
+          'error',
+          restrictSourceImports('^(\\.\\./)+src(/|$)'),
+        ],
+      },
+    },
+  ],
+})
+
+/** For packages whose tests `integrations/typescript/compat` does not check. */
+export const sourceTestsConfig = defineConfig({
+  overrides: [
+    {
+      files: ['**/*.test.ts*', '**/*.test-d.ts*'],
+      rules: {
+        'no-restricted-imports': 'off',
       },
     },
   ],
@@ -378,6 +407,80 @@ export const preactConfig = defineConfig({
     radix: 'warn',
     'unicode-bom': 'error',
   },
+})
+
+/**
+ * '@eslint-react' `recommended` with native Oxlint rules where available, applied on top of the root config.
+ */
+export const reactConfig = defineConfig({
+  plugins: ['import', 'typescript', 'unicorn', 'vitest', 'react'],
+  jsPlugins: ['@eslint-react/eslint-plugin'],
+  rules: {
+    'react/error-boundaries': 'error',
+    'react/exhaustive-deps': 'error',
+    'react/globals': 'error',
+    'react/immutability': 'error',
+    'react/incompatible-library': 'error',
+    'react/jsx-no-comment-textnodes': 'warn',
+    'react/no-clone-element': 'warn',
+    'react/no-danger-with-children': 'error',
+    'react/no-did-update-set-state': 'warn',
+    'react/no-namespace': 'error',
+    'react/no-react-children': 'warn',
+    'react/preserve-manual-memoization': 'error',
+    'react/purity': 'error',
+    'react/refs': 'error',
+    'react/rules-of-hooks': 'error',
+    'react/set-state-in-effect': 'error',
+    'react/set-state-in-render': 'error',
+    'react/static-components': 'error',
+    'react/unsupported-syntax': 'error',
+    'react/use-memo': 'error',
+    ...pluginReact.configs.recommended.rules,
+    '@eslint-react/no-context-provider': 'off', // We need to be React 18 compatible
+    '@eslint-react/no-use-context': 'off', // We need to be React 18 compatible
+    // Covered by Oxlint's native 'react' plugin
+    '@eslint-react/dom-no-dangerously-set-innerhtml-with-children': 'off',
+    '@eslint-react/error-boundaries': 'off',
+    '@eslint-react/exhaustive-deps': 'off',
+    '@eslint-react/globals': 'off',
+    '@eslint-react/immutability': 'off',
+    '@eslint-react/jsx-no-comment-textnodes': 'off',
+    '@eslint-react/jsx-no-namespace': 'off',
+    '@eslint-react/no-clone-element': 'off',
+    '@eslint-react/no-set-state-in-component-did-update': 'off',
+    '@eslint-react/purity': 'off',
+    '@eslint-react/refs': 'off',
+    '@eslint-react/rules-of-hooks': 'off',
+    '@eslint-react/set-state-in-effect': 'off',
+    '@eslint-react/set-state-in-render': 'off',
+    '@eslint-react/static-components': 'off',
+    '@eslint-react/unsupported-syntax': 'off',
+    '@eslint-react/use-memo': 'off',
+    // Covered by react/no-react-children
+    '@eslint-react/no-children-count': 'off',
+    '@eslint-react/no-children-for-each': 'off',
+    '@eslint-react/no-children-map': 'off',
+    '@eslint-react/no-children-only': 'off',
+    '@eslint-react/no-children-to-array': 'off',
+  },
+  overrides: [
+    {
+      // These native rules skip plain TS files. Files other than JSX and TSX keep the @eslint-react rules.
+      files: ['**/*.{jsx,tsx}'],
+      rules: {
+        'react/no-did-mount-set-state': 'warn',
+        'react/no-direct-mutation-state': 'error',
+        'react/no-render-return-value': 'error',
+        'react/no-will-update-set-state': 'warn',
+        '@eslint-react/no-direct-mutation-state': 'off',
+        '@eslint-react/no-set-state-in-component-did-mount': 'off',
+        '@eslint-react/no-set-state-in-component-will-update': 'off',
+        // @eslint-react/dom-no-render still catches named and aliased imports.
+        '@eslint-react/dom-no-render-return-value': 'off',
+      },
+    },
+  ],
 })
 
 /**

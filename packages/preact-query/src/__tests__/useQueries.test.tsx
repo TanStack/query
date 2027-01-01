@@ -1,11 +1,19 @@
+import {
+  IsRestoringProvider,
+  QueryCache,
+  QueryClient,
+  useQueries,
+} from '@tanstack/preact-query'
 import { createKey, sleep } from '@tanstack/query-test-utils'
 import { fireEvent, render } from '@testing-library/preact'
 import { useCallback, useEffect, useState } from 'preact/hooks'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { IsRestoringProvider, QueryCache, QueryClient, useQueries } from '..'
 import { ErrorBoundary } from './ErrorBoundary'
 import { renderWithClient } from './utils'
-import type { QueryObserverResult, UseQueryResult } from '..'
+import type {
+  QueryObserverResult,
+  UseQueryResult,
+} from '@tanstack/preact-query'
 
 describe('useQueries', () => {
   let queryCache: QueryCache
@@ -837,6 +845,7 @@ describe('useQueries', () => {
 
     // one extra call due to recomputing the combined result on rerender
     expect(spy).toHaveBeenCalledTimes(4)
+    spy.mockClear()
 
     value = 1
 
@@ -847,8 +856,11 @@ describe('useQueries', () => {
       rendered.getByText('data: true first result:1,second result:1'),
     ).toBeInTheDocument()
 
-    // refetch with new values triggers: both pending -> one pending -> both resolved
-    expect(spy).toHaveBeenCalledTimes(7)
+    // Each new data value runs combine once, even while the other query refetches.
+    expect(spy.mock.calls.map(([result]) => result.res)).toStrictEqual([
+      'first result:1,second result:0',
+      'first result:1,second result:1',
+    ])
   })
 
   it('should re-run combine if the functional reference changes', async () => {

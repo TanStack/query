@@ -37,9 +37,7 @@ Defined in: [packages/query-core/src/mutationCache.ts:128](https://github.com/Ta
 
 #### Inherited from
 
-```ts
-MC.constructor
-```
+`MC.constructor`
 
 ## Properties
 
@@ -53,9 +51,7 @@ Defined in: [packages/query-core/src/mutationCache.ts:128](https://github.com/Ta
 
 #### Inherited from
 
-```ts
-MC.config
-```
+`MC.config`
 
 ## Methods
 
@@ -84,9 +80,7 @@ mutationCache.clear()
 
 #### Inherited from
 
-```ts
-MC.clear
-```
+`MC.clear`
 
 ***
 
@@ -153,9 +147,7 @@ const mutation = mutationCache.find({ mutationKey: ['addPost'] })
 
 #### Overrides
 
-```ts
-MC.find
-```
+`MC.find`
 
 ***
 
@@ -201,9 +193,7 @@ const mutations = mutationCache.findAll({ mutationKey: ['addPost'] })
 
 #### Overrides
 
-```ts
-MC.findAll
-```
+`MC.findAll`
 
 ***
 
@@ -236,9 +226,7 @@ const mutations = mutationCache.getAll()
 
 #### Inherited from
 
-```ts
-MC.getAll
-```
+`MC.getAll`
 
 ***
 
@@ -260,9 +248,7 @@ Returns `true` while at least one listener is registered, `false` once they have
 
 #### Inherited from
 
-```ts
-MC.hasListeners
-```
+`MC.hasListeners`
 
 ***
 
@@ -304,6 +290,4 @@ unsubscribe()
 
 #### Inherited from
 
-```ts
-MC.subscribe
-```
+`MC.subscribe`

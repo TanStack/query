@@ -112,6 +112,33 @@ describe('injectDevtoolsPanel', () => {
     )
   })
 
+  it('should pass construction-only options to the devtools panel', async () => {
+    const shadowDOMTarget = document
+      .createElement('div')
+      .attachShadow({ mode: 'open' })
+    const trustedTypesPolicy = { createHTML: (html: string) => html }
+
+    TestBed.runInInjectionContext(() => {
+      injectDevtoolsPanel(() => ({
+        hostElement: mockElementRef,
+        shadowDOMTarget,
+        trustedTypesPolicy,
+        hideDisabledQueries: true,
+      }))
+    })
+
+    await TestBed.inject(ApplicationRef).whenStable()
+    await waitForDevtoolsToBeCreated()
+
+    expect(mocks.mockTanstackQueryDevtoolsPanel).toHaveBeenCalledWith(
+      expect.objectContaining({
+        shadowDOMTarget,
+        trustedTypesPolicy,
+        hideDisabledQueries: true,
+      }),
+    )
+  })
+
   it('should update the theme and restore the saved preference when it is removed', async () => {
     const theme = signal<Theme | undefined>('dark')
 
@@ -238,6 +265,30 @@ describe('injectDevtoolsPanel', () => {
     await TestBed.inject(ApplicationRef).whenStable()
 
     expect(mockDevtoolsPanelInstance.setClient).toHaveBeenCalledTimes(1)
+  })
+
+  it('should fall back to the injected client when the "client" option is removed after mount', async () => {
+    const client = signal<QueryClient | undefined>(new QueryClient())
+
+    TestBed.runInInjectionContext(() => {
+      return injectDevtoolsPanel(() => ({
+        hostElement: TestBed.inject(ElementRef),
+        client: client(),
+      }))
+    })
+
+    await TestBed.inject(ApplicationRef).whenStable()
+    await waitForDevtoolsToBeCreated()
+
+    expect(mockDevtoolsPanelInstance.setClient).toHaveBeenCalledTimes(0)
+
+    client.set(undefined)
+    await TestBed.inject(ApplicationRef).whenStable()
+
+    expect(mockDevtoolsPanelInstance.setClient).toHaveBeenCalledTimes(1)
+    expect(mockDevtoolsPanelInstance.setClient).toHaveBeenCalledWith(
+      expect.toSatisfy((value) => value === queryClient),
+    )
   })
 
   it('should update error types', async () => {

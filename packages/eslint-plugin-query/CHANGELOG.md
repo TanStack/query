@@ -1,5 +1,35 @@
 # @tanstack/eslint-plugin-query
 
+## 5.109.0
+
+### Minor Changes
+
+- [#12759](https://github.com/TanStack/query/pull/12759) [`3118447`](https://github.com/TanStack/query/commit/3118447117c1a4874e20feb1bce9855e3e7cb120) - Add `no-unfiltered-cache-subscribe` rule to catch unfiltered `QueryCache.subscribe()` and `MutationCache.subscribe()` callbacks
+
+### Patch Changes
+
+- [#11756](https://github.com/TanStack/query/pull/11756) [`173af92`](https://github.com/TanStack/query/commit/173af92f2a39d372b5d68954e81f75a6c1d2ff27) - fix(eslint-plugin-query/exhaustive-deps): normalize optional computed member access like `ids?.[0]` to `ids[0]`
+
+- [#12922](https://github.com/TanStack/query/pull/12922) [`ece0b54`](https://github.com/TanStack/query/commit/ece0b548e54a932cf5c6a720c89a3dc83aeb8f88) - Detect aliased `QueryClient` imports in `stable-query-client` and ignore unrelated constructors with the same local name. For aliases, only offer the automatic fix when a runtime React import is in scope.
+
+- [#11513](https://github.com/TanStack/query/pull/11513) [`7e8f207`](https://github.com/TanStack/query/commit/7e8f207e0ff5d28b6ee984a2941a075610001401) - Recognize `query` and `infiniteQuery` client calls in the `prefer-query-options` rule.
+
+## 5.108.11
+
+No changes in this release.
+
+## 5.108.10
+
+No changes in this release.
+
+## 5.108.9
+
+No changes in this release.
+
+## 5.108.8
+
+No changes in this release.
+
 ## 5.108.7
 
 No changes in this release.

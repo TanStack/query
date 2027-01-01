@@ -1,9 +1,9 @@
 import { createKey, sleep } from '@tanstack/query-test-utils'
+import { QueryClient, useSuspenseQuery } from '@tanstack/react-query'
 import { act, fireEvent } from '@testing-library/react'
 import * as React from 'react'
 import { Suspense, startTransition, useDeferredValue } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { QueryClient, useSuspenseQuery } from '..'
 import { renderWithClient } from './utils'
 
 describe('react transitions', () => {

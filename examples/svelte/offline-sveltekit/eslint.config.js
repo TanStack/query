@@ -15,6 +15,9 @@ export default defineConfig([
     languageOptions: {
       parserOptions: {
         parser: tsParser,
+        // Turn off `project` from `tanstackConfig`, which cannot be combined with `projectService`
+        project: false,
+        projectService: true,
         extraFileExtensions: ['.svelte'],
       },
     },

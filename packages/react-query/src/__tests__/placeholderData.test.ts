@@ -1,7 +1,7 @@
 import { createKey, sleep } from '@tanstack/query-test-utils'
+import { QueryClient, useQueries, useQuery } from '@tanstack/react-query'
 import { renderHook } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { QueryClient, useQueries, useQuery } from '..'
 
 class Placeholder {
   constructor(readonly value: number) {}

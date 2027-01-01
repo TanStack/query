@@ -1,5 +1,46 @@
 # @tanstack/vue-query-devtools
 
+## 6.4.15
+
+### Patch Changes
+
+- Updated dependencies [[`c2163f2`](https://github.com/TanStack/query/commit/c2163f24f4cb9b160aa4a6470297b68756e2bf7c)]:
+  - @tanstack/vue-query@5.109.0
+  - @tanstack/query-devtools@5.109.0
+
+## 6.4.14
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @tanstack/query-devtools@5.108.11
+  - @tanstack/vue-query@5.108.11
+
+## 6.4.13
+
+### Patch Changes
+
+- Updated dependencies [[`af5dcd5`](https://github.com/TanStack/query/commit/af5dcd523398cc7dafa16a0fb3ca039fe2df41d3), [`9e333de`](https://github.com/TanStack/query/commit/9e333de0cdb0847c0ae731dfa15a759dea2eb3d2)]:
+  - @tanstack/query-devtools@5.108.10
+  - @tanstack/vue-query@5.108.10
+
+## 6.4.12
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @tanstack/query-devtools@5.108.9
+  - @tanstack/vue-query@5.108.9
+
+## 6.4.11
+
+### Patch Changes
+
+- [#12810](https://github.com/TanStack/query/pull/12810) [`92d70a9`](https://github.com/TanStack/query/commit/92d70a956173c66bb23379e2b769e41b260b95a1) - Fall back to the context `QueryClient` when a `client` prop passed at mount is removed, instead of keeping the removed client.
+- Updated dependencies [[`95d6c5e`](https://github.com/TanStack/query/commit/95d6c5ed5ab0ba2971ab92848be6669d148cdd3e)]:
+  - @tanstack/query-devtools@5.108.8
+  - @tanstack/vue-query@5.108.8
+
 ## 6.4.10
 
 ### Patch Changes
