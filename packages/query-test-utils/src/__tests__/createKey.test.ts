@@ -1,5 +1,5 @@
+import { createKey } from '@tanstack/query-test-utils'
 import { describe, expect, it } from 'vitest'
-import { createKey } from '../createKey'
 
 describe('createKey', () => {
   it('should return a key', () => {

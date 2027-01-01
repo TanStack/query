@@ -1,8 +1,4 @@
 import { createKey, sleep } from '@tanstack/query-test-utils'
-import { Suspense, createComponent } from 'solid-js'
-import { renderToStream, renderToStringAsync } from 'solid-js/web'
-// @vitest-environment node
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   QueryCache,
   QueryClient,
@@ -10,9 +6,13 @@ import {
   notifyManager,
   useInfiniteQuery,
   useQuery,
-} from '..'
+} from '@tanstack/solid-query'
+import { Suspense, createComponent } from 'solid-js'
+import { renderToStream, renderToStringAsync } from 'solid-js/web'
+// @vitest-environment node
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { UseQueryResult } from '@tanstack/solid-query'
 import type { JSX } from 'solid-js'
-import type { UseQueryResult } from '..'
 
 describe('Server Side Rendering', () => {
   let queryCache: QueryCache

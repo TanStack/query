@@ -1,13 +1,11 @@
 import '@testing-library/jest-dom/vitest'
 import { notifyManager } from '@tanstack/query-core'
 import { act, cleanup as cleanupRTL } from '@testing-library/react'
-import { cleanup as cleanupRRS } from '@testing-library/react-render-stream'
 import { afterEach } from 'vitest'
 
 // https://testing-library.com/docs/react-testing-library/api#cleanup
 afterEach(() => {
   cleanupRTL()
-  cleanupRRS()
 })
 
 // Wrap notifications with act to make sure React knows about React Query updates

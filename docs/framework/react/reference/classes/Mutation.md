@@ -68,9 +68,7 @@ Defined in: [packages/query-core/src/mutation.ts:155](https://github.com/TanStac
 
 #### Overrides
 
-```ts
-Removable.constructor
-```
+`Removable.constructor`
 
 ## Properties
 
@@ -84,9 +82,7 @@ Defined in: [packages/query-core/src/removable.ts:11](https://github.com/TanStac
 
 #### Inherited from
 
-```ts
-Removable.gcTime
-```
+`Removable.gcTime`
 
 ***
 
@@ -198,9 +194,7 @@ in-flight fetch.
 
 #### Inherited from
 
-```ts
-Removable.destroy
-```
+`Removable.destroy`
 
 ***
 

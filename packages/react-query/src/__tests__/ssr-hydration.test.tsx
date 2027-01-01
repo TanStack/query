@@ -1,8 +1,4 @@
 import { createKey } from '@tanstack/query-test-utils'
-import { act } from 'react'
-import { hydrateRoot } from 'react-dom/client'
-import * as ReactDOMServer from 'react-dom/server'
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import {
   QueryCache,
   QueryClient,
@@ -11,7 +7,11 @@ import {
   hydrate,
   noop,
   useQuery,
-} from '..'
+} from '@tanstack/react-query'
+import { act } from 'react'
+import { hydrateRoot } from 'react-dom/client'
+import * as ReactDOMServer from 'react-dom/server'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { setIsServer } from './utils'
 
 const ReactHydrate = (element: React.ReactElement, container: Element) => {

@@ -1,5 +1,69 @@
 # @tanstack/react-query-persist-client
 
+## 5.109.0
+
+### Patch Changes
+
+- Updated dependencies [[`23767d4`](https://github.com/TanStack/query/commit/23767d4409405e7c648434aae88f9a686b0f4ef6), [`b3b0bd3`](https://github.com/TanStack/query/commit/b3b0bd37cc1e4c82a98b918e48f599f042a5a151), [`227d976`](https://github.com/TanStack/query/commit/227d97631abefcf48f7f1df575e10e4d3fc36ca4)]:
+  - @tanstack/query-persist-client-core@5.109.0
+  - @tanstack/react-query@5.109.0
+
+## 5.108.11
+
+### Patch Changes
+
+- Updated dependencies [[`0de1673`](https://github.com/TanStack/query/commit/0de1673499a2cfa7e58b3c18a426cb768432dce0), [`93928f3`](https://github.com/TanStack/query/commit/93928f33f3047c897f295c2e27b0354ed6aeec9f), [`1265af9`](https://github.com/TanStack/query/commit/1265af9d9d14de2b93be35893e84ebfb57259e7a)]:
+  - @tanstack/query-persist-client-core@5.108.11
+  - @tanstack/react-query@5.108.11
+
+## 5.108.10
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @tanstack/query-persist-client-core@5.108.10
+  - @tanstack/react-query@5.108.10
+
+## 5.108.9
+
+### Patch Changes
+
+- Updated dependencies [[`cd5a8ff`](https://github.com/TanStack/query/commit/cd5a8ff455e4e01c85eca127f047072a5ed5fb2e)]:
+  - @tanstack/react-query@5.108.9
+  - @tanstack/query-persist-client-core@5.108.9
+
+## 5.108.8
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @tanstack/query-persist-client-core@5.108.8
+  - @tanstack/react-query@5.108.8
+
+## 5.108.7
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @tanstack/query-persist-client-core@5.108.7
+  - @tanstack/react-query@5.108.7
+
+## 5.108.6
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @tanstack/query-persist-client-core@5.108.6
+  - @tanstack/react-query@5.108.6
+
+## 5.108.5
+
+### Patch Changes
+
+- Updated dependencies [[`c7a77c6`](https://github.com/TanStack/query/commit/c7a77c62393d1287326cf2302443094d02805453), [`d36ae98`](https://github.com/TanStack/query/commit/d36ae98f2081f38540f7dcb2e8782ae4bcee5623)]:
+  - @tanstack/react-query@5.108.5
+  - @tanstack/query-persist-client-core@5.108.5
+
 ## 5.108.4
 
 ### Patch Changes

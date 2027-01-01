@@ -104,8 +104,9 @@ export abstract class BaseController<TResult> implements ReactiveController {
   }
 
   /**
-   * Calls `onHostUpdate` before the host renders. Results set during this call
-   * don't request another update.
+   * Requests the `QueryClient` from context if it is still awaited, then calls
+   * `onHostUpdate` before the host renders. Results set during this call don't
+   * request another update.
    */
   hostUpdate(): void {
     if (this.destroyed) {
@@ -114,6 +115,13 @@ export abstract class BaseController<TResult> implements ReactiveController {
 
     this.isHostUpdating = true
     try {
+      if (
+        this.connected &&
+        this.queryClientResolutionState === 'awaiting-context'
+      ) {
+        this.dispatchContextRequest(this.connectionAttempt)
+      }
+
       this.onHostUpdate()
     } finally {
       this.isHostUpdating = false
@@ -266,7 +274,7 @@ export abstract class BaseController<TResult> implements ReactiveController {
       new ContextEvent(
         queryClientContext,
         contextTarget as unknown as Element,
-        (value, unsubscribe) => {
+        (value: QueryClient | undefined, unsubscribe) => {
           if (
             this.destroyed ||
             !this.connected ||
@@ -284,7 +292,6 @@ export abstract class BaseController<TResult> implements ReactiveController {
           }
 
           const resolutionChanged = this.updateQueryClientResolutionState(
-            // oxlint-disable-next-line typescript/no-unnecessary-condition -- the provider sends 'undefined' when its 'client' is removed
             value === undefined ? 'missing' : 'bound',
           )
           const clientChanged = this.contextClient !== value
@@ -293,7 +300,9 @@ export abstract class BaseController<TResult> implements ReactiveController {
           this.contextUnsubscribe = unsubscribe
 
           if (resolutionChanged || clientChanged) {
-            this.queueUpdate()
+            if (!this.isHostUpdating) {
+              this.queueUpdate()
+            }
             this.queueQueryClientChanged()
           }
         },

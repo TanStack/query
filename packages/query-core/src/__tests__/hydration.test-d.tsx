@@ -1,4 +1,3 @@
-import { beforeEach, describe, expectTypeOf, it } from 'vitest'
 import {
   QueryClient,
   defaultShouldDehydrateMutation,
@@ -6,7 +5,8 @@ import {
   dehydrate,
   dehydrateQuery,
   hydrate,
-} from '..'
+} from '@tanstack/query-core'
+import { beforeEach, describe, expectTypeOf, it } from 'vitest'
 import type {
   DefaultError,
   DehydrateOptions,
@@ -23,7 +23,7 @@ import type {
   QueryMeta,
   QueryOptions,
   QueryState,
-} from '..'
+} from '@tanstack/query-core'
 
 type DehydratedQuery = DehydratedState['queries'][number]
 type DehydratedMutation = DehydratedState['mutations'][number]
