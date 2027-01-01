@@ -2,7 +2,21 @@ import { createKey } from '@tanstack/query-test-utils'
 import { QueryClient } from '@tanstack/vue-query'
 import { assertType, describe, expectTypeOf, it } from 'vitest'
 import { ref } from 'vue-demi'
-import type { DataTag, InfiniteData, QueryState } from '@tanstack/query-core'
+import type {
+  QueryClient as CoreQueryClient,
+  DataTag,
+  DefaultError,
+  InfiniteData,
+  QueryState,
+} from '@tanstack/query-core'
+
+describe('QueryClient', () => {
+  it('should be assignable to the query-core QueryClient', () => {
+    const queryClient = new QueryClient()
+
+    assertType<CoreQueryClient>(queryClient)
+  })
+})
 
 describe('getQueryData', () => {
   it('should be typed if key is tagged', () => {
@@ -322,5 +336,27 @@ describe('isFetching', () => {
       // @ts-expect-error isFetching always filters by fetchStatus: 'fetching'
       queryClient.isFetching({ queryKey: ['key'], fetchStatus: 'paused' }),
     ).toEqualTypeOf<number>()
+  })
+})
+
+describe('isMutating', () => {
+  it('should accept refs in the filters', () => {
+    const queryClient = new QueryClient()
+
+    expectTypeOf(
+      queryClient.isMutating({ exact: ref(true) }),
+    ).toEqualTypeOf<number>()
+  })
+
+  it('should type the mutation passed to predicate', () => {
+    const queryClient = new QueryClient()
+
+    queryClient.isMutating({
+      predicate: (mutation) => {
+        expectTypeOf(mutation.state.data).toBeUnknown()
+        expectTypeOf(mutation.state.error).toEqualTypeOf<DefaultError | null>()
+        return true
+      },
+    })
   })
 })

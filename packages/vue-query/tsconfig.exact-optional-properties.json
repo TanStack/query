@@ -7,5 +7,5 @@
     "incremental": false,
     "noEmit": true
   },
-  "include": ["tests/queryClient.test-d.ts"]
+  "include": ["src/__tests__/queryClient.test-d.ts"]
 }
