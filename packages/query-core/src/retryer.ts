@@ -292,8 +292,9 @@ export function createRetryer<TData = unknown, TError = DefaultError>(
             while (!isResolved() && !isRetryCancelled && !canContinue()) {
               await pause(canContinue, true)
             }
-          })
-          .then(() => {
+            // Decide in the same continuation as the loop. In a separate
+            // .then(), a continueRetry() landing between the loop exiting
+            // and the decision could start the retry while offline.
             if (isRetryCancelled) {
               reject(error)
             } else {
