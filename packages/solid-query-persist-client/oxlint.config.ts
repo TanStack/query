@@ -8,5 +8,6 @@ export default defineConfig({
   jsPlugins: ['eslint-plugin-solid'],
   rules: {
     ...pluginSolid.rules,
+    'solid/jsx-uses-vars': 'off',
   },
 })

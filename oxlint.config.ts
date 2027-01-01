@@ -423,6 +423,7 @@ export const reactConfig = defineConfig({
     'react/incompatible-library': 'error',
     'react/jsx-no-comment-textnodes': 'warn',
     'react/no-clone-element': 'warn',
+    'react/no-danger-with-children': 'error',
     'react/no-did-update-set-state': 'warn',
     'react/no-namespace': 'error',
     'react/no-react-children': 'warn',
@@ -439,6 +440,7 @@ export const reactConfig = defineConfig({
     '@eslint-react/no-context-provider': 'off', // We need to be React 18 compatible
     '@eslint-react/no-use-context': 'off', // We need to be React 18 compatible
     // Covered by Oxlint's native 'react' plugin
+    '@eslint-react/dom-no-dangerously-set-innerhtml-with-children': 'off',
     '@eslint-react/error-boundaries': 'off',
     '@eslint-react/exhaustive-deps': 'off',
     '@eslint-react/globals': 'off',
