@@ -1,10 +1,18 @@
+import {
+  MutationCache,
+  MutationObserver,
+  QueryClient,
+  focusManager,
+  onlineManager,
+} from '@tanstack/query-core'
 import { createKey, sleep } from '@tanstack/query-test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { MutationCache, QueryClient, focusManager, onlineManager } from '..'
-import { MutationObserver } from '../mutationObserver'
 import { executeMutation, mockOnlineManagerIsOnline } from './utils'
-import type { MutationCacheNotifyEvent, MutationFunctionContext } from '..'
-import type { MutationState } from '../mutation'
+import type {
+  MutationCacheNotifyEvent,
+  MutationFunctionContext,
+  MutationState,
+} from '@tanstack/query-core'
 
 describe('mutation', () => {
   let queryClient: QueryClient
@@ -59,7 +67,7 @@ describe('mutation', () => {
     await vi.advanceTimersByTimeAsync(0)
     expect(fn).toHaveBeenCalledTimes(1)
     expect(fn).toHaveBeenCalledWith('vars', {
-      client: queryClient,
+      client: expect.toSatisfy((client) => client === queryClient),
       meta: undefined,
       mutationKey: key,
     })
@@ -82,8 +90,8 @@ describe('mutation', () => {
       isPending: false,
       isPaused: false,
       isSuccess: false,
-      mutate: expect.any(Function),
-      reset: expect.any(Function),
+      mutate: mutation.mutate,
+      reset: mutation.reset,
       status: 'idle',
       variables: undefined,
       submittedAt: 0,
@@ -108,8 +116,8 @@ describe('mutation', () => {
       isPending: true,
       isPaused: false,
       isSuccess: false,
-      mutate: expect.any(Function),
-      reset: expect.any(Function),
+      mutate: mutation.mutate,
+      reset: mutation.reset,
       status: 'pending',
       variables: 'todo',
       submittedAt: expect.any(Number),
@@ -126,8 +134,8 @@ describe('mutation', () => {
       isPending: true,
       isPaused: false,
       isSuccess: false,
-      mutate: expect.any(Function),
-      reset: expect.any(Function),
+      mutate: mutation.mutate,
+      reset: mutation.reset,
       status: 'pending',
       variables: 'todo',
       submittedAt: expect.any(Number),
@@ -144,8 +152,8 @@ describe('mutation', () => {
       isPending: false,
       isPaused: false,
       isSuccess: true,
-      mutate: expect.any(Function),
-      reset: expect.any(Function),
+      mutate: mutation.mutate,
+      reset: mutation.reset,
       status: 'success',
       variables: 'todo',
       submittedAt: expect.any(Number),
@@ -180,8 +188,8 @@ describe('mutation', () => {
       isPending: true,
       isPaused: false,
       isSuccess: false,
-      mutate: expect.any(Function),
-      reset: expect.any(Function),
+      mutate: mutation.mutate,
+      reset: mutation.reset,
       status: 'pending',
       variables: 'todo',
       submittedAt: expect.any(Number),
@@ -198,8 +206,8 @@ describe('mutation', () => {
       isPending: true,
       isPaused: false,
       isSuccess: false,
-      mutate: expect.any(Function),
-      reset: expect.any(Function),
+      mutate: mutation.mutate,
+      reset: mutation.reset,
       status: 'pending',
       variables: 'todo',
       submittedAt: expect.any(Number),
@@ -216,8 +224,8 @@ describe('mutation', () => {
       isPending: true,
       isPaused: false,
       isSuccess: false,
-      mutate: expect.any(Function),
-      reset: expect.any(Function),
+      mutate: mutation.mutate,
+      reset: mutation.reset,
       status: 'pending',
       variables: 'todo',
       submittedAt: expect.any(Number),
@@ -234,8 +242,8 @@ describe('mutation', () => {
       isPending: false,
       isPaused: false,
       isSuccess: false,
-      mutate: expect.any(Function),
-      reset: expect.any(Function),
+      mutate: mutation.mutate,
+      reset: mutation.reset,
       status: 'error',
       variables: 'todo',
       submittedAt: expect.any(Number),
@@ -335,12 +343,12 @@ describe('mutation', () => {
 
     expect(onMutate).not.toHaveBeenCalled()
     expect(onSuccess).toHaveBeenCalledWith('todo', 'todo', 'todo', {
-      client: queryClient,
+      client: expect.toSatisfy((client) => client === queryClient),
       meta: undefined,
       mutationKey: key,
     })
     expect(onSettled).toHaveBeenCalledWith('todo', null, 'todo', 'todo', {
-      client: queryClient,
+      client: expect.toSatisfy((client) => client === queryClient),
       meta: undefined,
       mutationKey: key,
     })
@@ -573,6 +581,60 @@ describe('mutation', () => {
         'start-B',
         'finish-B',
       ])
+    })
+
+    it.each([
+      { change: 'changes', scope: { id: 'other' } },
+      { change: 'is removed', scope: undefined },
+    ])(
+      'should run the next mutation in the original scope when the scope option $change while pending',
+      async ({ scope }) => {
+        const observer1 = new MutationObserver(queryClient, {
+          scope: { id: 'scope' },
+          mutationFn: () => sleep(10).then(() => 'first'),
+        })
+        const observer2 = new MutationObserver(queryClient, {
+          scope: { id: 'scope' },
+          mutationFn: () => sleep(10).then(() => 'second'),
+        })
+
+        observer1.mutate()
+        observer2.mutate()
+        await vi.advanceTimersByTimeAsync(0)
+        expect(observer2.getCurrentResult().isPaused).toBe(true)
+
+        observer1.setOptions({
+          scope,
+          mutationFn: () => sleep(10).then(() => 'first'),
+        })
+        await vi.advanceTimersByTimeAsync(20)
+
+        expect(observer2.getCurrentResult()).toMatchObject({
+          data: 'second',
+          isPaused: false,
+          status: 'success',
+        })
+      },
+    )
+
+    it('should use a changed scope option for the next mutate call', async () => {
+      const mutationCache = queryClient.getMutationCache()
+      const observer = new MutationObserver(queryClient, {
+        scope: { id: 'first' },
+        mutationFn: () => sleep(10).then(() => 'data'),
+      })
+
+      observer.mutate()
+      observer.setOptions({
+        scope: { id: 'second' },
+        mutationFn: () => sleep(10).then(() => 'data'),
+      })
+      observer.mutate()
+
+      expect(
+        mutationCache.getAll().map((mutation) => mutation.options.scope?.id),
+      ).toStrictEqual(['first', 'second'])
+      await vi.advanceTimersByTimeAsync(10)
     })
 
     it('should start the next mutation in the same scope while the window is not focused', async () => {

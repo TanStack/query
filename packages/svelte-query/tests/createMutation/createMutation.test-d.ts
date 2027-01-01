@@ -1,12 +1,12 @@
 import { QueryClient } from '@tanstack/query-core'
+import { createMutation } from '@tanstack/svelte-query'
 import { describe, expectTypeOf, it } from 'vitest'
-import { createMutation } from '../../src/index.js'
 import type {
   DefaultError,
   MutationFunctionContext,
   MutationKey,
 } from '@tanstack/query-core'
-import type { CreateMutationResult } from '../../src/types.js'
+import type { CreateMutationResult } from '@tanstack/svelte-query'
 
 describe('createMutation', () => {
   it('should infer TData from mutationFn return type', () => {

@@ -1,14 +1,14 @@
-import { createKey, sleep } from '@tanstack/query-test-utils'
-import { fireEvent } from '@testing-library/preact'
-import { Suspense } from 'preact/compat'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   QueryCache,
   QueryClient,
   noop,
   usePrefetchInfiniteQuery,
   useSuspenseInfiniteQuery,
-} from '..'
+} from '@tanstack/preact-query'
+import { createKey, sleep } from '@tanstack/query-test-utils'
+import { fireEvent } from '@testing-library/preact'
+import { Suspense } from 'preact/compat'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { renderWithClient } from './utils'
 import type { JSX, VNode } from 'preact'
 
