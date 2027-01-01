@@ -1,5 +1,5 @@
+import { queryOptions } from '@tanstack/solid-query'
 import { describe, expect, it } from 'vitest'
-import { queryOptions } from '../queryOptions'
 
 describe('queryOptions', () => {
   it('should return the object received as a parameter without any modification.', () => {

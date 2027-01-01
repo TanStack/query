@@ -1,13 +1,12 @@
+import { QueryClient, useMutation } from '@tanstack/solid-query'
 import { describe, expectTypeOf, it } from 'vitest'
-import { QueryClient } from '../QueryClient'
-import { useMutation } from '../useMutation'
 import type {
   DefaultError,
   MutationFunctionContext,
   MutationKey,
   QueryClient as QueryCoreClient,
 } from '@tanstack/query-core'
-import type { UseMutationResult } from '../types'
+import type { UseMutationResult } from '@tanstack/solid-query'
 
 describe('useMutation', () => {
   it('should infer TData from mutationFn return type', () => {

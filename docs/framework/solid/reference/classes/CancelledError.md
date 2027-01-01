@@ -52,16 +52,14 @@ Defined in: [packages/query-core/src/retryer.ts:123](https://github.com/TanStack
 
 #### Overrides
 
-```ts
-Error.constructor
-```
+`Error.constructor`
 
 ## Properties
 
 ### revert?
 
 ```ts
-optional revert?: boolean;
+revert?: boolean;
 ```
 
 Defined in: [packages/query-core/src/retryer.ts:121](https://github.com/TanStack/query/blob/main/packages/query-core/src/retryer.ts#L121)
@@ -71,7 +69,7 @@ Defined in: [packages/query-core/src/retryer.ts:121](https://github.com/TanStack
 ### silent?
 
 ```ts
-optional silent?: boolean;
+silent?: boolean;
 ```
 
 Defined in: [packages/query-core/src/retryer.ts:122](https://github.com/TanStack/query/blob/main/packages/query-core/src/retryer.ts#L122)

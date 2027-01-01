@@ -124,6 +124,12 @@ describe('PreactQueryDevtools', () => {
     expect(setThemeMock).toHaveBeenCalledWith('dark')
   })
 
+  it('should forward an undefined "theme" to the devtools instance when the prop is omitted', () => {
+    render(<PreactQueryDevtools client={queryClient} />)
+
+    expect(setThemeMock).toHaveBeenCalledWith(undefined)
+  })
+
   it('should forward the resolved "QueryClient" via "setClient"', () => {
     render(<PreactQueryDevtools client={queryClient} />)
 
@@ -156,6 +162,21 @@ describe('PreactQueryDevtools', () => {
 
     expect(TanstackQueryDevtools).toHaveBeenCalledWith(
       expect.objectContaining({ hideDisabledQueries: true }),
+    )
+  })
+
+  it('should forward "trustedTypesPolicy" to the devtools constructor', () => {
+    const trustedTypesPolicy = { createHTML: (html: string) => html }
+
+    render(
+      <PreactQueryDevtools
+        client={queryClient}
+        trustedTypesPolicy={trustedTypesPolicy}
+      />,
+    )
+
+    expect(TanstackQueryDevtools).toHaveBeenCalledWith(
+      expect.objectContaining({ trustedTypesPolicy }),
     )
   })
 
@@ -228,6 +249,30 @@ describe('PreactQueryDevtools', () => {
     rerender(<PreactQueryDevtools client={queryClient} position="top" />)
 
     expect(setPositionMock).toHaveBeenCalledWith('top')
+  })
+
+  it('should fall back to the default "buttonPosition" when the prop is removed after mount', () => {
+    const { rerender } = render(
+      <PreactQueryDevtools client={queryClient} buttonPosition="top-left" />,
+    )
+    setButtonPositionMock.mockClear()
+
+    rerender(<PreactQueryDevtools client={queryClient} />)
+
+    expect(setButtonPositionMock).toHaveBeenCalledTimes(1)
+    expect(setButtonPositionMock).toHaveBeenCalledWith('bottom-right')
+  })
+
+  it('should fall back to the default "position" when the prop is removed after mount', () => {
+    const { rerender } = render(
+      <PreactQueryDevtools client={queryClient} position="top" />,
+    )
+    setPositionMock.mockClear()
+
+    rerender(<PreactQueryDevtools client={queryClient} />)
+
+    expect(setPositionMock).toHaveBeenCalledTimes(1)
+    expect(setPositionMock).toHaveBeenCalledWith('bottom')
   })
 
   it('should forward an "initialIsOpen" change to the devtools instance after mount', () => {

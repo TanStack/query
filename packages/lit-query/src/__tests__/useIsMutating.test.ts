@@ -1,3 +1,8 @@
+import {
+  QueryClientProvider,
+  createMutationController,
+  useIsMutating,
+} from '@tanstack/lit-query'
 import { QueryClient } from '@tanstack/query-core'
 import { createKey, sleep } from '@tanstack/query-test-utils'
 import { LitElement, html } from 'lit'
@@ -10,11 +15,8 @@ import {
   it,
   vi,
 } from 'vitest'
-import { QueryClientProvider } from '../QueryClientProvider.js'
-import { createMutationController } from '../createMutationController.js'
-import { useIsMutating } from '../useIsMutating.js'
 import { generateElementName } from './utils.js'
-import type { IsMutatingAccessor } from '../useIsMutating.js'
+import type { IsMutatingAccessor } from '@tanstack/lit-query'
 
 const providerTagName = generateElementName()
 

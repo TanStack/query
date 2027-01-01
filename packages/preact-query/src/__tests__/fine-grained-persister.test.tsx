@@ -1,11 +1,16 @@
 import {
+  QueryCache,
+  QueryClient,
+  hashKey,
+  useQuery,
+} from '@tanstack/preact-query'
+import {
   PERSISTER_KEY_PREFIX,
   experimental_createQueryPersister,
 } from '@tanstack/query-persist-client-core'
 import { createKey, sleep } from '@tanstack/query-test-utils'
 import { useState } from 'preact/hooks'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { QueryCache, QueryClient, hashKey, useQuery } from '..'
 import { renderWithClient } from './utils'
 
 describe('fine grained persister', () => {
