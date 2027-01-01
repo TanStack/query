@@ -177,10 +177,10 @@ export class QueryObserver<
   // This property keeps track of the last query with defined data.
   // It will be used to pass the previous data and query to the placeholder function between renders.
   #lastQueryWithDefinedData?: Query<TQueryFnData, TError, TQueryData, TQueryKey>
-  // When the running timer marks the result as stale. Not a usable time without a timer.
+  // When the current result becomes stale.
   #staleAt?: number
   #staleTimeoutId?: ManagedTimerId
-  // The value of the running interval. `NaN`, which equals no other value, restarts it.
+  // Zero disables polling. Reset to undefined to restart it after a query change.
   #refetchInterval?: number
   #refetchIntervalId?: ManagedTimerId
   #trackedProps: Array<keyof QueryObserverResult> = []
@@ -483,16 +483,20 @@ export class QueryObserver<
   // run while the observer is enabled and has listeners. A timer that is still right keeps running.
   #updateTimers(): void {
     const query = this.#currentQuery
+    const options = this.options
     const active =
-      this.hasListeners() && resolveValue(this.options.enabled, query) !== false
+      this.hasListeners() && resolveValue(options.enabled, query) !== false
 
-    // Without a timer these two are `false`, infinite or not numeric, which all fail the checks below
-    const staleAt = (active &&
+    const staleTime =
+      active &&
       !this.#currentResult.isStale &&
-      this.#currentResult.dataUpdatedAt +
-        (resolveValue(this.options.staleTime, query) as number)) as number
-    const interval = (active &&
-      resolveValue(this.options.refetchInterval, query)) as number
+      resolveValue(options.staleTime, query)
+    const staleAt =
+      typeof staleTime === 'number'
+        ? this.#currentResult.dataUpdatedAt + staleTime
+        : 0
+    const interval =
+      (active && resolveValue(options.refetchInterval, query)) || 0
 
     if (staleAt !== this.#staleAt) {
       this.#staleAt = staleAt
@@ -789,7 +793,7 @@ export class QueryObserver<
     if (query !== prevQuery) {
       this.#currentQuery = query
       this.#currentQueryInitialState = query.state
-      this.#refetchInterval &&= NaN
+      this.#refetchInterval = undefined
 
       if (this.hasListeners()) {
         prevQuery.removeObserver(this)
@@ -804,7 +808,7 @@ export class QueryObserver<
    */
   onUpdate(): void {
     this.updateResult()
-    this.#refetchInterval &&= NaN
+    this.#refetchInterval = undefined
     this.#updateTimers()
   }
 }
