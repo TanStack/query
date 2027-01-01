@@ -52,6 +52,45 @@ describe('observer data outcome after reset', () => {
     unsubscribe()
   })
 
+  it('should drop the last selection when a reset reuses a cached selector error', async () => {
+    const key = createKey()
+    queryClient.setQueryData(key, { name: 'Alice' })
+    const error = new Error('Missing user')
+    const select = vi.fn<(user: { name: string } | null) => string>((user) => {
+      if (!user) throw error
+      return user.name
+    })
+    const observer = new QueryObserver(queryClient, {
+      queryKey: key,
+      enabled: false,
+      queryFn: () => null,
+      placeholderData: null,
+      select,
+    })
+    const unsubscribe = observer.subscribe(noop)
+
+    await observer.refetch()
+    expect(observer.getCurrentResult()).toMatchObject({
+      data: 'Alice',
+      error,
+      isRefetchError: true,
+    })
+
+    // The placeholder and the last response are both null.
+    await queryClient.resetQueries({ queryKey: key })
+    expect(queryClient.getQueryData(key)).toBeUndefined()
+    expect(observer.getCurrentResult()).toMatchObject({
+      data: undefined,
+      error,
+      isLoadingError: true,
+    })
+
+    await observer.refetch()
+    expect(observer.getCurrentResult().data).toBeUndefined()
+    expect(select).toHaveBeenCalledTimes(2)
+    unsubscribe()
+  })
+
   it('should have no data when select throws for placeholderData', async () => {
     const key = createKey()
     const error = new Error('label not ready')

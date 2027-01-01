@@ -94,6 +94,15 @@ describe('core/utils', () => {
       ).toBe(false)
     })
 
+    it('should return `false` when a key matches an inherited property of `a`', () => {
+      expect(
+        shallowEqualObjects<Record<string, unknown>>(
+          { x: 1, y: 2 },
+          { x: 1, constructor: Object },
+        ),
+      ).toBe(false)
+    })
+
     it('should return `false` when a key matches an inherited property of `b`', () => {
       expect(
         shallowEqualObjects<Record<string, unknown>>(

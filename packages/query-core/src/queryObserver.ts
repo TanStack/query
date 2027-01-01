@@ -391,9 +391,10 @@ export class QueryObserver<
    * @param key - The name of the property that was read.
    */
   trackProp(key: keyof QueryObserverResult) {
-    if (!this.#trackedProps?.includes(key)) {
-      // An error always notifies, because it may have to reach an error boundary.
-      ;(this.#trackedProps ??= []).push(key, 'error')
+    // An error always notifies, because it may have to reach an error boundary.
+    this.#trackedProps ??= ['error']
+    if (!this.#trackedProps.includes(key)) {
+      this.#trackedProps.push(key)
     }
   }
 
@@ -541,7 +542,10 @@ export class QueryObserver<
       ...args: Array<any>
     ): Projection<TValue, TError> | undefined => {
       const deps = [option, options.structuralSharing, args[0], args[1]]
-      if (!deps.every((dep, index) => dep === outcome?.deps[index])) {
+      if (
+        !outcome ||
+        !deps.every((dep, index) => dep === outcome?.deps[index])
+      ) {
         try {
           outcome = {
             deps,
@@ -554,17 +558,21 @@ export class QueryObserver<
         } catch (thrown) {
           outcome = {
             deps,
-            // A failed selection keeps the last selected data, unless the query lost its data.
-            data: isInitial ? undefined : outcome?.data,
+            data: outcome?.data,
             status: 'error',
             error: thrown as TError,
             errorUpdatedAt: Date.now(),
           }
         }
       }
-      data = outcome!.data
-      if (outcome!.status) {
-        ;({ status, error, errorUpdatedAt } = outcome!)
+      // A reset can reuse a selector error when the placeholder matches the last response.
+      // Drop the previous data without changing the outcome shared with other readers.
+      if (isInitial && outcome.status && outcome.data !== undefined) {
+        outcome = { ...outcome, data: undefined }
+      }
+      data = outcome.data
+      if (outcome.status) {
+        ;({ status, error, errorUpdatedAt } = outcome)
       } else if (isInitial && data !== undefined) {
         status = 'success'
       }

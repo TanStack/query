@@ -393,7 +393,7 @@ export function shallowEqualObjects<T extends Record<string, any>>(
   const keys = Object.keys(b)
   return (
     Object.keys(a).length === keys.length &&
-    keys.every((key) => a[key] === b[key] && key in a)
+    keys.every((key) => Object.hasOwn(a, key) && a[key] === b[key])
   )
 }
 
