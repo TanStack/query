@@ -46,6 +46,8 @@ export interface QueriesObserverOptions<
    *
    * With this function, all queries that change before the notify manager
    * flushes (by default in a microtask) are one update for the listeners.
+   * If combining fails during an update, listeners receive the new results.
+   * The next read retries `combine` and can throw without failing the queries.
    *
    * Defaults to returning the array of `QueryObserverResult`s unchanged.
    */
@@ -227,8 +229,13 @@ export class QueriesObserver<
       return result
     }
 
+    // During render the observer still has the options from the previous commit.
     const trackResult = (input: Array<QueryObserverResult>) =>
-      observers.map((observer, index) => observer.trackResult(input[index]!))
+      observers.map((observer, index) =>
+        defaultedQueries[index]!.notifyOnChangeProps
+          ? input[index]!
+          : observer.trackResult(input[index]!),
+      )
 
     const combineResult = (input: Array<QueryObserverResult>) => {
       if (!combine) {
@@ -248,7 +255,7 @@ export class QueriesObserver<
       if (this.#observers !== committedObservers) {
         return
       }
-      const [knownResult, knownValue] = this.#state
+      const [knownResult, knownValue, knownCombine] = this.#state
       if (changed) {
         result = [...result]
         result[observers.indexOf(changed)] = changed.getCurrentResult()
@@ -256,18 +263,23 @@ export class QueriesObserver<
       } else {
         setResult()
       }
-      const isChanged =
-        this.hasListeners() &&
-        result !== knownResult &&
-        !(
-          combine &&
-          !skipCombine?.(result) &&
-          value === knownValue &&
-          combineResult(result) === knownValue
-        )
+      let shouldNotify = this.hasListeners() && result !== knownResult
+      if (
+        shouldNotify &&
+        combine &&
+        !skipCombine?.(result) &&
+        value === knownValue
+      ) {
+        try {
+          // A failed combine has no valid previous value to compare against.
+          shouldNotify = combineResult(result) !== knownValue || !knownCombine
+        } catch {
+          // Notify with the raw results so the next render can surface the error.
+        }
+      }
       this.#state = [result, value, combined]
 
-      if (isChanged) {
+      if (shouldNotify) {
         for (const listener of this.listeners) {
           listener(this.#state[0])
         }

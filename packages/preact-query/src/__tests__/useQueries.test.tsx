@@ -12,6 +12,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ErrorBoundary } from './ErrorBoundary'
 import { renderWithClient } from './utils'
 import type {
+  QueryKey,
   QueryObserverResult,
   UseQueryResult,
 } from '@tanstack/preact-query'
@@ -267,6 +268,43 @@ describe('useQueries', () => {
     rendered.getByText('fetchStatus: idle')
   })
 
+  it('should track newly read properties after removing notifyOnChangeProps', async () => {
+    const key = createKey()
+    queryClient.setQueryData(key, 'first')
+
+    function Page({
+      notifyAll,
+      showData,
+    }: {
+      notifyAll?: boolean
+      showData?: boolean
+    }) {
+      const [result] = useQueries({
+        queries: [
+          {
+            queryKey: key,
+            queryFn: () => 'fetched',
+            enabled: false,
+            notifyOnChangeProps: notifyAll ? 'all' : undefined,
+          },
+        ],
+      })
+
+      return <div>{showData ? result.data : result.status}</div>
+    }
+
+    const rendered = renderWithClient(queryClient, <Page />)
+    rendered.getByText('success')
+    rendered.rerender(<Page notifyAll />)
+    // The first render back in tracked mode reads data instead of status.
+    rendered.rerender(<Page showData />)
+    rendered.getByText('first')
+
+    queryClient.setQueryData(key, 'second')
+    await vi.advanceTimersByTimeAsync(0)
+    expect(rendered.getByText('second')).toBeInTheDocument()
+  })
+
   it('should track results', async () => {
     const key1 = createKey()
     const results: Array<Array<UseQueryResult>> = []
@@ -475,6 +513,62 @@ describe('useQueries', () => {
     await vi.advanceTimersByTimeAsync(0)
     expect(rendered.getByText('error boundary')).toBeInTheDocument()
   })
+
+  it.each([
+    {
+      source: 'fetch',
+      update: (queryKey: QueryKey) =>
+        queryClient.query({
+          queryKey,
+          queryFn: () => Promise.resolve('invalid'),
+        }),
+    },
+    {
+      source: 'cache write',
+      update: (queryKey: QueryKey) =>
+        queryClient.setQueryData(queryKey, 'invalid'),
+    },
+  ])(
+    'sends a combine error after a $source to the error boundary',
+    async ({ update }) => {
+      vi.spyOn(console, 'error').mockReturnValue(undefined)
+      const queryKey = createKey()
+      const combine = ([result]: Array<QueryObserverResult>) => {
+        if (result?.data === 'invalid') {
+          throw new Error('combine failed')
+        }
+        return 'waiting'
+      }
+
+      function Page() {
+        const value = useQueries({
+          queries: [{ queryKey, queryFn: () => 'invalid', enabled: false }],
+          combine,
+        })
+        return <div>{value}</div>
+      }
+
+      const rendered = renderWithClient(
+        queryClient,
+        <ErrorBoundary
+          fallbackRender={({ error }) => <div>{error.message}</div>}
+        >
+          <Page />
+        </ErrorBoundary>,
+      )
+      rendered.getByText('waiting')
+
+      await update(queryKey)
+      await vi.advanceTimersByTimeAsync(0)
+
+      expect(rendered.getByText('combine failed')).toBeInTheDocument()
+      expect(queryClient.getQueryState(queryKey)).toMatchObject({
+        status: 'success',
+        data: 'invalid',
+        error: null,
+      })
+    },
+  )
 
   it('sends an error to the boundary when combined data stays the same', async () => {
     vi.spyOn(console, 'error').mockReturnValue(undefined)

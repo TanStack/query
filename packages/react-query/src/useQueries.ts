@@ -259,6 +259,8 @@ type UseQueriesInput<T extends Array<any>, TCombinedResult> = {
  * order as the input. When `combine` is provided, this is the value returned by `combine` instead.
  * @throws {Error} The error of the first query that should be thrown to the nearest error boundary (see
  * `throwOnError`). While suspending, it throws a promise instead.
+ * @throws {Error} An error from `combine` during render. If `combine` fails during a cache update,
+ * the hook retries it during render so the nearest error boundary can handle the error.
  * @remarks The `combine` function only re-runs if it changed referentially, or if any of the query results
  * changed. An inlined `combine` function, as shown in the example below, therefore runs on every render — wrap
  * it in `useCallback`, or extract it to a stable function reference if it doesn't have any dependencies, to

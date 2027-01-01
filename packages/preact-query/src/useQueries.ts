@@ -257,6 +257,8 @@ type UseQueriesInput<T extends Array<any>, TCombinedResult> = {
  * order as the input. When `combine` is provided, this is the value returned by `combine` instead.
  * @throws {Error} The error of the first query that should be thrown to the nearest error boundary (see
  * `throwOnError`). While suspending, it throws a promise instead.
+ * @throws {Error} An error from `combine` during render. If `combine` fails during a cache update,
+ * the hook retries it during render so the nearest error boundary can handle the error.
  * @example
  * ```tsx
  * import { useQueries } from '@tanstack/preact-query'
