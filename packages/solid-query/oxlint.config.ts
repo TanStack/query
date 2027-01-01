@@ -8,6 +8,7 @@ export default defineConfig({
   jsPlugins: ['eslint-plugin-solid'],
   rules: {
     ...pluginSolid.rules,
+    'solid/jsx-uses-vars': 'off',
     'solid/reactivity': 'off', // Reads signals outside tracked scopes on purpose (initial snapshots, subscription callbacks)
   },
 })
