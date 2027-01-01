@@ -29,6 +29,7 @@ export default defineConfig({
     dir: './tests',
     watch: false,
     environment: 'jsdom',
+    pool: 'vmThreads',
     setupFiles: ['./tests/test-setup.ts'],
     coverage: {
       enabled: !!process.env.CI,

@@ -49,7 +49,7 @@ describe('injectExternalStore', () => {
     })
   })
 
-  it('reflects changes made during initialization after an early snapshot read', () => {
+  it('should reflect changes made during initialization after an early snapshot read', () => {
     const source = store(1)
     const fixture = host(
       () => injectExternalStore(() => source),
@@ -65,7 +65,7 @@ describe('injectExternalStore', () => {
   })
 
   it.each([false, true])(
-    'reflects changes made by subscription setup (notifies: %s)',
+    'should reflect changes made by subscription setup (notifies: %s)',
     (notifies) => {
       const source = store(1)
       const fixture = host(() =>
@@ -85,7 +85,7 @@ describe('injectExternalStore', () => {
     },
   )
 
-  it('preserves equal snapshots for consumers', () => {
+  it('should preserve equal snapshots for consumers', () => {
     const source = store(1)
     const fixture = host(() =>
       injectExternalStore(
@@ -109,7 +109,7 @@ describe('injectExternalStore', () => {
     expect(derived()).toBe(2)
   })
 
-  it('tracks snapshot dependencies without reconnecting for selectors or incidental reads', () => {
+  it('should track snapshot dependencies without reconnecting for selectors or incidental reads', () => {
     const source = store(0)
     const multiplier = signal(10)
     const incidental = signal(0)
@@ -134,7 +134,7 @@ describe('injectExternalStore', () => {
     expect(source.subscribe).toHaveBeenCalledTimes(1)
   })
 
-  it('follows the current source and releases the previous source', () => {
+  it('should follow the current source and release the previous source', () => {
     const first = store(1)
     const second = store(10)
     const requested = signal(first)
@@ -154,7 +154,7 @@ describe('injectExternalStore', () => {
     expect(value()).toBe(12)
   })
 
-  it('releases observation while paused and catches up on resume', () => {
+  it('should release observation while paused and catch up on resume', () => {
     const source = store(1)
     const paused = signal(false)
     const fixture = host(() =>
@@ -175,7 +175,7 @@ describe('injectExternalStore', () => {
     expect(fixture.componentInstance.value()).toBe(3)
   })
 
-  it('allows subscription setup and cleanup to read the result', () => {
+  it('should allow subscription setup and cleanup to read the result', () => {
     const source = store(1)
     const enabled = signal(true)
     const seen: Array<number> = []
@@ -201,7 +201,7 @@ describe('injectExternalStore', () => {
     expect(seen).toStrictEqual([1, 1])
   })
 
-  it('keeps snapshot errors separate from subscription errors', () => {
+  it('should keep snapshot errors separate from subscription errors', () => {
     const source = store(1)
     const fixture = host(() =>
       injectExternalStore(() => ({
@@ -216,7 +216,7 @@ describe('injectExternalStore', () => {
     expect(fixture.componentInstance.value()).toBe(2)
   })
 
-  it('recovers from a snapshot error on the next store notification', () => {
+  it('should recover from a snapshot error on the next store notification', () => {
     const source = store(1)
     const fixture = host(() =>
       injectExternalStore(() => ({
@@ -236,7 +236,7 @@ describe('injectExternalStore', () => {
   })
 
   it.each([false, true])(
-    'releases subscriptions on destruction (during setup: %s)',
+    'should release subscriptions on destruction (during setup: %s)',
     (duringSetup) => {
       const source = store(1)
       const fixture = host(() =>
@@ -257,7 +257,7 @@ describe('injectExternalStore', () => {
     },
   )
 
-  it('renders required inputs and changes made in ngOnInit', () => {
+  it('should render required inputs and changes made in ngOnInit', () => {
     const source = store(1)
     @Component({ template: '{{ value() }}' })
     class Example {

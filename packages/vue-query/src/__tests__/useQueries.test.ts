@@ -1,12 +1,10 @@
 import { skipToken } from '@tanstack/query-core'
 import { createKey, sleep } from '@tanstack/query-test-utils'
+import { QueryClient, useQueries, useQueryClient } from '@tanstack/vue-query'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { computed, isReadonly, isVue3, onScopeDispose, ref } from 'vue-demi'
-import { QueryClient } from '../queryClient'
-import { useQueries } from '../useQueries'
-import { useQueryClient } from '../useQueryClient'
 
-vi.mock(import('../useQueryClient'))
+vi.mock('../useQueryClient')
 
 describe('useQueries', () => {
   beforeEach(() => {
@@ -286,6 +284,7 @@ describe('useQueries', () => {
 
     checked.value = true
     await vi.advanceTimersByTimeAsync(0)
+    expect(queryFn).toHaveBeenCalledTimes(1)
     expect(queryFn).toHaveBeenCalledWith(
       expect.objectContaining({ queryKey: key }),
     )
@@ -311,6 +310,7 @@ describe('useQueries', () => {
 
     checked.value = true
     await vi.advanceTimersByTimeAsync(10)
+    expect(queryFn).toHaveBeenCalledTimes(1)
     expect(queryFn).toHaveBeenCalledWith(
       expect.objectContaining({ queryKey: key }),
     )
@@ -486,6 +486,38 @@ describe('useQueries', () => {
         queryKey: [...key, 'key12'],
       }),
     )
+  })
+
+  it('should use the current value for the queryKey when refetch is called on a combined result', async () => {
+    const key = createKey()
+    const queryFn = vi.fn<(id: number) => Promise<string>>((id) =>
+      sleep(10).then(() => `data ${id}`),
+    )
+    const id = ref(1)
+    const queriesState = useQueries(
+      {
+        queries: () => [
+          { queryKey: [...key, id.value], queryFn: () => queryFn(id.value) },
+        ],
+        combine: ([result]) => ({
+          data: result.data,
+          refetch: result.refetch,
+        }),
+      },
+      new QueryClient(),
+    )
+
+    for (const nextId of [2, 3]) {
+      await vi.advanceTimersByTimeAsync(10)
+      expect(queriesState.value.data).toBe(`data ${nextId - 1}`)
+      queryFn.mockClear()
+
+      id.value = nextId
+      void queriesState.value.refetch()
+      await vi.advanceTimersByTimeAsync(10)
+      expect(queriesState.value.data).toBe(`data ${nextId}`)
+      expect(queryFn).toHaveBeenCalledTimes(1)
+    }
   })
 
   it('should refetch only the specific query without affecting others', async () => {

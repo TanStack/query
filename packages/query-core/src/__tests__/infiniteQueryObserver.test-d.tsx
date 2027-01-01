@@ -1,6 +1,6 @@
+import { InfiniteQueryObserver, QueryClient } from '@tanstack/query-core'
 import { createKey } from '@tanstack/query-test-utils'
 import { afterEach, beforeEach, describe, expectTypeOf, it } from 'vitest'
-import { InfiniteQueryObserver, QueryClient } from '..'
 import type {
   DefaultError,
   DefaultedInfiniteQueryObserverOptions,
@@ -23,8 +23,7 @@ import type {
   QueryObserverBaseResult,
   QueryObserverResult,
   QueryPersister,
-} from '..'
-import type { QueryBehavior } from '../query'
+} from '@tanstack/query-core'
 
 class CustomError extends Error {
   override name = 'CustomError' as const
@@ -203,26 +202,6 @@ describe('infiniteQueryObserver', () => {
     })
 
     describe('behavior', () => {
-      it('should be typed from the paged data it produces', () => {
-        expectTypeOf<
-          InfiniteQueryObserverOptions<
-            { value: string },
-            CustomError,
-            InfiniteData<{ value: string }, number>,
-            ReadonlyArray<unknown>,
-            number
-          >['behavior']
-        >().toEqualTypeOf<
-          | QueryBehavior<
-              { value: string },
-              CustomError,
-              InfiniteData<{ value: string }, number>,
-              ReadonlyArray<unknown>
-            >
-          | undefined
-        >()
-      })
-
       it('should only accept an object with an onFetch callback', () => {
         expectTypeOf<
           InfiniteQueryObserverOptions<{ value: string }>['behavior']

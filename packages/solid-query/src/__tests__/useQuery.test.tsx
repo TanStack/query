@@ -5,6 +5,15 @@ import {
   sleep,
 } from '@tanstack/query-test-utils'
 import {
+  IsRestoringProvider,
+  QueryCache,
+  QueryClient,
+  keepPreviousData,
+  noop,
+  skipToken,
+  useQuery,
+} from '@tanstack/solid-query'
+import {
   ErrorBoundary,
   Match,
   Switch,
@@ -17,23 +26,18 @@ import {
 import { reconcile } from 'solid-js/store'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
-  IsRestoringProvider,
-  QueryCache,
-  QueryClient,
-  keepPreviousData,
-  noop,
-  skipToken,
-  useQuery,
-} from '..'
-import {
   Blink,
   mockOnlineManagerIsOnline,
   renderWithClient,
   setActTimeout,
 } from './utils'
+import type {
+  DefinedUseQueryResult,
+  QueryFunction,
+  UseQueryResult,
+} from '@tanstack/solid-query'
 import type { JSX } from 'solid-js'
 import type { Mock } from 'vitest'
-import type { DefinedUseQueryResult, QueryFunction, UseQueryResult } from '..'
 
 describe('useQuery', () => {
   let queryCache: QueryCache

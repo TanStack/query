@@ -1,16 +1,7 @@
 import { defineConfig } from 'oxlint'
-import rootConfig from './root.oxlint.config.ts'
+import rootConfig, { sourceTestsConfig } from './root.oxlint.config.ts'
 
 export default defineConfig({
-  extends: [rootConfig],
+  extends: [rootConfig, sourceTestsConfig],
   settings: rootConfig.settings,
-  overrides: [
-    {
-      // TODO: These were never applied to Svelte components by ESLint
-      files: ['**/*.svelte'],
-      rules: {
-        'import/no-duplicates': 'off',
-      },
-    },
-  ],
 })

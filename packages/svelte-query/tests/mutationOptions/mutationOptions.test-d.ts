@@ -1,12 +1,12 @@
 import { QueryClient } from '@tanstack/query-core'
 import { createKey } from '@tanstack/query-test-utils'
-import { assertType, describe, expectTypeOf, it } from 'vitest'
 import {
   createMutation,
   mutationOptions,
   useIsMutating,
   useMutationState,
-} from '../../src/index.js'
+} from '@tanstack/svelte-query'
+import { assertType, describe, expectTypeOf, it } from 'vitest'
 import type {
   DefaultError,
   MutationFunctionContext,
@@ -16,17 +16,17 @@ import type {
 import type {
   CreateMutationOptions,
   CreateMutationResult,
-} from '../../src/types.js'
+} from '@tanstack/svelte-query'
 
 describe('mutationOptions', () => {
   it('should not allow excess properties', () => {
     const key = createKey()
 
-    // @ts-expect-error this is a good error, because onMutates does not exist!
     mutationOptions({
       mutationFn: () => Promise.resolve(5),
-      mutationKey: key,
+      // @ts-expect-error this is a good error, because onMutates does not exist!
       onMutates: 1000,
+      mutationKey: key,
       onSuccess: (data) => {
         expectTypeOf(data).toEqualTypeOf<number>()
       },

@@ -1,8 +1,8 @@
 import { QueryClient } from '@tanstack/query-core'
 import { createKey, sleep } from '@tanstack/query-test-utils'
+import { mutationOptions } from '@tanstack/svelte-query'
 import { fireEvent, render } from '@testing-library/svelte'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { mutationOptions } from '../../src/index.js'
 import Base from './Base.svelte'
 import Multi from './Multi.svelte'
 

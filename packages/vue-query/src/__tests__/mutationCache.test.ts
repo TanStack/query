@@ -1,7 +1,7 @@
 import { MutationCache as MutationCacheOrigin } from '@tanstack/query-core'
+import { MutationCache } from '@tanstack/vue-query'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ref } from 'vue-demi'
-import { MutationCache } from '../mutationCache'
 
 describe('MutationCache', () => {
   beforeEach(() => {

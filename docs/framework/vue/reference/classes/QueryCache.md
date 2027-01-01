@@ -37,9 +37,7 @@ Defined in: [packages/query-core/src/queryCache.ts:143](https://github.com/TanSt
 
 #### Inherited from
 
-```ts
-QC.constructor
-```
+`QC.constructor`
 
 ## Properties
 
@@ -53,9 +51,7 @@ Defined in: [packages/query-core/src/queryCache.ts:143](https://github.com/TanSt
 
 #### Inherited from
 
-```ts
-QC.config
-```
+`QC.config`
 
 ## Methods
 
@@ -135,9 +131,7 @@ const query = queryCache.build(queryClient, {
 
 #### Inherited from
 
-```ts
-QC.build
-```
+`QC.build`
 
 ***
 
@@ -165,9 +159,7 @@ queryCache.clear()
 
 #### Inherited from
 
-```ts
-QC.clear
-```
+`QC.clear`
 
 ***
 
@@ -234,9 +226,7 @@ const query = queryCache.find({ queryKey: ['posts'] })
 
 #### Overrides
 
-```ts
-QC.find
-```
+`QC.find`
 
 ***
 
@@ -282,9 +272,7 @@ const queries = queryCache.findAll({ queryKey: ['posts'] })
 
 #### Overrides
 
-```ts
-QC.findAll
-```
+`QC.findAll`
 
 ***
 
@@ -347,9 +335,7 @@ const query = queryCache.get(queryHash)
 
 #### Inherited from
 
-```ts
-QC.get
-```
+`QC.get`
 
 ***
 
@@ -379,9 +365,7 @@ const queries = queryCache.getAll()
 
 #### Inherited from
 
-```ts
-QC.getAll
-```
+`QC.getAll`
 
 ***
 
@@ -403,9 +387,7 @@ Returns `true` while at least one listener is registered, `false` once they have
 
 #### Inherited from
 
-```ts
-QC.hasListeners
-```
+`QC.hasListeners`
 
 ***
 
@@ -447,9 +429,7 @@ if (query) {
 
 #### Inherited from
 
-```ts
-QC.remove
-```
+`QC.remove`
 
 ***
 
@@ -491,6 +471,4 @@ unsubscribe()
 
 #### Inherited from
 
-```ts
-QC.subscribe
-```
+`QC.subscribe`

@@ -1,5 +1,9 @@
+import {
+  MutationObserver,
+  QueryClient,
+  QueryObserver,
+} from '@tanstack/query-core'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { MutationObserver, QueryClient, QueryObserver } from '..'
 
 describe('garbage collection after cache removal', () => {
   let client: QueryClient
@@ -19,7 +23,7 @@ describe('garbage collection after cache removal', () => {
     vi.useRealTimers()
   })
 
-  it('clears an existing mutation timer on clear', () => {
+  it('should clear an existing mutation timer on clear', () => {
     const cache = client.getMutationCache()
     cache.build(client, {})
     expect(vi.getTimerCount()).toBe(1)
@@ -30,7 +34,7 @@ describe('garbage collection after cache removal', () => {
     expect(vi.getTimerCount()).toBe(0)
   })
 
-  it('clears an existing mutation timer on remove', () => {
+  it('should clear an existing mutation timer on remove', () => {
     const cache = client.getMutationCache()
     const mutation = cache.build(client, {})
     expect(vi.getTimerCount()).toBe(1)
@@ -41,7 +45,7 @@ describe('garbage collection after cache removal', () => {
     expect(vi.getTimerCount()).toBe(0)
   })
 
-  it('does not schedule mutation GC when an observer resets after clear', async () => {
+  it('should not schedule mutation GC when an observer resets after clear', async () => {
     const observer = new MutationObserver(client, {
       mutationFn: () => Promise.resolve('done'),
     })
@@ -54,7 +58,7 @@ describe('garbage collection after cache removal', () => {
     expect(vi.getTimerCount()).toBe(0)
   })
 
-  it('keeps only the replacement query timer when a removed fetch settles', async () => {
+  it('should keep only the replacement query timer when a removed fetch settles', async () => {
     const queryKey = ['replacement']
     const pending = client.query({
       queryKey,
@@ -74,7 +78,7 @@ describe('garbage collection after cache removal', () => {
     expect(client.getQueryCache().getAll()).toHaveLength(0)
   })
 
-  it('does not schedule query GC when an observer unsubscribes after clear', async () => {
+  it('should not schedule query GC when an observer unsubscribes after clear', async () => {
     const queryKey = ['observed']
     await client.query({ queryKey, queryFn: () => Promise.resolve('data') })
     const observer = new QueryObserver(client, {
@@ -90,7 +94,7 @@ describe('garbage collection after cache removal', () => {
     expect(vi.getTimerCount()).toBe(0)
   })
 
-  it('clears a timer scheduled by an abort listener during removal', async () => {
+  it('should clear a timer scheduled by an abort listener during removal', async () => {
     const observer = new QueryObserver(client, {
       queryKey: ['aborted'],
       queryFn: ({ signal }) =>

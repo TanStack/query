@@ -70,11 +70,7 @@ Defined in: [packages/query-core/src/mutationObserver.ts:57](https://github.com/
 
 #### Overrides
 
-```ts
-Subscribable<
-  MutationObserverListener<TData, TError, TVariables, TOnMutateResult>
->.constructor
-```
+`Subscribable<MutationObserverListener<TData, TError, TVariables, TOnMutateResult>>.constructor`
 
 ## Properties
 
@@ -94,7 +90,7 @@ Defined in: [packages/query-core/src/mutationObserver.ts:45](https://github.com/
 getCurrentResult(): MutationObserverResult<TData, TError, TVariables, TOnMutateResult>;
 ```
 
-Defined in: [packages/query-core/src/mutationObserver.ts:165](https://github.com/TanStack/query/blob/main/packages/query-core/src/mutationObserver.ts#L165)
+Defined in: [packages/query-core/src/mutationObserver.ts:170](https://github.com/TanStack/query/blob/main/packages/query-core/src/mutationObserver.ts#L170)
 
 Returns the observer's current result, derived from the observed
 mutation's state (or the default, `idle` state if no mutation has been
@@ -126,9 +122,7 @@ Returns `true` while at least one listener is registered, `false` once they have
 
 #### Inherited from
 
-```ts
-Subscribable.hasListeners
-```
+`Subscribable.hasListeners`
 
 ***
 
@@ -138,7 +132,7 @@ Subscribable.hasListeners
 mutate(variables: TVariables, options?: MutateOptions<TData, TError, TVariables, TOnMutateResult>): Promise<TData>;
 ```
 
-Defined in: [packages/query-core/src/mutationObserver.ts:217](https://github.com/TanStack/query/blob/main/packages/query-core/src/mutationObserver.ts#L217)
+Defined in: [packages/query-core/src/mutationObserver.ts:222](https://github.com/TanStack/query/blob/main/packages/query-core/src/mutationObserver.ts#L222)
 
 Builds a new `Mutation` in the `MutationCache` using the observer's
 current options, detaches this observer from any previously observed
@@ -186,7 +180,7 @@ await observer.mutate(
 reset(): void;
 ```
 
-Defined in: [packages/query-core/src/mutationObserver.ts:188](https://github.com/TanStack/query/blob/main/packages/query-core/src/mutationObserver.ts#L188)
+Defined in: [packages/query-core/src/mutationObserver.ts:193](https://github.com/TanStack/query/blob/main/packages/query-core/src/mutationObserver.ts#L193)
 
 Detaches the observer from the mutation it is currently observing (if
 any) and resets the observed result back to its default, `idle` state.
@@ -218,14 +212,16 @@ observer.reset()
 setOptions(options: MutationObserverOptions<TData, TError, TVariables, TOnMutateResult>): void;
 ```
 
-Defined in: [packages/query-core/src/mutationObserver.ts:100](https://github.com/TanStack/query/blob/main/packages/query-core/src/mutationObserver.ts#L100)
+Defined in: [packages/query-core/src/mutationObserver.ts:102](https://github.com/TanStack/query/blob/main/packages/query-core/src/mutationObserver.ts#L102)
 
 Updates the observer's options.
 
 If the new `mutationKey` differs from the previous one (and both were
 defined), the observer is reset, detaching it from the mutation it was
 observing. Otherwise, if the currently observed mutation is still
-`pending`, its options are updated in place as well.
+`pending`, its options are updated in place except for `scope`. The
+pending mutation keeps its place in the queue. A new scope applies
+to the next `mutate` call.
 
 #### Parameters
 
@@ -288,6 +284,4 @@ unsubscribe()
 
 #### Inherited from
 
-```ts
-Subscribable.subscribe
-```
+`Subscribable.subscribe`
