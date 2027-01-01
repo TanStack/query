@@ -64,9 +64,7 @@ timeoutManager.clearInterval(intervalId)
 
 #### Implementation of
 
-```ts
-Omit.clearInterval
-```
+`Omit.clearInterval`
 
 ***
 
@@ -109,9 +107,7 @@ timeoutManager.clearTimeout(timeoutId)
 
 #### Implementation of
 
-```ts
-Omit.clearTimeout
-```
+`Omit.clearTimeout`
 
 ***
 
@@ -162,9 +158,7 @@ const intervalId = timeoutManager.setInterval(
 
 #### Implementation of
 
-```ts
-Omit.setInterval
-```
+`Omit.setInterval`
 
 ***
 
@@ -218,9 +212,7 @@ const timeoutIdNumber: number = Number(timeoutId)
 
 #### Implementation of
 
-```ts
-Omit.setTimeout
-```
+`Omit.setTimeout`
 
 ***
 

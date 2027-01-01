@@ -1,6 +1,6 @@
 /* istanbul ignore file */
 
-// oxlint-disable-next-line tanstack-query/no-restricted-syntax
+// oxlint-disable-next-line eslint-js/no-restricted-syntax
 export * from '@tanstack/query-core'
 
 export type { Accessor, ValueAccessor } from './accessor.js'
@@ -37,6 +37,7 @@ export { createQueriesController } from './createQueriesController.js'
 
 export type {
   CreateQueryOptions,
+  DefinedQueryResultAccessor,
   QueryResultAccessor,
 } from './createQueryController.js'
 export { createQueryController } from './createQueryController.js'
@@ -71,3 +72,6 @@ export type {
   QueryControllerOptions,
   QueryControllerResult,
 } from './types.js'
+
+export type { ResultRenderers, RendererResult } from './render.js'
+export { renderResult } from './render.js'

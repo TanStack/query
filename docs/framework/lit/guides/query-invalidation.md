@@ -29,7 +29,7 @@ private readonly addTodo = createMutationController(this, {
 })
 ```
 
-Use this pattern when the mutation result tells you related cached data is stale. The [Pagination example](../examples/pagination) shows invalidation after project mutations.
+Use this pattern when the mutation result tells you related cached data is stale. The [Auto Refetching example](../examples/auto-refetching) shows invalidation after todo mutations.
 
 ## Query Matching
 
@@ -80,4 +80,4 @@ queryClient.setQueryData<TodosResponse>(['todos'], (existing) => {
 await queryClient.invalidateQueries({ queryKey: ['todos'] })
 ```
 
-For rollback with optimistic updates, see the mutation guide and the [Pagination example](../examples/pagination).
+For rollback with optimistic updates, see the mutation guide and the [Optimistic Updates example](../examples/optimistic-updates).

@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks'
+import { useEffect, useLayoutEffect, useState } from 'preact/hooks'
 
 /**
  * This is taken from https://github.com/preactjs/preact/blob/9903119ede99e949d4c146eb42935ee0008caf7f/compat/src/hooks.js#L8-L54
@@ -72,38 +72,4 @@ function didSnapshotChange(inst: {
   } catch (_error) {
     return true
   }
-}
-
-/**
- * Like {@link useSyncExternalStore}, but returns a selected part of the snapshot, only updating it
- * when `isEqual` reports a change.
- * @param subscribe - Subscribes to the store, and returns a function that unsubscribes.
- * @param getSnapshot - Returns the current snapshot of the store.
- * @param selector - Selects the part of the snapshot to return.
- * @param isEqual - Compares the previous and the new selection.
- * @returns The selected part of the current snapshot.
- */
-export function useSyncExternalStoreWithSelector<TSnapshot, TSelected>(
-  subscribe: (onStoreChange: () => void) => () => void,
-  getSnapshot: () => TSnapshot,
-  selector: (snapshot: TSnapshot) => TSelected,
-  isEqual: (a: TSelected, b: TSelected) => boolean,
-): TSelected {
-  const selectedSnapshotRef = useRef<TSelected | undefined>(undefined)
-
-  const getSelectedSnapshot = () => {
-    const snapshot = getSnapshot()
-    const selected = selector(snapshot)
-
-    if (
-      selectedSnapshotRef.current === undefined ||
-      !isEqual(selectedSnapshotRef.current, selected)
-    ) {
-      selectedSnapshotRef.current = selected
-    }
-
-    return selectedSnapshotRef.current
-  }
-
-  return useSyncExternalStore(subscribe, getSelectedSnapshot)
 }

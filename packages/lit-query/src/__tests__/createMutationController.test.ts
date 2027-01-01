@@ -1,3 +1,7 @@
+import {
+  QueryClientProvider,
+  createMutationController,
+} from '@tanstack/lit-query'
 import { QueryClient, noop } from '@tanstack/query-core'
 import { createKey, sleep } from '@tanstack/query-test-utils'
 import { LitElement, html } from 'lit'
@@ -10,10 +14,8 @@ import {
   it,
   vi,
 } from 'vitest'
-import { QueryClientProvider } from '../QueryClientProvider.js'
-import { createMutationController } from '../createMutationController.js'
 import { generateElementName } from './utils.js'
-import type { MutationResultAccessor } from '../createMutationController.js'
+import type { MutationResultAccessor } from '@tanstack/lit-query'
 
 const providerTagName = generateElementName()
 
@@ -120,8 +122,8 @@ describe('createMutationController', () => {
     expect(
       queryClient
         .getMutationCache()
-        .findAll({ mutationKey: consumer.mutationKey }).length,
-    ).toBeGreaterThan(0)
+        .findAll({ mutationKey: consumer.mutationKey }),
+    ).toHaveLength(1)
     expect(
       providerClient
         .getMutationCache()
@@ -1009,7 +1011,7 @@ describe('createMutationController', () => {
     const countAAfterFirst = clientA
       .getMutationCache()
       .findAll({ mutationKey: consumer.mutationKey }).length
-    expect(countAAfterFirst).toBeGreaterThan(0)
+    expect(countAAfterFirst).toBe(1)
 
     provider.client = clientB
     await provider.updateComplete
@@ -1024,7 +1026,7 @@ describe('createMutationController', () => {
       .getMutationCache()
       .findAll({ mutationKey: consumer.mutationKey }).length
     expect(countAAfterSecond).toBe(countAAfterFirst)
-    expect(countBAfterSecond).toBeGreaterThan(0)
+    expect(countBAfterSecond).toBe(1)
 
     consumer.mutation.destroy()
     provider.remove()
@@ -1116,15 +1118,119 @@ describe('createMutationController', () => {
     await vi.advanceTimersByTimeAsync(10)
     await expect(secondMutation).resolves.toBe(3)
     expect(
-      clientA.getMutationCache().findAll({ mutationKey: consumer.mutationKey })
-        .length,
-    ).toBeGreaterThan(0)
+      clientA.getMutationCache().findAll({ mutationKey: consumer.mutationKey }),
+    ).toHaveLength(1)
     expect(
-      clientB.getMutationCache().findAll({ mutationKey: consumer.mutationKey })
-        .length,
-    ).toBeGreaterThan(0)
+      clientB.getMutationCache().findAll({ mutationKey: consumer.mutationKey }),
+    ).toHaveLength(1)
 
     consumer.mutation.destroy()
     providerB.remove()
+  })
+
+  it('should render mutation results based on the current status', async () => {
+    class Host extends LitElement {
+      readonly mutation = createMutationController(
+        this,
+        { mutationFn: (value: number) => sleep(10).then(() => value + 1) },
+        queryClient,
+      )
+
+      override render() {
+        return html`${this.mutation.render({
+          idle: () => 'idle-ui',
+          pending: () => 'pending-ui',
+          success: (result) => `success-${result.data}`,
+          error: () => 'error-ui',
+        })}`
+      }
+    }
+
+    customElements.define(generateElementName(), Host)
+    const host = new Host()
+    expect(
+      host.mutation.render({
+        idle: () => 'idle-ui',
+        pending: () => 'pending-ui',
+        success: () => 'success-ui',
+        error: () => 'error-ui',
+      }),
+    ).toBe('idle-ui')
+
+    container.append(host)
+    await host.updateComplete
+    const mutationPromise = host.mutation.mutateAsync(1)
+    await vi.advanceTimersByTimeAsync(0)
+    await host.updateComplete
+    expect(host.shadowRoot).toHaveTextContent('pending-ui')
+    expect(
+      host.mutation.render({
+        idle: () => 'idle-ui',
+        pending: () => 'pending-ui',
+        success: () => 'success-ui',
+        error: () => 'error-ui',
+      }),
+    ).toBe('pending-ui')
+
+    await vi.advanceTimersByTimeAsync(10)
+    await expect(mutationPromise).resolves.toBe(2)
+    await host.updateComplete
+    expect(host.shadowRoot).toHaveTextContent('success-2')
+
+    host.mutation.destroy()
+  })
+
+  it('should render the error branch when a mutation fails', async () => {
+    class Host extends LitElement {
+      readonly mutation = createMutationController(
+        this,
+        {
+          mutationFn: async () => {
+            throw new Error('render-mutation-failed')
+          },
+        },
+        queryClient,
+      )
+
+      override render() {
+        return html`${this.mutation.render({
+          idle: () => 'idle-ui',
+          pending: () => 'pending-ui',
+          success: () => 'success-ui',
+          error: (result) => result.error.message,
+        })}`
+      }
+    }
+
+    customElements.define(generateElementName(), Host)
+    const host = new Host()
+    container.append(host)
+    await host.updateComplete
+
+    await expect(host.mutation.mutateAsync(undefined)).rejects.toThrow(
+      'render-mutation-failed',
+    )
+    await host.updateComplete
+    expect(host.shadowRoot).toHaveTextContent('render-mutation-failed')
+
+    host.mutation.destroy()
+  })
+
+  it('should return undefined when no renderer matches the mutation status', () => {
+    class Host extends LitElement {
+      readonly mutation = createMutationController(
+        this,
+        { mutationFn: async (value: number) => value + 1 },
+        queryClient,
+      )
+    }
+
+    customElements.define(generateElementName(), Host)
+    const host = new Host()
+    expect(
+      host.mutation.render({ success: () => 'success-ui' }),
+    ).toBeUndefined()
+
+    host.mutation.destroy()
   })
 })
