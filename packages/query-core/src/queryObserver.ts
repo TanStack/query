@@ -114,8 +114,10 @@ export class QueryObserver<
     TQueryKey
   >
   #currentQuery!: Query<TQueryFnData, TError, TQueryData, TQueryKey>
-  // The state of the current query when the observer switched to it.
-  #currentQueryInitialState!: QueryState<TQueryData, TError>
+  // The counters of the current query when the observer switched to it. Its whole state would keep the old
+  // data in memory.
+  #initialDataUpdateCount!: number
+  #initialErrorUpdateCount!: number
   #currentResult!: QueryObserverResult<TData, TError>
   #view: QueryObserverView<TData, TError, TQueryData> = {}
   // This property keeps track of the last query with defined data.
@@ -600,10 +602,8 @@ export class QueryObserver<
       isFetched: query.isFetched(),
       isFetchedAfterMount:
         prevQuery === query &&
-        (state.dataUpdateCount >
-          this.#currentQueryInitialState.dataUpdateCount ||
-          state.errorUpdateCount >
-            this.#currentQueryInitialState.errorUpdateCount),
+        (state.dataUpdateCount > this.#initialDataUpdateCount ||
+          state.errorUpdateCount > this.#initialErrorUpdateCount),
       isFetching: state.fetchStatus === 'fetching',
       isRefetching: status !== 'pending' && state.fetchStatus === 'fetching',
       isLoadingError: status === 'error' && data === undefined,
@@ -675,7 +675,8 @@ export class QueryObserver<
 
     if (query !== prevQuery) {
       this.#currentQuery = query
-      this.#currentQueryInitialState = query.state
+      this.#initialDataUpdateCount = query.state.dataUpdateCount
+      this.#initialErrorUpdateCount = query.state.errorUpdateCount
       this.#refetchInterval &&= NaN
 
       if (this.hasListeners()) {

@@ -1,3 +1,5 @@
+import { setFlagsFromString } from 'node:v8'
+import { runInNewContext } from 'node:vm'
 import {
   CancelledError,
   QueryClient,
@@ -2404,5 +2406,30 @@ describe('queryObserver', () => {
     queryClient.setQueryData(queryKey, 'first')
 
     expect(results).toStrictEqual(['second', 'second'])
+  })
+
+  it('should not keep the data from before its subscription in memory after a refetch', async () => {
+    setFlagsFromString('--expose-gc')
+    const gc = runInNewContext('gc') as () => void
+    const queryKey = createKey()
+    const oldData = new WeakRef(
+      queryClient.setQueryData(queryKey, { value: 'old' })!,
+    )
+    const observer = new QueryObserver(queryClient, {
+      queryKey,
+      queryFn: () => ({ value: 'new' }),
+    })
+    const unsubscribe = observer.subscribe(() => undefined)
+    expect(observer.getCurrentResult().isFetchedAfterMount).toBe(false)
+
+    await vi.advanceTimersByTimeAsync(0)
+    gc()
+
+    expect(observer.getCurrentResult()).toMatchObject({
+      data: { value: 'new' },
+      isFetchedAfterMount: true,
+    })
+    expect(oldData.deref()).toBeUndefined()
+    unsubscribe()
   })
 })
