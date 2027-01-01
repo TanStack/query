@@ -1,3 +1,5 @@
+import { isServer } from './environmentManager'
+
 type NotifyCallback = () => void
 
 type NotifyFunction = (callback: () => void) => void
@@ -37,18 +39,34 @@ const flush = (): void => {
 }
 
 /**
- * Schedules a notification. A callback that is scheduled several times before the notify manager
- * flushes is called once.
+ * Schedules a notification. A callback that is scheduled several times before it is delivered is
+ * called once.
  * @internal
  * @param callback - The function to call.
  */
 export function schedule(callback: NotifyCallback): void {
   queue.add(callback)
-  // Every notification schedules a flush. The first one that runs delivers all of them, and the
-  // others find an empty queue. With only one flush per tick, the queue would be blocked for good if
-  // this flush never runs, for example because fake timers dropped it.
   const scheduler = scheduleFn ?? queueMicrotask
-  scheduler(batchedFlush ?? flush)
+  // A server handles several requests at once. A flush would call the callbacks of all of them in the
+  // async context of the first one, so there every notification is delivered on its own.
+  // In browsers, every notification schedules a flush. The first one that runs delivers all of them,
+  // and the others find an empty queue. With only one flush per tick, the queue would be blocked for
+  // good if this flush never runs, for example because fake timers dropped it.
+  scheduler(
+    isServer()
+      ? () => {
+          // It is no longer in the queue if it was already called, or if its listener was removed.
+          // The rest is the same as in `flush`. A shared function makes the bundle bigger.
+          if (queue.delete(callback)) {
+            if (notifyFn) {
+              notifyFn(callback)
+            } else {
+              callback()
+            }
+          }
+        }
+      : (batchedFlush ?? flush),
+  )
 }
 
 /**
@@ -58,7 +76,7 @@ export const notifyManager = {
   /**
    * Runs the passed callback and returns its result.
    * All notifications that are scheduled before the next flush are delivered together, so it is
-   * not necessary to wrap updates in a batch.
+   * not necessary to wrap updates in a batch. On a server, each one is delivered on its own.
    * @param callback - The function to run.
    * @returns The return value of `callback`.
    */
@@ -89,6 +107,7 @@ export const notifyManager = {
    * Use this method to set a custom function to batch notifications together into a single tick.
    * Framework adapters use this to plug in their own batching primitive, so that a single query
    * update only triggers one re-render instead of one per subscriber.
+   * It is not used on a server, where every notification is delivered on its own.
    * @param fn - Receives a function that runs a batch of notifications and must call it.
    * @example
    * ```ts
@@ -110,7 +129,9 @@ export const notifyManager = {
    * Configures a custom callback that schedules when the next batch runs.
    * The default behavior is `queueMicrotask(callback)`.
    * @param fn - Receives a callback that runs the next batch, and schedules it. It is called for
-   * every notification, and the first callback that runs delivers all of them.
+   * every notification, and the first callback that runs delivers all of them. On a server, each
+   * callback only delivers its own notification, so that a scheduler such as `setTimeout` keeps the
+   * async context of the request. A callback that never runs stays in memory there.
    * @example
    * ```ts
    * import { notifyManager } from '@tanstack/query-core'

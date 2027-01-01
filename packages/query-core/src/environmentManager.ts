@@ -14,13 +14,14 @@ export let isServer: IsServerValue = () => defaultIsServer
 
 /**
  * Manages how TanStack Query detects whether the current runtime should be treated as
- * server-side. The default timeout provider skips timers on the server.
+ * server-side. The default timeout provider skips timers on the server, and the notify manager
+ * keeps the notifications of different requests apart.
  * By default, a missing `window` or the
  * presence of a `Deno` global indicates a server environment.
  *
  * Override this for runtimes where that default detection would give the wrong answer — for
  * example, a Service Worker, where `window` is undefined even though the environment should
- * behave like a client.
+ * behave like a client, or a server that defines `window` for another library.
  * @example
  * ```ts
  * import { environmentManager } from '@tanstack/query-core'
