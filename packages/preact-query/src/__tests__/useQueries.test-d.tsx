@@ -1,11 +1,14 @@
+import { queryOptions, skipToken, useQueries } from '@tanstack/preact-query'
 import { createKey } from '@tanstack/query-test-utils'
 import { describe, expectTypeOf, it } from 'vitest'
-import { skipToken } from '..'
-import { queryOptions } from '../queryOptions'
-import { useQueries } from '../useQueries'
+import type {
+  OmitKeyof,
+  QueryFunction,
+  QueryKey,
+  UseQueryOptions,
+  UseQueryResult,
+} from '@tanstack/preact-query'
 import type { QueryFunctionContext } from '@tanstack/query-core'
-import type { OmitKeyof, QueryFunction, QueryKey } from '..'
-import type { UseQueryOptions, UseQueryResult } from '../types'
 
 describe('useQueries', () => {
   describe('config object overload', () => {

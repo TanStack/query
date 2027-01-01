@@ -10,14 +10,34 @@ import type {
 import type { ReactiveControllerHost } from 'lit'
 import type { Accessor, ValueAccessor } from './accessor.js'
 
+type MutationTypeFromResult<TResult> = [TResult] extends [
+  MutationState<
+    infer TData,
+    infer TError,
+    infer TVariables,
+    infer TOnMutateResult
+  >,
+]
+  ? Mutation<TData, TError, TVariables, TOnMutateResult>
+  : Mutation
+
 /**
  * Options accepted by `useMutationState`.
+ * @template TResult - The type of each selected value. Defaults to
+ * `MutationState`, whose `error` is typed as `DefaultError | null`.
+ * @template TMutation - The type of the mutation passed to `select`. When
+ * `TResult` is a `MutationState`, it is derived from its type parameters,
+ * otherwise it is `Mutation`.
  */
-export type MutationStateOptions<TResult> = {
+export type MutationStateOptions<
+  TResult = MutationState,
+  TMutation extends Mutation<any, any, any, any> =
+    MutationTypeFromResult<TResult>,
+> = {
   /** Filters used to select mutations from the mutation cache. */
   filters?: Accessor<MutationFilters>
   /** Maps each matching mutation to the value returned by the accessor. */
-  select?: (mutation: Mutation) => TResult
+  select?: (mutation: TMutation) => TResult
 }
 
 /**
@@ -31,13 +51,16 @@ export type MutationStateAccessor<TResult> = ValueAccessor<Array<TResult>> & {
   destroy: () => void
 }
 
-class MutationStateController<TResult> extends BaseController<Array<TResult>> {
+class MutationStateController<
+  TResult,
+  TMutation extends Mutation<any, any, any, any>,
+> extends BaseController<Array<TResult>> {
   private queryClient: QueryClient | undefined
   private unsubscribe: (() => void) | undefined
 
   constructor(
     host: ReactiveControllerHost,
-    private readonly options: MutationStateOptions<TResult>,
+    private readonly options: MutationStateOptions<TResult, TMutation>,
     queryClient?: QueryClient,
   ) {
     super(host, [], queryClient)
@@ -144,7 +167,7 @@ class MutationStateController<TResult> extends BaseController<Array<TResult>> {
 
     return mutations.map((mutation) => {
       if (select) {
-        return select(mutation)
+        return select(mutation as TMutation)
       }
 
       return mutation.state as TResult
@@ -160,6 +183,16 @@ class MutationStateController<TResult> extends BaseController<Array<TResult>> {
  * the selection can follow reactive host state. If `queryClient` is omitted,
  * the controller resolves the client from the nearest connected
  * `QueryClientProvider`.
+ *
+ * Without `select`, the accessor returns the `MutationState` of each matching
+ * mutation. To type the mutation passed to `select`, pass a typed
+ * `MutationState` as the first type argument. This only sets the type, it
+ * doesn't check that the filters match mutations of that type.
+ * @template TResult - The type of each selected value. Defaults to
+ * `MutationState`, whose `error` is typed as `DefaultError | null`.
+ * @template TMutation - The type of the mutation passed to `select`. When
+ * `TResult` is a `MutationState`, it is derived from its type parameters,
+ * otherwise it is `Mutation`.
  * @param host - The Lit reactive controller host that owns the mutation cache
  * subscription.
  * @param options - Mutation state filters and optional selector.
@@ -184,10 +217,12 @@ class MutationStateController<TResult> extends BaseController<Array<TResult>> {
  * ```
  */
 export function useMutationState<
-  TResult = MutationState<unknown, unknown, unknown, unknown>,
+  TResult = MutationState,
+  TMutation extends Mutation<any, any, any, any> =
+    MutationTypeFromResult<TResult>,
 >(
   host: ReactiveControllerHost,
-  options: MutationStateOptions<TResult> = {},
+  options: MutationStateOptions<TResult, TMutation> = {},
   queryClient?: QueryClient,
 ): MutationStateAccessor<TResult> {
   const controller = new MutationStateController(host, options, queryClient)

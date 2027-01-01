@@ -26,6 +26,10 @@ broadcastQueryClient({
 })
 ```
 
+When another tab adds a query, this tab only adopts its initial state if the local query is missing or is idle with no data. If a request for that key is already in progress here, subsequent calls still share it.
+
+If the local query failed, it keeps its error unless the other tab sends a successful result with a `dataUpdatedAt` timestamp later than the local `errorUpdatedAt`.
+
 ## API
 
 ### `broadcastQueryClient`

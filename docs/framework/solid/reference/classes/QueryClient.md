@@ -36,9 +36,7 @@ Defined in: [packages/solid-query/src/QueryClient.ts:118](https://github.com/Tan
 
 #### Overrides
 
-```ts
-QueryCoreClient.constructor
-```
+`QueryCoreClient.constructor`
 
 ## Methods
 
@@ -93,9 +91,7 @@ await queryClient.cancelQueries({ queryKey: ['posts'], exact: true })
 
 #### Inherited from
 
-```ts
-QueryCoreClient.cancelQueries
-```
+`QueryCoreClient.cancelQueries`
 
 ***
 
@@ -126,9 +122,7 @@ queryClient.clear()
 
 #### Inherited from
 
-```ts
-QueryCoreClient.clear
-```
+`QueryCoreClient.clear`
 
 ***
 
@@ -167,9 +161,7 @@ The defaulted options.
 
 #### Inherited from
 
-```ts
-QueryCoreClient.defaultMutationOptions
-```
+`QueryCoreClient.defaultMutationOptions`
 
 ***
 
@@ -232,9 +224,7 @@ The defaulted options, with `queryHash` and dependent defaults (e.g.
 
 #### Inherited from
 
-```ts
-QueryCoreClient.defaultQueryOptions
-```
+`QueryCoreClient.defaultQueryOptions`
 
 ***
 
@@ -292,9 +282,7 @@ Use queryClient.infiniteQuery({ ...options, staleTime: 'static' }) instead. This
 
 #### Inherited from
 
-```ts
-QueryCoreClient.ensureInfiniteQueryData
-```
+`QueryCoreClient.ensureInfiniteQueryData`
 
 ***
 
@@ -349,9 +337,7 @@ Use queryClient.query({ ...options, staleTime: 'static' }) instead. This method 
 
 #### Inherited from
 
-```ts
-QueryCoreClient.ensureQueryData
-```
+`QueryCoreClient.ensureQueryData`
 
 ***
 
@@ -408,9 +394,7 @@ Use queryClient.infiniteQuery(options) instead. This method will be removed in t
 
 #### Inherited from
 
-```ts
-QueryCoreClient.fetchInfiniteQuery
-```
+`QueryCoreClient.fetchInfiniteQuery`
 
 ***
 
@@ -469,9 +453,7 @@ Use queryClient.query(options) instead. This method will be removed in the next 
 
 #### Inherited from
 
-```ts
-QueryCoreClient.fetchQuery
-```
+`QueryCoreClient.fetchQuery`
 
 ***
 
@@ -503,9 +485,7 @@ const defaultOptions = queryClient.getDefaultOptions()
 
 #### Inherited from
 
-```ts
-QueryCoreClient.getDefaultOptions
-```
+`QueryCoreClient.getDefaultOptions`
 
 ***
 
@@ -537,9 +517,7 @@ const mutations = mutationCache.findAll({ status: 'pending' })
 
 #### Inherited from
 
-```ts
-QueryCoreClient.getMutationCache
-```
+`QueryCoreClient.getMutationCache`
 
 ***
 
@@ -578,9 +556,7 @@ const defaultOptions = queryClient.getMutationDefaults(['addPost'])
 
 #### Inherited from
 
-```ts
-QueryCoreClient.getMutationDefaults
-```
+`QueryCoreClient.getMutationDefaults`
 
 ***
 
@@ -638,9 +614,7 @@ const data = queryClient.getQueriesData({ queryKey: ['posts'] })
 
 #### Inherited from
 
-```ts
-QueryCoreClient.getQueriesData
-```
+`QueryCoreClient.getQueriesData`
 
 ***
 
@@ -672,9 +646,7 @@ const queries = queryCache.findAll({ queryKey: ['posts'] })
 
 #### Inherited from
 
-```ts
-QueryCoreClient.getQueryCache
-```
+`QueryCoreClient.getQueryCache`
 
 ***
 
@@ -726,9 +698,7 @@ The cached data for the query, or `undefined` if no query with this key has been
 
 #### Inherited from
 
-```ts
-QueryCoreClient.getQueryData
-```
+`QueryCoreClient.getQueryData`
 
 ***
 
@@ -767,9 +737,7 @@ const defaultOptions = queryClient.getQueryDefaults(['posts'])
 
 #### Inherited from
 
-```ts
-QueryCoreClient.getQueryDefaults
-```
+`QueryCoreClient.getQueryDefaults`
 
 ***
 
@@ -832,9 +800,7 @@ console.log(state?.dataUpdatedAt)
 
 #### Inherited from
 
-```ts
-QueryCoreClient.getQueryState
-```
+`QueryCoreClient.getQueryState`
 
 ***
 
@@ -911,9 +877,7 @@ try {
 
 #### Inherited from
 
-```ts
-QueryCoreClient.infiniteQuery
-```
+`QueryCoreClient.infiniteQuery`
 
 ***
 
@@ -969,9 +933,7 @@ await queryClient.invalidateQueries({ queryKey: ['posts'], refetchType: 'active'
 
 #### Inherited from
 
-```ts
-QueryCoreClient.invalidateQueries
-```
+`QueryCoreClient.invalidateQueries`
 
 ***
 
@@ -1012,9 +974,7 @@ if (queryClient.isFetching()) {
 
 #### Inherited from
 
-```ts
-QueryCoreClient.isFetching
-```
+`QueryCoreClient.isFetching`
 
 ***
 
@@ -1060,9 +1020,7 @@ if (queryClient.isMutating()) {
 
 #### Inherited from
 
-```ts
-QueryCoreClient.isMutating
-```
+`QueryCoreClient.isMutating`
 
 ***
 
@@ -1085,9 +1043,7 @@ the shared listeners until the last one unmounts.
 
 #### Inherited from
 
-```ts
-QueryCoreClient.mount
-```
+`QueryCoreClient.mount`
 
 ***
 
@@ -1144,9 +1100,7 @@ Use queryClient.infiniteQuery(options) instead. You can swallow errors with `.ca
 
 #### Inherited from
 
-```ts
-QueryCoreClient.prefetchInfiniteQuery
-```
+`QueryCoreClient.prefetchInfiniteQuery`
 
 ***
 
@@ -1200,9 +1154,7 @@ Use queryClient.query(options) instead. You can swallow errors with `.catch(noop
 
 #### Inherited from
 
-```ts
-QueryCoreClient.prefetchQuery
-```
+`QueryCoreClient.prefetchQuery`
 
 ***
 
@@ -1289,9 +1241,7 @@ try {
 
 #### Inherited from
 
-```ts
-QueryCoreClient.query
-```
+`QueryCoreClient.query`
 
 ***
 
@@ -1352,9 +1302,7 @@ await queryClient.refetchQueries({ queryKey: ['posts'], type: 'active' })
 
 #### Inherited from
 
-```ts
-QueryCoreClient.refetchQueries
-```
+`QueryCoreClient.refetchQueries`
 
 ***
 
@@ -1398,9 +1346,7 @@ queryClient.removeQueries({ queryKey: ['posts'], exact: true })
 
 #### Inherited from
 
-```ts
-QueryCoreClient.removeQueries
-```
+`QueryCoreClient.removeQueries`
 
 ***
 
@@ -1452,9 +1398,7 @@ await queryClient.resetQueries({ queryKey: ['posts'], exact: true })
 
 #### Inherited from
 
-```ts
-QueryCoreClient.resetQueries
-```
+`QueryCoreClient.resetQueries`
 
 ***
 
@@ -1486,9 +1430,7 @@ await queryClient.resumePausedMutations()
 
 #### Inherited from
 
-```ts
-QueryCoreClient.resumePausedMutations
-```
+`QueryCoreClient.resumePausedMutations`
 
 ***
 
@@ -1534,9 +1476,7 @@ queryClient.setDefaultOptions({
 
 #### Inherited from
 
-```ts
-QueryCoreClient.setDefaultOptions
-```
+`QueryCoreClient.setDefaultOptions`
 
 ***
 
@@ -1600,9 +1540,7 @@ queryClient.setMutationDefaults(['addPost'], { mutationFn: addPost })
 
 #### Inherited from
 
-```ts
-QueryCoreClient.setMutationDefaults
-```
+`QueryCoreClient.setMutationDefaults`
 
 ***
 
@@ -1671,9 +1609,7 @@ queryClient.setQueriesData({ queryKey: ['posts'] }, (oldPosts) =>
 
 #### Inherited from
 
-```ts
-QueryCoreClient.setQueriesData
-```
+`QueryCoreClient.setQueriesData`
 
 ***
 
@@ -1755,9 +1691,7 @@ queryClient.setQueryData(['posts'], (oldPosts) => [...oldPosts, newPost])
 
 #### Inherited from
 
-```ts
-QueryCoreClient.setQueryData
-```
+`QueryCoreClient.setQueryData`
 
 ***
 
@@ -1822,9 +1756,7 @@ await queryClient.query({ queryKey: ['posts'] })
 
 #### Inherited from
 
-```ts
-QueryCoreClient.setQueryDefaults
-```
+`QueryCoreClient.setQueryDefaults`
 
 ***
 
@@ -1846,6 +1778,4 @@ listeners once the mount count returns to `0`.
 
 #### Inherited from
 
-```ts
-QueryCoreClient.unmount
-```
+`QueryCoreClient.unmount`

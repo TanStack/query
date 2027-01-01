@@ -1,5 +1,37 @@
 # @tanstack/query-core
 
+## 5.109.0
+
+No changes in this release.
+
+## 5.108.11
+
+### Patch Changes
+
+- [#12881](https://github.com/TanStack/query/pull/12881) [`0e6b624`](https://github.com/TanStack/query/commit/0e6b6246e72db1f9e5dad11f49234c5c85bb103a) - Clear stored `select` error in `QueryObserver` when `select` option is removed
+
+- [#12900](https://github.com/TanStack/query/pull/12900) [`afb2305`](https://github.com/TanStack/query/commit/afb2305b6c06855f89e4affd9fc30579e4d2369a) - Keep the original garbage collection deadline when `resetQueries` resets an idle, unused query.
+
+- [#12907](https://github.com/TanStack/query/pull/12907) [`0de1673`](https://github.com/TanStack/query/commit/0de1673499a2cfa7e58b3c18a426cb768432dce0) - Keep the fetched data and its timestamp in storage when `setQueryData()` updates the cache before a scheduled save. Call `persistQueryByKey()` to save the manual update instead.
+
+## 5.108.10
+
+### Patch Changes
+
+- [#12894](https://github.com/TanStack/query/pull/12894) [`9e333de`](https://github.com/TanStack/query/commit/9e333de0cdb0847c0ae731dfa15a759dea2eb3d2) - `QueriesObserver` now uses a `combine` function passed to its constructor right away, not only after a `setQueries` call that passes it again. Listeners are no longer notified when the combined result stays the same.
+
+  In Vue, `refetch` from a combined `useQueries` result no longer fetches the previous query when it is called right after a query key changes.
+
+- [#12896](https://github.com/TanStack/query/pull/12896) [`0caf457`](https://github.com/TanStack/query/commit/0caf457f1009165a959c63e1aa92bc7f80fb2c00) - Fix a case where `useQueries` could stay in a loading state after all requests finished. This could happen when `combine` first read a query's `isFetching` flag after another query finished loading.
+
+## 5.108.9
+
+No changes in this release.
+
+## 5.108.8
+
+No changes in this release.
+
 ## 5.108.7
 
 ### Patch Changes
