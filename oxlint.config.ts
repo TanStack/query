@@ -423,6 +423,8 @@ export const reactConfig = defineConfig({
     'react/incompatible-library': 'error',
     'react/jsx-no-comment-textnodes': 'warn',
     'react/no-clone-element': 'warn',
+    'react/no-danger-with-children': 'error',
+    'react/no-did-update-set-state': 'warn',
     'react/no-namespace': 'error',
     'react/no-react-children': 'warn',
     'react/preserve-manual-memoization': 'error',
@@ -438,6 +440,7 @@ export const reactConfig = defineConfig({
     '@eslint-react/no-context-provider': 'off', // We need to be React 18 compatible
     '@eslint-react/no-use-context': 'off', // We need to be React 18 compatible
     // Covered by Oxlint's native 'react' plugin
+    '@eslint-react/dom-no-dangerously-set-innerhtml-with-children': 'off',
     '@eslint-react/error-boundaries': 'off',
     '@eslint-react/exhaustive-deps': 'off',
     '@eslint-react/globals': 'off',
@@ -445,6 +448,7 @@ export const reactConfig = defineConfig({
     '@eslint-react/jsx-no-comment-textnodes': 'off',
     '@eslint-react/jsx-no-namespace': 'off',
     '@eslint-react/no-clone-element': 'off',
+    '@eslint-react/no-set-state-in-component-did-update': 'off',
     '@eslint-react/purity': 'off',
     '@eslint-react/refs': 'off',
     '@eslint-react/rules-of-hooks': 'off',
@@ -465,9 +469,13 @@ export const reactConfig = defineConfig({
       // These native rules skip plain TS files. Files other than JSX and TSX keep the @eslint-react rules.
       files: ['**/*.{jsx,tsx}'],
       rules: {
+        'react/no-did-mount-set-state': 'warn',
         'react/no-direct-mutation-state': 'error',
         'react/no-render-return-value': 'error',
+        'react/no-will-update-set-state': 'warn',
         '@eslint-react/no-direct-mutation-state': 'off',
+        '@eslint-react/no-set-state-in-component-did-mount': 'off',
+        '@eslint-react/no-set-state-in-component-will-update': 'off',
         // @eslint-react/dom-no-render still catches named and aliased imports.
         '@eslint-react/dom-no-render-return-value': 'off',
       },
