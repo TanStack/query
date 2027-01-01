@@ -1,13 +1,13 @@
+import { createMutationController } from '@tanstack/lit-query'
 import { QueryClient } from '@tanstack/query-core'
 import { LitElement } from 'lit'
 import { describe, expectTypeOf, it } from 'vitest'
-import { createMutationController } from '../createMutationController.js'
+import type { MutationResultAccessor } from '@tanstack/lit-query'
 import type {
   DefaultError,
   MutationFunctionContext,
   MutationKey,
 } from '@tanstack/query-core'
-import type { MutationResultAccessor } from '../createMutationController.js'
 
 class Host extends LitElement {}
 

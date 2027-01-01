@@ -2,6 +2,14 @@ import { fireEvent } from '@solidjs/testing-library'
 import { onlineManager } from '@tanstack/query-core'
 import { createKey, sleep } from '@tanstack/query-test-utils'
 import {
+  IsRestoringProvider,
+  QueryCache,
+  QueryClient,
+  useInfiniteQuery,
+  useQueries,
+  useQuery,
+} from '@tanstack/solid-query'
+import {
   ErrorBoundary,
   Show,
   Suspense,
@@ -11,16 +19,12 @@ import {
   startTransition,
 } from 'solid-js'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import {
-  IsRestoringProvider,
-  QueryCache,
-  QueryClient,
-  useInfiniteQuery,
-  useQueries,
-  useQuery,
-} from '..'
 import { renderWithClient } from './utils'
-import type { InfiniteData, UseInfiniteQueryResult, UseQueryResult } from '..'
+import type {
+  InfiniteData,
+  UseInfiniteQueryResult,
+  UseQueryResult,
+} from '@tanstack/solid-query'
 
 describe("useQuery's in Suspense mode", () => {
   let queryCache: QueryCache

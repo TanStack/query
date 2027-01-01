@@ -1,8 +1,11 @@
 import { createKey } from '@tanstack/query-test-utils'
+import { queryOptions, useQuery } from '@tanstack/react-query'
 import { assertType, describe, expectTypeOf, it } from 'vitest'
-import { queryOptions } from '../queryOptions'
-import { useQuery } from '../useQuery'
-import type { OmitKeyof, QueryFunction, UseQueryOptions } from '..'
+import type {
+  OmitKeyof,
+  QueryFunction,
+  UseQueryOptions,
+} from '@tanstack/react-query'
 
 describe('useQuery', () => {
   const key = createKey()

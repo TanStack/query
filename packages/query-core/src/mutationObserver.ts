@@ -86,7 +86,9 @@ export class MutationObserver<
    * If the new `mutationKey` differs from the previous one (and both were
    * defined), the observer is reset, detaching it from the mutation it was
    * observing. Otherwise, if the currently observed mutation is still
-   * `pending`, its options are updated in place as well.
+   * `pending`, its options are updated in place except for `scope`. The
+   * pending mutation keeps its place in the queue. A new scope applies
+   * to the next `mutate` call.
    * @param options - The new mutation observer options. They are defaulted with {@link
    * QueryClient#defaultMutationOptions} before being applied.
    * @example
@@ -109,7 +111,7 @@ export class MutationObserver<
       | MutationObserverOptions<TData, TError, TVariables, TOnMutateResult>
       | undefined
     this.options = this.#client.defaultMutationOptions(options)
-    if (!shallowEqualObjects(this.options, prevOptions)) {
+    if (prevOptions && !shallowEqualObjects(this.options, prevOptions)) {
       this.#client.getMutationCache().notify({
         type: 'observerOptionsUpdated',
         mutation: this.#currentMutation,
@@ -124,7 +126,10 @@ export class MutationObserver<
     ) {
       this.reset()
     } else if (this.#currentMutation?.state.status === 'pending') {
-      this.#currentMutation.setOptions(this.options)
+      this.#currentMutation.setOptions({
+        ...this.options,
+        scope: this.#currentMutation.options.scope,
+      })
     }
   }
 

@@ -42,16 +42,11 @@ The pagination example builds its key in a query factory, together with the quer
 ```ts
 export const projectsQueries = {
   all: () => ['projects'] as const,
-  list: (page: number, delayMs: number, forceError: boolean) =>
+  list: (page: number) =>
     queryOptions({
-      queryKey: [
-        ...projectsQueries.all(),
-        'list',
-        page,
-        delayMs,
-        forceError,
-      ] as const,
-      queryFn: () => projectsAPI.getProjects(page, delayMs, forceError),
+      queryKey: [...projectsQueries.all(), 'list', page] as const,
+      queryFn: () => projectsAPI.getProjects(page),
+      staleTime: 5000,
     }),
 }
 ```

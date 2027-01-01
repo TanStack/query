@@ -1,3 +1,12 @@
+import {
+  QueryCache,
+  QueryClient,
+  QueryClientProvider,
+  noop,
+  useInfiniteQuery,
+  useMutationState,
+  useQuery,
+} from '@tanstack/preact-query'
 import { createKey, sleep } from '@tanstack/query-test-utils'
 import { renderToString } from 'preact-render-to-string'
 import { useState } from 'preact/hooks'
@@ -11,15 +20,6 @@ import {
   it,
   vi,
 } from 'vitest'
-import {
-  QueryCache,
-  QueryClient,
-  QueryClientProvider,
-  noop,
-  useInfiniteQuery,
-  useMutationState,
-  useQuery,
-} from '..'
 import { setIsServer } from './utils'
 
 describe('Server Side Rendering', () => {

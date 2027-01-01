@@ -1,3 +1,4 @@
+import { QueryClientProvider, createQueryController } from '@tanstack/lit-query'
 import { QueryClient, keepPreviousData } from '@tanstack/query-core'
 import { createKey, sleep } from '@tanstack/query-test-utils'
 import { LitElement, html } from 'lit'
@@ -10,10 +11,8 @@ import {
   it,
   vi,
 } from 'vitest'
-import { QueryClientProvider } from '../QueryClientProvider.js'
-import { createQueryController } from '../createQueryController.js'
 import { generateElementName } from './utils.js'
-import type { QueryResultAccessor } from '../createQueryController.js'
+import type { QueryResultAccessor } from '@tanstack/lit-query'
 
 const providerTagName = generateElementName()
 
@@ -1453,6 +1452,49 @@ describe('createQueryController', () => {
     provider.remove()
   })
 
+  it.each(['object', 'function'] as const)(
+    'should render initialData on the first provider-backed render with %s options',
+    async (optionsType) => {
+      const key = createKey()
+      const renders: Array<string | undefined> = []
+      const options = {
+        queryKey: key,
+        queryFn: () => sleep(10).then(() => 'fetched'),
+        initialData: 'initial',
+        staleTime: Infinity,
+      }
+
+      class Consumer extends LitElement {
+        readonly query = createQueryController(
+          this,
+          optionsType === 'object' ? options : () => options,
+        )
+
+        override render() {
+          renders.push(this.query().data)
+          return html`data: ${this.query().data}`
+        }
+      }
+
+      customElements.define(generateElementName(), Consumer)
+      const provider = document.createElement(
+        providerTagName,
+      ) as QueryClientProvider
+      provider.client = queryClient
+      const consumer = new Consumer()
+      provider.append(consumer)
+      container.append(provider)
+      await provider.updateComplete
+      await consumer.updateComplete
+
+      expect(renders).toStrictEqual(['initial'])
+      expect(consumer.shadowRoot).toHaveTextContent('data: initial')
+
+      consumer.query.destroy()
+      provider.remove()
+    },
+  )
+
   it('should throw after the initial placeholder phase when no provider is available', async () => {
     const key = createKey()
 
@@ -1905,6 +1947,117 @@ describe('createQueryController', () => {
     })
     expect(host.query().data).toBe('data-2')
     expect(host.shadowRoot).toHaveTextContent('status: success, data: data-2')
+
+    host.query.destroy()
+  })
+
+  it('should render query results based on the current status', async () => {
+    const key = createKey()
+
+    class Host extends LitElement {
+      readonly query = createQueryController(
+        this,
+        {
+          queryKey: key,
+          queryFn: () => sleep(10).then(() => 'ok'),
+          retry: false,
+        },
+        queryClient,
+      )
+
+      override render() {
+        return html`${this.query.render({
+          pending: () => 'pending-ui',
+          success: (result) => `success-${result.data}`,
+          error: () => 'error-ui',
+        })}`
+      }
+    }
+
+    customElements.define(generateElementName(), Host)
+    const host = new Host()
+    expect(
+      host.query.render({
+        pending: () => 'pending-ui',
+        success: () => 'success-ui',
+        error: () => 'error-ui',
+      }),
+    ).toBe('pending-ui')
+
+    container.append(host)
+    await host.updateComplete
+    expect(host.shadowRoot).toHaveTextContent('pending-ui')
+
+    await vi.advanceTimersByTimeAsync(10)
+    await host.updateComplete
+    expect(host.shadowRoot).toHaveTextContent('success-ok')
+
+    host.query.destroy()
+  })
+
+  it('should render the error branch when a query fails', async () => {
+    const key = createKey()
+
+    class Host extends LitElement {
+      readonly query = createQueryController(
+        this,
+        {
+          queryKey: key,
+          queryFn: async () => {
+            throw new Error('render-failed')
+          },
+          retry: false,
+        },
+        queryClient,
+      )
+
+      override render() {
+        return html`${this.query.render({
+          pending: () => 'pending-ui',
+          success: () => 'success-ui',
+          error: (result) => result.error.message,
+        })}`
+      }
+    }
+
+    customElements.define(generateElementName(), Host)
+    const host = new Host()
+    container.append(host)
+    await vi.advanceTimersByTimeAsync(0)
+    await host.updateComplete
+
+    expect(host.shadowRoot).toHaveTextContent('render-failed')
+    host.query.destroy()
+  })
+
+  it('should return undefined when no renderer matches the query status', async () => {
+    const key = createKey()
+
+    class Host extends LitElement {
+      readonly query = createQueryController(
+        this,
+        {
+          queryKey: key,
+          queryFn: () => sleep(10).then(() => 'ok'),
+          retry: false,
+        },
+        queryClient,
+      )
+    }
+
+    customElements.define(generateElementName(), Host)
+    const host = new Host()
+    expect(host.query.render({ error: () => 'error-ui' })).toBeUndefined()
+
+    container.append(host)
+    await vi.advanceTimersByTimeAsync(10)
+    await host.updateComplete
+    expect(
+      host.query.render({
+        pending: () => 'pending-ui',
+        error: () => 'error-ui',
+      }),
+    ).toBeUndefined()
 
     host.query.destroy()
   })
