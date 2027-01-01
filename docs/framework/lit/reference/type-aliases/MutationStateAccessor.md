@@ -11,7 +11,7 @@ type MutationStateAccessor<TResult> = ValueAccessor<TResult[]> & {
 };
 ```
 
-Defined in: [packages/lit-query/src/useMutationState.ts:29](https://github.com/TanStack/query/blob/main/packages/lit-query/src/useMutationState.ts#L29)
+Defined in: [packages/lit-query/src/useMutationState.ts:49](https://github.com/TanStack/query/blob/main/packages/lit-query/src/useMutationState.ts#L49)
 
 Accessor returned by `useMutationState`.
 

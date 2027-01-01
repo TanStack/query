@@ -11,7 +11,7 @@ type UnusedSkipTokenOptions<TQueryFnData = unknown, TError = DefaultError, TData
 };
 ```
 
-Defined in: [packages/lit-query/src/queryOptions.ts:48](https://github.com/TanStack/query/blob/main/packages/lit-query/src/queryOptions.ts#L48)
+Defined in: [packages/lit-query/src/queryOptions.ts:49](https://github.com/TanStack/query/blob/main/packages/lit-query/src/queryOptions.ts#L49)
 
 The options accepted by the `queryOptions` overload selected when `queryFn`
 is not `skipToken` and `initialData` is omitted, may be `undefined`, or is a
