@@ -35,7 +35,11 @@ function equalResults(
 ): boolean {
   return (
     result.length === previous?.length &&
-    result.every((value, index) => shallowEqualObjects(value, previous[index]))
+    result.every(
+      (value, index) =>
+        value === previous[index] ||
+        shallowEqualObjects(value, previous[index]!),
+    )
   )
 }
 
@@ -172,10 +176,10 @@ export class QueriesObserver<
   #setQueries(
     newObserverMatches: Array<QueryObserverMatch>,
     options?: QueriesObserverOptions<TCombinedResult>,
-    canCombine?: QueriesObserverReaderPolicy['canCombine'],
+    policy?: QueriesObserverReaderPolicy,
   ): void {
     this.#options = options
-    this.#canCombine = canCombine
+    this.#canCombine = policy?.canCombine
 
     if (process.env.NODE_ENV !== 'production') {
       const queryHashes = newObserverMatches.map(
@@ -197,7 +201,10 @@ export class QueriesObserver<
         if (match.reader) {
           match.reader.commit()
         } else {
-          match.observer.setOptions(match.defaultedQueryOptions)
+          match.observer.setOptions(
+            match.defaultedQueryOptions,
+            policy?.canFetchOnQueryChange,
+          )
         }
       })
     } finally {
@@ -278,20 +285,19 @@ export class QueriesObserver<
     options?: QueriesObserverOptions<TCombinedResult>,
     policy?: QueriesObserverReaderPolicy,
   ): QueriesObserverResultReader<TCombinedResult> {
-    const matches = this.#findMatchingObservers(queries).map((match) => ({
-      ...match,
-      reader: match.observer.createResultReader(
-        match.defaultedQueryOptions,
-        policy?.canFetchOnQueryChange,
-      ),
-    }))
+    const matches = this.#findMatchingObservers(queries)
     const combine = options?.combine
     let context = this.#combineContext
     let result = this.#result
 
     return {
       getSnapshot: () => {
-        const nextResult = matches.map((match) => match.reader.getSnapshot())
+        const nextResult = matches.map((match) =>
+          (match.reader ??= match.observer.createResultReader(
+            match.defaultedQueryOptions,
+            policy?.canFetchOnQueryChange,
+          )).getSnapshot(),
+        )
         if (!shallowEqualObjects(nextResult, result)) {
           result = nextResult
         }
@@ -310,7 +316,7 @@ export class QueriesObserver<
       },
       commit: () => {
         this.#combineContext = context
-        this.#setQueries(matches, { combine }, policy?.canCombine)
+        this.#setQueries(matches, { combine }, policy)
         if (
           this.#options?.combine === combine &&
           equalResults(this.#result, context.result)
@@ -358,7 +364,7 @@ export class QueriesObserver<
         (context) =>
           combine === context.combine &&
           equalResults(result, context.result) &&
-          shallowEqualObjects(queryHashes, context.queryHashes),
+          shallowEqualObjects(queryHashes, context.queryHashes!),
       ) ?? {
         result,
         combine,

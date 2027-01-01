@@ -9,13 +9,11 @@ import type { ManagedTimerId } from './timeoutManager'
 import type {
   DefaultError,
   DefaultedQueryObserverOptions,
-  PlaceholderDataFunction,
   QueryKey,
   QueryObserverBaseResult,
   QueryObserverOptions,
   QueryObserverOptionsBase,
   QueryObserverResult,
-  QueryOptions,
   RefetchOptions,
 } from './types'
 import type { Identity } from './utils'
@@ -44,69 +42,28 @@ export interface QueryObserverResultReader<TResult> {
   commit: () => void
 }
 
-type ProjectionFailure<TError> = {
-  error: TError
-  errorUpdatedAt: number
-}
+/** The outcome of the `select` or `placeholderData` option. */
+type Projection<TData, TError> = {
+  /** The option and the arguments it was called with. */
+  deps: Array<unknown>
+  data: TData | undefined
+} & (
+  | { status?: undefined }
+  | { status: 'error'; error: TError; errorUpdatedAt: number }
+)
 
 /**
- * Selection and placeholder computation state shared by reads of the same result.
+ * The latest result for one set of options, and what the next one can reuse from it. Every reader has
+ * its own view, which becomes the view of the observer on commit.
  * @internal
  */
-export interface QueryObserverResultContext<
-  TQueryFnData,
-  TError,
-  TData,
-  TQueryData,
-  TQueryKey extends QueryKey,
-> {
-  /** The memo key and failure of the most recent selection. */
-  selection?: {
-    key: {
-      input: TQueryData
-      select: (data: TQueryData) => TData
-      structuralSharing: QueryOptions<
-        TQueryFnData,
-        TError,
-        TQueryData,
-        TQueryKey
-      >['structuralSharing']
-    }
-    failure?: ProjectionFailure<TError>
-  }
-  /** The last successful selection, used if selection fails. */
-  selected?: {
-    data: TData
-    query?: Query<TQueryFnData, TError, TQueryData, TQueryKey>
-  }
-  /** The unselected placeholder or factory error. */
-  placeholder?: {
-    key: {
-      placeholderData: QueryObserverOptions<
-        TQueryFnData,
-        TError,
-        TData,
-        TQueryData,
-        TQueryKey
-      >['placeholderData']
-      structuralSharing: QueryOptions<
-        TQueryFnData,
-        TError,
-        TQueryData,
-        TQueryKey
-      >['structuralSharing']
-      previousQuery:
-        | Query<TQueryFnData, TError, TQueryData, TQueryKey>
-        | undefined
-      previousState: QueryState<TQueryData, TError> | undefined
-      previousOptions:
-        | QueryOptions<TQueryFnData, TError, TQueryData, TQueryKey>
-        | undefined
-    }
-    sourceQuery?: Query<TQueryFnData, TError, TQueryData, TQueryKey>
-    input: TQueryData | undefined
-    failure?: ProjectionFailure<TError>
-  }
+export interface QueryObserverView<TData, TError, TQueryData> {
+  /** The latest result, which stays the same object while its fields are equal. */
+  result?: QueryObserverResult<TData, TError>
+  /** The outcome of the `placeholderData` option. */
+  placeholder?: Projection<TQueryData, TError>
+  /** The outcome of the `select` option. */
+  selection?: Projection<TData, TError>
 }
 
 /**
@@ -165,15 +122,10 @@ export class QueryObserver<
     TQueryKey
   >
   #currentQuery!: Query<TQueryFnData, TError, TQueryData, TQueryKey>
+  // The state of the current query when the observer switched to it.
   #currentQueryInitialState!: QueryState<TQueryData, TError>
   #currentResult!: QueryObserverResult<TData, TError>
-  #resultContext: QueryObserverResultContext<
-    TQueryFnData,
-    TError,
-    TData,
-    TQueryData,
-    TQueryKey
-  > = {}
+  #view: QueryObserverView<TData, TError, TQueryData> = {}
   // This property keeps track of the last query with defined data.
   // It will be used to pass the previous data and query to the placeholder function between renders.
   #lastQueryWithDefinedData?: Query<TQueryFnData, TError, TQueryData, TQueryKey>
@@ -183,7 +135,7 @@ export class QueryObserver<
   // Zero disables polling. Reset to undefined to restart it after a query change.
   #refetchInterval?: number
   #refetchIntervalId?: ManagedTimerId
-  #trackedProps: Array<keyof QueryObserverResult> = []
+  #trackedProps?: Array<keyof QueryObserverResult>
 
   constructor(
     client: QueryClient,
@@ -355,36 +307,42 @@ export class QueryObserver<
     >,
     canFetch?: CanFetchOnQueryChange,
   ): QueryObserverResultReader<QueryObserverResult<TData, TError>> {
-    const readerOptions = { ...options }
-    const context = { ...this.#resultContext }
-    let result = this.#currentResult
-
-    const getSnapshot = () => {
-      const query = this.client
-        .getQueryCache()
-        .build(this.client, readerOptions)
-      const nextResult = this.createResult(
-        query,
-        readerOptions,
-        context,
-        result,
-        canFetch,
-      )
-      if (!shallowEqualObjects(nextResult, result)) {
-        result = nextResult
-      }
-      return result
-    }
+    const view = { ...this.#view }
 
     return {
-      getSnapshot,
+      getSnapshot: () =>
+        // A subscribed observer keeps the result of its own view current.
+        view === this.#view && this.hasListeners()
+          ? this.#currentResult
+          : this.#read(
+              this.client.getQueryCache().build(this.client, options),
+              options,
+              view,
+              canFetch,
+            ),
       commit: () => {
-        // Reuse selections computed since the last read.
-        getSnapshot()
-        this.#resultContext = { ...context }
-        this.setOptions(readerOptions, canFetch)
+        this.#view = view
+        this.setOptions(options, canFetch)
       },
     }
+  }
+
+  #read(
+    query: Query<TQueryFnData, TError, TQueryData, TQueryKey>,
+    options: QueryObserverOptionsBase<
+      TQueryFnData,
+      TError,
+      TData,
+      TQueryData,
+      TQueryKey
+    >,
+    view: QueryObserverView<TData, TError, TQueryData>,
+    canFetch?: CanFetchOnQueryChange,
+  ): QueryObserverResult<TData, TError> {
+    return (view.result = keepResult(
+      view.result,
+      this.createResult(query, options, view, canFetch),
+    ))
   }
 
   /**
@@ -406,8 +364,8 @@ export class QueryObserver<
   /**
    * Wraps a `QueryObserverResult` in a `Proxy` that records which properties are read, via
    * {@link QueryObserver#trackProp} (and an optional `onPropTracked` callback). Used by framework
-   * adapters when `notifyOnChangeProps` is not set, to implement its default "only re-render on
-   * properties you actually read" behavior.
+   * adapters to implement the default "only re-render on properties you actually read" behavior. The
+   * recorded properties have no effect when `notifyOnChangeProps` is set.
    * @param result - The result to wrap.
    * @param onPropTracked - Called with the name of each property that is read.
    * @returns A proxy of `result` that tracks property reads.
@@ -433,6 +391,8 @@ export class QueryObserver<
    * @param key - The name of the property that was read.
    */
   trackProp(key: keyof QueryObserverResult) {
+    // An error always notifies, because it may have to reach an error boundary.
+    this.#trackedProps ??= ['error']
     if (!this.#trackedProps.includes(key)) {
       this.#trackedProps.push(key)
     }
@@ -535,80 +495,12 @@ export class QueryObserver<
     }
   }
 
-  #resolvePlaceholder(
-    options: QueryObserverOptionsBase<
-      TQueryFnData,
-      TError,
-      TData,
-      TQueryData,
-      TQueryKey
-    >,
-    previousResultData: TData | undefined,
-    context: QueryObserverResultContext<
-      TQueryFnData,
-      TError,
-      TData,
-      TQueryData,
-      TQueryKey
-    >,
-  ) {
-    const { placeholderData, structuralSharing } = options
-    const memo = context.placeholder
-    const previousQuery = this.#lastQueryWithDefinedData
-    const previousState = previousQuery?.state
-    const key = {
-      placeholderData,
-      structuralSharing,
-      previousQuery,
-      previousState,
-      previousOptions: previousQuery?.options,
-    }
-    if (shallowEqualObjects(key, memo?.key)) {
-      return memo
-    }
-
-    let failure: ProjectionFailure<TError> | undefined
-    let input: TQueryData | undefined
-    let sourceQuery: typeof previousQuery
-    if (typeof placeholderData === 'function') {
-      try {
-        input = (
-          placeholderData as unknown as PlaceholderDataFunction<
-            TQueryFnData,
-            TError,
-            TQueryData,
-            TQueryKey
-          >
-        )(previousState?.data, previousQuery)
-      } catch (error) {
-        failure = { error: error as TError, errorUpdatedAt: Date.now() }
-      }
-      if (previousState?.data !== undefined) {
-        sourceQuery = previousQuery
-      }
-    } else {
-      input = placeholderData
-    }
-
-    if (input !== undefined) {
-      input = replaceData(
-        previousResultData,
-        input as unknown,
-        options,
-      ) as TQueryData
-    }
-    return input !== undefined || failure
-      ? { key, input, sourceQuery, failure }
-      : undefined
-  }
-
   /**
    * Computes the result for a query and options from the query's state, applying `select`,
    * `placeholderData`, and the derived flags. Subclasses override it to add their own fields.
    * @param query - The query to compute the result for.
    * @param options - The observer options to compute the result with.
-   * @param context - The selection and placeholder state reused between computations.
-   * @param prevResult - The previous result used for structural sharing.
+   * @param view - The view that gets the result, with the selection and placeholder to reuse.
    * @param canFetch - The fetch predicate for this read.
    * @returns The computed result.
    */
@@ -622,19 +514,13 @@ export class QueryObserver<
       TQueryKey
     > &
       Pick<DefaultedQueryObserverOptions, '_subscribed'>,
-    context = this.#resultContext,
-    prevResult = this.#currentResult as
-      | QueryObserverResult<TData, TError>
-      | undefined,
+    view: QueryObserverView<TData, TError, TQueryData>,
     canFetch?: CanFetchOnQueryChange,
   ): QueryObserverResult<TData, TError> {
-    const { state } = query
     const prevQuery = this.#currentQuery
-    const queryInitialState =
-      query === prevQuery ? this.#currentQueryInitialState : state
     const fetchOptimistically =
       options._subscribed &&
-      state.fetchStatus === 'idle' &&
+      query.state.fetchStatus === 'idle' &&
       shouldFetch(
         query,
         options,
@@ -642,106 +528,106 @@ export class QueryObserver<
         this.options,
         canFetch,
       )
-    const newState = fetchOptimistically
-      ? fetchState(state, query.options)
-      : state
-    const { fetchStatus } = newState
-    const selectedQuery = context.selected?.query
-    if (selectedQuery && selectedQuery.state.data === undefined) {
-      context.selected = undefined
-      // Keep a cached error stable, but a successful selection needs its data.
-      if (!context.selection?.failure) {
-        context.selection = undefined
-      }
-    }
+    const state = fetchOptimistically
+      ? fetchState(query.state, query.options)
+      : query.state
+    let { data, status, error, errorUpdatedAt }: QueryState<any, TError> = state
+    const isInitial = status === 'pending'
 
-    const { placeholderData, select, structuralSharing } = options
-    const placeholder = (context.placeholder =
-      newState.data === undefined &&
-      newState.status === 'pending' &&
-      placeholderData !== undefined
-        ? this.#resolvePlaceholder(options, prevResult?.data, context)
-        : undefined)
-    const input = placeholder ? placeholder.input : newState.data
-    if (!select || input === undefined) {
-      context.selection = undefined
-    } else {
-      const key = { input, select, structuralSharing }
-      const { selection, selected } = this.#resultContext
-      if (shallowEqualObjects(key, selection?.key)) {
-        // The observer may already have selected this data for a reader.
-        context.selection = selection
-        context.selected = selected
-      } else if (!shallowEqualObjects(key, context.selection?.key)) {
+    // Runs an option, unless `outcome` already holds what it returned or threw for the same arguments,
+    // and applies the outcome to the values above.
+    const applyOption = <TValue>(
+      outcome: Projection<TValue, TError> | undefined,
+      option: any,
+      ...args: Array<any>
+    ): Projection<TValue, TError> | undefined => {
+      const deps = [option, options.structuralSharing, args[0], args[1]]
+      if (
+        !outcome ||
+        !deps.every((dep, index) => dep === outcome?.deps[index])
+      ) {
         try {
-          const data = replaceData(prevResult?.data, select(input), options)
-          context.selected = {
-            data,
-            query: placeholder ? placeholder.sourceQuery : query,
+          outcome = {
+            deps,
+            data: replaceData(
+              outcome?.data,
+              resolveValue(option, ...args),
+              options,
+            ),
           }
-          context.selection = { key }
-        } catch (error) {
-          context.selection = {
-            key,
-            failure: {
-              error: error as TError,
-              errorUpdatedAt: Date.now(),
-            },
+        } catch (thrown) {
+          outcome = {
+            deps,
+            data: outcome?.data,
+            status: 'error',
+            error: thrown as TError,
+            errorUpdatedAt: Date.now(),
           }
         }
       }
+      // A reset can reuse a selector error when the placeholder matches the last response.
+      // Drop the previous data without changing the outcome shared with other readers.
+      if (isInitial && outcome.status && outcome.data !== undefined) {
+        outcome = { ...outcome, data: undefined }
+      }
+      data = outcome.data
+      if (outcome.status) {
+        ;({ status, error, errorUpdatedAt } = outcome)
+      } else if (isInitial && data !== undefined) {
+        status = 'success'
+      }
+      // A placeholder function may find something later, e.g. in the cache.
+      return status === 'pending' ? undefined : outcome
     }
+    view.placeholder =
+      isInitial && options.placeholderData !== undefined
+        ? applyOption<any>(
+            view.placeholder,
+            options.placeholderData,
+            this.#lastQueryWithDefinedData?.state.data,
+            this.#lastQueryWithDefinedData,
+          )
+        : undefined
+    view.selection =
+      options.select && data !== undefined
+        ? applyOption(view.selection, options.select, data)
+        : undefined
 
-    const failure = placeholder?.failure ?? context.selection?.failure
-    const data = context.selection
-      ? context.selected?.data
-      : (input as unknown as TData | undefined)
-    const isPlaceholderData = !!placeholder && !failure
-    const { error, errorUpdatedAt } = failure ?? newState
-    const status = failure
-      ? 'error'
-      : isPlaceholderData
-        ? 'success'
-        : newState.status
-    const isFetching = fetchStatus === 'fetching'
-    const isPending = status === 'pending'
-    const isError = status === 'error'
-
-    const isLoading = isPending && isFetching
-    const hasData = data !== undefined
-
-    const result: QueryObserverBaseResult<TData, TError> = {
-      status,
-      fetchStatus,
-      isPending,
-      isSuccess: status === 'success',
-      isError,
-      isLoading,
+    return {
+      // The fields that change most often come first, `#read` stops at the first change.
       data,
-      dataUpdatedAt: newState.dataUpdatedAt,
+      dataUpdatedAt: state.dataUpdatedAt,
+      fetchStatus: state.fetchStatus,
+      status,
+      isPaused: state.fetchStatus === 'paused',
+      isPending: status === 'pending',
+      isSuccess: status === 'success',
+      isError: status === 'error',
+      isLoading: status === 'pending' && state.fetchStatus === 'fetching',
+      isRefetchError: status === 'error' && data !== undefined,
       error,
       errorUpdatedAt,
-      failureCount: newState.fetchFailureCount,
-      failureReason: newState.fetchFailureReason,
-      errorUpdateCount: newState.errorUpdateCount,
+      failureCount: state.fetchFailureCount,
+      failureReason: state.fetchFailureReason,
+      errorUpdateCount: state.errorUpdateCount,
       isFetched: query.isFetched(),
       isFetchedAfterMount:
-        newState.dataUpdateCount > queryInitialState.dataUpdateCount ||
-        newState.errorUpdateCount > queryInitialState.errorUpdateCount,
-      isFetching,
-      isRefetching: isFetching && !isPending,
-      isLoadingError: isError && !hasData,
-      isPaused: fetchStatus === 'paused',
-      isPlaceholderData,
-      isRefetchError: isError && hasData,
+        prevQuery === query &&
+        (state.dataUpdateCount >
+          this.#currentQueryInitialState.dataUpdateCount ||
+          state.errorUpdateCount >
+            this.#currentQueryInitialState.errorUpdateCount),
+      isFetching: state.fetchStatus === 'fetching',
+      isRefetching: status !== 'pending' && state.fetchStatus === 'fetching',
+      isLoadingError: status === 'error' && data === undefined,
+      isPlaceholderData: isInitial && status === 'success',
+      isEnabled: resolveValue(options.enabled, query) !== false,
       isStale: isStale(query, options),
       refetch: this.refetch,
-      isEnabled: resolveValue(options.enabled, query) !== false,
-    }
-
-    const nextResult = result as QueryObserverResult<TData, TError>
-
-    return nextResult
+    } satisfies QueryObserverBaseResult<TData, TError> as QueryObserverResult<
+      TData,
+      TError
+    >
   }
 
   /**
@@ -750,39 +636,48 @@ export class QueryObserver<
    * update was missed in the gap between creating the observer and subscribing to it.
    */
   updateResult(): void {
-    const prevResult = this.#currentResult
-    const nextResult = this.createResult(this.#currentQuery, this.options)
+    const prevResult = this.#currentResult as
+      | QueryObserverResult<TData, TError>
+      | undefined
+    const nextResult = (this.#currentResult = this.#read(
+      this.#currentQuery,
+      this.options,
+      this.#view,
+    ))
 
     if (this.#currentQuery.state.data !== undefined) {
       this.#lastQueryWithDefinedData = this.#currentQuery
     }
 
-    // Only notify and update result if something has changed
-    if (shallowEqualObjects(nextResult, prevResult)) {
+    // Only notify if something has changed. The result of a committed reader can be equal without being
+    // the same object. Nobody can wait for the first result, and React creates an observer for every try
+    // to render: an event for each of them could start the next try.
+    if (
+      !prevResult ||
+      nextResult === prevResult ||
+      keepResult(prevResult, nextResult) === prevResult
+    ) {
       return
     }
 
-    this.#currentResult = nextResult
-
-    const { notifyOnChangeProps } = this.options
-
     // First, trigger the listeners
     if (
-      notifyOnChangeProps !== 'none' &&
-      (notifyOnChangeProps === 'all' ||
-        !this.#trackedProps.length ||
-        nextResult.error !== prevResult.error ||
-        this.#trackedProps.some((key) => nextResult[key] !== prevResult[key]))
+      this.options.notifyOnChangeProps !== 'none' &&
+      (this.options.notifyOnChangeProps ||
+        // Without tracked properties every change counts
+        !this.#trackedProps?.every(
+          (key) => nextResult[key] === prevResult[key],
+        ))
     ) {
-      this.listeners.forEach((listener) => {
+      for (const listener of this.listeners) {
         listener(this.#currentResult)
-      })
+      }
     }
 
     // Then the cache listeners
     this.client.getQueryCache().notify({
-      query: this.#currentQuery,
       type: 'observerResultsUpdated',
+      query: this.#currentQuery,
     })
   }
 
@@ -811,6 +706,24 @@ export class QueryObserver<
     this.#refetchInterval = undefined
     this.#updateTimers()
   }
+}
+
+/**
+ * Keeps the reference of a result that has not changed.
+ * @param prevResult - The previous result, or `undefined`.
+ * @param result - The new result. All results of an observer have the same keys.
+ * @returns `prevResult` if all fields are strictly equal, otherwise `result`.
+ */
+function keepResult<TResult extends object>(
+  prevResult: TResult | undefined,
+  result: TResult,
+): TResult {
+  for (const key in result) {
+    if (result[key] !== prevResult?.[key]) {
+      return result
+    }
+  }
+  return prevResult!
 }
 
 /**

@@ -68,10 +68,6 @@ describe('core/utils', () => {
       expect(shallowEqualObjects({ a: 1 }, { a: 1, b: 2 })).toBe(false)
     })
 
-    it('should return false if b is undefined', () => {
-      expect(shallowEqualObjects({ a: 1 }, undefined)).toBe(false)
-    })
-
     it('should return `false` for same-length objects with different keys', () => {
       expect(
         shallowEqualObjects({ a: 1, b: undefined }, { a: 1, c: undefined }),
@@ -94,6 +90,15 @@ describe('core/utils', () => {
         shallowEqualObjects<Record<string, unknown>>(
           { a: undefined, b: 1 },
           { b: 1, c: undefined },
+        ),
+      ).toBe(false)
+    })
+
+    it('should return `false` when a key matches an inherited property of `a`', () => {
+      expect(
+        shallowEqualObjects<Record<string, unknown>>(
+          { x: 1, y: 2 },
+          { x: 1, constructor: Object },
         ),
       ).toBe(false)
     })

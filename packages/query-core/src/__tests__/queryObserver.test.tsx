@@ -1765,6 +1765,53 @@ describe('queryObserver', () => {
     )
   })
 
+  it('should tell the error of the first load from the error of a refetch', async () => {
+    const key = createKey()
+    const observer = new QueryObserver(queryClient, {
+      queryKey: key,
+      queryFn: () => Promise.reject(new Error('failed')),
+      retry: false,
+    })
+    expect(observer.getCurrentResult()).toMatchObject({
+      isPending: true,
+      isLoading: false,
+    })
+
+    const unsubscribe = observer.subscribe(() => undefined)
+    expect(observer.getCurrentResult()).toMatchObject({
+      isLoading: true,
+      isRefetching: false,
+      isLoadingError: false,
+      isRefetchError: false,
+    })
+
+    await vi.advanceTimersByTimeAsync(0)
+    expect(observer.getCurrentResult()).toMatchObject({
+      isLoading: false,
+      isRefetching: false,
+      isLoadingError: true,
+      isRefetchError: false,
+    })
+
+    queryClient.setQueryData(key, 'data')
+    void observer.refetch()
+    expect(observer.getCurrentResult()).toMatchObject({
+      isLoading: false,
+      isRefetching: true,
+      isLoadingError: false,
+      isRefetchError: false,
+    })
+
+    await vi.advanceTimersByTimeAsync(0)
+    expect(observer.getCurrentResult()).toMatchObject({
+      isLoading: false,
+      isRefetching: false,
+      isLoadingError: false,
+      isRefetchError: true,
+    })
+    unsubscribe()
+  })
+
   it('should fetch and return optimistic result via fetchOptimistic', async () => {
     const key = createKey()
     const observer = new QueryObserver(queryClient, {
@@ -2086,6 +2133,35 @@ describe('queryObserver', () => {
     expect(result.isEnabled).toBe(true)
   })
 
+  it('should not notify again when a result reader that already read the change is committed', () => {
+    const queryKey = createKey()
+    const options = queryClient.defaultQueryOptions({
+      queryKey,
+      queryFn: defaultQueryFn,
+      enabled: false,
+      notifyOnChangeProps: 'all',
+    })
+    const observer = new QueryObserver(queryClient, options)
+    const listener = vi.fn<(result: QueryObserverResult) => void>()
+    const cacheListener = vi.fn<(event: QueryCacheNotifyEvent) => void>()
+    observer.subscribe(listener)
+    queryClient.getQueryCache().subscribe(cacheListener)
+
+    const reader = observer.createResultReader(options)
+    queryClient.setQueryData(queryKey, 'data')
+    vi.advanceTimersByTime(0)
+    const result = reader.getSnapshot()
+    expect(result.data).toBe('data')
+    listener.mockClear()
+    cacheListener.mockClear()
+
+    reader.commit()
+    vi.advanceTimersByTime(0)
+    expect(listener).not.toHaveBeenCalled()
+    expect(cacheListener).not.toHaveBeenCalled()
+    expect(reader.getSnapshot()).toBe(result)
+  })
+
   it('should read changed cache data without updating currentResult in a result reader', () => {
     const key = createKey()
 
@@ -2243,5 +2319,25 @@ describe('queryObserver', () => {
     await vi.advanceTimersByTimeAsync(10)
 
     await expect(promise).resolves.toMatchObject({ data: 'fetched' })
+  })
+
+  it('should pass the newest result to every listener when the first one changes the data', () => {
+    const queryKey = createKey()
+    const observer = new QueryObserver(queryClient, {
+      queryKey,
+      queryFn: () => 'fetched',
+      enabled: false,
+    })
+    const results: Array<string | undefined> = []
+    observer.subscribe(({ data }) => {
+      if (data === 'first') {
+        queryClient.setQueryData(queryKey, 'second')
+      }
+    })
+    observer.subscribe(({ data }) => results.push(data))
+
+    queryClient.setQueryData(queryKey, 'first')
+
+    expect(results).toStrictEqual(['second', 'second'])
   })
 })

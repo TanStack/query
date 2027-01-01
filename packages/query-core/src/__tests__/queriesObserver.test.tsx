@@ -1012,6 +1012,25 @@ describe('queriesObserver', () => {
     unsubscribe()
   })
 
+  it('should create a removed query again when the committed reader reads its results', () => {
+    const key = createKey()
+    queryClient.setQueryData(key, 1)
+    const queries = [{ queryKey: key, queryFn: () => 2, enabled: false }]
+    const observer = new QueriesObserver(queryClient, queries)
+    const reader = observer.createResultReader(queries)
+    reader.commit()
+    const unsubscribe = observer.subscribe(() => undefined)
+    expect(reader.getSnapshot()).toMatchObject([{ data: 1 }])
+
+    queryClient.removeQueries({ queryKey: key })
+
+    expect(reader.getSnapshot()).toMatchObject([
+      { status: 'pending', data: undefined },
+    ])
+
+    unsubscribe()
+  })
+
   it('should not return a stale combined result when a query updates before setQueries is called with the new queries', async () => {
     const combine = vi.fn<
       (results: Array<QueryObserverResult>) => {

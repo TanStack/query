@@ -64,19 +64,13 @@ describe('hashKeyByOptions', () => {
 })
 
 describe('shallowEqualObjects', () => {
-  it('should allow b to be undefined but not a', () => {
+  it('should take two objects of the same type', () => {
     expectTypeOf(shallowEqualObjects<{ a: number }>)
       .parameter(0)
       .toEqualTypeOf<{ a: number }>()
     expectTypeOf(shallowEqualObjects<{ a: number }>)
       .parameter(1)
-      .toEqualTypeOf<{ a: number } | undefined>()
-
-    expectTypeOf(
-      shallowEqualObjects({ a: 1 }, undefined),
-    ).toEqualTypeOf<boolean>()
-    // @ts-expect-error a cannot be undefined
-    shallowEqualObjects(undefined, { a: 1 })
+      .toEqualTypeOf<{ a: number }>()
   })
 
   it('should constrain T to a record', () => {

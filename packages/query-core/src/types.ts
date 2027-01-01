@@ -649,6 +649,8 @@ export interface QueryObserverOptionsBase<
    * The `select` function will only run if `data` changed, or if the reference to the `select` function itself
    * changes. To optimize, memoize the function so its reference stays stable across calls.
    * If the selector throws, the observer reports the error and can keep the last valid selection.
+   * Resetting the query to a pending state clears that selection, even if the placeholder
+   * matches the value that caused the error.
    */
   select?: (data: TQueryData) => TData
   /**
