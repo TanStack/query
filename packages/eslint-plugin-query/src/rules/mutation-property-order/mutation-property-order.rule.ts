@@ -14,7 +14,7 @@ export const rule = createPropertyOrderRule<
       type: 'problem',
       docs: {
         description:
-          'Ensure correct order of inference-sensitive properties in useMutation()',
+          'Ensure correct order of inference-sensitive properties in useMutation() and mutationOptions()',
         recommended: 'error',
       },
       messages: {

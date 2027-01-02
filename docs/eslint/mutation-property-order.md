@@ -1,11 +1,12 @@
 ---
 id: mutation-property-order
-title: Ensure correct order of inference-sensitive properties in useMutation()
+title: Ensure correct order of inference-sensitive properties in useMutation() and mutationOptions()
 ---
 
 For the following functions, the property order of the passed in object matters due to type inference:
 
 - `useMutation()`
+- `mutationOptions()`
 
 The correct property order is as follows:
 

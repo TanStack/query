@@ -77,37 +77,60 @@ export function createPropertyOrderRule<
             return
           }
 
+          // A spread may contain one of the checked properties, so moving a
+          // property across it could change which value wins. Report the
+          // invalid order in that case, but do not offer an autofix.
+          const originalIndexes = new Map(
+            properties.map((property, index) => [property, index]),
+          )
+          const crossesSpread = properties.some((property, spreadIndex) => {
+            if (property.property.type !== AST_NODE_TYPES.SpreadElement) {
+              return false
+            }
+            return sortedProperties.some((sortedProperty, sortedIndex) => {
+              const originalIndex = originalIndexes.get(sortedProperty)!
+              return originalIndex < spreadIndex !== sortedIndex < spreadIndex
+            })
+          })
+
           context.report({
             node: argument,
             data: { function: node.callee.name },
             messageId: 'invalidOrder',
-            fix(fixer) {
-              const sourceCode = context.sourceCode
+            ...(crossesSpread
+              ? {}
+              : {
+                  fix(fixer) {
+                    const sourceCode = context.sourceCode
 
-              const reorderedText = sortedProperties.reduce(
-                (sourceText, specifier, index) => {
-                  let textBetweenProperties = ''
-                  if (index < allProperties.length - 1) {
-                    textBetweenProperties = sourceCode
-                      .getText()
-                      .slice(
-                        allProperties[index]!.range[1],
-                        allProperties[index + 1]!.range[0],
-                      )
-                  }
-                  return (
-                    sourceText +
-                    sourceCode.getText(specifier.property) +
-                    textBetweenProperties
-                  )
-                },
-                '',
-              )
-              return fixer.replaceTextRange(
-                [allProperties[0]!.range[0], allProperties.at(-1)!.range[1]],
-                reorderedText,
-              )
-            },
+                    const reorderedText = sortedProperties.reduce(
+                      (sourceText, specifier, index) => {
+                        let textBetweenProperties = ''
+                        if (index < allProperties.length - 1) {
+                          textBetweenProperties = sourceCode
+                            .getText()
+                            .slice(
+                              allProperties[index]!.range[1],
+                              allProperties[index + 1]!.range[0],
+                            )
+                        }
+                        return (
+                          sourceText +
+                          sourceCode.getText(specifier.property) +
+                          textBetweenProperties
+                        )
+                      },
+                      '',
+                    )
+                    return fixer.replaceTextRange(
+                      [
+                        allProperties[0]!.range[0],
+                        allProperties.at(-1)!.range[1],
+                      ],
+                      reorderedText,
+                    )
+                  },
+                }),
           })
         },
       }

@@ -166,6 +166,25 @@ const validTestCases = validTestMatrix.map(
   }),
 )
 
+// Reordering across a spread could change which value wins if the spread
+// contains one of the checked properties, so those cases are reported
+// without an autofix (`output: null`).
+function crossesSpread(
+  invalid: Array<Interleaved>,
+  valid: Array<Interleaved>,
+): boolean {
+  return invalid.some((property, spreadIndex) => {
+    if (!property.startsWith('...')) {
+      return false
+    }
+    return invalid.some(
+      (other, originalIndex) =>
+        originalIndex < spreadIndex !==
+        valid.indexOf(other) < valid.indexOf(property),
+    )
+  })
+}
+
 const invalidTestCases = invalidTestMatrix.map(
   ({ mutationFunction, properties }) => ({
     name: `incorrect property order id detected for ${mutationFunction} with invalid order: ${properties.invalid.join(', ')}, valid order ${properties.valid.join(', ')}`,
@@ -174,10 +193,12 @@ const invalidTestCases = invalidTestMatrix.map(
       properties: properties.invalid,
     }),
     errors: [{ messageId: 'invalidOrder' }],
-    output: getCode({
-      mutationFunction: mutationFunction,
-      properties: properties.valid,
-    }),
+    output: crossesSpread(properties.invalid, properties.valid)
+      ? null
+      : getCode({
+          mutationFunction: mutationFunction,
+          properties: properties.valid,
+        }),
   }),
 )
 
@@ -211,7 +232,58 @@ const regressionTestCases = {
       `,
     },
   ],
-  invalid: [],
+  invalid: [
+    {
+      name: 'should not autofix useMutation across a spread that may override onMutate',
+      code: normalizeIndent`
+      import { useMutation } from '@tanstack/react-query'
+
+      useMutation({
+        onError: () => {},
+        ...defaults,
+        onMutate: customOnMutate,
+      })
+      `,
+      errors: [{ messageId: 'invalidOrder' }],
+      output: null,
+    },
+    {
+      name: 'should not autofix mutationOptions across a spread that may override onMutate',
+      code: normalizeIndent`
+      import { mutationOptions } from '@tanstack/react-query'
+
+      mutationOptions({
+        onError: () => {},
+        ...defaults,
+        onMutate: customOnMutate,
+      })
+      `,
+      errors: [{ messageId: 'invalidOrder' }],
+      output: null,
+    },
+    {
+      name: 'should still autofix mutationOptions when reordering does not cross a spread',
+      code: normalizeIndent`
+      import { mutationOptions } from '@tanstack/react-query'
+
+      mutationOptions({
+        ...defaults,
+        onError: () => {},
+        onMutate: customOnMutate,
+      })
+      `,
+      errors: [{ messageId: 'invalidOrder' }],
+      output: normalizeIndent`
+      import { mutationOptions } from '@tanstack/react-query'
+
+      mutationOptions({
+        ...defaults,
+        onMutate: customOnMutate,
+        onError: () => {},
+      })
+      `,
+    },
+  ],
 }
 
 ruleTester.run(name, rule, regressionTestCases)

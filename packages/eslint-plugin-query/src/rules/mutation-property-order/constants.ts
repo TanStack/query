@@ -1,4 +1,4 @@
-export const mutationFunctions = ['useMutation'] as const
+export const mutationFunctions = ['useMutation', 'mutationOptions'] as const
 
 /**
  * The names of the functions whose options the `mutation-property-order` rule checks.
