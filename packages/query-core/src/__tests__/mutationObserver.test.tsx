@@ -773,4 +773,74 @@ describe('mutationObserver', () => {
 
     unsubscribe()
   })
+
+  it.each([
+    { outcome: 'success', mutationFn: () => sleep(20).then(() => 'data') },
+    {
+      outcome: 'error',
+      mutationFn: () =>
+        sleep(20).then(() => Promise.reject(new Error('error'))),
+    },
+  ])(
+    'should garbage collect a mutation that settles in $outcome without listeners',
+    async ({ outcome, mutationFn }) => {
+      const observer = new MutationObserver(queryClient, {
+        gcTime: 10,
+        mutationFn,
+      })
+
+      observer.mutate().catch(() => undefined)
+      await vi.advanceTimersByTimeAsync(20)
+
+      expect(observer.getCurrentResult().status).toBe(outcome)
+      expect(queryClient.getMutationCache().getAll()).toHaveLength(1)
+
+      await vi.advanceTimersByTimeAsync(10)
+
+      expect(queryClient.getMutationCache().getAll()).toHaveLength(0)
+      expect(observer.getCurrentResult().status).toBe(outcome)
+    },
+  )
+
+  it('should not detach an observer twice or restart garbage collection on reset', async () => {
+    const cache = queryClient.getMutationCache()
+    const observer = new MutationObserver(queryClient, {
+      gcTime: 10,
+      mutationFn: () => Promise.resolve('saved'),
+    })
+    const removed = vi.fn<() => void>()
+    const unsubscribe = cache.subscribe((event) => {
+      if (event.type === 'observerRemoved') {
+        removed()
+      }
+    })
+
+    await observer.mutate()
+    vi.advanceTimersByTime(5)
+    observer.reset()
+    vi.advanceTimersByTime(5)
+
+    expect(removed).toHaveBeenCalledTimes(1)
+    expect(cache.getAll()).toHaveLength(0)
+    unsubscribe()
+  })
+
+  it('should keep a mutation that settled without listeners while a later listener is subscribed', async () => {
+    const observer = new MutationObserver(queryClient, {
+      gcTime: 10,
+      mutationFn: () => sleep(20).then(() => 'data'),
+    })
+
+    observer.mutate()
+    await vi.advanceTimersByTimeAsync(20)
+    const unsubscribe = observer.subscribe(() => undefined)
+    await vi.advanceTimersByTimeAsync(10)
+
+    expect(queryClient.getMutationCache().getAll()).toHaveLength(1)
+
+    unsubscribe()
+    await vi.advanceTimersByTimeAsync(10)
+
+    expect(queryClient.getMutationCache().getAll()).toHaveLength(0)
+  })
 })

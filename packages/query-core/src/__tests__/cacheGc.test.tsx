@@ -49,11 +49,13 @@ describe('garbage collection after cache removal', () => {
     const observer = new MutationObserver(client, {
       mutationFn: () => Promise.resolve('done'),
     })
+    const unsubscribe = observer.subscribe(() => undefined)
     await observer.mutate()
     expect(vi.getTimerCount()).toBe(0)
 
     client.clear()
     observer.reset()
+    unsubscribe()
 
     expect(vi.getTimerCount()).toBe(0)
   })
