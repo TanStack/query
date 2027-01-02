@@ -68,6 +68,77 @@ describe('query', () => {
     }
   })
 
+  it('should not let a cancelled retry overwrite its replacement fetch', async () => {
+    const key = createKey()
+    const error = new Error('failed')
+    let count = 0
+    const queryFn = vi.fn<() => Promise<string>>().mockImplementation(() => {
+      count++
+      if (count === 1) {
+        return Promise.resolve('old')
+      }
+      if (count === 2) {
+        return Promise.reject(error)
+      }
+      return Promise.resolve('fresh')
+    })
+    const observer = new QueryObserver(queryClient, {
+      queryKey: key,
+      queryFn,
+      retry: 1,
+      retryDelay: 100,
+    })
+    const unsubscribe = observer.subscribe(() => undefined)
+    const query = queryCache.find({ queryKey: key })!
+    await vi.advanceTimersByTimeAsync(0)
+    expect(query.state.data).toBe('old')
+
+    // Refetch fails and its retry pauses offline. The query has data, so
+    // unsubscribing the last observer cancels the retry instead of the
+    // whole fetch.
+    const refetch = query.fetch()
+    refetch.catch(noop)
+    await vi.advanceTimersByTimeAsync(0)
+    const onlineMock = mockOnlineManagerIsOnline(false)
+    await vi.advanceTimersByTimeAsync(100)
+    expect(query.state).toMatchObject({
+      status: 'success',
+      fetchStatus: 'paused',
+      data: 'old',
+    })
+
+    unsubscribe()
+    // Start the replacement after the cancelled retry has rejected but
+    // before the old fetch's catch handler runs.
+    let replacement!: Promise<unknown>
+    void Promise.resolve()
+      .then(() => undefined)
+      .then(() => {
+        replacement = query.fetch()
+        replacement.catch(noop)
+      })
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(query.state).toMatchObject({
+      status: 'success',
+      fetchStatus: 'paused',
+      data: 'old',
+      error: null,
+    })
+    expect(count).toBe(2)
+
+    onlineMock.mockReturnValue(true)
+    queryClient.getQueryCache().onOnline()
+    await vi.advanceTimersByTimeAsync(0)
+    await expect(replacement).resolves.toBe('fresh')
+    expect(query.state).toMatchObject({
+      status: 'success',
+      fetchStatus: 'idle',
+      data: 'fresh',
+    })
+    expect(count).toBe(3)
+  })
+
   it('should collect a cancelled query after its retry delay expires', async () => {
     const key = createKey()
     const initial = queryClient.query({

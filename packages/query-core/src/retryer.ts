@@ -150,6 +150,7 @@ export function createRetryer<TData = unknown, TError = DefaultError>(
   config: RetryerConfig<TData, TError>,
 ): Retryer<TData> {
   let isRetryCancelled = false
+  let isPausedForRetry = false
   let failureCount = 0
   let continueFn: ((value?: unknown) => void) | undefined
   let status: RetryerStatus = 'pending'
@@ -174,6 +175,11 @@ export function createRetryer<TData = unknown, TError = DefaultError>(
   }
   const cancelRetry = () => {
     isRetryCancelled = true
+    // A retry paused while offline or unfocused must settle with its error
+    // instead of waiting for conditions it no longer needs
+    if (isPausedForRetry) {
+      continueFn?.()
+    }
   }
 
   const continueRetry = () => {
@@ -203,15 +209,21 @@ export function createRetryer<TData = unknown, TError = DefaultError>(
     }
   }
 
-  const pause = (canResume: () => boolean) => {
+  const pause = (canResume: () => boolean, forRetry = false) => {
+    isPausedForRetry = forRetry
     return new Promise((continueResolve) => {
       continueFn = (value) => {
-        if (isResolved() || canResume()) {
+        if (
+          isResolved() ||
+          (forRetry && isRetryCancelled) ||
+          canResume()
+        ) {
           continueResolve(value)
         }
       }
       config.onPause?.()
     }).then(() => {
+      isPausedForRetry = false
       continueFn = undefined
       if (!isResolved()) {
         config.onContinue?.()
@@ -272,13 +284,17 @@ export function createRetryer<TData = unknown, TError = DefaultError>(
 
         // Delay
         sleep(delay)
-          // Pause if the document is not visible or when the device is offline
-          .then(() => {
-            return isResolved() || canContinue()
-              ? undefined
-              : pause(canContinue)
-          })
-          .then(() => {
+          // Pause if the document is not visible or when the device is offline,
+          // unless the retry was cancelled while waiting out the delay.
+          // The loop re-pauses if continueRetry undoes a cancelRetry that
+          // woke the pause before the conditions to continue are met.
+          .then(async () => {
+            while (!isResolved() && !isRetryCancelled && !canContinue()) {
+              await pause(canContinue, true)
+            }
+            // Decide in the same continuation as the loop. In a separate
+            // .then(), a continueRetry() landing between the loop exiting
+            // and the decision could start the retry while offline.
             if (isRetryCancelled) {
               reject(error)
             } else {

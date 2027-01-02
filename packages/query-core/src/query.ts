@@ -923,21 +923,27 @@ export class Query<
             return this.state.data
           }
         }
-        this.#dispatch({
-          type: 'error',
-          error: error as TError,
-        })
+        // A newer fetch may have replaced this one before this catch ran,
+        // e.g. a cancelled retry settling while a remount already started
+        // a replacement. A superseded fetch must not overwrite the
+        // replacement's state.
+        if (this.#retryer === retryer) {
+          this.#dispatch({
+            type: 'error',
+            error: error as TError,
+          })
 
-        // Notify cache callback
-        this.#cache.config.onError?.(
-          error as any,
-          this as Query<any, any, any, any>,
-        )
-        this.#cache.config.onSettled?.(
-          this.state.data,
-          error as any,
-          this as Query<any, any, any, any>,
-        )
+          // Notify cache callback
+          this.#cache.config.onError?.(
+            error as any,
+            this as Query<any, any, any, any>,
+          )
+          this.#cache.config.onSettled?.(
+            this.state.data,
+            error as any,
+            this as Query<any, any, any, any>,
+          )
+        }
 
         throw error // rethrow the error for further handling
       } finally {
