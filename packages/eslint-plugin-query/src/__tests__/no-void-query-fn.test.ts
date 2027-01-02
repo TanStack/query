@@ -426,6 +426,82 @@ ruleTester.run('no-void-query-fn', rule, {
         }
       `,
     },
+    {
+      name: 'generic ReadonlyArray queryKey overload matches mutable array and tuple queryKeys',
+      code: normalizeIndent`
+        import { useQuery } from '@tanstack/react-query'
+        import type { QueryFunctionContext } from '@tanstack/react-query'
+
+        declare function load<T>(
+          context: QueryFunctionContext<ReadonlyArray<T>>,
+        ): Promise<string>
+        declare function load(context: unknown): void
+
+        function Component() {
+          const mutableKeyQuery = useQuery({
+            queryKey: ['test'],
+            queryFn: load,
+          })
+          const tupleKeyQuery = useQuery({
+            queryKey: ['test'] as const,
+            queryFn: load,
+          })
+          return null
+        }
+      `,
+    },
+    {
+      name: 'generic queryFn with void default infers non-void return from contextual useQuery type',
+      code: normalizeIndent`
+        import { useQuery } from '@tanstack/react-query'
+
+        declare function load<T = void>(): Promise<T>
+
+        function Component() {
+          const query = useQuery<string>({
+            queryKey: ['test'],
+            queryFn: load,
+          })
+          return null
+        }
+      `,
+    },
+    {
+      name: 'module-local non-thenable Promise interface with void type argument is not unwrapped',
+      code: normalizeIndent`
+        import { useQuery } from '@tanstack/react-query'
+
+        interface Promise<T> {
+          data: T
+        }
+        declare function load<T = void>(): Promise<T>
+
+        function Component() {
+          const query = useQuery({
+            queryKey: ['test'],
+            queryFn: load,
+          })
+          return null
+        }
+      `,
+    },
+    {
+      name: 'recursive Promise alias on generic queryFn does not stack overflow',
+      code: normalizeIndent`
+        import { useQuery } from '@tanstack/react-query'
+
+        type Loop<T> = Promise<Loop<T>>
+        declare function load<T>(): Loop<T>
+
+        function Component() {
+          const query = useQuery({
+            queryKey: ['test'],
+            queryFn: load,
+          })
+          return null
+        }
+      `,
+    },
   ],
   invalid: [
     {
@@ -815,6 +891,28 @@ ruleTester.run('no-void-query-fn', rule, {
         import type { QueryFunctionContext } from '@tanstack/react-query'
 
         declare function load(...args: [QueryFunctionContext, number?]): void
+        declare function load(context: unknown): string
+
+        function Component() {
+          const query = useQuery({
+            queryKey: ['test'],
+            queryFn: load,
+          })
+          return null
+        }
+      `,
+      errors: [{ messageId: 'noVoidReturn' }],
+    },
+    {
+      name: 'overloaded queryFn with trailing void parameter returning void before unknown string overload',
+      code: normalizeIndent`
+        import { useQuery } from '@tanstack/react-query'
+        import type { QueryFunctionContext } from '@tanstack/react-query'
+
+        declare function load(
+          context: QueryFunctionContext,
+          unused: void,
+        ): void
         declare function load(context: unknown): string
 
         function Component() {

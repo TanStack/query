@@ -64,33 +64,50 @@ type TypeChecker = ReturnType<Program['getTypeChecker']>
 type Type = ReturnType<TypeChecker['getTypeAtLocation']>
 type Signature = ReturnType<Type['getCallSignatures']>[number]
 type SignatureDeclaration = ReturnType<Signature['getDeclaration']>
-type TypeReference = Parameters<TypeChecker['getTypeArguments']>[0]
+type TypeParameter = NonNullable<
+  ReturnType<Signature['getTypeParameters']>
+>[number]
+type ParameterSymbol = ReturnType<Signature['getParameters']>[number]
+type IndexInfo = ReturnType<TypeChecker['getIndexInfosOfType']>[number]
 type TSNode = Parameters<TypeChecker['getTypeAtLocation']>[0]
 type ExpressionNode = Parameters<TypeChecker['getContextualType']>[0]
 
-interface ArgumentBounds {
-  readonly min: number
-  readonly max: number
+interface MutableSymbol extends ParameterSymbol {
+  links?: {
+    type?: Type
+  }
 }
 
-interface TupleTarget {
-  readonly minLength: number
-  readonly fixedLength: number
-  readonly combinedFlags: number
+interface InternalTypeChecker extends TypeChecker {
+  readonly createAnonymousType?: (
+    symbol: ParameterSymbol | undefined,
+    members: ReadonlyMap<string, ParameterSymbol>,
+    callSignatures: ReadonlyArray<Signature>,
+    constructSignatures: ReadonlyArray<Signature>,
+    indexInfos: ReadonlyArray<IndexInfo>,
+  ) => Type
+  readonly createSignature?: (
+    declaration: SignatureDeclaration | undefined,
+    typeParameters: ReadonlyArray<TypeParameter> | undefined,
+    thisParameter: ParameterSymbol | undefined,
+    parameters: ReadonlyArray<ParameterSymbol>,
+    resolvedReturnType: Type | undefined,
+    resolvedTypePredicate: undefined,
+    minArgumentCount: number,
+    flags: number,
+  ) => Signature
+  readonly createSymbol?: (flags: number, symbolName: string) => MutableSymbol
+  readonly getExpandedParameters?: (
+    signature: Signature,
+  ) => ReadonlyArray<ReadonlyArray<ParameterSymbol>>
+  readonly hasEffectiveRestParameter?: (signature: Signature) => boolean
 }
 
-interface ResolvedSignatureMatch {
-  readonly signature: Signature
-  readonly sigTypeParams: ReadonlySet<Type>
-  readonly inferred: ReadonlyMap<Type, Type>
-}
+const SYMBOL_FLAG_FUNCTION_SCOPED_VARIABLE = 1
 
-const OBJECT_FLAG_REFERENCE = 4
-const ELEMENT_FLAG_VARIABLE = 12
-const SYMBOL_FLAG_OPTIONAL = 16777216
-
-const EMPTY_TYPE_SET: ReadonlySet<Type> = new Set()
-const EMPTY_TYPE_MAP: ReadonlyMap<Type, Type> = new Map()
+const EMPTY_SYMBOL_MAP: ReadonlyMap<string, ParameterSymbol> = new Map()
+const EMPTY_SIGNATURES: ReadonlyArray<Signature> = []
+const EMPTY_INDEX_INFOS: ReadonlyArray<IndexInfo> = []
 
 /**
  * Checks whether a `queryFn` type, or any callable member of a union (such as with `skipToken` or
@@ -111,461 +128,143 @@ function hasIllegalCallReturn(
     )
   }
 
-  const match = getApplicableSignature(
+  const returnType = getApplicableSignature(
     checker,
     tsNode,
     type.getCallSignatures(),
-  )
+  )?.getReturnType()
 
-  return (
-    match !== undefined &&
-    isIllegalReturn(
-      checker,
-      match.signature.getReturnType(),
-      match.sigTypeParams,
-      match.inferred,
-    )
-  )
+  return returnType !== undefined && isIllegalReturn(checker, returnType)
 }
 
 /**
  * Selects the call signature applicable when TanStack Query invokes `queryFn(context)` with a
- * single `QueryFunctionContext` argument, inferring any generic type parameters on that signature.
- * @param checker - The TypeScript type checker.
+ * single `QueryFunctionContext` argument by delegating parameter assignability, arity, trailing
+ * `void` omission, rest expansion, `this` parameters, and generic inference to TypeScript's own
+ * type checker.
+ * @param checker - The TypeScript type checker (with internal signature constructors when present).
  * @param tsNode - The TypeScript AST node for the `queryFn` value.
  * @param signatures - The call signatures of a callable `queryFn` branch.
- * @returns The applicable call signature and inferred generic bindings, if any.
+ * @returns The applicable call signature, if any.
  */
 function getApplicableSignature(
-  checker: TypeChecker,
+  checker: InternalTypeChecker,
   tsNode: TSNode,
   signatures: ReadonlyArray<Signature>,
-): ResolvedSignatureMatch | undefined {
-  if (signatures.length === 0) {
-    return undefined
+): Signature | undefined {
+  if (signatures.length <= 1) {
+    return signatures[0]
   }
 
-  if (signatures.length === 1) {
-    const only = signatures[0]!
-    const sigTypeParams = new Set<Type>(only.getTypeParameters() ?? [])
-    if (sigTypeParams.size === 0) {
-      return {
-        signature: only,
-        sigTypeParams: EMPTY_TYPE_SET,
-        inferred: EMPTY_TYPE_MAP,
-      }
-    }
-
-    const inferred = new Map<Type, Type>()
-    const bounds = getArgumentBounds(checker, only, tsNode)
-    if (bounds.min <= 1 && bounds.max >= 1) {
-      const contextType = getExpectedContextType(
-        checker,
-        checker.getContextualType(tsNode as ExpressionNode),
-      )
-      if (contextType !== undefined) {
-        matchParamType(
-          checker,
-          contextType,
-          only.getTypeParameterAtPosition(0),
-          sigTypeParams,
-          inferred,
-          tsNode,
-          new Set(),
-        )
-      }
-    }
-
-    return { signature: only, sigTypeParams, inferred }
-  }
-
-  const oneArgSignatures = signatures.filter((sig) => {
-    const bounds = getArgumentBounds(checker, sig, tsNode)
-    return bounds.min <= 1 && bounds.max >= 1
-  })
-
-  if (oneArgSignatures.length > 0) {
-    const contextType = getExpectedContextType(
+  const onePlusSignatures = signatures.filter((sig) =>
+    acceptsAtLeastOneArgument(checker, sig),
+  )
+  const probeType =
+    getContextualCallProbe(
       checker,
       checker.getContextualType(tsNode as ExpressionNode),
-    )
+    ) ?? createAnyArgCallProbe(checker)
 
-    if (contextType !== undefined) {
-      for (const sig of oneArgSignatures) {
-        const sigTypeParams = new Set<Type>(sig.getTypeParameters() ?? [])
-        const inferred = new Map<Type, Type>()
-
-        if (
-          matchParamType(
-            checker,
-            contextType,
-            sig.getTypeParameterAtPosition(0),
-            sigTypeParams,
-            inferred,
-            tsNode,
-            new Set(),
-          )
-        ) {
-          return { signature: sig, sigTypeParams, inferred }
-        }
-      }
-    }
-
-    const fallback = oneArgSignatures[0]!
-    return {
-      signature: fallback,
-      sigTypeParams: new Set<Type>(fallback.getTypeParameters() ?? []),
-      inferred: EMPTY_TYPE_MAP,
-    }
-  }
-
-  const zeroArg =
-    signatures.find(
-      (sig) => getArgumentBounds(checker, sig, tsNode).max === 0,
-    ) ?? signatures[0]!
-
-  return {
-    signature: zeroArg,
-    sigTypeParams: new Set<Type>(zeroArg.getTypeParameters() ?? []),
-    inferred: EMPTY_TYPE_MAP,
-  }
-}
-
-/**
- * Computes the minimum and maximum runtime argument counts accepted by a call signature,
- * excluding any explicit TypeScript `this` parameter and expanding array or tuple rest parameters.
- * @param checker - The TypeScript type checker.
- * @param signature - The call signature to inspect.
- * @param tsNode - The TypeScript AST node used for symbol type resolution.
- * @returns The minimum and maximum runtime argument counts.
- */
-function getArgumentBounds(
-  checker: TypeChecker,
-  signature: Signature,
-  tsNode: TSNode,
-): ArgumentBounds {
-  const paramSymbols = signature.getParameters()
-  const declaration = signature.getDeclaration() as
-    | SignatureDeclaration
-    | undefined
-  const declParams = declaration?.parameters
-  const runtimeDecls = declParams
-    ? declParams.slice(declParams.length - paramSymbols.length)
-    : undefined
-
-  let min = 0
-  let max = 0
-
-  for (let i = 0; i < paramSymbols.length; i++) {
-    const sym = paramSymbols[i]!
-    const paramDecl = runtimeDecls?.[i]
-
-    if (paramDecl?.dotDotDotToken) {
-      let restType = checker.getTypeOfSymbolAtLocation(sym, tsNode)
-      if (restType.isTypeParameter()) {
-        restType =
-          checker.getBaseConstraintOfType(restType) ?? checker.getUnknownType()
-      }
-
-      if (checker.isTupleType(restType)) {
-        const tupleTarget = (
-          restType as TypeReference & { readonly target: TupleTarget }
-        ).target
-        min += tupleTarget.minLength
-        if ((tupleTarget.combinedFlags & ELEMENT_FLAG_VARIABLE) !== 0) {
-          max = Number.POSITIVE_INFINITY
-        } else {
-          max += tupleTarget.fixedLength
-        }
-      } else {
-        max = Number.POSITIVE_INFINITY
-      }
-    } else {
-      const isOptional = paramDecl
-        ? checker.isOptionalParameter(paramDecl)
-        : (sym.flags & SYMBOL_FLAG_OPTIONAL) !== 0
-
-      if (!isOptional) {
-        min += 1
-      }
-      if (max !== Number.POSITIVE_INFINITY) {
-        max += 1
-      }
-    }
-  }
-
-  return { min, max }
-}
-
-/**
- * Checks whether a runtime argument type `source` is assignable to a signature parameter `target`,
- * inferring any generic type parameters declared on the candidate signature.
- * @param checker - The TypeScript type checker.
- * @param source - The supplied argument type (`QueryFunctionContext`).
- * @param target - The signature's parameter type at position 0.
- * @param sigTypeParams - Type parameters owned by the candidate signature.
- * @param inferred - Mutable map populated with inferred type arguments.
- * @param tsNode - The TypeScript AST node used for symbol type resolution.
- * @param visited - Cycle guard for recursive structural comparisons.
- * @returns `true` if `source` satisfies `target` under valid generic constraints.
- */
-function matchParamType(
-  checker: TypeChecker,
-  source: Type,
-  target: Type,
-  sigTypeParams: ReadonlySet<Type>,
-  inferred: Map<Type, Type>,
-  tsNode: TSNode,
-  visited: Set<string>,
-): boolean {
-  if (
-    sigTypeParams.size === 0 ||
-    !containsSigTypeParam(checker, target, sigTypeParams, new Set())
-  ) {
-    return checker.isTypeAssignableTo(source, target)
-  }
-
-  const pairKey = getTypePairKey(source, target)
-  if (pairKey !== undefined) {
-    if (visited.has(pairKey)) {
-      return true
-    }
-    visited.add(pairKey)
-  }
-
-  if (sigTypeParams.has(target)) {
-    const existing = inferred.get(target)
-    if (existing !== undefined) {
-      return (
-        checker.isTypeAssignableTo(source, existing) ||
-        checker.isTypeAssignableTo(existing, source)
+  if (onePlusSignatures.length > 0) {
+    if (probeType !== undefined) {
+      const matched = onePlusSignatures.find((sig) =>
+        isSignatureAssignableToProbe(checker, sig, probeType),
       )
-    }
-
-    const constraint = checker.getBaseConstraintOfType(target)
-    if (
-      constraint !== undefined &&
-      !matchParamType(
-        checker,
-        source,
-        constraint,
-        sigTypeParams,
-        inferred,
-        tsNode,
-        visited,
-      )
-    ) {
-      return false
-    }
-
-    inferred.set(target, source)
-    return true
-  }
-
-  if (source.isUnion()) {
-    return source.types.every((member) =>
-      matchParamType(
-        checker,
-        member,
-        target,
-        sigTypeParams,
-        inferred,
-        tsNode,
-        visited,
-      ),
-    )
-  }
-
-  if (target.isUnion()) {
-    for (const member of target.types) {
-      const snapshot = new Map(inferred)
-      if (
-        matchParamType(
-          checker,
-          source,
-          member,
-          sigTypeParams,
-          snapshot,
-          tsNode,
-          new Set(visited),
-        )
-      ) {
-        snapshot.forEach((val, key) => inferred.set(key, val))
-        return true
+      if (matched !== undefined) {
+        return matched
       }
     }
-    return false
+
+    return onePlusSignatures[0]
   }
 
-  if (target.isIntersection()) {
-    return target.types.every((member) =>
-      matchParamType(
-        checker,
-        source,
-        member,
-        sigTypeParams,
-        inferred,
-        tsNode,
-        visited,
-      ),
+  if (probeType !== undefined) {
+    const zeroArgMatched = signatures.find((sig) =>
+      isSignatureAssignableToProbe(checker, sig, probeType),
     )
-  }
-
-  if (
-    isTypeReference(target) &&
-    isTypeReference(source) &&
-    source.target === target.target
-  ) {
-    const sourceArgs = checker.getTypeArguments(source)
-    const targetArgs = checker.getTypeArguments(target)
-
-    return targetArgs.every((targetArg, idx) => {
-      const sourceArg = sourceArgs[idx]
-      return (
-        sourceArg === undefined ||
-        matchParamType(
-          checker,
-          sourceArg,
-          targetArg,
-          sigTypeParams,
-          inferred,
-          tsNode,
-          visited,
-        )
-      )
-    })
-  }
-
-  if (
-    target.getCallSignatures().length === 0 &&
-    target.getConstructSignatures().length === 0
-  ) {
-    const targetProps = checker.getPropertiesOfType(target)
-    if (targetProps.length > 0) {
-      return targetProps.every((prop) => {
-        const sourceProp = checker.getPropertyOfType(source, prop.getName())
-        if (!sourceProp) {
-          return (prop.flags & SYMBOL_FLAG_OPTIONAL) !== 0
-        }
-
-        return matchParamType(
-          checker,
-          checker.getTypeOfSymbolAtLocation(sourceProp, tsNode),
-          checker.getTypeOfSymbolAtLocation(prop, tsNode),
-          sigTypeParams,
-          inferred,
-          tsNode,
-          visited,
-        )
-      })
+    if (zeroArgMatched !== undefined) {
+      return zeroArgMatched
     }
   }
 
-  return false
-}
-
-/**
- * Checks whether `type` references any type parameter in `sigTypeParams`.
- * @param checker - The TypeScript type checker.
- * @param type - The type to inspect.
- * @param sigTypeParams - Type parameters owned by the candidate signature.
- * @param visited - Cycle guard for recursive types.
- * @returns `true` if `type` depends on any signature type parameter.
- */
-function containsSigTypeParam(
-  checker: TypeChecker,
-  type: Type,
-  sigTypeParams: ReadonlySet<Type>,
-  visited: Set<Type>,
-): boolean {
-  if (sigTypeParams.has(type)) {
-    return true
-  }
-  if (visited.has(type)) {
-    return false
-  }
-  visited.add(type)
-
-  if (type.isUnionOrIntersection()) {
-    return type.types.some((member) =>
-      containsSigTypeParam(checker, member, sigTypeParams, visited),
-    )
-  }
-
-  if (isTypeReference(type)) {
-    return checker
-      .getTypeArguments(type)
-      .some((arg) => containsSigTypeParam(checker, arg, sigTypeParams, visited))
-  }
-
-  if (
-    type.getCallSignatures().length === 0 &&
-    type.getConstructSignatures().length === 0
-  ) {
-    for (const prop of checker.getPropertiesOfType(type)) {
-      if (
-        containsSigTypeParam(
-          checker,
-          checker.getTypeOfSymbol(prop),
-          sigTypeParams,
-          visited,
-        )
-      ) {
-        return true
-      }
-    }
-  }
-
-  return false
-}
-
-/**
- * Narrows a TypeScript `Type` to a `TypeReference` so type arguments can be inspected safely.
- * @param type - The type to test.
- * @returns `true` if `type` is an instantiated `TypeReference`.
- */
-function isTypeReference(type: Type): type is TypeReference {
-  const maybeRef = type as Partial<TypeReference>
   return (
-    typeof maybeRef.objectFlags === 'number' &&
-    (maybeRef.objectFlags & OBJECT_FLAG_REFERENCE) !== 0 &&
-    maybeRef.target !== undefined
+    signatures.find((sig) => sig.getParameters().length === 0) ?? signatures[0]
   )
 }
 
 /**
- * Builds an internal cache key for a `(source, target)` type pair when internal type IDs exist.
- * @param source - Candidate argument type from the call context.
- * @param target - Declared parameter type on the signature.
- * @returns A string key `"sourceId:targetId"`, or `undefined` if IDs are unavailable.
+ * Determines whether a call signature accepts at least one runtime argument (excluding `0`-parameter
+ * signatures and empty `...args: []` rest tuples so they do not shadow `1`-argument context overloads).
+ * @param checker - The TypeScript type checker.
+ * @param signature - The candidate call signature.
+ * @returns `true` if calling the signature with one argument is permitted by its parameter list.
  */
-function getTypePairKey(source: Type, target: Type): string | undefined {
-  const sourceId = (source as { readonly id?: number }).id
-  const targetId = (target as { readonly id?: number }).id
+function acceptsAtLeastOneArgument(
+  checker: InternalTypeChecker,
+  signature: Signature,
+): boolean {
+  if (checker.hasEffectiveRestParameter && checker.getExpandedParameters) {
+    return (
+      checker.hasEffectiveRestParameter(signature) ||
+      checker
+        .getExpandedParameters(signature)
+        .some((expandedList) => expandedList.length > 0)
+    )
+  }
 
-  return sourceId !== undefined && targetId !== undefined
-    ? `${sourceId}:${targetId}`
-    : undefined
+  return signature.getParameters().length > 0
 }
 
 /**
- * Extracts the first parameter type expected by a contextual `queryFn` signature, unwrapping
- * union members such as `SkipToken` or `undefined`.
+ * Wraps a single candidate overload in an anonymous callable type and checks whether TypeScript
+ * considers it assignable to the single-argument `QueryFunctionContext` call probe.
+ * @param checker - The TypeScript type checker.
+ * @param signature - The candidate call signature to test.
+ * @param probeType - Anonymous callable type representing `(context) => unknown`.
+ * @returns `true` if TypeScript's relation checker accepts `signature` for the probe call.
+ */
+function isSignatureAssignableToProbe(
+  checker: InternalTypeChecker,
+  signature: Signature,
+  probeType: Type,
+): boolean {
+  if (!checker.createAnonymousType) {
+    return false
+  }
+
+  const singleSignatureType = checker.createAnonymousType(
+    undefined,
+    EMPTY_SYMBOL_MAP,
+    [signature],
+    EMPTY_SIGNATURES,
+    EMPTY_INDEX_INFOS,
+  )
+
+  return checker.isTypeAssignableTo(singleSignatureType, probeType)
+}
+
+/**
+ * Builds a single-argument `(context: QueryFunctionContext) => unknown` callable probe from the
+ * contextual `queryFn` type, unwrapping union members such as `SkipToken` or `undefined`.
  * @param checker - The TypeScript type checker.
  * @param contextualType - The contextual type of the `queryFn` expression.
- * @returns The expected `QueryFunctionContext` parameter type, if available.
+ * @returns An anonymous single-signature callable type with `unknown` return, if available.
  */
-function getExpectedContextType(
-  checker: TypeChecker,
+function getContextualCallProbe(
+  checker: InternalTypeChecker,
   contextualType: Type | undefined,
 ): Type | undefined {
-  if (!contextualType) {
+  if (
+    !contextualType ||
+    !checker.createSignature ||
+    !checker.createAnonymousType
+  ) {
     return undefined
   }
 
   if (contextualType.isUnion()) {
     for (const member of contextualType.types) {
-      const found = getExpectedContextType(checker, member)
+      const found = getContextualCallProbe(checker, member)
       if (found !== undefined) {
         return found
       }
@@ -574,69 +273,87 @@ function getExpectedContextType(
   }
 
   const contextualSig = contextualType.getCallSignatures()[0]
+  const firstParam = contextualSig?.getParameters()[0]
 
-  return contextualSig !== undefined && contextualSig.getParameters().length > 0
-    ? contextualSig.getTypeParameterAtPosition(0)
-    : undefined
+  if (contextualSig === undefined || firstParam === undefined) {
+    return undefined
+  }
+
+  const probeSig = checker.createSignature(
+    undefined,
+    contextualSig.typeParameters,
+    contextualSig.thisParameter,
+    [firstParam],
+    checker.getUnknownType(),
+    undefined,
+    1,
+    0,
+  )
+
+  return checker.createAnonymousType(
+    undefined,
+    EMPTY_SYMBOL_MAP,
+    [probeSig],
+    EMPTY_SIGNATURES,
+    EMPTY_INDEX_INFOS,
+  )
 }
 
 /**
- * Checks whether a query function's return type resolves to `void` or `undefined`, substituting
- * inferred, default, or constrained generic type parameters when needed.
+ * Builds a fallback `(context: any) => unknown` callable probe when `queryFn` appears in a
+ * standalone object literal so overloads requiring two or more arguments are still skipped.
+ * @param checker - The TypeScript type checker.
+ * @returns An anonymous `(context: any) => unknown` callable type, if supported by the checker.
+ */
+function createAnyArgCallProbe(checker: InternalTypeChecker): Type | undefined {
+  if (
+    !checker.createSymbol ||
+    !checker.createSignature ||
+    !checker.createAnonymousType
+  ) {
+    return undefined
+  }
+
+  const anyParam = checker.createSymbol(
+    SYMBOL_FLAG_FUNCTION_SCOPED_VARIABLE,
+    'context',
+  )
+  anyParam.links = { type: checker.getAnyType() }
+
+  const probeSig = checker.createSignature(
+    undefined,
+    undefined,
+    undefined,
+    [anyParam],
+    checker.getUnknownType(),
+    undefined,
+    1,
+    0,
+  )
+
+  return checker.createAnonymousType(
+    undefined,
+    EMPTY_SYMBOL_MAP,
+    [probeSig],
+    EMPTY_SIGNATURES,
+    EMPTY_INDEX_INFOS,
+  )
+}
+
+/**
+ * Checks whether a query function's return type resolves to `void` or `undefined`, including in any
+ * member of a union.
  * @param checker - The TypeScript type checker.
  * @param type - The return type of the query function.
- * @param sigTypeParams - Type parameters owned by the selected signature.
- * @param inferred - Inferred generic type arguments for the selected signature.
  * @returns `true` if the awaited type, or a member of it, is `void` or `undefined`.
  */
-function isIllegalReturn(
-  checker: TypeChecker,
-  type: Type,
-  sigTypeParams: ReadonlySet<Type>,
-  inferred: ReadonlyMap<Type, Type>,
-): boolean {
-  if (sigTypeParams.has(type)) {
-    const resolved =
-      inferred.get(type) ??
-      checker.getDefaultFromTypeParameter(type) ??
-      checker.getBaseConstraintOfType(type)
-
-    return (
-      resolved !== undefined &&
-      isIllegalReturn(checker, resolved, EMPTY_TYPE_SET, EMPTY_TYPE_MAP)
-    )
-  }
-
-  if (sigTypeParams.size > 0 && isTypeReference(type)) {
-    const symbolName = type.getSymbol()?.getName()
-    if (symbolName === 'Promise' || symbolName === 'PromiseLike') {
-      const inner = checker.getTypeArguments(type)[0]
-      if (inner !== undefined) {
-        return isIllegalReturn(checker, inner, sigTypeParams, inferred)
-      }
-    }
-  }
-
+function isIllegalReturn(checker: TypeChecker, type: Type): boolean {
   const awaited = checker.getAwaitedType(type)
 
   if (!awaited) return false
 
-  if (sigTypeParams.has(awaited)) {
-    const resolved =
-      inferred.get(awaited) ??
-      checker.getDefaultFromTypeParameter(awaited) ??
-      checker.getBaseConstraintOfType(awaited)
-
-    return (
-      resolved !== undefined &&
-      isIllegalReturn(checker, resolved, EMPTY_TYPE_SET, EMPTY_TYPE_MAP)
-    )
-  }
-
   if (awaited.isUnion()) {
-    return awaited.types.some((t) =>
-      isIllegalReturn(checker, t, sigTypeParams, inferred),
-    )
+    return awaited.types.some((t) => isIllegalReturn(checker, t))
   }
 
   const typeString = checker.typeToString(awaited)
