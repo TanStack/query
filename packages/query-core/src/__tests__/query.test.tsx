@@ -28,6 +28,7 @@ import type {
   QueryFunction,
   QueryFunctionContext,
   QueryKey,
+  QueryObserverOptions,
   QueryObserverResult,
 } from '@tanstack/query-core'
 
@@ -2522,5 +2523,226 @@ describe('query', () => {
 
     expect(actions).toStrictEqual(['fetch', 'setState'])
     expect(query.state.fetchFailureCount).toBe(0)
+  })
+
+  it('should cancel the fetch when a cache listener throws while the state is restored', async () => {
+    const key = createKey()
+    queryClient.setQueryData(key, 'cached')
+    let signal: AbortSignal | undefined
+    queryClient
+      .query({
+        queryKey: key,
+        queryFn: (context) => {
+          signal = context.signal
+          return sleep(10).then(() => 'fetched')
+        },
+      })
+      .catch(noop)
+    await vi.advanceTimersByTimeAsync(0)
+
+    const unsubscribe = queryCache.subscribe((event) => {
+      if (event.type === 'updated' && event.action.type === 'setState') {
+        throw new Error('listener')
+      }
+    })
+    expect(() => queryClient.cancelQueries({ queryKey: key })).toThrow(
+      'listener',
+    )
+    unsubscribe()
+    await vi.advanceTimersByTimeAsync(10)
+
+    expect(queryClient.getQueryData(key)).toBe('cached')
+    expect(signal?.aborted).toBe(true)
+  })
+
+  it.each<
+    [string, (client: QueryClient, options: QueryObserverOptions) => unknown]
+  >([
+    [
+      'fetches',
+      (client, { queryKey }) =>
+        client.getQueryCache().find({ queryKey })!.fetch(),
+    ],
+    [
+      'mounts an observer',
+      (client, options) =>
+        new QueryObserver(client, options).subscribe(vi.fn()),
+    ],
+    [
+      'invalidates',
+      (client, { queryKey }) => client.invalidateQueries({ queryKey }),
+    ],
+  ])(
+    'should leave one running fetch when a listener of the fetch event %s',
+    async (_, act) => {
+      const signals: Array<AbortSignal> = []
+      const options = {
+        queryKey: createKey(),
+        queryFn: ({ signal }: { signal: AbortSignal }) => {
+          signals.push(signal)
+          return sleep(10).then(() => 'data')
+        },
+      }
+      queryClient.setQueryData(options.queryKey, 'cached')
+      new QueryObserver(queryClient, {
+        ...options,
+        staleTime: Infinity,
+      }).subscribe(vi.fn())
+      let done = false
+      queryCache.subscribe((event) => {
+        if (
+          !done &&
+          event.type === 'updated' &&
+          event.action.type === 'fetch'
+        ) {
+          done = true
+          void act(queryClient, options)
+        }
+      })
+
+      void queryClient.query(options)
+      await vi.advanceTimersByTimeAsync(10)
+
+      expect(signals.filter((signal) => !signal.aborted)).toHaveLength(1)
+      expect(queryClient.getQueryState(options.queryKey)).toMatchObject({
+        data: 'data',
+        fetchStatus: 'idle',
+      })
+    },
+  )
+
+  it('should leave one running fetch when a listener fetches while initialData is set', async () => {
+    const query = queryCache.build(queryClient, { queryKey: createKey() })
+    const signals: Array<AbortSignal> = []
+    let done = false
+    queryCache.subscribe((event) => {
+      if (
+        !done &&
+        event.type === 'updated' &&
+        event.action.type === 'setState'
+      ) {
+        done = true
+        void query.fetch()
+      }
+    })
+    void query.fetch({
+      ...query.options,
+      queryFn: ({ signal }) => {
+        signals.push(signal)
+        return sleep(10).then(() => 'data')
+      },
+      initialData: 'initial',
+    })
+    await vi.advanceTimersByTimeAsync(10)
+
+    expect(signals.filter((signal) => !signal.aborted)).toHaveLength(1)
+  })
+
+  it('should not overwrite newer data with an older fetch when an abort listener fetches', async () => {
+    const key = createKey()
+    queryClient.setQueryData(key, 'cached')
+    const query = queryCache.find({ queryKey: key })!
+    let run = 0
+    void query.fetch({
+      ...query.options,
+      queryFn: ({ signal }) => {
+        const id = ++run
+        if (id === 1) {
+          signal.addEventListener('abort', () => void query.fetch())
+        }
+        // The fetch of the abort listener is the slowest
+        return sleep(id === 2 ? 30 : 10).then(() => `run ${id}`)
+      },
+    })
+    await vi.advanceTimersByTimeAsync(0)
+    void query.fetch(undefined, { cancelRefetch: true })
+    await vi.advanceTimersByTimeAsync(30)
+
+    expect(run).toBe(3)
+    expect(queryClient.getQueryData(key)).toBe('run 3')
+  })
+
+  it('should return to idle when a listener throws during a replacement fetch', async () => {
+    const key = createKey()
+    queryClient.setQueryData(key, 'cached')
+    const observer = new QueryObserver(queryClient, {
+      queryKey: key,
+      queryFn: () => sleep(10).then(() => 'data'),
+    })
+    const first = observer.refetch()
+    const unsubscribe = queryCache.subscribe((event) => {
+      if (event.type === 'updated' && event.action.type === 'fetch') {
+        throw new Error('listener')
+      }
+    })
+
+    const replacement = observer.refetch({ throwOnError: true })
+    unsubscribe()
+    await expect(replacement).rejects.toThrow('listener')
+    await first
+    expect(queryClient.getQueryState(key)).toMatchObject({
+      data: 'cached',
+      status: 'error',
+      fetchStatus: 'idle',
+    })
+  })
+
+  it('should keep the latest data when every abort listener fetches again', async () => {
+    const key = createKey()
+    queryClient.setQueryData(key, 'cached')
+    const query = queryCache.find({ queryKey: key })!
+    const requests: Array<PromiseWithResolvers<string>> = []
+    const first = query.fetch({
+      ...query.options,
+      queryFn: ({ signal }) => {
+        signal.addEventListener('abort', () => void query.fetch())
+        const request = Promise.withResolvers<string>()
+        requests.push(request)
+        return request.promise
+      },
+    })
+    const replacement = query.fetch(undefined, { cancelRefetch: true })
+
+    // The requests ignore cancellation and finish out of order.
+    expect(requests.length).toBeGreaterThan(1)
+    requests.pop()!.resolve('latest')
+    await expect(replacement).resolves.toBe('latest')
+    for (const request of requests) {
+      request.resolve('older')
+    }
+    await vi.advanceTimersByTimeAsync(0)
+    expect(queryClient.getQueryData(key)).toBe('latest')
+    await expect(first).resolves.toBe('latest')
+  })
+
+  it('should show the new fetch when onSuccess of the cache fetches again and throws', async () => {
+    const key = createKey()
+    let first = true
+    const client = new QueryClient({
+      queryCache: new QueryCache({
+        onSuccess: (_, query) => {
+          if (first) {
+            first = false
+            void query.fetch()
+            throw new Error('callback')
+          }
+        },
+      }),
+    })
+    const promise = client.query({
+      queryKey: key,
+      queryFn: () => sleep(10).then(() => 'data'),
+      retry: false,
+    })
+    promise.catch(noop)
+    await vi.advanceTimersByTimeAsync(10)
+
+    expect(client.getQueryState(key)?.fetchStatus).toBe('fetching')
+    await expect(promise).rejects.toThrow('callback')
+    await vi.advanceTimersByTimeAsync(10)
+    expect(client.getQueryState(key)).toMatchObject({
+      status: 'success',
+      fetchStatus: 'idle',
+    })
   })
 })

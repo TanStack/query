@@ -458,10 +458,14 @@ export class Query<
     // A listener can call this again while the fetch is being cancelled
     if (this.#fetchPromise && !retryer!.cancelled) {
       retryer!.cancelled = new CancelledError(options)
-      if (options?.revert) {
-        this.setState({ ...this.#revertState, fetchStatus: 'idle' })
+      try {
+        if (options?.revert) {
+          this.setState({ ...this.#revertState, fetchStatus: 'idle' })
+        }
+      } finally {
+        // Also when a listener throws
+        retryer!.cancel()
       }
-      retryer!.cancel()
     }
     // The rejected fetch settles first
     return Promise.resolve()
@@ -680,6 +684,16 @@ export class Query<
     }
   }
 
+  #cancelRefetch(): void {
+    if (this.#fetchPromise) {
+      this.cancel({ silent: true })
+      // An abort listener can start a new fetch before cancel returns.
+      if (this.#retryer!.cancelled) {
+        this.#fetchPromise = undefined
+      }
+    }
+  }
+
   /**
    * Fetches the query, i.e. runs its `queryFn` (through any configured
    * retryer/behavior) and updates the query's state with the result.
@@ -713,8 +727,7 @@ export class Query<
       return this.#fetchPromise
     }
 
-    // Silently cancel current fetch if the user wants to cancel refetch
-    this.cancel({ silent: true })
+    this.#cancelRefetch()
 
     // Update config if passed, otherwise the config from the last execution is used
     if (options) {
@@ -845,6 +858,11 @@ export class Query<
             { type: 'fetch', meta: fetchOptions?.meta },
             fetchState(this.state, queryOptions, fetchOptions?.meta),
           )
+          // If cancelling a listener's fetch starts another one, share its result.
+          this.#cancelRefetch()
+          if (this.#fetchPromise) {
+            return this.#fetchPromise
+          }
           this.#retryer = retryer
           data = await retryer.promise
         } finally {
@@ -886,22 +904,25 @@ export class Query<
           }
           return result
         }
-        this.#dispatch(
-          { type: 'error', error },
-          {
-            ...this.state,
-            // flag existing data as invalidated if we get a background error
-            // note that "no data" always means stale so we can set unconditionally here
-            isInvalidated: true,
-            errorUpdateCount: this.state.errorUpdateCount + 1,
-            status: 'error',
-            error,
-            errorUpdatedAt: Date.now(),
-            fetchFailureCount: this.state.fetchFailureCount + 1,
-            fetchFailureReason: error,
-            fetchStatus: 'idle',
-          },
-        )
+        // A cache callback can start the next fetch before it throws. The state then belongs to that one.
+        if (!this.#fetchPromise) {
+          this.#dispatch(
+            { type: 'error', error },
+            {
+              ...this.state,
+              // flag existing data as invalidated if we get a background error
+              // note that "no data" always means stale so we can set unconditionally here
+              isInvalidated: true,
+              errorUpdateCount: this.state.errorUpdateCount + 1,
+              status: 'error',
+              error,
+              errorUpdatedAt: Date.now(),
+              fetchFailureCount: this.state.fetchFailureCount + 1,
+              fetchFailureReason: error,
+              fetchStatus: 'idle',
+            },
+          )
+        }
 
         // Notify cache callback
         this.#cache.config.onError?.(error, this as Query<any, any, any, any>)
