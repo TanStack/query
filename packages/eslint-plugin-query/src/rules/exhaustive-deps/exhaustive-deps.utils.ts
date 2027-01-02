@@ -27,20 +27,26 @@ export const ExhaustiveDepsUtils = {
       currentScope = currentScope.upper
     }
 
-    if (component !== undefined) {
-      if (
-        !ASTUtils.isDeclaredInNode({
-          scopeManager,
-          reference,
-          functionNode: component,
-        })
-      ) {
-        return false
-      }
-    } else {
-      const isVueFile = filename.endsWith('.vue')
+    const isVueFile = filename.endsWith('.vue')
+    // Covers both components and Svelte 5 rune modules (.svelte.ts / .svelte.js)
+    const isSvelteFile = /\.svelte(\.[cm]?[jt]s)?$/.test(filename)
 
-      if (!isVueFile) {
+    // Svelte's createQuery takes an accessor function, so the nearest function
+    // is that accessor and not the component. Skip the check for Svelte files.
+    if (
+      component !== undefined &&
+      !isSvelteFile &&
+      !ASTUtils.isDeclaredInNode({
+        scopeManager,
+        reference,
+        functionNode: component,
+      })
+    ) {
+      return false
+    }
+
+    if (component === undefined || isSvelteFile) {
+      if (!isVueFile && !isSvelteFile) {
         return false
       }
 

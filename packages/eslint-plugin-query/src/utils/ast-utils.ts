@@ -142,8 +142,24 @@ export const ASTUtils = {
       [...scope.set.values()].map((x) => sourceCode.getText(x.identifiers[0])),
     )
 
+    // A variable declared anywhere inside the function (including nested
+    // blocks) is local. Drop those before deduplicating by text, otherwise a
+    // local can hide an outer variable with the same name.
+    const isDeclaredInside = (variable: TSESLint.Scope.Variable) => {
+      let current: TSESLint.Scope.Scope | null = variable.scope
+      while (current !== null) {
+        if (current === scope) {
+          return true
+        }
+        current = current.upper
+      }
+      return false
+    }
+
     const externalRefs = references.filter(
-      (x) => x.variable.resolved === null || !localRefIds.has(x.text),
+      (x) =>
+        x.variable.resolved === null ||
+        (!localRefIds.has(x.text) && !isDeclaredInside(x.variable.resolved)),
     )
 
     return uniqueBy(externalRefs, (x) => x.text).map((x) => x.variable)
