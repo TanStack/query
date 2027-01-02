@@ -803,6 +803,142 @@ describe('queryObserver', () => {
     })
   })
 
+  it('should not leak the selected data of the previous query when select throws on a different query', async () => {
+    const key1 = createKey()
+    const key2 = createKey()
+    const key3 = createKey()
+    const selectError = new Error('invalid name')
+    const select = (data: { name: string }) => {
+      if (!data.name) {
+        throw selectError
+      }
+      return data.name
+    }
+
+    queryClient.setQueryData(key2, { name: '' })
+
+    const observer = new QueryObserver(queryClient, {
+      queryKey: key1,
+      queryFn: () => sleep(10).then(() => ({ name: 'Alice' })),
+      select,
+    })
+    const unsubscribe = observer.subscribe(() => {})
+    await vi.advanceTimersByTimeAsync(10)
+    expect(observer.getCurrentResult()).toMatchObject({
+      status: 'success',
+      data: 'Alice',
+      error: null,
+    })
+
+    // Switching directly to a cached query whose data causes select to throw
+    observer.setOptions({
+      queryKey: key2,
+      queryFn: () => sleep(10).then(() => ({ name: '' })),
+      select,
+    })
+    expect(observer.getCurrentResult()).toMatchObject({
+      status: 'error',
+      data: undefined,
+      error: selectError,
+      isLoadingError: true,
+      isRefetchError: false,
+    })
+
+    // Switching back to key1, then to an uncached query whose fetch causes select to throw
+    observer.setOptions({
+      queryKey: key1,
+      queryFn: () => sleep(10).then(() => ({ name: 'Alice' })),
+      select,
+    })
+    expect(observer.getCurrentResult()).toMatchObject({
+      status: 'success',
+      data: 'Alice',
+    })
+
+    observer.setOptions({
+      queryKey: key3,
+      queryFn: () => sleep(10).then(() => ({ name: '' })),
+      select,
+    })
+    await vi.advanceTimersByTimeAsync(10)
+    unsubscribe()
+    expect(observer.getCurrentResult()).toMatchObject({
+      status: 'error',
+      data: undefined,
+      error: selectError,
+      isLoadingError: true,
+      isRefetchError: false,
+    })
+  })
+
+  it('should not resurrect pre-reset selected data when select throws after resetting the query', async () => {
+    const key = createKey()
+    let shouldThrow = false
+    const selectError = new Error('selector error')
+    const observer = new QueryObserver(queryClient, {
+      queryKey: key,
+      queryFn: () => sleep(10).then(() => (shouldThrow ? 2 : 1)),
+      select: (num) => {
+        if (shouldThrow) {
+          throw selectError
+        }
+        return String(num)
+      },
+    })
+    const unsubscribe = observer.subscribe(() => {})
+    await vi.advanceTimersByTimeAsync(10)
+    expect(observer.getCurrentResult()).toMatchObject({
+      status: 'success',
+      data: '1',
+      error: null,
+    })
+
+    shouldThrow = true
+    queryClient.resetQueries({ queryKey: key })
+    await vi.advanceTimersByTimeAsync(10)
+    unsubscribe()
+    expect(observer.getCurrentResult()).toMatchObject({
+      status: 'error',
+      data: undefined,
+      error: selectError,
+      isLoadingError: true,
+      isRefetchError: false,
+    })
+  })
+
+  it('should not retain selected placeholderData as stale data when select throws on fetched data', async () => {
+    const key = createKey()
+    const selectError = new Error('selector error')
+    const observer = new QueryObserver(queryClient, {
+      queryKey: key,
+      queryFn: () => sleep(10).then(() => ({ count: 1 })),
+      placeholderData: { count: 0 },
+      select: (data) => {
+        if (data.count > 0) {
+          throw selectError
+        }
+        return String(data.count)
+      },
+    })
+    const unsubscribe = observer.subscribe(() => {})
+    expect(observer.getCurrentResult()).toMatchObject({
+      status: 'success',
+      data: '0',
+      isPlaceholderData: true,
+    })
+
+    await vi.advanceTimersByTimeAsync(10)
+    unsubscribe()
+    expect(observer.getCurrentResult()).toMatchObject({
+      status: 'error',
+      data: undefined,
+      error: selectError,
+      isPlaceholderData: false,
+      isLoadingError: true,
+      isRefetchError: false,
+    })
+  })
+
   it('should structurally share the selector', async () => {
     const key = createKey()
     let count = 0

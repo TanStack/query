@@ -75,6 +75,7 @@ export class QueryObserver<
   #selectFn?: (data: TQueryData) => TData
   #selectInput?: unknown
   #selectResult?: TData
+  #selectResultQuery?: Query<TQueryFnData, TError, TQueryData, TQueryKey>
   // This property keeps track of the last query with defined data.
   // It will be used to pass the previous data and query to the placeholder function between renders.
   #lastQueryWithDefinedData?: Query<TQueryFnData, TError, TQueryData, TQueryKey>
@@ -685,6 +686,9 @@ export class QueryObserver<
       // Memoize select result
       if (data === this.#selectInput && options.select === this.#selectFn) {
         data = this.#selectResult
+        if (!isPlaceholderData) {
+          this.#selectResultQuery = query
+        }
       } else {
         try {
           this.#selectFn = options.select
@@ -692,16 +696,23 @@ export class QueryObserver<
           data = options.select(data as unknown as TQueryData)
           data = replaceData(prevResult?.data, data, options)
           this.#selectResult = data
+          this.#selectResultQuery = isPlaceholderData ? undefined : query
           this.#selectError = null
         } catch (selectError) {
+          if (this.#selectResultQuery !== query) {
+            this.#selectResult = undefined
+            this.#selectResultQuery = undefined
+          }
           this.#selectError = selectError as TError
         }
       }
     } else if (!options.select || data === undefined) {
-      // a stored select error belongs to previously selected data; once select
-      // is removed or that data is gone (query switch or reset), it must not
-      // leak into this result
+      // a stored select result or error belongs to previously selected data;
+      // once select is removed or that data is gone (query switch or reset),
+      // it must not leak into this result
       this.#selectInput = undefined
+      this.#selectResult = undefined
+      this.#selectResultQuery = undefined
       this.#selectError = null
     }
 
