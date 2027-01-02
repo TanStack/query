@@ -286,6 +286,49 @@ describe('broadcastQueryClient', () => {
       expect(q.state.error).toBe(err)
     })
 
+    it('should reuse a local request when another tab updates its data', async () => {
+      const queryKey = createKey()
+      const queryFn = vi
+        .fn<() => Promise<string>>()
+        .mockResolvedValue('local data')
+      const options = { queryKey, queryFn }
+      const remote = new QueryClient()
+      remote.setQueryData(queryKey, 'remote data')
+      broadcastQueryClient({ queryClient })
+
+      const first = queryClient.query(options)
+      lastCreatedChannel.onmessage?.({
+        type: 'updated',
+        queryHash: JSON.stringify(queryKey),
+        queryKey,
+        state: remote.getQueryState(queryKey),
+      })
+      expect(queryClient.getQueryData(queryKey)).toBe('remote data')
+      const second = queryClient.query(options)
+
+      await Promise.all([first, second])
+      expect(queryFn).toHaveBeenCalledTimes(1)
+    })
+
+    it('should not count a remote request as a local fetch', async () => {
+      const queryKey = createKey()
+      const remote = new QueryClient()
+      broadcastQueryClient({ queryClient: remote })
+      const request = remote.query({
+        queryKey,
+        queryFn: () => Promise.reject(new Error('offline')),
+      })
+      remote.setQueryData(queryKey, 'optimistic data')
+      const update = mockPostMessage.mock.calls.at(-1)?.[0]
+      await expect(request).rejects.toThrow('offline')
+
+      broadcastQueryClient({ queryClient })
+      lastCreatedChannel.onmessage?.(update)
+
+      expect(queryClient.getQueryData(queryKey)).toBe('optimistic data')
+      expect(queryClient.isFetching()).toBe(0)
+    })
+
     it('should reuse an in-flight request when another tab adds the same query', async () => {
       const queryKey = createKey()
       const queryFn = vi

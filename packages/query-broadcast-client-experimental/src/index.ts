@@ -58,7 +58,8 @@ interface BroadcastQueryClientOptions {
 /**
  * Syncs a client's query cache with the caches of other tabs and windows through a
  * `BroadcastChannel`: added queries, successful updates, and removals of queries that have
- * observers are broadcast. An incoming `added` message only replaces an existing local
+ * observers are broadcast. An incoming `updated` message keeps the local fetch status.
+ * An incoming `added` message only replaces an existing local
  * query's state when the local query is idle and has no data. If the local query failed,
  * the message must contain successful data newer than the local error.
  * @param options - The `queryClient` to sync, the `broadcastChannel` name, the channel `options`,
@@ -175,8 +176,12 @@ export function broadcastQueryClient({
       const query = queryCache.get(queryHash)
 
       if (type === 'updated') {
+        const nextState = {
+          ...state,
+          fetchStatus: query?.state.fetchStatus ?? 'idle',
+        }
         if (query) {
-          query.setState(state)
+          query.setState(nextState)
           return
         }
 
@@ -186,7 +191,7 @@ export function broadcastQueryClient({
             queryKey,
             queryHash,
           },
-          state,
+          nextState,
         )
       } else if (type === 'removed') {
         if (query) {
