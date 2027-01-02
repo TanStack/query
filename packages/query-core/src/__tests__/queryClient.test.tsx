@@ -760,6 +760,183 @@ describe('queryClient', () => {
   })
 
   describe('query', () => {
+    const fetchProduct: QueryFunction<string> = ({ signal }) => {
+      signal.throwIfAborted()
+      return 'product'
+    }
+
+    it('should reject only the aborted caller of a shared fetch', async () => {
+      const first = new AbortController()
+      const second = new AbortController()
+      const queryKey = createKey()
+      const { promise, resolve } = Promise.withResolvers<string>()
+      const queryFn = vi.fn<QueryFunction<string>>(async ({ signal }) => {
+        const data = await promise
+        signal.throwIfAborted()
+        return data
+      })
+      const options = { queryKey, queryFn }
+      const a = queryClient.query({ ...options, signal: first.signal })
+      const b = queryClient.query({ ...options, signal: second.signal })
+
+      first.abort(new Error('Navigation cancelled'))
+      await expect(a).rejects.toBe(first.signal.reason)
+      resolve('product')
+      await expect(b).resolves.toBe('product')
+      expect(queryFn).toHaveBeenCalledTimes(1)
+      expect(queryClient.getQueryData(queryKey)).toBe('product')
+    })
+
+    it('should abort the shared fetch when its last caller leaves', async () => {
+      const first = new AbortController()
+      const second = new AbortController()
+      const queryKey = createKey()
+      queryClient.setQueryData(queryKey, 'cached')
+      const queryFn = vi.fn<QueryFunction<string>>(fetchProduct)
+      const a = queryClient.query({ queryKey, queryFn, signal: first.signal })
+      const b = queryClient.query({ queryKey, queryFn, signal: second.signal })
+      const shared = queryFn.mock.calls[0]![0].signal
+
+      expect(shared).not.toBe(first.signal)
+      expect(shared).not.toBe(second.signal)
+      first.abort()
+      expect(shared.aborted).toBe(false)
+      second.abort()
+      expect(shared.aborted).toBe(true)
+      await expect(a).rejects.toBe(first.signal.reason)
+      await expect(b).rejects.toBe(second.signal.reason)
+      expect(queryClient.getQueryState(queryKey)).toMatchObject({
+        data: 'cached',
+        fetchStatus: 'idle',
+        error: null,
+      })
+    })
+
+    it('should keep the fetch alive when a component leaves before the loader', async () => {
+      const queryKey = createKey()
+      const controller = new AbortController()
+      const observer = new QueryObserver(queryClient, {
+        queryKey,
+        queryFn: fetchProduct,
+      })
+      const unsubscribe = observer.subscribe(noop)
+      const result = queryClient.query({ queryKey, signal: controller.signal })
+
+      unsubscribe()
+
+      await expect(result).resolves.toBe('product')
+    })
+
+    it('should keep the fetch alive when the loader leaves before a component', async () => {
+      const controller = new AbortController()
+      const options = { queryKey: createKey(), queryFn: fetchProduct }
+      const result = queryClient.query({
+        ...options,
+        signal: controller.signal,
+      })
+      const observer = new QueryObserver(queryClient, options)
+      const unsubscribe = observer.subscribe(noop)
+
+      controller.abort()
+
+      await expect(result).rejects.toBe(controller.signal.reason)
+      expect(observer.getCurrentResult().data).toBe('product')
+      unsubscribe()
+    })
+
+    it('should reject an already aborted call before starting a fetch', async () => {
+      const signal = AbortSignal.abort()
+      const queryFn = vi.fn<() => string>(() => 'data')
+      await expect(
+        queryClient.query({ queryKey: createKey(), queryFn, signal }),
+      ).rejects.toBe(signal.reason)
+      expect(queryFn).not.toHaveBeenCalled()
+    })
+
+    it('should cache the result when the query function ignores cancellation', async () => {
+      const controller = new AbortController()
+      const queryKey = createKey()
+      const { promise, resolve } = Promise.withResolvers<string>()
+      const options = { queryKey, queryFn: () => promise }
+      const loader = queryClient.query({
+        ...options,
+        signal: controller.signal,
+      })
+      const prefetch = queryClient.query(options)
+      controller.abort()
+
+      await expect(loader).rejects.toBe(controller.signal.reason)
+      resolve('product')
+      await prefetch
+      expect(queryClient.getQueryData(queryKey)).toBe('product')
+    })
+
+    it('should cancel a paused initial fetch when the loader leaves', async () => {
+      mockOnlineManagerIsOnline(false)
+      const controller = new AbortController()
+      const queryKey = createKey()
+      const result = queryClient.query({
+        queryKey,
+        queryFn: () => 'data',
+        signal: controller.signal,
+      })
+      expect(queryClient.getQueryState(queryKey)?.fetchStatus).toBe('paused')
+      controller.abort()
+
+      await expect(result).rejects.toBe(controller.signal.reason)
+      expect(queryClient.getQueryState(queryKey)?.fetchStatus).toBe('idle')
+    })
+
+    it('should keep a replacement fetch alive for the original caller', async () => {
+      const controller = new AbortController()
+      const queryKey = createKey()
+      queryClient.setQueryData(queryKey, 'cached')
+      const queryFn = vi.fn<QueryFunction<string>>(fetchProduct)
+      const observer = new QueryObserver(queryClient, { queryKey, queryFn })
+      const unsubscribe = observer.subscribe(noop)
+      const result = queryClient.query({
+        queryKey,
+        queryFn,
+        signal: controller.signal,
+      })
+      const replacement = observer.refetch()
+      unsubscribe()
+
+      await expect(result).resolves.toBe('product')
+      await replacement
+      expect(queryFn).toHaveBeenCalledTimes(2)
+    })
+
+    it('should not let an old signal cancel a new fetch after cancelQueries', async () => {
+      const controller = new AbortController()
+      const options = { queryKey: createKey(), queryFn: fetchProduct }
+      const first = queryClient.query({ ...options, signal: controller.signal })
+      const cancelled = queryClient.cancelQueries({
+        queryKey: options.queryKey,
+      })
+      const next = queryClient.query(options)
+      controller.abort()
+
+      await expect(first).rejects.toBe(controller.signal.reason)
+      await cancelled
+      await expect(next).resolves.toBe('product')
+    })
+
+    it('should not keep a cancellable fetch alive for a call without a signal', async () => {
+      const controller = new AbortController()
+      const options = { queryKey: createKey(), queryFn: fetchProduct }
+      const prefetch = queryClient.query(options)
+      const loader = queryClient.query({
+        ...options,
+        signal: controller.signal,
+      })
+
+      controller.abort()
+
+      await expect(loader).rejects.toBe(controller.signal.reason)
+      await expect(prefetch).rejects.toBeInstanceOf(CancelledError)
+    })
+
     it('should not type-error with strict query key', async () => {
       type StrictData = 'data'
       type StrictQueryKey = ['strict', ...ReturnType<typeof createKey>]
@@ -1200,6 +1377,29 @@ describe('queryClient', () => {
   })
 
   describe('infiniteQuery', () => {
+    it('should stop fetching pages if the caller aborts during the first page', async () => {
+      const controller = new AbortController()
+      const queryFn = vi.fn<
+        QueryFunction<number, ReadonlyArray<unknown>, number>
+      >(({ signal, pageParam }) => {
+        controller.abort()
+        signal.throwIfAborted()
+        return pageParam
+      })
+      const result = queryClient.infiniteQuery({
+        queryKey: createKey(),
+        queryFn,
+        initialPageParam: 1,
+        getNextPageParam: (page) => page + 1,
+        pages: 2,
+        signal: controller.signal,
+      })
+
+      await expect(result).rejects.toBe(controller.signal.reason)
+      expect(queryFn).toHaveBeenCalledTimes(1)
+      expect(queryFn.mock.calls[0]![0].signal.aborted).toBe(true)
+    })
+
     it('should not type-error with strict query key', async () => {
       type StrictData = string
       type StrictQueryKey = ['strict', ...ReturnType<typeof createKey>]

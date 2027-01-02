@@ -490,6 +490,9 @@ export class QueryClient {
    * `staleTime`), the cached data is returned without fetching. Otherwise, the query is fetched
    * and the promise resolves once the fetch settles. If a `select` function is provided, it is
    * applied to the data in both cases (cached or freshly fetched) before it is returned.
+   * Pass a `signal` to stop waiting for the result. If it is already aborted or aborts while
+   * fetching, this call rejects with `signal.reason`. Other callers with a signal and subscribed
+   * observers keep the shared fetch alive. The query function receives its own signal.
    *
    * Unlike a reactive observer, retries are disabled by default here (`retry: false`) unless
    * explicitly configured, since there is no component to catch a thrown error and retry through
@@ -571,7 +574,9 @@ export class QueryClient {
     >,
   ): Promise<TData | undefined> {
     // A copy, because `retry` is set below and an observer can use the same options
-    const defaultedOptions = this.defaultQueryOptions({ ...options })
+    const { signal, ...queryOptions } = options
+    signal?.throwIfAborted()
+    const defaultedOptions = this.defaultQueryOptions(queryOptions)
     let queryData: TQueryData | undefined
 
     if (options.queryFn === skipToken) {
@@ -592,7 +597,10 @@ export class QueryClient {
       )
 
       queryData = isStale
-        ? await query.fetch(defaultedOptions)
+        ? await query.fetch(
+            defaultedOptions,
+            signal && { signal, cancelRefetch: false },
+          )
         : (query.state.data as TQueryData)
     }
 
@@ -608,6 +616,8 @@ export class QueryClient {
    * Requires `initialPageParam` and `getNextPageParam`. Use `pages` to specify how many
    * pages to fetch. If you omit `pages`, the client fetches up to the number of cached
    * pages, or one page if the cache has no pages.
+   * As with {@link QueryClient#query}, an aborted `signal` rejects this call with
+   * `signal.reason`. Other callers with a signal and subscribed observers keep the fetch alive.
    * If shared infinite query options contain `skipToken` as their `queryFn`, the call skips fetching
    * and resolves with existing data or `undefined` on a cache miss. Use {@link QueryClient#getQueryData}
    * to read the cache directly.

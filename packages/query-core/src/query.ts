@@ -132,6 +132,8 @@ export interface FetchMeta {
  * Options for a single fetch of a query.
  */
 export interface FetchOptions<TData = unknown> {
+  /** Cancels this caller's wait for the fetch. The query function gets a separate signal. */
+  signal?: AbortSignal
   /**
    * If `true`, an in-flight fetch is cancelled before starting a new one, when the query already
    * has data. If `false`, the in-flight fetch is reused.
@@ -288,6 +290,7 @@ export class Query<
   #cache: QueryCache
   #retryer?: Retryer<TData> | null
   #fetchPromise?: Promise<TData>
+  #signalCallers?: { count: number }
   #revertState?: QueryState<TData, TError>
   observers: Array<QueryObserver<any, any, any, any, any>>
 
@@ -458,6 +461,10 @@ export class Query<
     // A listener can call this again while the fetch is being cancelled
     if (this.#fetchPromise && !retryer!.cancelled) {
       retryer!.cancelled = new CancelledError(options)
+      // Only a silently replaced fetch carries its callers over to the next fetch.
+      if (!options?.silent) {
+        this.#signalCallers = undefined
+      }
       if (options?.revert) {
         this.setState({ ...this.#revertState, fetchStatus: 'idle' })
       }
@@ -622,29 +629,34 @@ export class Query<
    * Unsubscribes an observer from the query.
    * @internal
    * @param observer - The observer to remove. When the last observer is removed, the in-flight
-   * fetch and its retries continue unless the query read its abort signal or the initial fetch
-   * is paused before its first attempt. Garbage collection is scheduled for cached queries.
+   * fetch stays alive for callers with a signal. Otherwise, it continues unless the query read
+   * its abort signal or the initial fetch is paused before its first attempt.
    */
   removeObserver(observer: QueryObserver<any, any, any, any, any>): void {
     const index = this.observers.indexOf(observer)
     if (index !== -1) {
       this.observers.splice(index, 1)
 
-      // An initial fetch paused before its first attempt hasn't had a chance to read the signal.
-      if (
-        !this.observers.length &&
-        this.#fetchPromise &&
-        (this.#retryer!.abortController ||
-          (this.state.fetchStatus === 'paused' &&
-            this.state.status === 'pending' &&
-            this.state.fetchFailureCount === 0))
-      ) {
-        this.cancel({ revert: true })
-      }
+      this.#cancelIfUnused()
 
       this.scheduleGc()
 
       this.#cache.notify({ type: 'observerRemoved', query: this, observer })
+    }
+  }
+
+  #cancelIfUnused(): void {
+    // An initial fetch paused before its first attempt hasn't had a chance to read the signal.
+    if (
+      !this.observers.length &&
+      !this.#signalCallers?.count &&
+      this.#fetchPromise &&
+      (this.#retryer!.abortController ||
+        (this.state.fetchStatus === 'paused' &&
+          this.state.status === 'pending' &&
+          this.state.fetchFailureCount === 0))
+    ) {
+      this.cancel({ revert: true })
     }
   }
 
@@ -692,7 +704,9 @@ export class Query<
    * @param options - Query options that replace the query's current options before fetching. They
    * are not applied when an in-flight fetch is reused.
    * @param fetchOptions - Set `cancelRefetch` to `false` to reuse an in-flight fetch instead of
-   * cancelling it, and `meta` to pass extra information to the query's behavior.
+   * cancelling it, and `meta` to pass extra information to the query's behavior. Aborting
+   * `signal` rejects this call with its reason while other callers with a signal or subscribed
+   * observers can continue waiting.
    * @returns A promise that resolves with the fetched data, or rejects with the fetch error. If the
    * fetch is cancelled with `revert` while the query has data, it resolves with the restored data
    * instead.
@@ -701,6 +715,11 @@ export class Query<
     options?: QueryOptions<TQueryFnData, TError, TData, TQueryKey>,
     fetchOptions?: FetchOptions<TQueryFnData>,
   ): Promise<TData> {
+    const signal = fetchOptions?.signal
+    if (signal?.aborted) {
+      return Promise.reject(signal.reason)
+    }
+
     // A cancelled fetch is always started again
     if (
       this.#fetchPromise &&
@@ -710,7 +729,7 @@ export class Query<
         fetchOptions.cancelRefetch === false)
     ) {
       // Return current promise if we are already fetching
-      return this.#fetchPromise
+      return this.#waitForFetch(this.#fetchPromise, signal)
     }
 
     // Silently cancel current fetch if the user wants to cancel refetch
@@ -851,6 +870,7 @@ export class Query<
           // Before anything is notified, so that a listener can't cancel the settled fetch
           if (this.#retryer === retryer) {
             this.#fetchPromise = this.#revertState = undefined
+            this.#signalCallers = undefined
           }
         }
         // this is more of a runtime guard
@@ -923,9 +943,37 @@ export class Query<
     if (this.#retryer === retryer) {
       // The query function can already need the promise
       this.#fetchPromise = fetchPromise
+      const result = this.#waitForFetch(fetchPromise, signal)
       retryer.start()
+      return result
     }
     return fetchPromise
+  }
+
+  #waitForFetch(fetch: Promise<TData>, signal?: AbortSignal): Promise<TData> {
+    if (!signal) {
+      return fetch
+    }
+
+    const callers = (this.#signalCallers ??= { count: 0 })
+    callers.count++
+    const { promise, resolve, reject } = Promise.withResolvers<TData>()
+    const onAbort = () => {
+      reject(signal.reason)
+      callers.count--
+      if (this.#signalCallers === callers) {
+        this.#cancelIfUnused()
+      }
+    }
+
+    fetch.then(resolve, reject)
+    // A cache listener can abort the caller during the fetch notification.
+    if (signal.aborted) {
+      onAbort()
+    } else {
+      signal.addEventListener('abort', onAbort)
+    }
+    return promise.finally(() => signal.removeEventListener('abort', onAbort))
   }
 
   #dispatch<TAction extends Action<TData, TError>>(

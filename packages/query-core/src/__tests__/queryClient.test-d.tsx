@@ -359,6 +359,20 @@ describe('queryClient', () => {
   })
 
   describe('query', () => {
+    it('should accept a caller signal without changing the selected type', () => {
+      const result = new QueryClient().query({
+        queryKey: ['key'],
+        signal: new AbortController().signal,
+        queryFn: ({ signal }) => {
+          expectTypeOf(signal).toEqualTypeOf<AbortSignal>()
+          return 'data'
+        },
+        select: (data) => data.length,
+      })
+
+      expectTypeOf(result).toEqualTypeOf<Promise<number>>()
+    })
+
     it('should allow passing select option', () => {
       const result = new QueryClient().query({
         queryKey: ['key'],
@@ -406,6 +420,20 @@ describe('queryClient', () => {
   })
 
   describe('infiniteQuery', () => {
+    it('should accept a caller signal without changing the page types', () => {
+      const result = new QueryClient().infiniteQuery({
+        queryKey: ['key'],
+        signal: new AbortController().signal,
+        queryFn: ({ pageParam }) => String(pageParam),
+        initialPageParam: 1,
+        getNextPageParam: () => undefined,
+      })
+
+      expectTypeOf(result).toEqualTypeOf<
+        Promise<InfiniteData<string, number>>
+      >()
+    })
+
     it('should allow passing select option', () => {
       const result = new QueryClient().infiniteQuery({
         queryKey: ['key'],

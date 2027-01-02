@@ -157,6 +157,30 @@ const query = useQuery({
 
 [//]: # 'Example6'
 
+## Cancelling a route loader
+
+Pass the loader's signal to `queryClient.query` or `queryClient.infiniteQuery`. For example, [TanStack Router](https://tanstack.com/router/latest/docs/framework/react/guide/data-loading#using-the-abort-signal) gives each loader an `abortController`.
+
+```tsx
+const productOptions = (id: string) =>
+  queryOptions({
+    queryKey: ['product', id],
+    queryFn: ({ signal }) => fetchProduct(id, { signal }),
+  })
+
+export const Route = createFileRoute('/products/$id')({
+  loader: ({ context, params, abortController }) =>
+    context.queryClient.query({
+      ...productOptions(params.id),
+      signal: abortController.signal,
+    }),
+})
+```
+
+The two signals have different jobs. The loader's signal controls how long that call waits. If the loader aborts, its promise rejects with `abortController.signal.reason`. The query function receives Query's own signal, which controls the shared request.
+
+If two loaders request the same product and one aborts, the other still gets the product. When the last caller with a signal leaves and no component is subscribed, the usual [cancellation rules](#default-behavior) apply. Calls without a signal do not keep the request alive.
+
 ## Manual Cancellation
 
 You might want to cancel a query manually. For example, if the request takes a long time to finish, you can allow the user to click a cancel button to stop the request. To do this, you just need to call `queryClient.cancelQueries({ queryKey })`, which will cancel the query and revert it back to its previous state. If you have consumed the `signal` passed to the query function, TanStack Query will additionally also cancel the Promise.
