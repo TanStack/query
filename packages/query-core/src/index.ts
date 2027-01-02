@@ -21,6 +21,7 @@ export {
 } from './notifyManager'
 export { onlineManager } from './onlineManager'
 export type { OnlineManager } from './onlineManager'
+export { PauseManager } from './pauseManager'
 export { QueriesObserver } from './queriesObserver'
 export { QueryCache } from './queryCache'
 export type { QueryCacheNotifyEvent } from './queryCache'
