@@ -1,4 +1,4 @@
-import { QueriesObserver } from '@tanstack/query-core'
+import { QueriesObserver, shouldThrowError } from '@tanstack/query-core'
 import {
   computed,
   getCurrentScope,
@@ -423,7 +423,7 @@ export function useQueries<
       (options as QueriesObserverOptions<TCombinedResult>).combine,
     )
 
-    return getCombinedResult(
+    const combinedResult = getCombinedResult(
       results.map((result, index) => {
         return {
           ...result,
@@ -438,9 +438,23 @@ export function useQueries<
         }
       }),
     )
+
+    return [results, combinedResult] as const
   }
 
-  const state = shallowRef(getOptimisticResult())
+  const [initialResults, initialCombinedResult] = getOptimisticResult()
+  const results = shallowRef({
+    queries: defaultedQueries.value,
+    results: initialResults,
+  })
+  const state = shallowRef(initialCombinedResult)
+
+  const updateState = () => {
+    const nextQueries = defaultedQueries.value
+    const [nextResults, nextCombinedResult] = getOptimisticResult()
+    results.value = { queries: nextQueries, results: nextResults }
+    state.value = nextCombinedResult
+  }
 
   let unsubscribe = () => {
     // noop
@@ -453,10 +467,10 @@ export function useQueries<
         if (!isRestoring) {
           unsubscribe()
           unsubscribe = observer.subscribe(() => {
-            state.value = getOptimisticResult()
+            updateState()
           })
 
-          state.value = getOptimisticResult()
+          updateState()
         }
       },
       { immediate: true },
@@ -465,7 +479,44 @@ export function useQueries<
 
   watch(defaultedQueries, (queriesValue) => {
     observer.setQueries(queriesValue)
-    state.value = getOptimisticResult()
+    updateState()
+  })
+
+  const getErrorsByQueryHash = (snapshot: typeof results.value) =>
+    new Map(
+      snapshot.results.flatMap((result, index) => {
+        const query = snapshot.queries[index]
+        return query ? [[query.queryHash, result.error] as const] : []
+      }),
+    )
+
+  let previousErrors = getErrorsByQueryHash(results.value)
+
+  // Handle error boundary
+  watch(results, (snapshot) => {
+    const errors = getErrorsByQueryHash(snapshot)
+    const resultToThrow = snapshot.results.find((result, index) => {
+      const query = snapshot.queries[index]
+      if (!query || !result.isError || result.isFetching) {
+        return false
+      }
+      if (
+        !previousErrors.has(query.queryHash) ||
+        previousErrors.get(query.queryHash) === result.error
+      ) {
+        return false
+      }
+      const cachedQuery = client.getQueryCache().get(query.queryHash)
+      return (
+        !!cachedQuery &&
+        shouldThrowError(query.throwOnError, [result.error, cachedQuery])
+      )
+    })
+    previousErrors = errors
+
+    if (resultToThrow) {
+      throw resultToThrow.error
+    }
   })
 
   onScopeDispose(() => {
