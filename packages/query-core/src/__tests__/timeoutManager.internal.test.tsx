@@ -27,6 +27,7 @@ describe('timeoutManager', () => {
   })
 
   afterEach(() => {
+    vi.useRealTimers()
     vi.restoreAllMocks()
     vi.resetModules()
   })
@@ -62,6 +63,36 @@ describe('timeoutManager', () => {
   })
 
   describe('setTimeoutProvider', () => {
+    it('should mark new data stale when the provider skipped the first timer', () => {
+      vi.useFakeTimers()
+      const provider = createMockProvider()
+      provider.setTimeout
+        .mockReturnValueOnce(undefined)
+        .mockImplementation((callback, delay) =>
+          window.setTimeout(callback, delay),
+        )
+      manager.setTimeoutProvider(provider)
+      const client = new core.QueryClient()
+      const queryKey = ['issues']
+      const observer = new core.QueryObserver(client, {
+        queryKey,
+        queryFn: () => 'data',
+        initialData: 'first',
+        gcTime: Infinity,
+        staleTime: 20,
+      })
+      const unsubscribe = observer.subscribe(core.noop)
+
+      vi.advanceTimersByTime(10)
+      client.setQueryData(queryKey, 'second')
+      vi.advanceTimersByTime(11)
+      expect(observer.getCurrentResult().isStale).toBe(false)
+      vi.advanceTimersByTime(10)
+      expect(observer.getCurrentResult().isStale).toBe(true)
+
+      unsubscribe()
+    })
+
     it('should clear the GC timer only once when two observers subscribe', () => {
       const provider = createMockProvider()
       provider.setTimeout.mockReturnValue(0)

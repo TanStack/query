@@ -122,7 +122,7 @@ export class QueryObserver<
   // It will be used to pass the previous data and query to the placeholder function between renders.
   #lastQueryWithDefinedData?: Query<TQueryFnData, TError, TQueryData, TQueryKey>
   // The timer can fire before the latest data becomes stale.
-  #staleAt?: number
+  #staleAt = 0
   #staleTimeoutId?: ManagedTimerId
   // Zero disables polling. Reset to undefined to restart it after a query change.
   #refetchInterval?: number
@@ -438,11 +438,11 @@ export class QueryObserver<
     const interval =
       (active && resolveValue(options.refetchInterval, query)) || 0
 
-    // New data becomes stale later than the old data. A timer that still runs then stays, and starts
-    // again when it fires: a new one for every update would cost more than the update itself.
+    // Keep an earlier timer until it fires. A provider can skip scheduling,
+    // so only a timer with a handle can check the new data later.
     if (
       staleAt !== this.#staleAt &&
-      !(this.#staleAt && staleAt > this.#staleAt && this.#staleAt > Date.now())
+      (this.#staleTimeoutId === undefined || staleAt < this.#staleAt)
     ) {
       this.#staleAt = staleAt
       if (this.#staleTimeoutId !== undefined) {
@@ -453,6 +453,7 @@ export class QueryObserver<
       if (staleAt > 0 && staleAt < Infinity) {
         this.#staleTimeoutId = getTimers()?.setTimeout(
           () => {
+            this.#staleTimeoutId = undefined
             this.updateResult()
             if (!this.#currentResult.isStale) {
               this.#updateTimers()
