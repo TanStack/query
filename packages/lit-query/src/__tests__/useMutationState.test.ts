@@ -181,6 +181,55 @@ describe('useMutationState', () => {
     provider.remove()
   })
 
+  it.each(['object', 'function'] as const)(
+    'should render the mutation states on the first provider-backed render with %s options',
+    async (optionsType) => {
+      const key = createKey()
+      const renders: Array<Array<string>> = []
+      const filters = { mutationKey: key }
+      void queryClient
+        .getMutationCache()
+        .build(queryClient, {
+          mutationKey: key,
+          mutationFn: () => sleep(10).then(() => 'data'),
+        })
+        .execute(undefined)
+
+      class Consumer extends LitElement {
+        readonly mutations = useMutationState(this, {
+          filters: optionsType === 'object' ? filters : () => filters,
+        })
+
+        override render() {
+          renders.push(this.mutations().map((state) => state.status))
+          return html`statuses:
+          ${this.mutations()
+            .map((state) => state.status)
+            .join(', ')}`
+        }
+      }
+
+      customElements.define(generateElementName(), Consumer)
+      const provider = document.createElement(
+        providerTagName,
+      ) as QueryClientProvider
+      provider.client = queryClient
+      const consumer = new Consumer()
+      provider.append(consumer)
+      container.append(provider)
+      await provider.updateComplete
+      await consumer.updateComplete
+
+      expect(renders).toStrictEqual([['pending']])
+
+      await vi.advanceTimersByTimeAsync(10)
+      expect(consumer.shadowRoot).toHaveTextContent('statuses: success')
+
+      consumer.mutations.destroy()
+      provider.remove()
+    },
+  )
+
   it('should prefer an explicit client over the provider context', async () => {
     const mutationKey = createKey()
     const providerClient = new QueryClient()

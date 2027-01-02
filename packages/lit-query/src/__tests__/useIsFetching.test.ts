@@ -88,6 +88,50 @@ describe('useIsFetching', () => {
     provider.remove()
   })
 
+  it.each(['object', 'function'] as const)(
+    'should render the fetching count on the first provider-backed render with %s options',
+    async (optionsType) => {
+      const key = createKey()
+      const renders: Array<number> = []
+      const filters = { queryKey: key }
+      void queryClient.query({
+        queryKey: key,
+        queryFn: () => sleep(10).then(() => 'data'),
+      })
+
+      class Consumer extends LitElement {
+        readonly fetching = useIsFetching(
+          this,
+          optionsType === 'object' ? filters : () => filters,
+        )
+
+        override render() {
+          renders.push(this.fetching())
+          return html`fetching: ${this.fetching()}`
+        }
+      }
+
+      customElements.define(generateElementName(), Consumer)
+      const provider = document.createElement(
+        providerTagName,
+      ) as QueryClientProvider
+      provider.client = queryClient
+      const consumer = new Consumer()
+      provider.append(consumer)
+      container.append(provider)
+      await provider.updateComplete
+      await consumer.updateComplete
+
+      expect(renders).toStrictEqual([1])
+
+      await vi.advanceTimersByTimeAsync(10)
+      expect(consumer.shadowRoot).toHaveTextContent('fetching: 0')
+
+      consumer.fetching.destroy()
+      provider.remove()
+    },
+  )
+
   it('should prefer an explicit client over the provider context', async () => {
     const key = createKey()
     const providerClient = new QueryClient()
