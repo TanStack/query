@@ -623,4 +623,36 @@ describe('useQueries', () => {
     await vi.advanceTimersByTimeAsync(0)
     expect(queryFn).toHaveBeenCalledTimes(6)
   })
+
+  it('should not bring back a removed query when another query changes', async () => {
+    const queryClient = new QueryClient()
+    const removedKey = createKey()
+    const otherKey = createKey()
+    queryClient.setQueryData(removedKey, 'removed')
+    queryClient.setQueryData(otherKey, 'old')
+    const queryFn = () => 'fetched'
+    const version = ref(1)
+    const queries = computed(() => [
+      {
+        queryKey: removedKey,
+        queryFn,
+        enabled: false,
+        meta: { version: version.value },
+      },
+      { queryKey: otherKey, queryFn, enabled: false },
+    ])
+    const state = useQueries({ queries }, queryClient)
+    await vi.advanceTimersByTimeAsync(0)
+    version.value++
+    await vi.advanceTimersByTimeAsync(0)
+
+    queryClient.removeQueries({ queryKey: removedKey })
+    queryClient.setQueryData(otherKey, 'new')
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(state.value).toMatchObject([{ data: 'removed' }, { data: 'new' }])
+    expect(
+      queryClient.getQueryCache().find({ queryKey: removedKey }),
+    ).toBeUndefined()
+  })
 })
