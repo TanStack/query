@@ -522,8 +522,8 @@
   color: #344054;
   border-radius: calc(var(--tsqd-font-size) * 0.25);
   font-size: calc(var(--tsqd-font-size) * 0.875);
-  padding: calc(var(--tsqd-font-size) * 0.25);
-  padding-left: calc(var(--tsqd-font-size) * 0.375);
+  padding: calc(var(--tsqd-font-size) * 0.25) calc(var(--tsqd-font-size) * 0.25)
+    calc(var(--tsqd-font-size) * 0.25) calc(var(--tsqd-font-size) * 0.375);
   align-items: center;
   font-weight: 500;
   border: 1px solid #d0d5dd;
