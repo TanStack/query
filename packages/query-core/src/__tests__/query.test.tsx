@@ -2417,6 +2417,31 @@ describe('query', () => {
     })
   })
 
+  it.each([
+    { retry: false, retries: 0 },
+    { retry: 0, retries: 0 },
+    { retry: 1, retries: 1 },
+  ])(
+    'should only call retryDelay when the query retries (retry: $retry)',
+    async ({ retry, retries }) => {
+      const error = new Error('failed')
+      const queryFn = vi.fn<() => Promise<never>>().mockRejectedValue(error)
+      const retryDelay = vi.fn<() => number>().mockReturnValue(10)
+      const promise = queryClient.query({
+        queryKey: createKey(),
+        queryFn,
+        retry,
+        retryDelay,
+      })
+      promise.catch(noop)
+
+      await vi.advanceTimersByTimeAsync(10)
+      await expect(promise).rejects.toBe(error)
+      expect(queryFn).toHaveBeenCalledTimes(retries + 1)
+      expect(retryDelay).toHaveBeenCalledTimes(retries)
+    },
+  )
+
   it.each(['retry', 'retryDelay'])(
     'should expose the error thrown by %s and fetch again afterwards',
     async (option) => {
