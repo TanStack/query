@@ -16,6 +16,7 @@ import type {
   QueryKey,
   QueryObserverOptions,
   QueryObserverResult,
+  QueryPersister,
 } from '@tanstack/query-core'
 import type { Snippet } from 'svelte'
 
@@ -46,7 +47,15 @@ export type CreateQueryOptions<
   TError = DefaultError,
   TData = TQueryFnData,
   TQueryKey extends QueryKey = QueryKey,
-> = CreateBaseQueryOptions<TQueryFnData, TError, TData, TQueryFnData, TQueryKey>
+> = OmitKeyof<
+  CreateBaseQueryOptions<TQueryFnData, TError, TData, TQueryFnData, TQueryKey>,
+  'persister'
+> & {
+  // `any` lets generic persisters like `persisterFn` be inferred inside an accessor
+  persister?: (
+    ...args: Parameters<QueryPersister<any, any>>
+  ) => NoInfer<TQueryFnData> | Promise<NoInfer<TQueryFnData>>
+}
 
 /** Result from createQuery */
 export type CreateQueryResult<

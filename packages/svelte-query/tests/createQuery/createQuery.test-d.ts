@@ -1,6 +1,12 @@
 import { createKey } from '@tanstack/query-test-utils'
 import { createQuery, queryOptions } from '@tanstack/svelte-query'
 import { describe, expectTypeOf, it } from 'vitest'
+import type {
+  Query,
+  QueryFunctionContext,
+  QueryKey,
+  QueryPersister,
+} from '@tanstack/query-core'
 
 describe('createQuery', () => {
   it('should return the correct states for a successful query', () => {
@@ -20,6 +26,29 @@ describe('createQuery', () => {
       expectTypeOf(query.data).toEqualTypeOf<string>()
       expectTypeOf(query.error).toEqualTypeOf<Error | null>()
     }
+  })
+
+  it('should allow a per-query persister', () => {
+    const persister = undefined as unknown as <T, TQueryKey extends QueryKey>(
+      queryFn: (context: QueryFunctionContext<TQueryKey>) => T | Promise<T>,
+      context: QueryFunctionContext<TQueryKey>,
+      query: Query,
+    ) => Promise<T>
+
+    const query = createQuery(() => ({
+      queryKey: createKey(),
+      queryFn: () => Promise.resolve(['todo']),
+      persister,
+    }))
+
+    expectTypeOf(query.data).toEqualTypeOf<Array<string> | undefined>()
+
+    createQuery(() => ({
+      queryKey: createKey(),
+      queryFn: () => Promise.resolve(['todo']),
+      // @ts-expect-error persister returns number, queryFn returns string[]
+      persister: undefined as unknown as QueryPersister<number>,
+    }))
   })
 
   describe('initialData', () => {
