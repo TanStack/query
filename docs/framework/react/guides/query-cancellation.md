@@ -159,27 +159,49 @@ const query = useQuery({
 
 ## Cancelling a route loader
 
-Pass the loader's signal to `queryClient.query` or `queryClient.infiniteQuery`. For example, [TanStack Router](https://tanstack.com/router/latest/docs/framework/react/guide/data-loading#using-the-abort-signal) gives each loader an `abortController`.
+When you navigate away from a page that is still loading, Query can stop requests that the next page no longer needs. Pass the [TanStack Router loader's signal](https://tanstack.com/router/latest/docs/framework/react/guide/data-loading#using-the-abort-signal) to `queryClient.query` or `queryClient.infiniteQuery`. Inside `queryFn`, pass **Query's own signal** to `fetch` so Query can keep a shared request running.
 
-```tsx
+For example, a comparison page loads two products in parallel. Each product has its own query key.
+
+```ts
 const productOptions = (id: string) =>
   queryOptions({
     queryKey: ['product', id],
-    queryFn: ({ signal }) => fetchProduct(id, { signal }),
+    queryFn: async ({ signal }) => {
+      const response = await fetch(`/api/products/${id}`, { signal })
+      if (!response.ok) throw new Error('Failed to load product')
+      return response.json()
+    },
   })
 
-export const Route = createFileRoute('/products/$id')({
+export const Route = createFileRoute('/compare/$left/$right')({
   loader: ({ context, params, abortController }) =>
-    context.queryClient.query({
-      ...productOptions(params.id),
-      signal: abortController.signal,
-    }),
+    Promise.all(
+      [params.left, params.right].map((id) =>
+        context.queryClient.query({
+          ...productOptions(id),
+          signal: abortController.signal,
+        }),
+      ),
+    ),
 })
 ```
 
-If you navigate away while the product is loading, Router aborts the loader's signal. Query then checks whether anyone still needs the product. If no other loader with a signal or subscribed component needs it, Query aborts the signal passed to `fetchProduct`. Pass that signal to `fetch` to stop the network request.
+### When two loaders share a request
 
-If another loader still needs the product, the request continues and both calls can resolve. If Query cancels the fetch, it restores the previous data and resolves with that data, or rejects with `CancelledError` if there was no data. If the query function ignores its signal, the request can still finish and populate the cache.
+With [preloading on hover](https://tanstack.com/router/latest/docs/framework/react/guide/preloading) enabled, the same loader can run twice with different parameters and different signals. Suppose the cache is empty and all requests are still pending.
+
+1. Hover over the link to `/compare/1/2`. Router preloads the page and Query starts requests for products 1 and 2.
+2. Click the link to `/compare/1/3`. Query reuses the request for product 1 and starts a request for product 3.
+3. Switch to `/compare/1/2`. Router reuses the preload and aborts the loader for `/compare/1/3`. Query cancels only the request for product 3. The requests for products 1 and 2 continue.
+
+Both calls for product 1 can resolve, even the one from the cancelled loader. Aborting a loader tells Query that the loader no longer needs the result. It does not reject that call independently.
+
+### What the promise returns
+
+- If the loader's signal is already aborted when you call `queryClient.query` or `queryClient.infiniteQuery`, the promise rejects with `signal.reason` before Query reads the cache or starts a request.
+- During a fetch, the request continues while another caller with a signal or a subscribed component still needs it.
+- When the last such caller or component leaves, the [default cancellation behavior](#default-behavior) applies. If the query function reads its signal, Query cancels the fetch and restores the previous data. The promise resolves with that data or rejects with `CancelledError` if there was no data. If the query function ignores its signal, the request can still finish and populate the cache.
 
 ## Manual Cancellation
 

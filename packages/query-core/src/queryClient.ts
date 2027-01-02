@@ -490,9 +490,13 @@ export class QueryClient {
    * `staleTime`), the cached data is returned without fetching. Otherwise, the query is fetched
    * and the promise resolves once the fetch settles. If a `select` function is provided, it is
    * applied to the data in both cases (cached or freshly fetched) before it is returned.
+   *
    * An already aborted `signal` rejects the call with `signal.reason`. During a fetch, aborting
-   * the signal works like unsubscribing an observer. If another caller with a signal or a
-   * subscribed observer still needs the fetch, both calls can still receive the result.
+   * a signal works like unsubscribing an observer. If two loaders request the same key with
+   * different signals and one aborts, both calls can still resolve. When the last caller with
+   * a signal leaves and no observers remain, Query cancels the fetch if the query function
+   * read its own signal. The promise then resolves with the previous data or rejects with
+   * `CancelledError` if there was no data.
    *
    * Unlike a reactive observer, retries are disabled by default here (`retry: false`) unless
    * explicitly configured, since there is no component to catch a thrown error and retry through
