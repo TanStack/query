@@ -25,8 +25,11 @@ declare module '@tanstack/react-query' {
     isLoading: boolean
     isError: boolean
   }
-  export function useQuery<TData = unknown>(options: {
-    queryKey: ReadonlyArray<unknown>
-    queryFn?: QueryFunction<TData> | SkipToken
+  export function useQuery<
+    TData = unknown,
+    TQueryKey extends ReadonlyArray<unknown> = ReadonlyArray<unknown>,
+  >(options: {
+    queryKey: TQueryKey
+    queryFn?: QueryFunction<TData, TQueryKey> | SkipToken
   }): UseQueryResult<TData>
 }

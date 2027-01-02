@@ -368,6 +368,64 @@ ruleTester.run('no-void-query-fn', rule, {
         }
       `,
     },
+    {
+      name: 'generic context-taking data overload precedes unknown void overload',
+      code: normalizeIndent`
+        import { useQuery } from '@tanstack/react-query'
+        import type { QueryFunctionContext } from '@tanstack/react-query'
+
+        declare function load<T extends QueryFunctionContext>(
+          context: T,
+        ): Promise<string>
+        declare function load(context: unknown): void
+
+        function Component() {
+          const query = useQuery({
+            queryKey: ['test'],
+            queryFn: load,
+          })
+          return null
+        }
+      `,
+    },
+    {
+      name: 'parameterized QueryFunctionContext generic overload precedes unknown void overload',
+      code: normalizeIndent`
+        import { useQuery } from '@tanstack/react-query'
+        import type { QueryFunctionContext } from '@tanstack/react-query'
+
+        declare function load<TKey extends ReadonlyArray<string>>(
+          context: QueryFunctionContext<TKey>,
+        ): Promise<string>
+        declare function load(context: unknown): void
+
+        function Component() {
+          const query = useQuery({
+            queryKey: ['test'] as const,
+            queryFn: load,
+          })
+          return null
+        }
+      `,
+    },
+    {
+      name: 'two-argument rest tuple void overload precedes single-argument context data overload',
+      code: normalizeIndent`
+        import { useQuery } from '@tanstack/react-query'
+        import type { QueryFunctionContext } from '@tanstack/react-query'
+
+        declare function load(...args: [QueryFunctionContext, number]): void
+        declare function load(context: QueryFunctionContext): Promise<string>
+
+        function Component() {
+          const query = useQuery({
+            queryKey: ['test'],
+            queryFn: load,
+          })
+          return null
+        }
+      `,
+    },
   ],
   invalid: [
     {
@@ -706,6 +764,63 @@ ruleTester.run('no-void-query-fn', rule, {
           const query = useQuery({
             queryKey: ['test'],
             queryFn: enabled ? badLoad : skipToken,
+          })
+          return null
+        }
+      `,
+      errors: [{ messageId: 'noVoidReturn' }],
+    },
+    {
+      name: 'overloaded queryFn with rest parameter returning void before unknown string overload',
+      code: normalizeIndent`
+        import { useQuery } from '@tanstack/react-query'
+        import type { QueryFunctionContext } from '@tanstack/react-query'
+
+        declare function load(...contexts: Array<QueryFunctionContext>): void
+        declare function load(context: unknown): string
+
+        function Component() {
+          const query = useQuery({
+            queryKey: ['test'],
+            queryFn: load,
+          })
+          return null
+        }
+      `,
+      errors: [{ messageId: 'noVoidReturn' }],
+    },
+    {
+      name: 'overloaded queryFn with explicit this parameter returning void before zero-arg string overload',
+      code: normalizeIndent`
+        import { useQuery } from '@tanstack/react-query'
+        import type { QueryFunctionContext } from '@tanstack/react-query'
+
+        declare function load(this: void, context: QueryFunctionContext): void
+        declare function load(): string
+
+        function Component() {
+          const query = useQuery({
+            queryKey: ['test'],
+            queryFn: load,
+          })
+          return null
+        }
+      `,
+      errors: [{ messageId: 'noVoidReturn' }],
+    },
+    {
+      name: 'overloaded queryFn with optional-element rest tuple returning void before unknown string overload',
+      code: normalizeIndent`
+        import { useQuery } from '@tanstack/react-query'
+        import type { QueryFunctionContext } from '@tanstack/react-query'
+
+        declare function load(...args: [QueryFunctionContext, number?]): void
+        declare function load(context: unknown): string
+
+        function Component() {
+          const query = useQuery({
+            queryKey: ['test'],
+            queryFn: load,
           })
           return null
         }
