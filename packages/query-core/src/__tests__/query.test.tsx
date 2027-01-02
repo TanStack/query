@@ -2417,23 +2417,27 @@ describe('query', () => {
   })
 
   it.each(['retry', 'retryDelay'])(
-    'should fail when %s throws, and fetch again afterwards',
+    'should expose the error thrown by %s and fetch again afterwards',
     async (option) => {
+      const callbackError = new Error(`${option} failed`)
       const observer = new QueryObserver(queryClient, {
         queryKey: createKey(),
         queryFn: vi
           .fn<() => Promise<string>>()
           .mockRejectedValueOnce(new TypeError('Failed to fetch'))
           .mockResolvedValue('data'),
-        // Expects an HTTP error, but a network error has no `response`
-        [option]: (_: number, error: any) => error.response.status !== 404,
+        [option]: () => {
+          throw callbackError
+        },
       })
       const unsubscribe = observer.subscribe(vi.fn())
       await vi.advanceTimersByTimeAsync(0)
-      expect(observer.getCurrentResult()).toMatchObject({
+      const result = observer.getCurrentResult()
+      expect(result).toMatchObject({
         status: 'error',
         fetchStatus: 'idle',
       })
+      expect(result.error).toBe(callbackError)
 
       void observer.refetch()
       await vi.advanceTimersByTimeAsync(0)
