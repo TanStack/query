@@ -5,6 +5,8 @@ import {
 import { QueryClient, noop } from '@tanstack/query-core'
 import { createKey, sleep } from '@tanstack/query-test-utils'
 import { LitElement, html } from 'lit'
+import { repeat } from 'lit/directives/repeat.js'
+import { html as staticHtml, unsafeStatic } from 'lit/static-html.js'
 import {
   afterEach,
   beforeAll,
@@ -1074,6 +1076,388 @@ describe('createMutationController', () => {
     provider.remove()
   })
 
+  it.each([
+    { optionsType: 'object', useGetter: false },
+    { optionsType: 'getter', useGetter: true },
+  ])(
+    'should keep following an in-flight mutation when the host is moved by repeat with $optionsType options',
+    async ({ useGetter }) => {
+      const rowTagName = generateElementName()
+      const rowTag = unsafeStatic(rowTagName)
+      const onSuccess = vi.fn<(data: string) => void>()
+
+      class Row extends LitElement {
+        static override properties = { rowId: { attribute: false } }
+
+        declare rowId: string
+
+        readonly options = {
+          mutationFn: (value: string) => sleep(10).then(() => value),
+        }
+
+        readonly mutation = createMutationController(
+          this,
+          useGetter ? () => this.options : this.options,
+        )
+
+        override render() {
+          return html`status: ${this.mutation().status}`
+        }
+      }
+
+      class List extends LitElement {
+        static override properties = { ids: { attribute: false } }
+
+        declare ids: Array<string>
+
+        constructor() {
+          super()
+          this.ids = ['1', '2', '3']
+        }
+
+        override render() {
+          return html`${repeat(
+            this.ids,
+            (id) => id,
+            (id) => staticHtml`<${rowTag} .rowId=${id}></${rowTag}>`,
+          )}`
+        }
+      }
+
+      customElements.define(rowTagName, Row)
+      customElements.define(generateElementName(), List)
+
+      const provider = document.createElement(
+        providerTagName,
+      ) as QueryClientProvider
+      provider.client = queryClient
+      const list = new List()
+      provider.append(list)
+      container.append(provider)
+      await vi.advanceTimersByTimeAsync(0)
+
+      const getRows = () =>
+        Array.from(list.renderRoot.querySelectorAll<Row>(rowTagName))
+      const row = getRows()[2]!
+
+      row.mutation.mutate('saved', { onSuccess: (data) => onSuccess(data) })
+      await vi.advanceTimersByTimeAsync(0)
+      expect(row.shadowRoot).toHaveTextContent('status: pending')
+
+      list.ids = ['3', '1', '2']
+      await vi.advanceTimersByTimeAsync(0)
+      expect(getRows()[0]).toBe(row)
+      expect(row.shadowRoot).toHaveTextContent('status: pending')
+
+      await vi.advanceTimersByTimeAsync(10)
+      expect(row.shadowRoot).toHaveTextContent('status: success')
+      expect(row.mutation().data).toBe('saved')
+      expect(onSuccess).toHaveBeenCalledTimes(1)
+      expect(onSuccess).toHaveBeenCalledWith('saved')
+
+      provider.remove()
+    },
+  )
+
+  it('should show the result of a mutation that settled while the host was detached from its provider', async () => {
+    class Consumer extends LitElement {
+      readonly mutation = createMutationController(this, {
+        mutationFn: (value: number) => sleep(10).then(() => value + 1),
+      })
+
+      override render() {
+        return html`status: ${this.mutation().status}`
+      }
+    }
+
+    customElements.define(generateElementName(), Consumer)
+    const provider = document.createElement(
+      providerTagName,
+    ) as QueryClientProvider
+    provider.client = queryClient
+    const consumer = new Consumer()
+    provider.append(consumer)
+    container.append(provider)
+    await vi.advanceTimersByTimeAsync(0)
+
+    consumer.mutation.mutate(1)
+    await vi.advanceTimersByTimeAsync(0)
+    expect(consumer.shadowRoot).toHaveTextContent('status: pending')
+
+    consumer.remove()
+    await vi.advanceTimersByTimeAsync(10)
+
+    provider.append(consumer)
+    await vi.advanceTimersByTimeAsync(0)
+    expect(consumer.shadowRoot).toHaveTextContent('status: success')
+    expect(consumer.mutation().data).toBe(2)
+
+    provider.remove()
+  })
+
+  it('should run a mutation started while the host is removed and show its result after reconnecting', async () => {
+    const mutationFn = vi.fn<(value: number) => Promise<number>>((value) =>
+      sleep(10).then(() => value + 1),
+    )
+
+    class Consumer extends LitElement {
+      readonly mutation = createMutationController(this, { mutationFn })
+
+      override render() {
+        return html`data: ${this.mutation().data}`
+      }
+    }
+
+    customElements.define(generateElementName(), Consumer)
+    const provider = document.createElement(
+      providerTagName,
+    ) as QueryClientProvider
+    provider.client = queryClient
+    const consumer = new Consumer()
+    provider.append(consumer)
+    container.append(provider)
+    await vi.advanceTimersByTimeAsync(0)
+
+    consumer.mutation.mutate(1)
+    await vi.advanceTimersByTimeAsync(10)
+    expect(consumer.shadowRoot).toHaveTextContent('data: 2')
+
+    consumer.remove()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(consumer.mutation().data).toBe(2)
+
+    const secondMutation = consumer.mutation.mutateAsync(2)
+    await vi.advanceTimersByTimeAsync(10)
+    await expect(secondMutation).resolves.toBe(3)
+    consumer.mutation.mutate(3)
+    await vi.advanceTimersByTimeAsync(10)
+    expect(mutationFn).toHaveBeenCalledTimes(3)
+
+    provider.append(consumer)
+    await vi.advanceTimersByTimeAsync(0)
+    expect(consumer.shadowRoot).toHaveTextContent('data: 4')
+
+    provider.remove()
+  })
+
+  it('should reset the mutation when reset is called in connectedCallback after a move', async () => {
+    class Consumer extends LitElement {
+      readonly mutation = createMutationController(this, {
+        mutationFn: (value: number) => sleep(10).then(() => value + 1),
+      })
+
+      override connectedCallback() {
+        super.connectedCallback()
+        this.mutation.reset()
+      }
+
+      override render() {
+        return html`status: ${this.mutation().status}`
+      }
+    }
+
+    customElements.define(generateElementName(), Consumer)
+    const provider = document.createElement(
+      providerTagName,
+    ) as QueryClientProvider
+    provider.client = queryClient
+    const consumer = new Consumer()
+    provider.append(consumer)
+    container.append(provider)
+    await vi.advanceTimersByTimeAsync(0)
+
+    consumer.mutation.mutate(1)
+    await vi.advanceTimersByTimeAsync(10)
+    expect(consumer.shadowRoot).toHaveTextContent('status: success')
+
+    provider.append(consumer)
+    await vi.advanceTimersByTimeAsync(0)
+    expect(consumer.shadowRoot).toHaveTextContent('status: idle')
+
+    provider.remove()
+  })
+
+  it('should reset the mutation when reset is called while the host is removed', async () => {
+    class Consumer extends LitElement {
+      readonly mutation = createMutationController(this, {
+        mutationFn: (value: number) => sleep(10).then(() => value + 1),
+      })
+
+      override render() {
+        return html`status: ${this.mutation().status}`
+      }
+    }
+
+    customElements.define(generateElementName(), Consumer)
+    const provider = document.createElement(
+      providerTagName,
+    ) as QueryClientProvider
+    provider.client = queryClient
+    const consumer = new Consumer()
+    provider.append(consumer)
+    container.append(provider)
+    await vi.advanceTimersByTimeAsync(0)
+
+    consumer.mutation.mutate(1)
+    await vi.advanceTimersByTimeAsync(10)
+    expect(consumer.shadowRoot).toHaveTextContent('status: success')
+
+    consumer.remove()
+    consumer.mutation.reset()
+    expect(consumer.mutation().status).toBe('idle')
+
+    provider.append(consumer)
+    await vi.advanceTimersByTimeAsync(0)
+    expect(consumer.shadowRoot).toHaveTextContent('status: idle')
+
+    provider.remove()
+  })
+
+  it('should use the latest getter options for a mutation started while the host is removed', async () => {
+    const save = vi.fn<(id: string) => Promise<string>>((id) =>
+      sleep(10).then(() => id),
+    )
+
+    class Consumer extends LitElement {
+      static override properties = { todoId: { attribute: false } }
+
+      declare todoId: string
+
+      readonly mutation = createMutationController(this, () => {
+        const id = this.todoId
+        return { mutationFn: () => save(id) }
+      })
+
+      override render() {
+        return html`status: ${this.mutation().status}`
+      }
+    }
+
+    customElements.define(generateElementName(), Consumer)
+    const provider = document.createElement(
+      providerTagName,
+    ) as QueryClientProvider
+    provider.client = queryClient
+    const consumer = new Consumer()
+    consumer.todoId = '1'
+    provider.append(consumer)
+    container.append(provider)
+    await vi.advanceTimersByTimeAsync(0)
+
+    consumer.remove()
+    consumer.todoId = '2'
+    await vi.advanceTimersByTimeAsync(0)
+
+    consumer.mutation.mutate()
+    await vi.advanceTimersByTimeAsync(10)
+    expect(save).toHaveBeenCalledTimes(1)
+    expect(save).toHaveBeenCalledWith('2')
+
+    provider.remove()
+  })
+
+  it('should drop an in-flight mutation and reject new ones when destroyed under a provider', async () => {
+    const mutationFn = vi.fn<(value: number) => Promise<number>>((value) =>
+      sleep(10).then(() => value + 1),
+    )
+
+    class Consumer extends LitElement {
+      readonly mutation = createMutationController(this, { mutationFn })
+
+      override render() {
+        return html`status: ${this.mutation().status}`
+      }
+    }
+
+    customElements.define(generateElementName(), Consumer)
+    const provider = document.createElement(
+      providerTagName,
+    ) as QueryClientProvider
+    provider.client = queryClient
+    const consumer = new Consumer()
+    provider.append(consumer)
+    container.append(provider)
+    await vi.advanceTimersByTimeAsync(0)
+
+    consumer.mutation.mutate(1)
+    await vi.advanceTimersByTimeAsync(0)
+    expect(consumer.mutation().status).toBe('pending')
+
+    consumer.mutation.destroy()
+    expect(consumer.mutation().status).toBe('idle')
+    expect(() => consumer.mutation.mutate(2)).toThrow(
+      /No QueryClient available/,
+    )
+    await expect(consumer.mutation.mutateAsync(3)).rejects.toThrow(
+      /No QueryClient available/,
+    )
+
+    await vi.advanceTimersByTimeAsync(10)
+    expect(consumer.mutation().status).toBe('idle')
+    expect(mutationFn).toHaveBeenCalledTimes(1)
+
+    provider.remove()
+  })
+
+  it.each([
+    { optionsType: 'object', useGetter: false },
+    { optionsType: 'getter', useGetter: true },
+  ])(
+    'should not render the previous result under a provider with a different client with $optionsType options',
+    async ({ useGetter }) => {
+      const renderedStatuses: Array<string> = []
+
+      class Consumer extends LitElement {
+        static override properties = { label: { attribute: false } }
+
+        declare label: string
+
+        readonly options = {
+          mutationFn: (value: number) => sleep(10).then(() => value + 1),
+        }
+
+        readonly mutation = createMutationController(
+          this,
+          useGetter ? () => this.options : this.options,
+        )
+
+        override render() {
+          renderedStatuses.push(this.mutation().status)
+          return html`${this.label}: ${this.mutation().status}`
+        }
+      }
+
+      customElements.define(generateElementName(), Consumer)
+      const providerA = document.createElement(
+        providerTagName,
+      ) as QueryClientProvider
+      providerA.client = queryClient
+      const providerB = document.createElement(
+        providerTagName,
+      ) as QueryClientProvider
+      providerB.client = new QueryClient()
+      const consumer = new Consumer()
+      providerA.append(consumer)
+      container.append(providerA, providerB)
+      await vi.advanceTimersByTimeAsync(0)
+
+      consumer.mutation.mutate(1)
+      await vi.advanceTimersByTimeAsync(10)
+      expect(renderedStatuses.at(-1)).toBe('success')
+      renderedStatuses.length = 0
+
+      // The property change queues the host update before the move.
+      consumer.label = 'moved'
+      providerB.append(consumer)
+      await vi.advanceTimersByTimeAsync(0)
+      expect(consumer.shadowRoot).toHaveTextContent('moved: idle')
+      expect(new Set(renderedStatuses)).toStrictEqual(new Set(['idle']))
+
+      providerA.remove()
+      providerB.remove()
+    },
+  )
+
   it('should reconnect mutation controller under a different provider and bind the new nearest client', async () => {
     const key = createKey()
     const clientA = new QueryClient()
@@ -1113,6 +1497,8 @@ describe('createMutationController', () => {
     providerB.append(consumer)
     container.append(providerB)
     await providerB.updateComplete
+    await consumer.updateComplete
+    expect(consumer.mutation().status).toBe('idle')
 
     const secondMutation = consumer.mutation.mutateAsync(2)
     await vi.advanceTimersByTimeAsync(10)
