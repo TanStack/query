@@ -34,6 +34,11 @@
       "types": "./build/index.d.ts",
       "default": "./build/index.js"
     },
+    "./internal": {
+      "@tanstack/custom-condition": "./src/internal.ts",
+      "types": "./build/internal.d.ts",
+      "default": "./build/internal.js"
+    },
     "./package.json": "./package.json"
   },
   "sideEffects": false,

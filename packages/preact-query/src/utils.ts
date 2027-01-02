@@ -1,4 +1,5 @@
-import { noop, subscribeToSnapshot } from '@tanstack/query-core'
+import { noop } from '@tanstack/query-core'
+import { subscribeToSnapshot } from '@tanstack/query-core/internal'
 import { useCallback, useEffect, useLayoutEffect, useState } from 'preact/hooks'
 
 /**

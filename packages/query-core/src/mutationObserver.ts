@@ -80,8 +80,8 @@ export class MutationObserver<
    * `pending`, its options are updated in place except for `scope`. The
    * pending mutation keeps its place in the queue. A new scope applies
    * to the next `mutate` call.
-   * @param options - The new mutation observer options. They are defaulted with {@link
-   * defaultMutationOptions} before being applied.
+   * @param options - The new mutation observer options. The observer applies the client's
+   * mutation defaults and any defaults for the mutation key.
    * @example
    * ```ts
    * observer.setOptions({

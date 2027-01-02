@@ -1,4 +1,4 @@
-import { hydrateQueries } from '@tanstack/query-core'
+import { hydrateQueries } from '@tanstack/query-core/internal'
 import { Fragment } from 'preact'
 import { useEffect, useMemo, useRef } from 'preact/hooks'
 import { useQueryClient } from './QueryClientProvider'

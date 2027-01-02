@@ -3,11 +3,11 @@ import {
   QueryClient,
   QueryObserver,
   defaultQueryFn,
-  fetchOptimistic,
   focusManager,
   keepPreviousData,
   noop,
 } from '@tanstack/query-core'
+import { fetchOptimistic } from '@tanstack/query-core/internal'
 import { createKey, sleep } from '@tanstack/query-test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { setIsServer } from './utils'

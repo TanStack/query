@@ -1,4 +1,4 @@
-import { fetchOptimistic } from '@tanstack/query-core'
+import { fetchOptimistic } from '@tanstack/query-core/internal'
 import {
   computed,
   getCurrentScope,

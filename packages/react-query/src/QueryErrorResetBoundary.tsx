@@ -1,5 +1,5 @@
 'use client'
-import { resolveValue } from '@tanstack/query-core'
+import { resolveValue } from '@tanstack/query-core/internal'
 import * as React from 'react'
 
 // CONTEXT

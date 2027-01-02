@@ -708,6 +708,7 @@ function keepResult<TResult extends object>(
  * or result, and returns a promise that resolves with the `QueryObserverResult` for that fetch.
  * The promise also resolves when the query receives data from the cache while the fetch is
  * pending.
+ * @internal
  * @param client - The `QueryClient` that owns the query.
  * @param observer - The observer that computes the result.
  * @param options - The observer options of the query to fetch.

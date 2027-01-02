@@ -1,8 +1,5 @@
-import {
-  QueryClient,
-  defaultMutationOptions,
-  skipToken,
-} from '@tanstack/query-core'
+import { QueryClient, skipToken } from '@tanstack/query-core'
+import { defaultMutationOptions } from '@tanstack/query-core/internal'
 import { assertType, describe, expectTypeOf, it } from 'vitest'
 import type {
   DataTag,

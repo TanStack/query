@@ -336,6 +336,7 @@ export function hydrate(
 
 /**
  * Restores queries from a dehydrated state into the client's query cache.
+ * @internal
  * @param client - The client whose query cache is restored into.
  * @param queries - The dehydrated queries, for example `dehydrate(client).queries`.
  * @param options - Query defaults and the data deserializer. Mutation options do not apply.

@@ -2,8 +2,8 @@ import {
   QueryClient,
   QueryObserver,
   defaultQueryFn,
-  fetchOptimistic,
 } from '@tanstack/query-core'
+import { fetchOptimistic } from '@tanstack/query-core/internal'
 import { createKey } from '@tanstack/query-test-utils'
 import {
   afterEach,

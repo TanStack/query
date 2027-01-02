@@ -1,5 +1,3 @@
-/* istanbul ignore file */
-
 export { focusManager } from './focusManager'
 export type { FocusManager } from './focusManager'
 export { environmentManager } from './environmentManager'
@@ -9,24 +7,19 @@ export {
   dehydrate,
   dehydrateQuery,
   hydrate,
-  hydrateQueries,
 } from './hydration'
 export { InfiniteQueryObserver } from './infiniteQueryObserver'
 export { MutationCache } from './mutationCache'
 export type { MutationCacheNotifyEvent } from './mutationCache'
 export { MutationObserver } from './mutationObserver'
-export {
-  defaultScheduler,
-  notifyManager,
-  subscribeToSnapshot,
-} from './notifyManager'
+export { defaultScheduler, notifyManager } from './notifyManager'
 export { onlineManager } from './onlineManager'
 export type { OnlineManager } from './onlineManager'
 export { QueriesObserver } from './queriesObserver'
 export { QueryCache } from './queryCache'
 export type { QueryCacheNotifyEvent } from './queryCache'
 export { QueryClient } from './queryClient'
-export { QueryObserver, fetchOptimistic } from './queryObserver'
+export { QueryObserver } from './queryObserver'
 export type { QueryObserverResultReader } from './queryObserver'
 export { CancelledError } from './retryer'
 export {
@@ -44,7 +37,6 @@ export {
   noop,
   partialMatchKey,
   replaceEqualDeep,
-  resolveValue,
   defaultQueryFn,
   skipToken,
 } from './utils'
@@ -64,7 +56,7 @@ export type {
   DehydrateOptions,
   HydrateOptions,
 } from './hydration'
-export { Mutation, defaultMutationOptions } from './mutation'
+export { Mutation } from './mutation'
 export type { MutationState } from './mutation'
 export type { MutationCacheConfig } from './mutationCache'
 export type {

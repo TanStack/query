@@ -1,8 +1,8 @@
 ---
-'@tanstack/query-core': minor
+'@tanstack/query-core': patch
 '@tanstack/react-query': patch
 '@tanstack/preact-query': patch
 '@tanstack/solid-query': patch
 ---
 
-Add `hydrateQueries(client, queries, options)` to restore query state. Use it in the React and Preact hydration boundaries and in Solid's query hydration so bundles can omit mutation restoration when they only hydrate queries.
+React, Preact, and Solid can now restore queries without bundling the code that restores mutations. To restore dehydrated state directly in application code, continue to use `hydrate`.

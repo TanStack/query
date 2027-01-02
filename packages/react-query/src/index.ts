@@ -1,5 +1,3 @@
-/* istanbul ignore file */
-
 // Re-export core
 // oxlint-disable-next-line eslint-js/no-restricted-syntax
 export * from '@tanstack/query-core'

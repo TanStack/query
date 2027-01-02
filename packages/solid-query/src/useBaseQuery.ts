@@ -1,7 +1,8 @@
 // Had to disable the lint rule because isServer type is defined as false
 // in solid-js/web package. I'll create a GitHub issue with them to see
 // why that happens.
-import { hydrateQueries, notifyManager } from '@tanstack/query-core'
+import { notifyManager } from '@tanstack/query-core'
+import { hydrateQueries } from '@tanstack/query-core/internal'
 import {
   createComputed,
   createMemo,
