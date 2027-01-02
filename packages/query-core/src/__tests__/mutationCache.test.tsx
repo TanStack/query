@@ -1,4 +1,5 @@
 import {
+  CancelledError,
   MutationCache,
   MutationObserver,
   QueryClient,
@@ -570,6 +571,30 @@ describe('mutationCache', () => {
 
       expect(testCache.getAll()).toHaveLength(1)
       expect(testCache.getAll()[0]?.options.mutationKey).toStrictEqual(key)
+    })
+
+    it('should cancel queued scoped mutations so their promises settle', async () => {
+      const testCache = new MutationCache()
+      const testClient = new QueryClient({ mutationCache: testCache })
+      const onError = vi.fn<() => void>()
+
+      executeMutation(
+        testClient,
+        { scope: { id: 'scope' }, mutationFn: () => sleep(10) },
+        undefined,
+      )
+      const queued = executeMutation(
+        testClient,
+        { scope: { id: 'scope' }, mutationFn: () => sleep(10), onError },
+        undefined,
+      ).catch((error: unknown) => error)
+      await vi.advanceTimersByTimeAsync(0)
+
+      testCache.clear()
+      await vi.advanceTimersByTimeAsync(10)
+
+      await expect(queued).resolves.toBeInstanceOf(CancelledError)
+      expect(onError).toHaveBeenCalledTimes(1)
     })
   })
 
