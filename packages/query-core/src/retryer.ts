@@ -126,6 +126,7 @@ export const createRetryer = <TData = unknown, TError = DefaultError>(
 ): Retryer<TData> => {
   let failureCount = 0
   let isPaused: boolean
+  let stopped = false
   let resume: (() => void) | undefined
 
   const deferred = Promise.withResolvers<TData>()
@@ -141,55 +142,63 @@ export const createRetryer = <TData = unknown, TError = DefaultError>(
 
   // Called to start, when a retry delay is over, and when a paused run continues
   const attempt = async () => {
-    if (isCancelled()) {
-      return
-    }
-
-    const paused = !canStart()
-    if (paused) {
-      // Waits for a promise, so that the run continues in the async context that started it and not
-      // in the one of the event that resumes it. Two microtasks, so that the code which awaits a
-      // mutation runs before the next mutation of the same scope.
-      void new Promise<void>((resolveWait) => {
-        resume = resolveWait
-      })
-        .then()
-        .then(attempt)
-    }
-
-    if (isPaused !== paused) {
-      isPaused = paused
-      onPause(paused)
-    }
-
-    // A listener can cancel the fetch when it resumes.
-    if (paused || isCancelled()) {
+    if (stopped || isCancelled()) {
       return
     }
 
     try {
-      deferred.resolve(await fn())
-    } catch (error) {
-      // Do we need to retry the request?
-      const retry = options.retry ?? 3
-      if (
-        !isCancelled() &&
-        (typeof retry === 'function'
-          ? retry(failureCount, error as TError)
-          : retry === true || failureCount < (retry as number)) &&
-        getTimers()?.setTimeout(
-          attempt,
-          resolveValue(options.retryDelay, failureCount, error as TError) ??
-            // By default, 1 second that doubles for each retry, up to 30 seconds. The random factor
-            // from 80% to 100% spreads the retries of many clients.
-            Math.min(1000 * 2 ** failureCount, 30000) *
-              (1 - Math.random() * 0.2),
-        ) !== undefined
-      ) {
-        onFail(++failureCount, error as TError)
-      } else {
-        deferred.reject(error)
+      const paused = !canStart()
+      if (paused) {
+        // Waits for a promise, so that the run continues in the async context that started it and not
+        // in the one of the event that resumes it. Two microtasks, so that the code which awaits a
+        // mutation runs before the next mutation of the same scope.
+        void new Promise<void>((resolveWait) => {
+          resume = resolveWait
+        })
+          .then()
+          .then(attempt)
       }
+
+      if (isPaused !== paused) {
+        isPaused = paused
+        onPause(paused)
+      }
+
+      // A listener can cancel the fetch when it resumes.
+      if (paused || isCancelled()) {
+        return
+      }
+
+      try {
+        deferred.resolve(await fn())
+      } catch (error) {
+        // Do we need to retry the request?
+        const retry = options.retry ?? 3
+        if (
+          !isCancelled() &&
+          (typeof retry === 'function'
+            ? retry(failureCount, error as TError)
+            : retry === true || failureCount < (retry as number)) &&
+          // The retry callback can cancel the run.
+          !isCancelled() &&
+          getTimers()?.setTimeout(
+            attempt,
+            resolveValue(options.retryDelay, failureCount, error as TError) ??
+              // By default, 1 second that doubles for each retry, up to 30 seconds. The random factor
+              // from 80% to 100% spreads the retries of many clients.
+              Math.min(1000 * 2 ** failureCount, 30000) *
+                (1 - Math.random() * 0.2),
+          ) !== undefined
+        ) {
+          onFail(++failureCount, error as TError)
+        } else {
+          deferred.reject(error)
+        }
+      }
+    } catch (error) {
+      // A listener can throw after a retry has already been scheduled.
+      stopped = true
+      deferred.reject(error)
     }
   }
 
