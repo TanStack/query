@@ -166,6 +166,13 @@ export function useBaseQuery<
   let observerResult = observer().getOptimisticResult(defaultedOptions())
   const [state, setState] =
     createStore<QueryObserverResult<TData, TError>>(observerResult)
+  let lastReconciliation:
+    | {
+        query: Query<TQueryFnData, TError, TQueryData, TQueryKey>
+        callback: unknown
+        data: ResourceData['data']
+      }
+    | undefined
 
   const createServerSubscriber = (
     resolve: (
@@ -213,17 +220,38 @@ export function useBaseQuery<
    * @param res - The observer result to write.
    */
   function setStateWithReconciliation(res: typeof observerResult) {
-    const opts = observer().options
+    const obs = observer()
+    const opts = obs.options
     // @ts-expect-error - Reconcile option is not correctly typed internally
     const reconcileOptions = opts.reconcile
 
     setState((store) => {
-      return reconcileFn(
+      const query =
+        typeof reconcileOptions === 'function'
+          ? obs.getCurrentQuery()
+          : undefined
+      const data = query ? res.data : undefined
+
+      if (
+        lastReconciliation &&
+        lastReconciliation.query === query &&
+        lastReconciliation.callback === reconcileOptions &&
+        (res === store || Object.is(lastReconciliation.data, data))
+      ) {
+        return { ...res, data: store.data } as typeof res
+      }
+
+      const result = reconcileFn(
         store,
         res,
         reconcileOptions === undefined ? false : reconcileOptions,
         opts.queryHash,
       )
+      lastReconciliation =
+        query && data !== undefined
+          ? { query, callback: reconcileOptions, data }
+          : undefined
+      return result
     })
   }
 
