@@ -1,6 +1,6 @@
 {
   "name": "@tanstack/angular-query-devtools",
-  "version": "5.109.0",
+  "version": "5.109.1",
   "description": "Developer tools to interact with and visualize the TanStack Angular Query cache",
   "author": "Arnoud de Vries",
   "license": "MIT",

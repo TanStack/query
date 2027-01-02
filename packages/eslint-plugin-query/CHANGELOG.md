@@ -1,5 +1,9 @@
 # @tanstack/eslint-plugin-query
 
+## 5.109.1
+
+No changes in this release.
+
 ## 5.109.0
 
 ### Minor Changes

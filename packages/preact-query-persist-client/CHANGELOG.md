@@ -1,5 +1,13 @@
 # @tanstack/preact-query-persist-client
 
+## 5.109.1
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @tanstack/preact-query@5.109.1
+  - @tanstack/query-persist-client-core@5.109.1
+
 ## 5.109.0
 
 ### Patch Changes

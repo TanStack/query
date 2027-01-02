@@ -1,5 +1,12 @@
 # @tanstack/react-query-next-experimental
 
+## 5.109.1
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @tanstack/react-query@5.109.1
+
 ## 5.109.0
 
 ### Patch Changes

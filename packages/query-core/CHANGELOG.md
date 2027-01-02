@@ -1,5 +1,13 @@
 # @tanstack/query-core
 
+## 5.109.1
+
+### Patch Changes
+
+- [#12956](https://github.com/TanStack/query/pull/12956) [`490a3cd`](https://github.com/TanStack/query/commit/490a3cd6f0808079aec7768a63e6f32e6006815d) - Garbage collect mutations that settle while their `MutationObserver` has no listeners.
+
+- [#12957](https://github.com/TanStack/query/pull/12957) [`e322467`](https://github.com/TanStack/query/commit/e322467f80117f0e69176c662f7a79d5297b78f7) - Keep a pending mutation in its original `scope` when the observer's `scope` option changes, so mutations queued behind it still run.
+
 ## 5.109.0
 
 No changes in this release.
