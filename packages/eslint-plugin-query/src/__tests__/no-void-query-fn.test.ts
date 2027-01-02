@@ -350,6 +350,24 @@ ruleTester.run('no-void-query-fn', rule, {
         }
       `,
     },
+    {
+      name: 'overloaded queryFn with 0-arg void overload and context-taking data overload with skipToken',
+      code: normalizeIndent`
+        import { skipToken, useQuery } from '@tanstack/react-query'
+        import type { QueryFunctionContext } from '@tanstack/react-query'
+
+        declare function load(): void
+        declare function load(context: QueryFunctionContext): Promise<string>
+
+        function Component({ enabled }: { enabled: boolean }) {
+          const query = useQuery<string>({
+            queryKey: ['test'],
+            queryFn: enabled ? load : skipToken,
+          })
+          return null
+        }
+      `,
+    },
   ],
   invalid: [
     {
@@ -651,21 +669,45 @@ ruleTester.run('no-void-query-fn', rule, {
       errors: [{ messageId: 'noVoidReturn' }],
     },
     {
-      name: 'queryFn union with incompatible parameters where one branch returns void',
+      name: 'queryFn union of overloaded functions where one branch returns void',
       code: normalizeIndent`
         import { queryOptions } from '@tanstack/react-query'
 
+        declare const byNumber: {
+          (id: number): void
+          (id: number, extra: number): void
+        }
+        declare const bySlug: {
+          (slug: string): { slug: string }
+          (slug: string, extra: string): { slug: string }
+        }
+
         function buildOptions(byId: boolean) {
-          const fn: ((id: number) => void) | ((slug: string) => { slug: string }) = byId
-            ? (id: number) => {
-                console.log(id)
-              }
-            : (slug: string) => ({ slug })
+          const fn: typeof byNumber | typeof bySlug = byId ? byNumber : bySlug
 
           return queryOptions({
             queryKey: ['test', byId],
             queryFn: fn,
           })
+        }
+      `,
+      errors: [{ messageId: 'noVoidReturn' }],
+    },
+    {
+      name: 'overloaded queryFn whose context-taking overload returns void',
+      code: normalizeIndent`
+        import { skipToken, useQuery } from '@tanstack/react-query'
+        import type { QueryFunctionContext } from '@tanstack/react-query'
+
+        declare function badLoad(a: string, b: number): Promise<string>
+        declare function badLoad(context: QueryFunctionContext): void
+
+        function Component({ enabled }: { enabled: boolean }) {
+          const query = useQuery({
+            queryKey: ['test'],
+            queryFn: enabled ? badLoad : skipToken,
+          })
+          return null
         }
       `,
       errors: [{ messageId: 'noVoidReturn' }],
