@@ -12,6 +12,7 @@ import {
   createRenderEffect,
   createSignal,
 } from 'solid-js'
+import * as solid from 'solid-js'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   mockOnlineManagerIsOnline,
@@ -1914,5 +1915,24 @@ describe('useMutation', () => {
     fireEvent.click(rendered.getByRole('button', { name: /mutate/i }))
     await vi.advanceTimersByTimeAsync(10)
     expect(queryClient.getQueryState(key)?.isInvalidated).toBe(true)
+  })
+
+  it('should create the observer inside untrack so Solid 2 does not report STRICT_READ_UNTRACKED', async () => {
+    // Solid 1 does not emit the diagnostic, so assert the property that makes
+    // Solid 2 quiet: the initial client()/options() reads run inside untrack.
+    const untrackSpy = vi.spyOn(solid, 'untrack')
+
+    function Page() {
+      const mutation = useMutation(() => ({
+        mutationFn: () => Promise.resolve('mutation'),
+      }))
+      return <button onClick={() => mutation.mutate()}>mutate</button>
+    }
+
+    renderWithClient(queryClient, () => <Page />)
+
+    expect(untrackSpy).toHaveBeenCalled()
+
+    untrackSpy.mockRestore()
   })
 })

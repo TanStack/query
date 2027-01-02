@@ -23,6 +23,7 @@ import {
   createSignal,
   on,
 } from 'solid-js'
+import * as solid from 'solid-js'
 import { reconcile } from 'solid-js/store'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
@@ -5724,5 +5725,25 @@ describe('useQuery', () => {
     await vi.advanceTimersByTimeAsync(10)
     expect(queryFn).toHaveBeenCalledTimes(1)
     expect(rendered.getByText('data: post 1')).toBeInTheDocument()
+  })
+
+  it('should create the observer inside untrack so Solid 2 does not report STRICT_READ_UNTRACKED', async () => {
+    // Solid 1 does not emit the diagnostic, so assert the property that makes
+    // Solid 2 quiet: the initial client()/options() reads run inside untrack.
+    const untrackSpy = vi.spyOn(solid, 'untrack')
+
+    function Page() {
+      const state = useQuery(() => ({
+        queryKey: ['test'],
+        queryFn: () => Promise.resolve('data'),
+      }))
+      return <div>{state.data ?? 'none'}</div>
+    }
+
+    renderWithClient(queryClient, () => <Page />)
+
+    expect(untrackSpy).toHaveBeenCalled()
+
+    untrackSpy.mockRestore()
   })
 })

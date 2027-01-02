@@ -9,6 +9,7 @@ import {
   createSignal,
   on,
   onCleanup,
+  untrack,
 } from 'solid-js'
 import { createStore, reconcile, unwrap } from 'solid-js/store'
 import { isServer } from 'solid-js/web'
@@ -160,7 +161,7 @@ export function useBaseQuery<
   const initialOptions = defaultedOptions()
 
   const [observer, setObserver] = createSignal(
-    new Observer(client(), defaultedOptions()),
+    untrack(() => new Observer(client(), defaultedOptions())),
   )
 
   let observerResult = observer().getOptimisticResult(defaultedOptions())
