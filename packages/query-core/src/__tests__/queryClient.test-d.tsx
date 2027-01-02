@@ -359,24 +359,14 @@ describe('queryClient', () => {
   })
 
   describe('query', () => {
-    it('should accept a caller signal without changing the selected type', () => {
+    it('should allow passing select option', () => {
       const result = new QueryClient().query({
         queryKey: ['key'],
         signal: new AbortController().signal,
         queryFn: ({ signal }) => {
           expectTypeOf(signal).toEqualTypeOf<AbortSignal>()
-          return 'data'
+          return Promise.resolve('string')
         },
-        select: (data) => data.length,
-      })
-
-      expectTypeOf(result).toEqualTypeOf<Promise<number>>()
-    })
-
-    it('should allow passing select option', () => {
-      const result = new QueryClient().query({
-        queryKey: ['key'],
-        queryFn: () => Promise.resolve('string'),
         select: (data) => data.length,
       })
 
@@ -420,20 +410,6 @@ describe('queryClient', () => {
   })
 
   describe('infiniteQuery', () => {
-    it('should accept a caller signal without changing the page types', () => {
-      const result = new QueryClient().infiniteQuery({
-        queryKey: ['key'],
-        signal: new AbortController().signal,
-        queryFn: ({ pageParam }) => String(pageParam),
-        initialPageParam: 1,
-        getNextPageParam: () => undefined,
-      })
-
-      expectTypeOf(result).toEqualTypeOf<
-        Promise<InfiniteData<string, number>>
-      >()
-    })
-
     it('should allow passing select option', () => {
       const result = new QueryClient().infiniteQuery({
         queryKey: ['key'],
@@ -451,6 +427,7 @@ describe('queryClient', () => {
     it('should allow passing pages', async () => {
       const result = await new QueryClient().infiniteQuery({
         queryKey: ['key'],
+        signal: new AbortController().signal,
         queryFn: () => Promise.resolve({ count: 1 }),
         getNextPageParam: () => 1,
         initialPageParam: 1,

@@ -177,9 +177,9 @@ export const Route = createFileRoute('/products/$id')({
 })
 ```
 
-The two signals have different jobs. The loader's signal controls how long that call waits. If the loader aborts, its promise rejects with `abortController.signal.reason`. The query function receives Query's own signal, which controls the shared request.
+If you navigate away while the product is loading, Router aborts the loader's signal. Query then checks whether anyone still needs the product. If no other loader with a signal or subscribed component needs it, Query aborts the signal passed to `fetchProduct`. Pass that signal to `fetch` to stop the network request.
 
-If two loaders request the same product and one aborts, the other still gets the product. When the last caller with a signal leaves and no component is subscribed, the usual [cancellation rules](#default-behavior) apply. Calls without a signal do not keep the request alive.
+If another loader still needs the product, the request continues and both calls can resolve. If Query cancels the fetch, it restores the previous data and resolves with that data, or rejects with `CancelledError` if there was no data. If the query function ignores its signal, the request can still finish and populate the cache.
 
 ## Manual Cancellation
 

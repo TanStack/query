@@ -790,9 +790,9 @@ export interface QueryExecuteOptions<
    */
   initialPageParam?: never
   /**
-   * Aborting this optional signal rejects this call with `signal.reason`. Each pending call
-   * with a signal keeps the fetch alive like a subscribed observer. The query function still
-   * receives the shared fetch's own signal. Calls without a signal do not keep a fetch alive.
+   * Keeps the fetch in use until this signal aborts. The query function receives its own signal.
+   * An already aborted signal rejects the call with its reason. Once the fetch starts, all
+   * callers share its outcome, even if one of them aborts.
    */
   signal?: AbortSignal
   /**

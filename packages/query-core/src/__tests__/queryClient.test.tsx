@@ -759,184 +759,160 @@ describe('queryClient', () => {
     })
   })
 
-  describe('query', () => {
-    const fetchProduct: QueryFunction<string> = ({ signal }) => {
+  describe('caller cancellation', () => {
+    const queryKey = createKey()
+    const queryFn = vi.fn<QueryFunction<string>>(({ signal }) => {
       signal.throwIfAborted()
       return 'product'
-    }
+    })
+    const options = { queryKey, queryFn }
 
-    it('should reject only the aborted caller of a shared fetch', async () => {
-      const first = new AbortController()
-      const second = new AbortController()
-      const queryKey = createKey()
-      const { promise, resolve } = Promise.withResolvers<string>()
-      const queryFn = vi.fn<QueryFunction<string>>(async ({ signal }) => {
-        const data = await promise
-        signal.throwIfAborted()
-        return data
-      })
-      const options = { queryKey, queryFn }
-      const a = queryClient.query({ ...options, signal: first.signal })
-      const b = queryClient.query({ ...options, signal: second.signal })
-
-      first.abort(new Error('Navigation cancelled'))
-      await expect(a).rejects.toBe(first.signal.reason)
-      resolve('product')
-      await expect(b).resolves.toBe('product')
-      expect(queryFn).toHaveBeenCalledTimes(1)
-      expect(queryClient.getQueryData(queryKey)).toBe('product')
+    beforeEach(() => {
+      queryFn.mockClear()
     })
 
-    it('should abort the shared fetch when its last caller leaves', async () => {
-      const first = new AbortController()
-      const second = new AbortController()
-      const queryKey = createKey()
-      queryClient.setQueryData(queryKey, 'cached')
-      const queryFn = vi.fn<QueryFunction<string>>(fetchProduct)
-      const a = queryClient.query({ queryKey, queryFn, signal: first.signal })
-      const b = queryClient.query({ queryKey, queryFn, signal: second.signal })
-      const shared = queryFn.mock.calls[0]![0].signal
+    const load = () => {
+      const controller = new AbortController()
+      const result = queryClient.query({
+        ...options,
+        signal: controller.signal,
+      })
+      return { controller, result }
+    }
 
-      expect(shared).not.toBe(first.signal)
-      expect(shared).not.toBe(second.signal)
-      first.abort()
-      expect(shared.aborted).toBe(false)
-      second.abort()
-      expect(shared.aborted).toBe(true)
-      await expect(a).rejects.toBe(first.signal.reason)
-      await expect(b).rejects.toBe(second.signal.reason)
+    it('aborts the product request when the loader aborts during the initial fetch', async () => {
+      const abortController = new AbortController()
+      const fetchProduct = vi.fn<QueryFunction<string>>(
+        ({ signal }) =>
+          new Promise((_, reject) => {
+            signal.addEventListener('abort', () => reject(signal.reason))
+          }),
+      )
+
+      const result = queryClient.query({
+        queryKey,
+        queryFn: fetchProduct,
+        signal: abortController.signal,
+      })
+      const requestSignal = fetchProduct.mock.calls[0]![0].signal
+      expect(requestSignal.aborted).toBe(false)
+
+      abortController.abort()
+
+      expect(requestSignal.aborted).toBe(true)
+      await expect(result).rejects.toBeInstanceOf(CancelledError)
       expect(queryClient.getQueryState(queryKey)).toMatchObject({
-        data: 'cached',
         fetchStatus: 'idle',
+        data: undefined,
         error: null,
       })
     })
 
-    it('should keep the fetch alive when a component leaves before the loader', async () => {
-      const queryKey = createKey()
-      const controller = new AbortController()
-      const observer = new QueryObserver(queryClient, {
-        queryKey,
-        queryFn: fetchProduct,
-      })
-      const unsubscribe = observer.subscribe(noop)
-      const result = queryClient.query({ queryKey, signal: controller.signal })
+    it('resolves both calls when one loader still needs the product', async () => {
+      const first = load()
+      const second = load()
 
-      unsubscribe()
-
-      await expect(result).resolves.toBe('product')
+      first.controller.abort()
+      await expect(first.result).resolves.toBe('product')
+      await expect(second.result).resolves.toBe('product')
+      expect(queryFn).toHaveBeenCalledTimes(1)
+      expect(queryClient.getQueryData(queryKey)).toBe('product')
     })
 
-    it('should keep the fetch alive when the loader leaves before a component', async () => {
-      const controller = new AbortController()
-      const options = { queryKey: createKey(), queryFn: fetchProduct }
-      const result = queryClient.query({
-        ...options,
-        signal: controller.signal,
-      })
+    it('aborts the shared fetch only when both loaders leave', async () => {
+      const first = load()
+      const second = load()
+      const shared = queryFn.mock.calls[0]![0].signal
+
+      first.controller.abort()
+      expect(shared.aborted).toBe(false)
+      second.controller.abort()
+      expect(shared.aborted).toBe(true)
+      await expect(first.result).rejects.toBeInstanceOf(CancelledError)
+      await expect(second.result).rejects.toBeInstanceOf(CancelledError)
+    })
+
+    it('returns the cached data when the loader cancels a refetch', async () => {
+      queryClient.setQueryData(queryKey, 'cached')
+      const { controller, result } = load()
+      controller.abort()
+
+      await expect(result).resolves.toBe('cached')
+      expect(queryClient.getQueryData(queryKey)).toBe('cached')
+    })
+
+    it('keeps the fetch alive for a mounted component', async () => {
+      const { controller, result } = load()
       const observer = new QueryObserver(queryClient, options)
       const unsubscribe = observer.subscribe(noop)
 
       controller.abort()
-
-      await expect(result).rejects.toBe(controller.signal.reason)
+      await expect(result).resolves.toBe('product')
       expect(observer.getCurrentResult().data).toBe('product')
       unsubscribe()
     })
 
-    it('should reject an already aborted call before starting a fetch', async () => {
-      const signal = AbortSignal.abort()
-      const queryFn = vi.fn<() => string>(() => 'data')
-      await expect(
-        queryClient.query({ queryKey: createKey(), queryFn, signal }),
-      ).rejects.toBe(signal.reason)
-      expect(queryFn).not.toHaveBeenCalled()
-    })
-
-    it('should cache the result when the query function ignores cancellation', async () => {
-      const controller = new AbortController()
-      const queryKey = createKey()
-      const { promise, resolve } = Promise.withResolvers<string>()
-      const options = { queryKey, queryFn: () => promise }
-      const loader = queryClient.query({
-        ...options,
-        signal: controller.signal,
-      })
-      const prefetch = queryClient.query(options)
-      controller.abort()
-
-      await expect(loader).rejects.toBe(controller.signal.reason)
-      resolve('product')
-      await prefetch
-      expect(queryClient.getQueryData(queryKey)).toBe('product')
-    })
-
-    it('should cancel a paused initial fetch when the loader leaves', async () => {
-      mockOnlineManagerIsOnline(false)
-      const controller = new AbortController()
-      const queryKey = createKey()
-      const result = queryClient.query({
-        queryKey,
-        queryFn: () => 'data',
-        signal: controller.signal,
-      })
-      expect(queryClient.getQueryState(queryKey)?.fetchStatus).toBe('paused')
-      controller.abort()
-
-      await expect(result).rejects.toBe(controller.signal.reason)
-      expect(queryClient.getQueryState(queryKey)?.fetchStatus).toBe('idle')
-    })
-
-    it('should keep a replacement fetch alive for the original caller', async () => {
-      const controller = new AbortController()
-      const queryKey = createKey()
-      queryClient.setQueryData(queryKey, 'cached')
-      const queryFn = vi.fn<QueryFunction<string>>(fetchProduct)
-      const observer = new QueryObserver(queryClient, { queryKey, queryFn })
-      const unsubscribe = observer.subscribe(noop)
-      const result = queryClient.query({
-        queryKey,
-        queryFn,
-        signal: controller.signal,
-      })
-      const replacement = observer.refetch()
+    it('keeps the fetch alive for a loader after unmount', async () => {
+      const unsubscribe = new QueryObserver(queryClient, options).subscribe(
+        noop,
+      )
+      const { result } = load()
       unsubscribe()
 
       await expect(result).resolves.toBe('product')
-      await replacement
+    })
+
+    it('keeps a replacement fetch alive for the original loader', async () => {
+      queryClient.setQueryData(queryKey, 'cached')
+      const observer = new QueryObserver(queryClient, options)
+      const unsubscribe = observer.subscribe(noop)
+      const { result } = load()
+      void observer.refetch()
+      unsubscribe()
+
+      await expect(result).resolves.toBe('product')
       expect(queryFn).toHaveBeenCalledTimes(2)
     })
 
-    it('should not let an old signal cancel a new fetch after cancelQueries', async () => {
-      const controller = new AbortController()
-      const options = { queryKey: createKey(), queryFn: fetchProduct }
-      const first = queryClient.query({ ...options, signal: controller.signal })
-      const cancelled = queryClient.cancelQueries({
-        queryKey: options.queryKey,
-      })
-      const next = queryClient.query(options)
-      controller.abort()
-
-      await expect(first).rejects.toBe(controller.signal.reason)
-      await cancelled
-      await expect(next).resolves.toBe('product')
+    it('skips the fetch if the signal was already aborted', async () => {
+      const signal = AbortSignal.abort()
+      await expect(queryClient.query({ ...options, signal })).rejects.toBe(
+        signal.reason,
+      )
+      expect(queryFn).not.toHaveBeenCalled()
     })
 
-    it('should not keep a cancellable fetch alive for a call without a signal', async () => {
-      const controller = new AbortController()
-      const options = { queryKey: createKey(), queryFn: fetchProduct }
-      const prefetch = queryClient.query(options)
-      const loader = queryClient.query({
-        ...options,
-        signal: controller.signal,
-      })
-
+    it('cancels a paused initial fetch when the loader leaves', async () => {
+      mockOnlineManagerIsOnline(false)
+      const { controller, result } = load()
+      expect(queryClient.getQueryState(queryKey)?.fetchStatus).toBe('paused')
       controller.abort()
 
-      await expect(loader).rejects.toBe(controller.signal.reason)
-      await expect(prefetch).rejects.toBeInstanceOf(CancelledError)
+      await expect(result).rejects.toBeInstanceOf(CancelledError)
+      expect(queryClient.getQueryState(queryKey)?.fetchStatus).toBe('idle')
     })
 
+    it('does not let an old signal cancel a new fetch after cancelQueries', async () => {
+      const { controller, result } = load()
+      void queryClient.cancelQueries({ queryKey })
+      const next = load()
+      controller.abort()
+
+      await expect(result).rejects.toBeInstanceOf(CancelledError)
+      await expect(next.result).resolves.toBe('product')
+    })
+
+    it('caches the result when the query function ignores cancellation', async () => {
+      queryFn.mockReturnValueOnce('product')
+      const { controller, result } = load()
+      controller.abort()
+
+      await expect(result).resolves.toBe('product')
+      expect(queryClient.getQueryData(queryKey)).toBe('product')
+    })
+  })
+
+  describe('query', () => {
     it('should not type-error with strict query key', async () => {
       type StrictData = 'data'
       type StrictQueryKey = ['strict', ...ReturnType<typeof createKey>]
@@ -1395,7 +1371,7 @@ describe('queryClient', () => {
         signal: controller.signal,
       })
 
-      await expect(result).rejects.toBe(controller.signal.reason)
+      await expect(result).rejects.toBeInstanceOf(CancelledError)
       expect(queryFn).toHaveBeenCalledTimes(1)
       expect(queryFn.mock.calls[0]![0].signal.aborted).toBe(true)
     })

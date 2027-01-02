@@ -62,7 +62,6 @@ describe('query', () => {
   describe('FetchOptions', () => {
     it('should type its initialPromise from its data type', () => {
       expectTypeOf<FetchOptions<{ value: string }>>().toEqualTypeOf<{
-        signal?: AbortSignal
         cancelRefetch?: boolean
         meta?: FetchMeta
         initialPromise?: Promise<{ value: string }>
@@ -184,6 +183,7 @@ describe('query', () => {
             ReadonlyArray<unknown>
           >,
           fetchOptions?: FetchOptions<{ value: string }>,
+          signal?: AbortSignal,
         ]
       >()
     })
