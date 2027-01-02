@@ -766,6 +766,11 @@ export class QueryObserver<
       | QueryObserverResult<TData, TError>
       | undefined
 
+    const { state } = this.#currentQuery
+    if (state.fetchStatus === 'idle' && !this.#currentQuery.isFetched()) {
+      this.#currentQueryInitialState = state
+    }
+
     const nextResult = this.createResult(this.#currentQuery, this.options)
 
     this.#currentResultOptions = this.options
