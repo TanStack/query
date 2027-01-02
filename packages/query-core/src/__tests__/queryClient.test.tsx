@@ -1695,6 +1695,33 @@ describe('queryClient', () => {
   })
 
   describe('refetchQueries', () => {
+    it('should not fetch a query that was only written', async () => {
+      const key = createKey()
+      queryClient.setQueryData(key, 'data')
+
+      const onSettled = vi.fn<() => void>()
+      void queryClient.refetchQueries({ queryKey: key }).then(onSettled)
+      await vi.advanceTimersByTimeAsync(0)
+      expect(onSettled).toHaveBeenCalledTimes(1)
+
+      await vi.advanceTimersByTimeAsync(10_000)
+      expect(queryClient.getQueryState(key)).toMatchObject({
+        status: 'success',
+        error: null,
+      })
+    })
+
+    it('should fetch a written query that gets its query function from the defaults', async () => {
+      const key = createKey()
+      queryClient.setQueryDefaults(key, {
+        queryFn: () => Promise.resolve('fetched'),
+      })
+      queryClient.setQueryData(key, 'written')
+
+      await queryClient.refetchQueries({ queryKey: key })
+      expect(queryClient.getQueryData(key)).toBe('fetched')
+    })
+
     it('should not refetch if all observers are disabled', async () => {
       const key = createKey()
       const queryFn = vi
@@ -2029,6 +2056,22 @@ describe('queryClient', () => {
   })
 
   describe('invalidateQueries', () => {
+    it('should not fetch a hydrated query without a query function', async () => {
+      const key = createKey()
+      const serverClient = new QueryClient()
+      serverClient.setQueryData(key, 'data')
+      hydrate(queryClient, dehydrate(serverClient))
+
+      void queryClient.invalidateQueries({ refetchType: 'all' })
+      await vi.advanceTimersByTimeAsync(10_000)
+
+      expect(queryClient.getQueryState(key)).toMatchObject({
+        status: 'success',
+        error: null,
+        isInvalidated: true,
+      })
+    })
+
     it('should refetch active queries by default', async () => {
       const key1 = createKey()
       const key2 = createKey()
