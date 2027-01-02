@@ -362,7 +362,11 @@ describe('queryClient', () => {
     it('should allow passing select option', () => {
       const result = new QueryClient().query({
         queryKey: ['key'],
-        queryFn: () => Promise.resolve('string'),
+        signal: new AbortController().signal,
+        queryFn: ({ signal }) => {
+          expectTypeOf(signal).toEqualTypeOf<AbortSignal>()
+          return Promise.resolve('string')
+        },
         select: (data) => data.length,
       })
 
@@ -423,6 +427,7 @@ describe('queryClient', () => {
     it('should allow passing pages', async () => {
       const result = await new QueryClient().infiniteQuery({
         queryKey: ['key'],
+        signal: new AbortController().signal,
         queryFn: () => Promise.resolve({ count: 1 }),
         getNextPageParam: () => 1,
         initialPageParam: 1,

@@ -491,6 +491,13 @@ export class QueryClient {
    * and the promise resolves once the fetch settles. If a `select` function is provided, it is
    * applied to the data in both cases (cached or freshly fetched) before it is returned.
    *
+   * An already aborted `signal` rejects the call with `signal.reason`. During a fetch, aborting
+   * a signal works like unsubscribing an observer. If two loaders request the same key with
+   * different signals and one aborts, both calls can still resolve. When the last caller with
+   * a signal leaves and no observers remain, Query cancels the fetch if the query function
+   * read its own signal. The promise then resolves with the previous data or rejects with
+   * `CancelledError` if there was no data.
+   *
    * Unlike a reactive observer, retries are disabled by default here (`retry: false`) unless
    * explicitly configured, since there is no component to catch a thrown error and retry through
    * re-render.
@@ -560,18 +567,19 @@ export class QueryClient {
     TQueryData = TQueryFnData,
     TQueryKey extends QueryKey = QueryKey,
     TPageParam = never,
-  >(
-    options: QueryExecuteOptions<
-      TQueryFnData,
-      TError,
-      TData,
-      TQueryData,
-      TQueryKey,
-      TPageParam
-    >,
-  ): Promise<TData | undefined> {
-    // A copy, because `retry` is set below and an observer can use the same options
-    const defaultedOptions = this.defaultQueryOptions({ ...options })
+  >({
+    signal,
+    ...options
+  }: QueryExecuteOptions<
+    TQueryFnData,
+    TError,
+    TData,
+    TQueryData,
+    TQueryKey,
+    TPageParam
+  >): Promise<TData | undefined> {
+    signal?.throwIfAborted()
+    const defaultedOptions = this.defaultQueryOptions(options)
     let queryData: TQueryData | undefined
 
     if (options.queryFn === skipToken) {
@@ -592,7 +600,7 @@ export class QueryClient {
       )
 
       queryData = isStale
-        ? await query.fetch(defaultedOptions)
+        ? await query.fetch(defaultedOptions, undefined, signal)
         : (query.state.data as TQueryData)
     }
 
@@ -608,6 +616,7 @@ export class QueryClient {
    * Requires `initialPageParam` and `getNextPageParam`. Use `pages` to specify how many
    * pages to fetch. If you omit `pages`, the client fetches up to the number of cached
    * pages, or one page if the cache has no pages.
+   * The optional `signal` follows the same cancellation rules as {@link QueryClient#query}.
    * If shared infinite query options contain `skipToken` as their `queryFn`, the call skips fetching
    * and resolves with existing data or `undefined` on a cache miss. Use {@link QueryClient#getQueryData}
    * to read the cache directly.

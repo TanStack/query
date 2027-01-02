@@ -790,6 +790,12 @@ export interface QueryExecuteOptions<
    */
   initialPageParam?: never
   /**
+   * Keeps the fetch in use until this signal aborts. The query function receives its own signal.
+   * An already aborted signal rejects the call with its reason. Once the fetch starts, all
+   * callers share its outcome, even if one of them aborts.
+   */
+  signal?: AbortSignal
+  /**
    * This option can be used to transform or select a part of the data returned by the query function. It affects
    * the value this call resolves with, but does not affect what gets stored in the query cache.
    */

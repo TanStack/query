@@ -443,6 +443,8 @@ const articleRoute = new Route({
 })
 ```
 
+To cancel requests when the user navigates away, pass `abortController.signal` from the loader to `queryClient.query` or `queryClient.infiniteQuery`. See [how a preload and a navigation can share a request](./query-cancellation.md#when-two-loaders-share-a-request).
+
 Integration with other routers is also possible, see the [contacts-react-router](../examples/contacts-react-router) for another demonstration.
 
 [//]: # 'Router'

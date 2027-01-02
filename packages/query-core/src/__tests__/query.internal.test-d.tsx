@@ -183,6 +183,7 @@ describe('query', () => {
             ReadonlyArray<unknown>
           >,
           fetchOptions?: FetchOptions<{ value: string }>,
+          signal?: AbortSignal,
         ]
       >()
     })
