@@ -1,7 +1,7 @@
 import { render } from '@solidjs/testing-library'
 import { QueryCache } from '@tanstack/query-core'
 import { createKey, sleep } from '@tanstack/query-test-utils'
-import { createMemo, createRoot } from 'solid-js'
+import { Show, batch, createMemo, createRoot, createSignal } from 'solid-js'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { QueryClient, QueryClientProvider, useQuery, useQueryClient } from '..'
 import { useQueryClientResolver } from '../QueryClientProvider'
@@ -138,6 +138,56 @@ describe('QueryClientProvider', () => {
     expect(rendered.getByText('test')).toBeInTheDocument()
 
     expect(queryCache.find({ queryKey: key })?.options.gcTime).toBe(Infinity)
+  })
+
+  it('should unmount the mounted client when removed after the client prop can no longer be read', () => {
+    const queryClient = new QueryClient()
+    const mountSpy = vi.spyOn(queryClient, 'mount')
+    const unmountSpy = vi.spyOn(queryClient, 'unmount')
+    const [session, setSession] = createSignal<{
+      client: QueryClient
+    } | null>({ client: queryClient })
+
+    render(() => (
+      <Show when={session()}>
+        <QueryClientProvider client={session()!.client}>
+          <div>child</div>
+        </QueryClientProvider>
+      </Show>
+    ))
+
+    expect(mountSpy).toHaveBeenCalledTimes(1)
+    expect(unmountSpy).not.toHaveBeenCalled()
+
+    expect(() => setSession(null)).not.toThrow()
+    expect(unmountSpy).toHaveBeenCalledTimes(1)
+  })
+
+  it('should unmount the mounted client when the client prop changes and the provider is removed in the same batch', () => {
+    const queryClient1 = new QueryClient()
+    const queryClient2 = new QueryClient()
+    const unmountSpy1 = vi.spyOn(queryClient1, 'unmount')
+    const mountSpy2 = vi.spyOn(queryClient2, 'mount')
+    const unmountSpy2 = vi.spyOn(queryClient2, 'unmount')
+    const [client, setClient] = createSignal(queryClient1)
+    const [show, setShow] = createSignal(true)
+
+    render(() => (
+      <Show when={show()}>
+        <QueryClientProvider client={client()}>
+          <div>child</div>
+        </QueryClientProvider>
+      </Show>
+    ))
+
+    batch(() => {
+      setClient(queryClient2)
+      setShow(false)
+    })
+
+    expect(unmountSpy1).toHaveBeenCalledTimes(1)
+    expect(mountSpy2).not.toHaveBeenCalled()
+    expect(unmountSpy2).not.toHaveBeenCalled()
   })
 
   describe('useQueryClient', () => {

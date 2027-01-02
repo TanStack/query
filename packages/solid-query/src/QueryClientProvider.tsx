@@ -100,12 +100,11 @@ export type QueryClientProviderProps = {
 export const QueryClientProvider = (
   props: QueryClientProviderProps,
 ): JSX.Element => {
-  createRenderEffect<() => void>((unmount) => {
-    unmount?.()
-    props.client.mount()
-    return props.client.unmount.bind(props.client)
+  createRenderEffect(() => {
+    const client = props.client
+    client.mount()
+    onCleanup(() => client.unmount())
   })
-  onCleanup(() => props.client.unmount())
 
   return (
     <QueryClientContext.Provider value={() => props.client}>
