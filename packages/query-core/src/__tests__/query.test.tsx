@@ -163,6 +163,40 @@ describe('query', () => {
     expect(result).toBe('data3')
   })
 
+  it('should not call retryDelay when retry is disabled', async () => {
+    const key = createKey()
+    const retryDelay = vi.fn(() => 10)
+
+    const promise = queryClient.query({
+      queryKey: key,
+      queryFn: () => {
+        throw new Error('error')
+      },
+      retry: false,
+      retryDelay,
+    })
+
+    await expect(promise).rejects.toThrow('error')
+    expect(retryDelay).not.toHaveBeenCalled()
+  })
+
+  it('should not call retryDelay once retries are exhausted', async () => {
+    const key = createKey()
+    const retryDelay = vi.fn(() => 1)
+
+    const promise = queryClient.query({
+      queryKey: key,
+      queryFn: () => {
+        throw new Error('error')
+      },
+      retry: 1,
+      retryDelay,
+    })
+
+    await expect(promise).rejects.toThrow('error')
+    expect(retryDelay).toHaveBeenCalledTimes(1)
+  })
+
   it('should continue retry after reconnect and resolve all promises', async () => {
     const key = createKey()
 
