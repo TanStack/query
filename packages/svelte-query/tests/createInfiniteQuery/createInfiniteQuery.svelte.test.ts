@@ -1,7 +1,9 @@
 import { QueryClient, skipToken } from '@tanstack/query-core'
 import { createKey, sleep } from '@tanstack/query-test-utils'
 import { fireEvent, render } from '@testing-library/svelte'
+import { flushSync } from 'svelte'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { createInfiniteQuery } from '../../src/index.js'
 import { ref } from '../utils.svelte.js'
 import Base from './Base.svelte'
 import ChangeClient from './ChangeClient.svelte'
@@ -229,5 +231,60 @@ describe('createInfiniteQuery', () => {
     expect(
       rendered.getByText('Data: {"pages":[7,8],"pageParams":[7,8]}'),
     ).toBeInTheDocument()
+  })
+
+  it('should unsubscribe and allow garbage collection when an $effect.root is disposed', async () => {
+    const key = createKey()
+
+    const dispose = $effect.root(() => {
+      createInfiniteQuery(
+        () => ({
+          queryKey: key,
+          queryFn: ({ pageParam }) => Promise.resolve(pageParam),
+          initialPageParam: 0,
+          getNextPageParam: () => undefined,
+          gcTime: 100,
+        }),
+        () => queryClient,
+      )
+    })
+
+    flushSync()
+    await vi.advanceTimersByTimeAsync(0)
+
+    const query = queryClient.getQueryCache().find({ queryKey: key })
+    expect(query).toBeDefined()
+    expect(query?.getObserversCount()).toBe(1)
+
+    dispose()
+
+    expect(query?.getObserversCount()).toBe(0)
+
+    await vi.advanceTimersByTimeAsync(100)
+    expect(queryClient.getQueryCache().find({ queryKey: key })).toBeUndefined()
+  })
+
+  it('should unsubscribe when an $effect.root is disposed before effects flush', () => {
+    const key = createKey()
+
+    const dispose = $effect.root(() => {
+      createInfiniteQuery(
+        () => ({
+          queryKey: key,
+          queryFn: ({ pageParam }) => Promise.resolve(pageParam),
+          initialPageParam: 0,
+          getNextPageParam: () => undefined,
+        }),
+        () => queryClient,
+      )
+    })
+
+    const query = queryClient.getQueryCache().find({ queryKey: key })
+    expect(query).toBeDefined()
+    expect(query?.getObserversCount()).toBe(1)
+
+    dispose()
+
+    expect(query?.getObserversCount()).toBe(0)
   })
 })
