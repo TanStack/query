@@ -84,6 +84,23 @@ export type DeepUnwrapRef<T> = T extends UnwrapLeaf
       : UnwrapRef<T>
 
 /**
+ * Like {@link DeepUnwrapRef}, but for a `queryKey`. Vue Query calls every function inside a `queryKey` and uses
+ * what it returns, so a reactive getter entry resolves to its return type, the same as a `ref` entry resolves
+ * to its value.
+ */
+export type DeepUnwrapQueryKey<T> = T extends (...args: never) => infer TResult
+  ? DeepUnwrapQueryKey<TResult>
+  : T extends UnwrapLeaf
+    ? T
+    : T extends Ref<infer U>
+      ? DeepUnwrapQueryKey<U>
+      : T extends {}
+        ? {
+            [Property in keyof T]: DeepUnwrapQueryKey<T[Property]>
+          }
+        : UnwrapRef<T>
+
+/**
  * The `vue-query`-specific `shallow` option, accepted by query and mutation options.
  */
 export type ShallowOption = {

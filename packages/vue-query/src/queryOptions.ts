@@ -8,7 +8,7 @@ import type {
   QueryObserverOptions,
 } from '@tanstack/query-core'
 import type {
-  DeepUnwrapRef,
+  DeepUnwrapQueryKey,
   MaybeRef,
   MaybeRefDeep,
   MaybeRefOrGetter,
@@ -63,7 +63,7 @@ export type QueryOptions<
         TQueryFnData,
         TError,
         TQueryData,
-        DeepUnwrapRef<TQueryKey>
+        DeepUnwrapQueryKey<TQueryKey>
       >
     : Property extends 'queryKey'
       ? MaybeRefOrGetter<TQueryKey>
@@ -72,7 +72,7 @@ export type QueryOptions<
           TError,
           TData,
           TQueryData,
-          DeepUnwrapRef<TQueryKey>
+          DeepUnwrapQueryKey<TQueryKey>
         >[Property]
 } & ShallowOption
 

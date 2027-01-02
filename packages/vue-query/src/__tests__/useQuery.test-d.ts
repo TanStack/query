@@ -535,6 +535,20 @@ describe('useQuery', () => {
         }),
       )
     })
+
+    it('should pass reactive getters inside the queryKey to queryFn as the values they return', () => {
+      const id = ref(1)
+      const page = ref('first')
+      useQuery({
+        queryKey: ['post', () => id.value, { page: () => page.value }] as const,
+        queryFn: ({ queryKey }) => {
+          expectTypeOf(queryKey).toEqualTypeOf<
+            readonly ['post', number, { readonly page: string }]
+          >()
+          return sleep(0).then(() => 'Some data')
+        },
+      })
+    })
   })
 
   describe('select', () => {
