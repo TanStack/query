@@ -1,7 +1,7 @@
 'use client'
 import { QueriesObserver } from '@tanstack/query-core'
 import * as React from 'react'
-import { useIsRestoring } from './IsRestoringProvider'
+import { IsRestoringContext } from './IsRestoringProvider'
 import { useQueryClient } from './QueryClientProvider'
 import { QueryErrorResetBoundaryContext } from './QueryErrorResetBoundary'
 import {
@@ -376,45 +376,33 @@ export function useQueries<
 >(
   options: UseQueriesInput<T, TCombinedResult>,
   queryClient?: QueryClient,
-): TCombinedResult {
-  return useBaseQueries(options, queryClient)
-}
+): TCombinedResult
 
-/**
- * Reads and subscribes to multiple queries. The dedicated Suspense hook can
- * supply a render-time policy.
- * @param options - The queries, combiner, and subscription setting.
- * @param queryClient - The client to use in place of the nearest provider.
- * @param suspense - The policy that prepares and reads queries during render.
- * @returns The individual query results or the combined result.
- * @throws {Error} The first query error configured to reach the error boundary.
- */
-export function useBaseQueries<
-  T extends Array<any>,
-  TCombinedResult = QueriesResults<T>,
->(
-  { queries, ...options }: UseQueriesInput<T, TCombinedResult>,
+// This is also the implementation of `useSuspenseQueries`, which calls it as `useBaseQueries`, the same
+// function with the type of the internal third parameter.
+export function useQueries<T extends Array<any>, TCombinedResult>(
+  options: UseQueriesInput<T, TCombinedResult>,
   queryClient?: QueryClient,
   suspense?: typeof suspenseQueriesPolicy,
 ): TCombinedResult {
   const client = useQueryClient(queryClient)
-  const isRestoring = useIsRestoring()
-  const errorResetBoundary = React.useContext(QueryErrorResetBoundaryContext)
-  const shouldSubscribe = !isRestoring && options.subscribed !== false
+  const errorResetBoundary = React.use(QueryErrorResetBoundaryContext)
+  const isPassive =
+    React.use(IsRestoringContext) || options.subscribed === false
 
   const defaultedQueries = React.useMemo(
     () =>
-      queries.map((opts) => {
-        const defaultedOptions: DefaultedQueryOptions =
-          client.defaultQueryOptions({ ...opts })
-
-        // Make sure the results are already in fetching state before subscribing or updating options
-        defaultedOptions._subscribed = shouldSubscribe
+      options.queries.map((opts) => {
+        const defaultedOptions: DefaultedQueryOptions = {
+          ...client.defaultQueryOptions(opts),
+          // Make sure the results are already in fetching state before subscribing or updating options
+          _subscribed: !isPassive,
+        }
 
         suspense?.prepare(defaultedOptions)
         return defaultedOptions
       }),
-    [queries, client, shouldSubscribe, suspense],
+    [options.queries, client, isPassive, suspense],
   )
 
   defaultedQueries.forEach((queryOptions) => {
@@ -430,13 +418,13 @@ export function useBaseQueries<
   useClearResetErrorBoundary(errorResetBoundary)
 
   const observer = useObserver(
-    client,
     () =>
       new QueriesObserver<TCombinedResult>(
         client,
         defaultedQueries,
         options as QueriesObserverOptions<TCombinedResult>,
       ),
+    client,
   )
 
   const findErrorResult = (results: Array<QueryObserverResult>) =>
@@ -462,12 +450,12 @@ export function useBaseQueries<
     suspense?.canFetchOnQueryChange,
   )
 
-  // Commit the combine cache before subscription can start a fetch.
   React.useEffect(() => {
+    // Commit the combine cache before subscription can start a fetch.
     reader.commit()
-  }, [reader])
+  })
 
-  const results = useSnapshot(observer, reader.getSnapshot, shouldSubscribe)
+  const results = useSnapshot(observer, reader.getSnapshot, isPassive)
 
   // Read after useSyncExternalStore, so that use() can wait for the snapshot React chose to render.
   // It makes no difference yet, but it will when the server has a snapshot of its own.
@@ -486,3 +474,20 @@ export function useBaseQueries<
 
   return reader.combineResult(results)
 }
+
+/**
+ * `useQueries` with its internal third parameter.
+ * @param options - The queries, combiner, and subscription setting.
+ * @param queryClient - The client to use in place of the nearest provider.
+ * @param suspense - The policy that prepares and reads queries during render. Used by the dedicated Suspense hook.
+ * @returns The individual query results or the combined result.
+ * @throws {Error} The first query error configured to reach the error boundary.
+ */
+export const useBaseQueries: <
+  T extends Array<any>,
+  TCombinedResult = QueriesResults<T>,
+>(
+  options: UseQueriesInput<T, TCombinedResult>,
+  queryClient?: QueryClient,
+  suspense?: typeof suspenseQueriesPolicy,
+) => TCombinedResult = useQueries

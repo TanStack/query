@@ -30,6 +30,7 @@ describe('queriesObserver', () => {
     it('should only expose its documented members', () => {
       expectTypeOf<keyof QueriesObserver>().toEqualTypeOf<
         | 'subscribe'
+        | 'listen'
         | 'hasListeners'
         | 'notify'
         | 'client'

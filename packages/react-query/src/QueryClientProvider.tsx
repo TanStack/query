@@ -18,11 +18,14 @@ export const QueryClientContext = React.createContext<QueryClient | undefined>(
  * component tree.
  */
 export const useQueryClient = (queryClient?: QueryClient) => {
-  const contextClient = React.useContext(QueryClientContext)
-  const client = queryClient || contextClient
+  const client = queryClient || React.use(QueryClientContext)
 
   if (!client) {
-    throw new Error('No QueryClient set, use QueryClientProvider to set one')
+    throw new Error(
+      process.env.NODE_ENV !== 'production'
+        ? 'No QueryClient set, use QueryClientProvider to set one'
+        : 'No QueryClient set',
+    )
   }
 
   return client
@@ -73,9 +76,5 @@ export const QueryClientProvider = ({
     }
   }, [client])
 
-  return (
-    <QueryClientContext.Provider value={client}>
-      {children}
-    </QueryClientContext.Provider>
-  )
+  return <QueryClientContext value={client}>{children}</QueryClientContext>
 }

@@ -143,8 +143,8 @@ export function useSuspenseQuery<
       enabled: !skipped,
       throwOnError: defaultThrowOnError,
     },
-    QueryObserver,
     queryClient,
+    QueryObserver,
     skipped ? undefined : suspenseQueryPolicy,
   )
 }

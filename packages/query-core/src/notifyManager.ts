@@ -20,7 +20,7 @@ export const defaultScheduler: ScheduleFunction = (callback) => {
 // The state lives in the module, so that bundlers can drop `notifyManager` with its setters from apps
 // that only use `schedule`. The custom functions have no default values, because without the setters
 // they always stay `undefined`, and bundlers drop the code that calls them as well.
-const queue = new Set<NotifyCallback>()
+export const queue = new Set<NotifyCallback>()
 let notifyFn: NotifyFunction | undefined
 let batchedFlush: NotifyCallback | undefined
 let scheduleFn: ScheduleFunction | undefined
