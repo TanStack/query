@@ -9,10 +9,10 @@ import type { QueryClient } from '@tanstack/query-core'
  * @param client - The client resolved for this render.
  * @returns The same observer until the client changes.
  */
-export function useObserver<T extends { client: QueryClient }>(
+export const useObserver = <T extends { client: QueryClient }>(
   createObserver: () => T,
   client: QueryClient,
-): T {
+): T => {
   // oxlint-disable-next-line prefer-const -- only `observer` is reassigned
   let [observer, setObserver] = React.useState(createObserver)
 

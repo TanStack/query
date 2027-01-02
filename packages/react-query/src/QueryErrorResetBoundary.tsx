@@ -42,7 +42,7 @@ export interface QueryErrorResetBoundaryValue {
  * Creates the reset functions shared by the queries in one boundary.
  * @returns The functions that read, set, and clear the reset flag.
  */
-export function createValue(): QueryErrorResetBoundaryValue {
+export const createValue = (): QueryErrorResetBoundaryValue => {
   let isReset = false
   return {
     clearReset() {

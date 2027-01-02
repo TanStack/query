@@ -613,9 +613,12 @@ export class Mutation<
  * @param options - The mutation options passed by the caller.
  * @returns The defaulted options.
  */
-export function defaultMutationOptions<
+export const defaultMutationOptions = <
   T extends MutationOptions<any, any, any, any>,
->(client: QueryClient, options?: T): T {
+>(
+  client: QueryClient,
+  options?: T,
+): T => {
   return {
     ...client.getDefaultOptions().mutations,
     ...(options?.mutationKey &&

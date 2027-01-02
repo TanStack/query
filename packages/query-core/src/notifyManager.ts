@@ -42,7 +42,7 @@ const flush = (): void => {
  * @internal
  * @param callback - The function to call.
  */
-export function schedule(callback: NotifyCallback): void {
+export const schedule = (callback: NotifyCallback): void => {
   queue.add(callback)
   // Every notification schedules a flush. The first one that runs delivers all of them, and the
   // others find an empty queue. With only one flush per tick, the queue would be blocked for good if
@@ -138,10 +138,10 @@ export const notifyManager = {
  * @param onStoreChange - Signals that the subscriber should read the latest snapshot.
  * @returns A cleanup function that unsubscribes and skips any queued notification.
  */
-export function subscribeToSnapshot(
+export const subscribeToSnapshot = (
   subscribe: (listener: () => void) => () => void,
   onStoreChange: () => void,
-): () => void {
+): (() => void) => {
   let active = true
   const notify = () => {
     if (active) {

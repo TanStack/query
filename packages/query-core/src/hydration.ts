@@ -25,7 +25,7 @@ type TransformerFn = (data: any) => any
  * @returns An object with the resolved `data`, or `undefined` if the promise hasn't resolved
  * synchronously (or resolved with `undefined`).
  */
-function tryResolveSync(promise: PromiseLike<unknown>) {
+const tryResolveSync = (promise: PromiseLike<unknown>) => {
   let data: unknown
 
   const thenResult = promise.then((result) => {
@@ -121,7 +121,7 @@ export interface DehydratedState {
  * @param mutation - The mutation to dehydrate.
  * @returns The dehydrated mutation.
  */
-function dehydrateMutation(mutation: Mutation): DehydratedMutation {
+const dehydrateMutation = (mutation: Mutation): DehydratedMutation => {
   return {
     mutationKey: mutation.options.mutationKey,
     state: mutation.state,
@@ -140,11 +140,11 @@ function dehydrateMutation(mutation: Mutation): DehydratedMutation {
  * error is kept as-is instead of being redacted.
  * @returns The transformed promise, or `undefined` if the query has no in-flight promise.
  */
-function dehydratePromise(
+const dehydratePromise = (
   query: Query,
   serializeData?: TransformerFn,
   shouldRedactErrors?: (error: unknown) => boolean,
-): Promise<unknown> | undefined {
+): Promise<unknown> | undefined => {
   const promise = query.promise?.then(serializeData).catch((error) => {
     if (shouldRedactErrors?.(error) === false) {
       // Reject original error if it should not be redacted
@@ -341,11 +341,11 @@ export function hydrate(
  * @param queries - The dehydrated queries, for example `dehydrate(client).queries`.
  * @param options - Query defaults and the data deserializer. Mutation options do not apply.
  */
-export function hydrateQueries(
+export const hydrateQueries = (
   client: QueryClient,
   queries: ReadonlyArray<DehydratedQuery> | undefined,
   options?: HydrateOptions,
-): void {
+): void => {
   const queryCache = client.getQueryCache()
   const deserializeData =
     options?.defaultOptions?.deserializeData ??

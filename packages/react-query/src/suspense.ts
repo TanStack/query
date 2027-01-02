@@ -86,12 +86,12 @@ export const getSuspenseOptions = <TOptions extends AnyUseBaseQueryOptions>(
  * was nothing to wait for.
  * @throws {Error} The query error if there is no data to show and the error boundary hasn't been reset.
  */
-export function getSuspensePromise(
+export const getSuspensePromise = (
   result: SuspenseResult,
   defaultedOptions: SuspenseOptions,
   client: QueryClient,
   errorResetBoundary: QueryErrorResetBoundaryValue,
-): SuspensePromise | undefined {
+): SuspensePromise | undefined => {
   const queryCache = client.getQueryCache()
   const query: SuspenseQuery = queryCache.build(client, defaultedOptions)
   let promise = query.suspensePromise

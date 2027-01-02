@@ -17,13 +17,13 @@ export type PageLoaderOptions = InfiniteQueryPageParamsOptions<any, any> & {
  * @returns A function that loads the pages with a callback for a single page. When a retry calls it
  * again, it continues with the page that failed, and keeps the pages that are already loaded.
  */
-export function createPageLoader(
+export const createPageLoader = (
   options: PageLoaderOptions,
   data: Partial<InfiniteData<unknown>> | undefined,
   direction: FetchDirection | undefined,
-): (
+): ((
   fetchPage: (pageParam: unknown) => unknown,
-) => Promise<InfiniteData<unknown>> {
+) => Promise<InfiniteData<unknown>>) => {
   let { pages = [], pageParams = [] } = data ?? {}
   const previous = direction === 'backward'
   // `null` is a valid page param, so only a missing one falls back to the option
@@ -38,7 +38,7 @@ export function createPageLoader(
    * @param item - The new page or page param.
    * @returns A new array with the item added and any excess removed from the other end.
    */
-  function addItem<T>(items: Array<T>, item: T) {
+  const addItem = <T>(items: Array<T>, item: T) => {
     const next = previous ? [item, ...items] : [...items, item]
     if (maxPages) {
       return previous ? next.slice(0, maxPages) : next.slice(-maxPages)

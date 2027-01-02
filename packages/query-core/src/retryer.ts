@@ -117,13 +117,13 @@ export const contextRetryer = Symbol()
  * @returns The retryer, whose `promise` settles with the result of the function. The caller has to
  * handle its rejection.
  */
-export function createRetryer<TData = unknown, TError = DefaultError>(
+export const createRetryer = <TData = unknown, TError = DefaultError>(
   options: RetryOptions<TError>,
   fn: () => TData | Promise<TData>,
   onFail: (failureCount: number, error: TError) => void,
   onPause: (isPaused: boolean) => void,
   canRun: () => boolean,
-): Retryer<TData> {
+): Retryer<TData> => {
   let failureCount = 0
   let isPaused: boolean
   let resume: (() => void) | undefined
