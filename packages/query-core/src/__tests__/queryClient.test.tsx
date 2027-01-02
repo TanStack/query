@@ -808,29 +808,65 @@ describe('queryClient', () => {
       })
     })
 
-    it('resolves both calls when one loader still needs the product', async () => {
-      const first = load()
-      const second = load()
+    it('removes the abort listener from the caller signal when the fetch settles', async () => {
+      const controller = new AbortController()
+      const { signal } = controller
+      const add = vi.spyOn(signal, 'addEventListener')
+      const remove = vi.spyOn(signal, 'removeEventListener')
 
-      first.controller.abort()
-      await expect(first.result).resolves.toBe('product')
-      await expect(second.result).resolves.toBe('product')
-      expect(queryFn).toHaveBeenCalledTimes(1)
-      expect(queryClient.getQueryData(queryKey)).toBe('product')
+      await queryClient.query({ ...options, signal })
+      const requestSignal = queryFn.mock.calls[0]![0].signal
+      expect(remove).toHaveBeenCalledWith('abort', add.mock.calls[0]![1])
+
+      controller.abort()
+      expect(requestSignal.aborted).toBe(false)
     })
 
-    it('aborts the shared fetch only when both loaders leave', async () => {
-      const first = load()
-      const second = load()
-      const shared = queryFn.mock.calls[0]![0].signal
+    it('keeps the caller signal out of the cached query options', async () => {
+      const { result } = load()
+      const query = queryCache.find({ queryKey })!
 
-      first.controller.abort()
-      expect(shared.aborted).toBe(false)
-      second.controller.abort()
-      expect(shared.aborted).toBe(true)
-      await expect(first.result).rejects.toBeInstanceOf(CancelledError)
-      await expect(second.result).rejects.toBeInstanceOf(CancelledError)
+      expect(query.options).not.toHaveProperty('signal')
+      await result
+      expect(query.options).not.toHaveProperty('signal')
     })
+
+    const orders = [
+      ['first', 'second'],
+      ['second', 'first'],
+    ] as const
+
+    it.each(orders)(
+      'resolves both calls when the %s loader leaves and the %s stays',
+      async (leaving, staying) => {
+        const loaders = { first: load(), second: load() }
+
+        loaders[leaving].controller.abort()
+        await expect(loaders[leaving].result).resolves.toBe('product')
+        await expect(loaders[staying].result).resolves.toBe('product')
+        expect(queryFn).toHaveBeenCalledTimes(1)
+        expect(queryClient.getQueryData(queryKey)).toBe('product')
+      },
+    )
+
+    it.each(orders)(
+      'aborts the shared fetch only after the %s loader leaves and then the %s',
+      async (leaving, remaining) => {
+        const loaders = { first: load(), second: load() }
+        const shared = queryFn.mock.calls[0]![0].signal
+
+        loaders[leaving].controller.abort()
+        expect(shared.aborted).toBe(false)
+        loaders[remaining].controller.abort()
+        expect(shared.aborted).toBe(true)
+        await expect(loaders.first.result).rejects.toBeInstanceOf(
+          CancelledError,
+        )
+        await expect(loaders.second.result).rejects.toBeInstanceOf(
+          CancelledError,
+        )
+      },
+    )
 
     it('returns the cached data when the loader cancels a refetch', async () => {
       queryClient.setQueryData(queryKey, 'cached')
