@@ -48,21 +48,11 @@ export const rule = createRule({
         const tsNode = parserServices.esTreeNodeToTSNodeMap.get(node.value)
         const type = checker.getTypeAtLocation(tsNode)
 
-        // Get the return type of the function
-        if (type.getCallSignatures().length > 0) {
-          const returnType = type.getCallSignatures()[0]?.getReturnType()
-
-          if (!returnType) {
-            return
-          }
-
-          // Check if return type is void or undefined
-          if (isIllegalReturn(checker, returnType)) {
-            context.report({
-              node: node.value,
-              messageId: 'noVoidReturn',
-            })
-          }
+        if (hasIllegalCallReturn(checker, type)) {
+          context.report({
+            node: node.value,
+            messageId: 'noVoidReturn',
+          })
         }
       },
     }
@@ -72,6 +62,23 @@ export const rule = createRule({
 type Program = ParserServicesWithTypeInformation['program']
 type TypeChecker = ReturnType<Program['getTypeChecker']>
 type Type = ReturnType<TypeChecker['getTypeAtLocation']>
+
+/**
+ * Checks whether a `queryFn` type, or any callable member of a union (such as with `skipToken` or
+ * `undefined`), returns `void` or `undefined`.
+ * @param checker - The TypeScript type checker.
+ * @param type - The type of the `queryFn` property value.
+ * @returns `true` if any callable branch returns `void` or `undefined`.
+ */
+function hasIllegalCallReturn(checker: TypeChecker, type: Type): boolean {
+  if (type.isUnion()) {
+    return type.types.some((member) => hasIllegalCallReturn(checker, member))
+  }
+
+  const returnType = type.getCallSignatures()[0]?.getReturnType()
+
+  return returnType !== undefined && isIllegalReturn(checker, returnType)
+}
 
 /**
  * Checks whether a query function's return type resolves to `void` or `undefined`, including in any

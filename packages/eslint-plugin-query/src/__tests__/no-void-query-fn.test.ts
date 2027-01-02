@@ -308,6 +308,48 @@ ruleTester.run('no-void-query-fn', rule, {
         }
       `,
     },
+    {
+      name: 'queryFn is skipToken',
+      code: normalizeIndent`
+        import { skipToken, useQuery } from '@tanstack/react-query'
+
+        function Component() {
+          const query = useQuery({
+            queryKey: ['test'],
+            queryFn: skipToken,
+          })
+          return null
+        }
+      `,
+    },
+    {
+      name: 'queryFn with skipToken fallback returns a value',
+      code: normalizeIndent`
+        import { skipToken, useQuery } from '@tanstack/react-query'
+
+        function Component({ id }: { id?: string }) {
+          const query = useQuery({
+            queryKey: ['test', id],
+            queryFn: id ? () => ({ id }) : skipToken,
+          })
+          return null
+        }
+      `,
+    },
+    {
+      name: 'queryFn with undefined fallback returns a value',
+      code: normalizeIndent`
+        import { useQuery } from '@tanstack/react-query'
+
+        function Component({ enabled }: { enabled: boolean }) {
+          const query = useQuery({
+            queryKey: ['test'],
+            queryFn: enabled ? async () => ({ data: 'test' }) : undefined,
+          })
+          return null
+        }
+      `,
+    },
   ],
   invalid: [
     {
@@ -546,6 +588,85 @@ ruleTester.run('no-void-query-fn', rule, {
           initialPageParam: 0,
           getNextPageParam: () => undefined,
         })
+      `,
+      errors: [{ messageId: 'noVoidReturn' }],
+    },
+    {
+      name: 'queryFn with skipToken fallback returns void',
+      code: normalizeIndent`
+        import { skipToken, useQuery } from '@tanstack/react-query'
+
+        function Component({ id }: { id?: string }) {
+          const query = useQuery({
+            queryKey: ['test', id],
+            queryFn: id
+              ? async () => {
+                  await fetch('/api/test/' + id)
+                }
+              : skipToken,
+          })
+          return null
+        }
+      `,
+      errors: [{ messageId: 'noVoidReturn' }],
+    },
+    {
+      name: 'queryFn variable typed as union with SkipToken returns void',
+      code: normalizeIndent`
+        import { skipToken, useQuery } from '@tanstack/react-query'
+        import type { SkipToken } from '@tanstack/react-query'
+
+        function Component({ id }: { id?: string }) {
+          const fn: (() => void) | SkipToken = id
+            ? () => {
+                console.log(id)
+              }
+            : skipToken
+          const query = useQuery({
+            queryKey: ['test', id],
+            queryFn: fn,
+          })
+          return null
+        }
+      `,
+      errors: [{ messageId: 'noVoidReturn' }],
+    },
+    {
+      name: 'queryFn with undefined fallback returns void',
+      code: normalizeIndent`
+        import { useQuery } from '@tanstack/react-query'
+
+        function Component({ enabled }: { enabled: boolean }) {
+          const query = useQuery({
+            queryKey: ['test'],
+            queryFn: enabled
+              ? () => {
+                  console.log('test')
+                }
+              : undefined,
+          })
+          return null
+        }
+      `,
+      errors: [{ messageId: 'noVoidReturn' }],
+    },
+    {
+      name: 'queryFn union with incompatible parameters where one branch returns void',
+      code: normalizeIndent`
+        import { queryOptions } from '@tanstack/react-query'
+
+        function buildOptions(byId: boolean) {
+          const fn: ((id: number) => void) | ((slug: string) => { slug: string }) = byId
+            ? (id: number) => {
+                console.log(id)
+              }
+            : (slug: string) => ({ slug })
+
+          return queryOptions({
+            queryKey: ['test', byId],
+            queryFn: fn,
+          })
+        }
       `,
       errors: [{ messageId: 'noVoidReturn' }],
     },

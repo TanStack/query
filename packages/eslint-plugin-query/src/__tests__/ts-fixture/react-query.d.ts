@@ -1,6 +1,8 @@
 // Ambient stub so type-checked tests can resolve `@tanstack/react-query`
 // without adding it as a devDependency of this plugin.
 declare module '@tanstack/react-query' {
+  export const skipToken: unique symbol
+  export type SkipToken = typeof skipToken
   export type UseQueryResult<TData = unknown> = {
     data: TData | undefined
     isLoading: boolean
@@ -15,6 +17,6 @@ declare module '@tanstack/react-query' {
   }
   export function useQuery<TData>(options: {
     queryKey: ReadonlyArray<unknown>
-    queryFn: () => Promise<TData>
+    queryFn?: (() => TData | Promise<TData>) | SkipToken
   }): UseQueryResult<TData>
 }
