@@ -608,6 +608,7 @@ export class Mutation<
 /**
  * Merges the client's default mutation options, the defaults set with `setMutationDefaults` for
  * the mutation key, and the given options.
+ * @internal
  * @param client - The `QueryClient` that holds the defaults.
  * @param options - The mutation options passed by the caller.
  * @returns The defaulted options.

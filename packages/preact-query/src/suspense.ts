@@ -1,4 +1,5 @@
-import { QueryObserver, fetchOptimistic } from '@tanstack/query-core'
+import { QueryObserver } from '@tanstack/query-core'
+import { fetchOptimistic } from '@tanstack/query-core/internal'
 import { use } from 'preact/compat'
 import { getHasError } from './errorBoundaryUtils'
 import type {

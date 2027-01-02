@@ -1,42 +1,6 @@
-// Re-export core. Values are listed one by one, because core also exports helpers that are only
-// meant for adapters.
+// Re-export core
 // oxlint-disable-next-line eslint-js/no-restricted-syntax
-export type * from '@tanstack/query-core'
-export {
-  CancelledError,
-  InfiniteQueryObserver,
-  Mutation,
-  MutationCache,
-  MutationObserver,
-  QueriesObserver,
-  Query,
-  QueryCache,
-  QueryObserver,
-  dataTagErrorSymbol,
-  dataTagSymbol,
-  defaultQueryFn,
-  defaultScheduler,
-  defaultShouldDehydrateMutation,
-  defaultShouldDehydrateQuery,
-  dehydrate,
-  dehydrateQuery,
-  environmentManager,
-  focusManager,
-  hashKey,
-  hydrate,
-  keepPreviousData,
-  matchMutation,
-  matchQuery,
-  noop,
-  notifyManager,
-  onlineManager,
-  partialMatchKey,
-  replaceEqualDeep,
-  skipToken,
-  streamedQuery,
-  timeoutManager,
-  unsetMarker,
-} from '@tanstack/query-core'
+export * from '@tanstack/query-core'
 export { QueryClient } from './QueryClient'
 export type { DefaultOptions, QueryClientConfig } from './QueryClient'
 export type { ThrowOnError } from './types'

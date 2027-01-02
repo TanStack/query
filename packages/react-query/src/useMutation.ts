@@ -1,5 +1,6 @@
 'use client'
-import { MutationObserver, noop, resolveValue } from '@tanstack/query-core'
+import { MutationObserver, noop } from '@tanstack/query-core'
+import { resolveValue } from '@tanstack/query-core/internal'
 import * as React from 'react'
 import { useQueryClient } from './QueryClientProvider'
 import { useObserver } from './useObserver'

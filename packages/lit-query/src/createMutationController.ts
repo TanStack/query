@@ -1,4 +1,5 @@
-import { MutationObserver, defaultMutationOptions } from '@tanstack/query-core'
+import { MutationObserver } from '@tanstack/query-core'
+import { defaultMutationOptions } from '@tanstack/query-core/internal'
 import { createValueAccessor, readAccessor } from './accessor.js'
 import { createMissingQueryClientError } from './context.js'
 import { BaseController } from './controllers/BaseController.js'

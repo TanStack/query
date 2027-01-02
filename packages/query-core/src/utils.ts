@@ -121,6 +121,7 @@ export function noop() {}
 /**
  * Resolves a value that can also be given as a function, such as an {@link Updater} or the
  * `staleTime` option.
+ * @internal
  * @param value - The value, or a function that returns it.
  * @param args - The arguments passed to `value` if it is a function.
  * @returns The resolved value.

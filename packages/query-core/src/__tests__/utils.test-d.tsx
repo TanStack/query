@@ -7,9 +7,9 @@ import {
   noop,
   partialMatchKey,
   replaceEqualDeep,
-  resolveValue,
   skipToken,
 } from '@tanstack/query-core'
+import { resolveValue } from '@tanstack/query-core/internal'
 import { assertType, describe, expectTypeOf, it } from 'vitest'
 import type {
   DataTag,

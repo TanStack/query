@@ -1,8 +1,5 @@
-import {
-  defaultScheduler,
-  notifyManager,
-  subscribeToSnapshot,
-} from '@tanstack/query-core'
+import { defaultScheduler, notifyManager } from '@tanstack/query-core'
+import { subscribeToSnapshot } from '@tanstack/query-core/internal'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 describe('subscribeToSnapshot', () => {

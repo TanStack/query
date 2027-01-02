@@ -1,5 +1,5 @@
 'use client'
-import { hydrateQueries } from '@tanstack/query-core'
+import { hydrateQueries } from '@tanstack/query-core/internal'
 import * as React from 'react'
 import { useQueryClient } from './QueryClientProvider'
 import type {

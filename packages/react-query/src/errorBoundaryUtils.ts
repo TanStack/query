@@ -1,4 +1,4 @@
-import { resolveValue } from '@tanstack/query-core'
+import { resolveValue } from '@tanstack/query-core/internal'
 import type { QueryClient, QueryState } from '@tanstack/query-core'
 import type { QueryErrorResetBoundaryValue } from './QueryErrorResetBoundary'
 import type { DefaultedQueryOptions } from './types'

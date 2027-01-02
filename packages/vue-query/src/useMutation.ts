@@ -1,4 +1,5 @@
-import { MutationObserver, defaultMutationOptions } from '@tanstack/query-core'
+import { MutationObserver } from '@tanstack/query-core'
+import { defaultMutationOptions } from '@tanstack/query-core/internal'
 import {
   computed,
   getCurrentScope,

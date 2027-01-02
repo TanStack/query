@@ -1,4 +1,5 @@
-import { QueryObserver, fetchOptimistic } from '@tanstack/query-core'
+import { QueryObserver } from '@tanstack/query-core'
+import { fetchOptimistic } from '@tanstack/query-core/internal'
 import { createValueAccessor, readAccessor } from './accessor.js'
 import { createMissingQueryClientError } from './context.js'
 import { BaseController } from './controllers/BaseController.js'
