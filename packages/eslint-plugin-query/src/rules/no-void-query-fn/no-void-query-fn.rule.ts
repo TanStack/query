@@ -165,30 +165,26 @@ function getApplicableSignature(
       checker.getContextualType(tsNode as ExpressionNode),
     ) ?? createAnyArgCallProbe(checker)
 
-  if (onePlusSignatures.length > 0) {
-    if (probeType !== undefined) {
-      const matched = onePlusSignatures.find((sig) =>
-        isSignatureAssignableToProbe(checker, sig, probeType),
-      )
-      if (matched !== undefined) {
-        return matched
-      }
-    }
-
-    return onePlusSignatures[0]
-  }
-
   if (probeType !== undefined) {
-    const zeroArgMatched = signatures.find((sig) =>
+    const matchedOnePlus = onePlusSignatures.find((sig) =>
       isSignatureAssignableToProbe(checker, sig, probeType),
     )
-    if (zeroArgMatched !== undefined) {
-      return zeroArgMatched
+    if (matchedOnePlus !== undefined) {
+      return matchedOnePlus
+    }
+
+    const matchedZeroArg = signatures.find((sig) =>
+      isSignatureAssignableToProbe(checker, sig, probeType),
+    )
+    if (matchedZeroArg !== undefined) {
+      return matchedZeroArg
     }
   }
 
   return (
-    signatures.find((sig) => sig.getParameters().length === 0) ?? signatures[0]
+    signatures.find((sig) => !acceptsAtLeastOneArgument(checker, sig)) ??
+    onePlusSignatures[0] ??
+    signatures[0]
   )
 }
 

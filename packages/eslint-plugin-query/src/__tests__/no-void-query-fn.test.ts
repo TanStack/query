@@ -502,6 +502,27 @@ ruleTester.run('no-void-query-fn', rule, {
         }
       `,
     },
+    {
+      name: 'two-argument void overload falls back to zero-argument string overload when unmatched',
+      code: normalizeIndent`
+        import { skipToken, useQuery } from '@tanstack/react-query'
+        import type { QueryFunctionContext } from '@tanstack/react-query'
+
+        declare function load(
+          context: QueryFunctionContext,
+          other: number,
+        ): void
+        declare function load(): string
+
+        function Component({ enabled }: { enabled: boolean }) {
+          const query = useQuery({
+            queryKey: ['test'],
+            queryFn: enabled ? load : skipToken,
+          })
+          return null
+        }
+      `,
+    },
   ],
   invalid: [
     {
@@ -914,6 +935,28 @@ ruleTester.run('no-void-query-fn', rule, {
           unused: void,
         ): void
         declare function load(context: unknown): string
+
+        function Component() {
+          const query = useQuery({
+            queryKey: ['test'],
+            queryFn: load,
+          })
+          return null
+        }
+      `,
+      errors: [{ messageId: 'noVoidReturn' }],
+    },
+    {
+      name: 'overloaded queryFn with optional second parameter returning void before zero-argument string overload',
+      code: normalizeIndent`
+        import { useQuery } from '@tanstack/react-query'
+        import type { QueryFunctionContext } from '@tanstack/react-query'
+
+        declare function load(
+          context: QueryFunctionContext,
+          other?: number,
+        ): void
+        declare function load(): string
 
         function Component() {
           const query = useQuery({
