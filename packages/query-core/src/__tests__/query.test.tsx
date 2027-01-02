@@ -1555,4 +1555,41 @@ describe('query', () => {
     const updatedResult = observer.getCurrentResult()
     expect(updatedResult.isFetchedAfterMount).toBe(true)
   })
+
+  it('should not overwrite a replacement fetch with error state when a non-reverting cancel settles after restart', async () => {
+    const key = createKey()
+    const onError = vi.fn<() => void>()
+    queryClient.getQueryCache().config.onError = onError
+
+    let call = 0
+    const queryFn = vi.fn<() => Promise<string>>(() => {
+      call++
+      if (call === 1) {
+        return sleep(50).then(() => 'first')
+      }
+      return sleep(50).then(() => 'second')
+    })
+
+    const firstPromise = queryClient.query({ queryKey: key, queryFn })
+    const query = queryClient.getQueryCache().find({ queryKey: key })!
+
+    // Cancel without revert and synchronously start a new fetch in the same tick.
+    const cancelPromise = query.cancel({ revert: false })
+    const secondPromise = queryClient.query({ queryKey: key, queryFn })
+
+    await expect(firstPromise).rejects.toBeInstanceOf(CancelledError)
+    await cancelPromise
+
+    // The replacement fetch must still be active and not marked errored/idle.
+    expect(query.state.fetchStatus).toBe('fetching')
+    expect(query.state.status).toBe('pending')
+    expect(query.state.error).toBeNull()
+    expect(onError).not.toHaveBeenCalled()
+
+    await vi.advanceTimersByTimeAsync(50)
+    await expect(secondPromise).resolves.toBe('second')
+    expect(query.state.data).toBe('second')
+    expect(query.state.status).toBe('success')
+    expect(query.state.fetchStatus).toBe('idle')
+  })
 })
