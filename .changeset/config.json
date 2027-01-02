@@ -6,7 +6,7 @@
   ],
   "commit": false,
   "access": "public",
-  "baseBranch": "main",
+  "baseBranch": "query-v6",
   "updateInternalDependencies": "patch",
   "fixed": [
     [
