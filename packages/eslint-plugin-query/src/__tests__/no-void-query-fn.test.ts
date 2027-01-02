@@ -308,6 +308,221 @@ ruleTester.run('no-void-query-fn', rule, {
         }
       `,
     },
+    {
+      name: 'queryFn is skipToken',
+      code: normalizeIndent`
+        import { skipToken, useQuery } from '@tanstack/react-query'
+
+        function Component() {
+          const query = useQuery({
+            queryKey: ['test'],
+            queryFn: skipToken,
+          })
+          return null
+        }
+      `,
+    },
+    {
+      name: 'queryFn with skipToken fallback returns a value',
+      code: normalizeIndent`
+        import { skipToken, useQuery } from '@tanstack/react-query'
+
+        function Component({ id }: { id?: string }) {
+          const query = useQuery({
+            queryKey: ['test', id],
+            queryFn: id ? () => ({ id }) : skipToken,
+          })
+          return null
+        }
+      `,
+    },
+    {
+      name: 'queryFn with undefined fallback returns a value',
+      code: normalizeIndent`
+        import { useQuery } from '@tanstack/react-query'
+
+        function Component({ enabled }: { enabled: boolean }) {
+          const query = useQuery({
+            queryKey: ['test'],
+            queryFn: enabled ? async () => ({ data: 'test' }) : undefined,
+          })
+          return null
+        }
+      `,
+    },
+    {
+      name: 'overloaded queryFn with 0-arg void overload and context-taking data overload with skipToken',
+      code: normalizeIndent`
+        import { skipToken, useQuery } from '@tanstack/react-query'
+        import type { QueryFunctionContext } from '@tanstack/react-query'
+
+        declare function load(): void
+        declare function load(context: QueryFunctionContext): Promise<string>
+
+        function Component({ enabled }: { enabled: boolean }) {
+          const query = useQuery<string>({
+            queryKey: ['test'],
+            queryFn: enabled ? load : skipToken,
+          })
+          return null
+        }
+      `,
+    },
+    {
+      name: 'generic context-taking data overload precedes unknown void overload',
+      code: normalizeIndent`
+        import { useQuery } from '@tanstack/react-query'
+        import type { QueryFunctionContext } from '@tanstack/react-query'
+
+        declare function load<T extends QueryFunctionContext>(
+          context: T,
+        ): Promise<string>
+        declare function load(context: unknown): void
+
+        function Component() {
+          const query = useQuery({
+            queryKey: ['test'],
+            queryFn: load,
+          })
+          return null
+        }
+      `,
+    },
+    {
+      name: 'parameterized QueryFunctionContext generic overload precedes unknown void overload',
+      code: normalizeIndent`
+        import { useQuery } from '@tanstack/react-query'
+        import type { QueryFunctionContext } from '@tanstack/react-query'
+
+        declare function load<TKey extends ReadonlyArray<string>>(
+          context: QueryFunctionContext<TKey>,
+        ): Promise<string>
+        declare function load(context: unknown): void
+
+        function Component() {
+          const query = useQuery({
+            queryKey: ['test'] as const,
+            queryFn: load,
+          })
+          return null
+        }
+      `,
+    },
+    {
+      name: 'two-argument rest tuple void overload precedes single-argument context data overload',
+      code: normalizeIndent`
+        import { useQuery } from '@tanstack/react-query'
+        import type { QueryFunctionContext } from '@tanstack/react-query'
+
+        declare function load(...args: [QueryFunctionContext, number]): void
+        declare function load(context: QueryFunctionContext): Promise<string>
+
+        function Component() {
+          const query = useQuery({
+            queryKey: ['test'],
+            queryFn: load,
+          })
+          return null
+        }
+      `,
+    },
+    {
+      name: 'generic ReadonlyArray queryKey overload matches mutable array and tuple queryKeys',
+      code: normalizeIndent`
+        import { useQuery } from '@tanstack/react-query'
+        import type { QueryFunctionContext } from '@tanstack/react-query'
+
+        declare function load<T>(
+          context: QueryFunctionContext<ReadonlyArray<T>>,
+        ): Promise<string>
+        declare function load(context: unknown): void
+
+        function Component() {
+          const mutableKeyQuery = useQuery({
+            queryKey: ['test'],
+            queryFn: load,
+          })
+          const tupleKeyQuery = useQuery({
+            queryKey: ['test'] as const,
+            queryFn: load,
+          })
+          return null
+        }
+      `,
+    },
+    {
+      name: 'generic queryFn with void default infers non-void return from contextual useQuery type',
+      code: normalizeIndent`
+        import { useQuery } from '@tanstack/react-query'
+
+        declare function load<T = void>(): Promise<T>
+
+        function Component() {
+          const query = useQuery<string>({
+            queryKey: ['test'],
+            queryFn: load,
+          })
+          return null
+        }
+      `,
+    },
+    {
+      name: 'module-local non-thenable Promise interface with void type argument is not unwrapped',
+      code: normalizeIndent`
+        import { useQuery } from '@tanstack/react-query'
+
+        interface Promise<T> {
+          data: T
+        }
+        declare function load<T = void>(): Promise<T>
+
+        function Component() {
+          const query = useQuery({
+            queryKey: ['test'],
+            queryFn: load,
+          })
+          return null
+        }
+      `,
+    },
+    {
+      name: 'recursive Promise alias on generic queryFn does not stack overflow',
+      code: normalizeIndent`
+        import { useQuery } from '@tanstack/react-query'
+
+        type Loop<T> = Promise<Loop<T>>
+        declare function load<T>(): Loop<T>
+
+        function Component() {
+          const query = useQuery({
+            queryKey: ['test'],
+            queryFn: load,
+          })
+          return null
+        }
+      `,
+    },
+    {
+      name: 'two-argument void overload falls back to zero-argument string overload when unmatched',
+      code: normalizeIndent`
+        import { skipToken, useQuery } from '@tanstack/react-query'
+        import type { QueryFunctionContext } from '@tanstack/react-query'
+
+        declare function load(
+          context: QueryFunctionContext,
+          other: number,
+        ): void
+        declare function load(): string
+
+        function Component({ enabled }: { enabled: boolean }) {
+          const query = useQuery({
+            queryKey: ['test'],
+            queryFn: enabled ? load : skipToken,
+          })
+          return null
+        }
+      `,
+    },
   ],
   invalid: [
     {
@@ -546,6 +761,210 @@ ruleTester.run('no-void-query-fn', rule, {
           initialPageParam: 0,
           getNextPageParam: () => undefined,
         })
+      `,
+      errors: [{ messageId: 'noVoidReturn' }],
+    },
+    {
+      name: 'queryFn with skipToken fallback returns void',
+      code: normalizeIndent`
+        import { skipToken, useQuery } from '@tanstack/react-query'
+
+        function Component({ id }: { id?: string }) {
+          const query = useQuery({
+            queryKey: ['test', id],
+            queryFn: id
+              ? async () => {
+                  await fetch('/api/test/' + id)
+                }
+              : skipToken,
+          })
+          return null
+        }
+      `,
+      errors: [{ messageId: 'noVoidReturn' }],
+    },
+    {
+      name: 'queryFn variable typed as union with SkipToken returns void',
+      code: normalizeIndent`
+        import { skipToken, useQuery } from '@tanstack/react-query'
+        import type { SkipToken } from '@tanstack/react-query'
+
+        function Component({ id }: { id?: string }) {
+          const fn: (() => void) | SkipToken = id
+            ? () => {
+                console.log(id)
+              }
+            : skipToken
+          const query = useQuery({
+            queryKey: ['test', id],
+            queryFn: fn,
+          })
+          return null
+        }
+      `,
+      errors: [{ messageId: 'noVoidReturn' }],
+    },
+    {
+      name: 'queryFn with undefined fallback returns void',
+      code: normalizeIndent`
+        import { useQuery } from '@tanstack/react-query'
+
+        function Component({ enabled }: { enabled: boolean }) {
+          const query = useQuery({
+            queryKey: ['test'],
+            queryFn: enabled
+              ? () => {
+                  console.log('test')
+                }
+              : undefined,
+          })
+          return null
+        }
+      `,
+      errors: [{ messageId: 'noVoidReturn' }],
+    },
+    {
+      name: 'queryFn union of overloaded functions where one branch returns void',
+      code: normalizeIndent`
+        import { queryOptions } from '@tanstack/react-query'
+
+        declare const byNumber: {
+          (id: number): void
+          (id: number, extra: number): void
+        }
+        declare const bySlug: {
+          (slug: string): { slug: string }
+          (slug: string, extra: string): { slug: string }
+        }
+
+        function buildOptions(byId: boolean) {
+          const fn: typeof byNumber | typeof bySlug = byId ? byNumber : bySlug
+
+          return queryOptions({
+            queryKey: ['test', byId],
+            queryFn: fn,
+          })
+        }
+      `,
+      errors: [{ messageId: 'noVoidReturn' }],
+    },
+    {
+      name: 'overloaded queryFn whose context-taking overload returns void',
+      code: normalizeIndent`
+        import { skipToken, useQuery } from '@tanstack/react-query'
+        import type { QueryFunctionContext } from '@tanstack/react-query'
+
+        declare function badLoad(a: string, b: number): Promise<string>
+        declare function badLoad(context: QueryFunctionContext): void
+
+        function Component({ enabled }: { enabled: boolean }) {
+          const query = useQuery({
+            queryKey: ['test'],
+            queryFn: enabled ? badLoad : skipToken,
+          })
+          return null
+        }
+      `,
+      errors: [{ messageId: 'noVoidReturn' }],
+    },
+    {
+      name: 'overloaded queryFn with rest parameter returning void before unknown string overload',
+      code: normalizeIndent`
+        import { useQuery } from '@tanstack/react-query'
+        import type { QueryFunctionContext } from '@tanstack/react-query'
+
+        declare function load(...contexts: Array<QueryFunctionContext>): void
+        declare function load(context: unknown): string
+
+        function Component() {
+          const query = useQuery({
+            queryKey: ['test'],
+            queryFn: load,
+          })
+          return null
+        }
+      `,
+      errors: [{ messageId: 'noVoidReturn' }],
+    },
+    {
+      name: 'overloaded queryFn with explicit this parameter returning void before zero-arg string overload',
+      code: normalizeIndent`
+        import { useQuery } from '@tanstack/react-query'
+        import type { QueryFunctionContext } from '@tanstack/react-query'
+
+        declare function load(this: void, context: QueryFunctionContext): void
+        declare function load(): string
+
+        function Component() {
+          const query = useQuery({
+            queryKey: ['test'],
+            queryFn: load,
+          })
+          return null
+        }
+      `,
+      errors: [{ messageId: 'noVoidReturn' }],
+    },
+    {
+      name: 'overloaded queryFn with optional-element rest tuple returning void before unknown string overload',
+      code: normalizeIndent`
+        import { useQuery } from '@tanstack/react-query'
+        import type { QueryFunctionContext } from '@tanstack/react-query'
+
+        declare function load(...args: [QueryFunctionContext, number?]): void
+        declare function load(context: unknown): string
+
+        function Component() {
+          const query = useQuery({
+            queryKey: ['test'],
+            queryFn: load,
+          })
+          return null
+        }
+      `,
+      errors: [{ messageId: 'noVoidReturn' }],
+    },
+    {
+      name: 'overloaded queryFn with trailing void parameter returning void before unknown string overload',
+      code: normalizeIndent`
+        import { useQuery } from '@tanstack/react-query'
+        import type { QueryFunctionContext } from '@tanstack/react-query'
+
+        declare function load(
+          context: QueryFunctionContext,
+          unused: void,
+        ): void
+        declare function load(context: unknown): string
+
+        function Component() {
+          const query = useQuery({
+            queryKey: ['test'],
+            queryFn: load,
+          })
+          return null
+        }
+      `,
+      errors: [{ messageId: 'noVoidReturn' }],
+    },
+    {
+      name: 'overloaded queryFn with optional second parameter returning void before zero-argument string overload',
+      code: normalizeIndent`
+        import { useQuery } from '@tanstack/react-query'
+        import type { QueryFunctionContext } from '@tanstack/react-query'
+
+        declare function load(
+          context: QueryFunctionContext,
+          other?: number,
+        ): void
+        declare function load(): string
+
+        function Component() {
+          const query = useQuery({
+            queryKey: ['test'],
+            queryFn: load,
+          })
+          return null
+        }
       `,
       errors: [{ messageId: 'noVoidReturn' }],
     },
