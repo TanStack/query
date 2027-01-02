@@ -1583,6 +1583,8 @@ describe('useSuspenseQuery', () => {
     })
     await act(() => vi.advanceTimersByTimeAsync(0))
     expect(rendered.getByText('data: manual data')).toBeInTheDocument()
+    expect(queryClient.isFetching()).toBe(1)
+    expect(queryCache.hasListeners()).toBe(false)
   })
 
   it('should release suspense when streamedQuery receives first chunk', async () => {
@@ -1614,6 +1616,11 @@ describe('useSuspenseQuery', () => {
     expect(rendered.getByText('loading')).toBeInTheDocument()
     await act(() => vi.advanceTimersByTimeAsync(10))
     expect(rendered.getByText('data: chunk1')).toBeInTheDocument()
+    expect(streamedClient.isFetching()).toBe(1)
+    expect(queryCache.hasListeners()).toBe(false)
+
+    await act(() => vi.advanceTimersByTimeAsync(11))
+    expect(rendered.getByText('data: chunk1chunk2')).toBeInTheDocument()
   })
 
   it('should release suspense when setQueryData is called before component mounts', async () => {

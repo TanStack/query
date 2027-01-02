@@ -3,6 +3,8 @@
 '@tanstack/lit-query': patch
 ---
 
-`useQueries` and `QueriesObserver` with `combine` run it once for all queries that change before the notify manager flushes, not once per changed query. This is faster, most of all when the data of many queries arrives together, for example from one batched request. A `combine` function that throws after an update no longer turns the queries into failed ones. The error is thrown when the notify manager flushes.
+`useQueries` and `QueriesObserver` run `combine` once for all queries that change before the notify manager flushes. This saves work when the data for many queries arrives together, for example from one batched request.
+
+If `combine` throws during an update, the queries keep their own status and subscribers receive the new results. React and Preact retry `combine` during render so an error boundary can handle the error.
 
 In Lit, `createQueriesController` runs `combine` once per changed query instead of twice.

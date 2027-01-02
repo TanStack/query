@@ -255,6 +255,8 @@ type UseQueriesInput<T extends Array<any>, TCombinedResult> = {
  * order as the input. When `combine` is provided, this is the value returned by `combine` instead.
  * @throws {Error} The error of the first query that should be thrown to the nearest error boundary (see
  * `throwOnError`). While suspending, it throws a promise instead.
+ * @throws {Error} An error from `combine` during render. If `combine` fails during a cache update,
+ * the hook retries it during render so the nearest error boundary can handle the error.
  * @remarks The `combine` function only re-runs if it changed referentially, or if any of the query results
  * changed. An inlined `combine` function, as shown in the example below, therefore runs on every render — wrap
  * it in `useCallback`, or extract it to a stable function reference if it doesn't have any dependencies, to
@@ -434,8 +436,9 @@ export function useQueries<T extends Array<any>, TCombinedResult>(
 
   React.useEffect(() => {
     // A component that starts to listen ends the reset, so the error boundary gets later errors again.
-    // oxlint-disable-next-line react/immutability -- the boundary shares this object so that the hooks can clear the flag
-    errorResetBoundary.isReset &&= isPassive || observer.hasListeners()
+    if (!isPassive && !observer.hasListeners()) {
+      errorResetBoundary.clearReset()
+    }
     // Commit the combine cache before subscription can start a fetch.
     reader.commit()
   })

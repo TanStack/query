@@ -351,8 +351,9 @@ export function useQuery(
 
   React.useEffect(() => {
     // A component that starts to listen ends the reset, so the error boundary gets later errors again.
-    // oxlint-disable-next-line react/immutability -- the boundary shares this object so that the hooks can clear the flag
-    errorResetBoundary.isReset &&= isPassive || observer.hasListeners()
+    if (!isPassive && !observer.hasListeners()) {
+      errorResetBoundary.clearReset()
+    }
     reader.commit()
   })
 
@@ -364,5 +365,7 @@ export function useQuery(
   }
 
   // Handle result property usage tracking
-  return observer.trackResult(result)
+  return defaultedOptions.notifyOnChangeProps
+    ? result
+    : observer.trackResult(result)
 }

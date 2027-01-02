@@ -1,6 +1,6 @@
 import { resolveValue } from '@tanstack/query-core'
 import type { QueryClient, QueryState } from '@tanstack/query-core'
-import type { QueryErrorResetBoundaryState } from './QueryErrorResetBoundary'
+import type { QueryErrorResetBoundaryValue } from './QueryErrorResetBoundary'
 import type { DefaultedQueryOptions } from './types'
 
 /**
@@ -14,7 +14,7 @@ import type { DefaultedQueryOptions } from './types'
  * @returns `true` if the error should be thrown.
  */
 export const getHasError = <TError>(
-  errorResetBoundary: QueryErrorResetBoundaryState,
+  errorResetBoundary: QueryErrorResetBoundaryValue,
   options: DefaultedQueryOptions<any, TError, any, any, any>,
   client: QueryClient,
   result?: Pick<
@@ -29,7 +29,7 @@ export const getHasError = <TError>(
     query &&
     state!.status === 'error' &&
     state!.fetchStatus !== 'fetching' &&
-    !errorResetBoundary.isReset &&
+    !errorResetBoundary.isReset() &&
     options.notifyOnChangeProps !== 'none' &&
     resolveValue(options.throwOnError, state!.error as TError, query)
   )

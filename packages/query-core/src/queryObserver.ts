@@ -344,25 +344,23 @@ export class QueryObserver<
   /**
    * Wraps a `QueryObserverResult` in a `Proxy` that records which properties are read, via
    * {@link QueryObserver#trackProp} (and an optional `onPropTracked` callback). Used by framework
-   * adapters to implement the default "only re-render on properties you actually read" behavior.
-   * With `notifyOnChangeProps`, there is nothing to record, so the result is returned unchanged.
+   * adapters to implement the default "only re-render on properties you actually read" behavior. The
+   * recorded properties have no effect when `notifyOnChangeProps` is set.
    * @param result - The result to wrap.
    * @param onPropTracked - Called with the name of each property that is read.
-   * @returns A proxy of `result` that tracks property reads, or `result` with `notifyOnChangeProps`.
+   * @returns A proxy of `result` that tracks property reads.
    */
   trackResult(
     result: QueryObserverResult<TData, TError>,
     onPropTracked?: (key: keyof QueryObserverResult) => void,
   ): QueryObserverResult<TData, TError> {
-    return this.options.notifyOnChangeProps
-      ? result
-      : new Proxy(result, {
-          get: (target, key) => {
-            this.trackProp(key as keyof QueryObserverResult)
-            onPropTracked?.(key as keyof QueryObserverResult)
-            return target[key as keyof QueryObserverResult]
-          },
-        })
+    return new Proxy(result, {
+      get: (target, key) => {
+        this.trackProp(key as keyof QueryObserverResult)
+        onPropTracked?.(key as keyof QueryObserverResult)
+        return target[key as keyof QueryObserverResult]
+      },
+    })
   }
 
   /**

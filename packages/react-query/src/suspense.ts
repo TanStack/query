@@ -7,7 +7,7 @@ import type {
   QueryClient,
   QueryObserverResult,
 } from '@tanstack/query-core'
-import type { QueryErrorResetBoundaryState } from './QueryErrorResetBoundary'
+import type { QueryErrorResetBoundaryValue } from './QueryErrorResetBoundary'
 import type { AnyUseBaseQueryOptions } from './types'
 
 type SuspenseOptions = DefaultedQueryObserverOptions<any, any, any, any, any>
@@ -90,7 +90,7 @@ export function getSuspensePromise(
   result: SuspenseResult,
   defaultedOptions: SuspenseOptions,
   client: QueryClient,
-  errorResetBoundary: QueryErrorResetBoundaryState,
+  errorResetBoundary: QueryErrorResetBoundaryValue,
 ): SuspensePromise | undefined {
   const queryCache = client.getQueryCache()
   const query: SuspenseQuery = queryCache.build(client, defaultedOptions)
@@ -102,7 +102,7 @@ export function getSuspensePromise(
       // `select` failed. A reset doesn't help here, because it only lets the query fetch again.
       throw result.error
     }
-  } else if (query.state.status === 'error' && !errorResetBoundary.isReset) {
+  } else if (query.state.status === 'error' && !errorResetBoundary.isReset()) {
     throw query.state.error
   } else if (result.isEnabled) {
     if (result.data === undefined) {
@@ -111,6 +111,7 @@ export function getSuspensePromise(
         promise = new Promise<void>((resolve) => {
           const unsubscribe = queryCache.subscribe(() => {
             if (query.state.data !== undefined) {
+              unsubscribe()
               resolve()
             }
           })
@@ -125,7 +126,7 @@ export function getSuspensePromise(
         query.suspensePromise = promise
       }
       query.promise?.catch(() => {
-        errorResetBoundary.isReset = false
+        errorResetBoundary.clearReset()
       })
       return promise
     }

@@ -6,7 +6,6 @@ import {
   QueryObserver,
   defaultQueryFn,
   noop,
-  notifyManager,
 } from '@tanstack/query-core'
 import { createKey, sleep } from '@tanstack/query-test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -1469,36 +1468,40 @@ describe('queriesObserver', () => {
     unsubscribe()
   })
 
-  it('should not turn queries into failed ones when combine throws during an update', async () => {
+  it('should notify when combine throws and when it recovers with its previous value', async () => {
     const queryKey = createKey()
     const error = new Error('combine')
-    const observer = new QueriesObserver(
-      queryClient,
-      [{ queryKey, queryFn: () => 'data' }],
-      {
-        combine: () => {
+    const queries = [{ queryKey, queryFn: () => 'data', enabled: false }]
+    const options = {
+      combine: ([result]: Array<QueryObserverResult>) => {
+        if (result?.data === 'invalid') {
           throw error
-        },
+        }
+        return result?.data
       },
-    )
-    const onError = vi.fn<(caught: unknown) => void>()
-    notifyManager.setNotifyFunction((callback) => {
-      try {
-        callback()
-      } catch (caught) {
-        onError(caught)
-      }
-    })
-    const unsubscribe = observer.subscribe(noop)
-    await vi.advanceTimersByTimeAsync(0)
-    notifyManager.setNotifyFunction((callback) => callback())
+    }
+    queryClient.setQueryData(queryKey, 'data')
+    const observer = new QueriesObserver<unknown>(queryClient, queries)
+    const reader = observer.createResultReader(queries, options)
+    const read = () => reader.combineResult(reader.getSnapshot())
+    expect(read()).toBe('data')
+    reader.commit()
+    const listener = vi.fn<() => void>()
+    const unsubscribe = observer.subscribe(listener)
 
-    expect(onError).toHaveBeenCalledWith(error)
-    expect(queryClient.getQueryState(queryKey)).toMatchObject({
+    queryClient.setQueryData(queryKey, 'invalid')
+    await vi.advanceTimersByTimeAsync(0)
+    expect(listener).toHaveBeenCalledTimes(1)
+    expect(observer.getCurrentResult()[0]).toMatchObject({
       status: 'success',
-      data: 'data',
-      error: null,
+      data: 'invalid',
     })
+    expect(read).toThrow(error)
+
+    queryClient.setQueryData(queryKey, 'data')
+    await vi.advanceTimersByTimeAsync(0)
+    expect(listener).toHaveBeenCalledTimes(2)
+    expect(read()).toBe('data')
     unsubscribe()
   })
 
