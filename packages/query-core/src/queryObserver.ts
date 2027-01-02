@@ -75,7 +75,8 @@ export class QueryObserver<
   #selectFn?: (data: TQueryData) => TData
   #selectInput?: unknown
   #selectResult?: TData
-  #selectResultQuery?: Query<TQueryFnData, TError, TQueryData, TQueryKey>
+  #selectFallback?: TData
+  #selectFallbackQuery?: Query<TQueryFnData, TError, TQueryData, TQueryKey>
   // This property keeps track of the last query with defined data.
   // It will be used to pass the previous data and query to the placeholder function between renders.
   #lastQueryWithDefinedData?: Query<TQueryFnData, TError, TQueryData, TQueryKey>
@@ -686,8 +687,9 @@ export class QueryObserver<
       // Memoize select result
       if (data === this.#selectInput && options.select === this.#selectFn) {
         data = this.#selectResult
-        if (!isPlaceholderData) {
-          this.#selectResultQuery = query
+        if (!this.#selectError && !isPlaceholderData && !queryChange) {
+          this.#selectFallback = data
+          this.#selectFallbackQuery = query
         }
       } else {
         try {
@@ -696,12 +698,15 @@ export class QueryObserver<
           data = options.select(data as unknown as TQueryData)
           data = replaceData(prevResult?.data, data, options)
           this.#selectResult = data
-          this.#selectResultQuery = isPlaceholderData ? undefined : query
+          if (!isPlaceholderData && !queryChange) {
+            this.#selectFallback = data
+            this.#selectFallbackQuery = query
+          }
           this.#selectError = null
         } catch (selectError) {
-          if (this.#selectResultQuery !== query) {
-            this.#selectResult = undefined
-            this.#selectResultQuery = undefined
+          if (!queryChange && this.#selectFallbackQuery !== query) {
+            this.#selectFallback = undefined
+            this.#selectFallbackQuery = undefined
           }
           this.#selectError = selectError as TError
         }
@@ -709,20 +714,22 @@ export class QueryObserver<
     } else if (!options.select || data === undefined) {
       // a stored select result or error belongs to previously selected data;
       // once select is removed or that data is gone (query switch or reset),
-      // it must not leak into this result. Only clear #selectResult when it
-      // belongs to this query so getOptimisticResult/fetchOptimistic on another
-      // query does not discard the observed query's fallback data.
+      // it must not leak into this result. Only clear the observed query's
+      // fallback when it belongs to this query so optimistic reads of another
+      // query do not discard it.
       this.#selectInput = undefined
-      if (this.#selectResultQuery === query) {
-        this.#selectResult = undefined
-        this.#selectResultQuery = undefined
+      this.#selectResult = undefined
+      if (this.#selectFallbackQuery === query) {
+        this.#selectFallback = undefined
+        this.#selectFallbackQuery = undefined
       }
       this.#selectError = null
     }
 
     if (this.#selectError) {
       error = this.#selectError
-      data = this.#selectResult
+      data =
+        this.#selectFallbackQuery === query ? this.#selectFallback : undefined
       errorUpdatedAt =
         prevResult?.error === error ? prevResult.errorUpdatedAt : Date.now()
       status = 'error'

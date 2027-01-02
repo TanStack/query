@@ -994,6 +994,80 @@ describe('queryObserver', () => {
     })
   })
 
+  it('should preserve observed query fallback when optimistic selections hit memoization or throw for another query', async () => {
+    const keyA = createKey()
+    const keyB = createKey()
+    const keyC = createKey()
+    const selectError = new Error('selector error')
+    const select = (num: number) => {
+      if (num === 2) {
+        throw selectError
+      }
+      return String(num)
+    }
+
+    queryClient.setQueryData(keyA, 1)
+    queryClient.setQueryData(keyB, 1)
+    queryClient.setQueryData(keyC, 2)
+
+    const observer = new QueryObserver(queryClient, {
+      queryKey: keyA,
+      queryFn: () => Promise.resolve(1),
+      select,
+    })
+    const unsubscribe = observer.subscribe(() => {})
+    expect(observer.getCurrentResult()).toMatchObject({
+      status: 'success',
+      data: '1',
+      error: null,
+    })
+
+    // Memoization hit on keyB via getOptimisticResult and fetchOptimistic
+    const optimisticB = observer.getOptimisticResult(
+      queryClient.defaultQueryOptions({
+        queryKey: keyB,
+        queryFn: () => Promise.resolve(1),
+        select,
+      }),
+    )
+    expect(optimisticB).toMatchObject({ status: 'success', data: '1' })
+
+    const fetchedB = await observer.fetchOptimistic({
+      queryKey: keyB,
+      queryFn: () => Promise.resolve(1),
+      select,
+    })
+    expect(fetchedB).toMatchObject({ status: 'success', data: '1' })
+
+    // Throwing select on keyC must exclude keyA's data and keep keyA's fallback
+    const optimisticC = observer.getOptimisticResult(
+      queryClient.defaultQueryOptions({
+        queryKey: keyC,
+        queryFn: () => Promise.resolve(2),
+        select,
+      }),
+    )
+    expect(optimisticC).toMatchObject({
+      status: 'error',
+      data: undefined,
+      error: selectError,
+      isLoadingError: true,
+      isRefetchError: false,
+    })
+
+    // Updating observed keyA to a throwing value still retains keyA's prior '1'
+    queryClient.setQueryData(keyA, 2)
+    unsubscribe()
+
+    expect(observer.getCurrentResult()).toMatchObject({
+      status: 'error',
+      data: '1',
+      error: selectError,
+      isLoadingError: false,
+      isRefetchError: true,
+    })
+  })
+
   it('should structurally share the selector', async () => {
     const key = createKey()
     let count = 0
