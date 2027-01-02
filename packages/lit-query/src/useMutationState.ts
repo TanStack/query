@@ -1,4 +1,4 @@
-import { replaceEqualDeep } from '@tanstack/query-core'
+import { replaceEqualDeep, subscribeToSnapshot } from '@tanstack/query-core'
 import { createValueAccessor, readAccessor } from './accessor.js'
 import { BaseController } from './controllers/BaseController.js'
 import type {
@@ -57,6 +57,7 @@ class MutationStateController<
 > extends BaseController<Array<TResult>> {
   private queryClient: QueryClient | undefined
   private unsubscribe: (() => void) | undefined
+  private isOutdated = false
 
   constructor(
     host: ReactiveControllerHost,
@@ -90,11 +91,17 @@ class MutationStateController<
   }
 
   protected override onHostUpdate(): void {
-    if (!this.shouldRefreshOnHostUpdate()) {
+    this.syncClient()
+
+    if (
+      !this.shouldRefreshOnHostUpdate() &&
+      this.unsubscribe &&
+      !this.isOutdated
+    ) {
       return
     }
 
-    this.setMutationState(this.syncClient() ? this.computeState() : [])
+    this.setMutationState(this.computeState())
   }
 
   protected override onQueryClientChanged(): void {
@@ -107,6 +114,15 @@ class MutationStateController<
       this.subscribe()
       this.setMutationState(this.computeState())
     }
+  }
+
+  override get current(): Array<TResult> {
+    // The batched update may not have run yet, so read the latest value
+    if (this.unsubscribe && this.isOutdated) {
+      this.setResultOnRead(replaceEqualDeep(this.result, this.computeState()))
+    }
+
+    return super.current
   }
 
   private syncClient(): boolean {
@@ -137,9 +153,18 @@ class MutationStateController<
       return
     }
 
-    this.unsubscribe = this.queryClient.getMutationCache().subscribe(() => {
-      this.setMutationState(this.computeState())
-    })
+    const cache = this.queryClient.getMutationCache()
+    this.unsubscribe = subscribeToSnapshot(
+      (listener) =>
+        cache.subscribe(() => {
+          this.isOutdated = true
+          listener()
+        }),
+      () =>
+        this.setMutationState(
+          this.isOutdated ? this.computeState() : this.result,
+        ),
+    )
   }
 
   private setMutationState(next: Array<TResult>): void {
@@ -165,13 +190,15 @@ class MutationStateController<
     const select = this.options.select
     const mutations = this.queryClient.getMutationCache().findAll(filters)
 
-    return mutations.map((mutation) => {
+    const state = mutations.map((mutation) => {
       if (select) {
         return select(mutation as TMutation)
       }
 
       return mutation.state as TResult
     })
+    this.isOutdated = false
+    return state
   }
 }
 

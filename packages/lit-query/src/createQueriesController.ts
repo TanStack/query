@@ -381,7 +381,7 @@ class QueriesController<
   }
 
   protected override onHostUpdate(): void {
-    if (!this.shouldRefreshOnHostUpdate()) {
+    if (!this.shouldRefreshOnHostUpdate() && this.observer) {
       return
     }
 

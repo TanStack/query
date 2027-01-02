@@ -17,6 +17,7 @@ import {
 } from 'vitest'
 import { generateElementName } from './utils.js'
 import type { IsMutatingAccessor } from '@tanstack/lit-query'
+import type { PropertyValues } from 'lit'
 
 const providerTagName = generateElementName()
 
@@ -79,6 +80,180 @@ describe('useIsMutating', () => {
     consumer.mutation.destroy()
     consumer.isMutating.destroy()
     provider.remove()
+  })
+
+  it.each(['object', 'function'] as const)(
+    'should render the mutating count on the first provider-backed render with %s options',
+    async (optionsType) => {
+      const key = createKey()
+      const renders: Array<number> = []
+      const filters = { mutationKey: key }
+      void queryClient
+        .getMutationCache()
+        .build(queryClient, {
+          mutationKey: key,
+          mutationFn: () => sleep(10).then(() => 'data'),
+        })
+        .execute(undefined)
+
+      class Consumer extends LitElement {
+        readonly mutating = useIsMutating(
+          this,
+          optionsType === 'object' ? filters : () => filters,
+        )
+
+        override render() {
+          renders.push(this.mutating())
+          return html`mutating: ${this.mutating()}`
+        }
+      }
+
+      customElements.define(generateElementName(), Consumer)
+      const provider = document.createElement(
+        providerTagName,
+      ) as QueryClientProvider
+      provider.client = queryClient
+      const consumer = new Consumer()
+      provider.append(consumer)
+      container.append(provider)
+      await provider.updateComplete
+      await consumer.updateComplete
+
+      expect(renders).toStrictEqual([1])
+
+      await vi.advanceTimersByTimeAsync(11)
+      expect(consumer.shadowRoot).toHaveTextContent('mutating: 0')
+
+      consumer.mutating.destroy()
+      provider.remove()
+    },
+  )
+
+  it('should render once when several mutations start or finish at the same time', async () => {
+    const key = createKey()
+    const renders: Array<number> = []
+
+    class Host extends LitElement {
+      readonly mutating = useIsMutating(this, { mutationKey: key }, queryClient)
+
+      override render() {
+        renders.push(this.mutating())
+        return html`count: ${this.mutating()}`
+      }
+    }
+
+    customElements.define(generateElementName(), Host)
+    const host = new Host()
+    container.append(host)
+    await vi.advanceTimersByTimeAsync(0)
+
+    for (let i = 0; i < 10; i++) {
+      void queryClient
+        .getMutationCache()
+        .build(queryClient, {
+          mutationKey: [...key, i],
+          mutationFn: () => sleep(10).then(() => i),
+        })
+        .execute(undefined)
+    }
+    await vi.advanceTimersByTimeAsync(0)
+    expect(host.shadowRoot).toHaveTextContent('count: 10')
+
+    await vi.advanceTimersByTimeAsync(11)
+    expect(host.shadowRoot).toHaveTextContent('count: 0')
+    expect(renders).toStrictEqual([0, 10, 0])
+  })
+
+  it('should not keep a mutating count that is outdated before the batched notification', async () => {
+    const key = createKey()
+
+    class Host extends LitElement {
+      static override properties = { saving: { attribute: false } }
+
+      declare saving: boolean
+
+      readonly mutating = useIsMutating(this, { mutationKey: key }, queryClient)
+
+      // Runs after the controllers have read the state for the update
+      override update(changedProperties: PropertyValues) {
+        if (this.saving && changedProperties.has('saving')) {
+          void queryClient
+            .getMutationCache()
+            .build(queryClient, {
+              mutationKey: key,
+              mutationFn: () => Promise.resolve('data'),
+            })
+            .execute(undefined)
+        }
+        super.update(changedProperties)
+      }
+
+      override render() {
+        return html`count: ${this.mutating()}`
+      }
+    }
+
+    customElements.define(generateElementName(), Host)
+    const host = new Host()
+    host.saving = false
+    container.append(host)
+    await vi.advanceTimersByTimeAsync(0)
+    expect(host.shadowRoot).toHaveTextContent('count: 0')
+
+    host.saving = true
+    await host.updateComplete
+    expect(host.shadowRoot).toHaveTextContent('count: 1')
+
+    await vi.advanceTimersByTimeAsync(1)
+    expect(queryClient.isMutating({ mutationKey: key })).toBe(0)
+    expect(host.shadowRoot).toHaveTextContent('count: 0')
+  })
+
+  it('should only scan the mutation cache again after it has changed', async () => {
+    const key = createKey()
+    const predicate = vi.fn<() => boolean>(() => true)
+
+    class Host extends LitElement {
+      readonly count = useIsMutating(
+        this,
+        { mutationKey: key, predicate },
+        queryClient,
+      )
+
+      override render() {
+        return html`${this.count()} ${this.count()} ${this.count()}`
+      }
+    }
+
+    customElements.define(generateElementName(), Host)
+    const host = new Host()
+    container.append(host)
+    await vi.advanceTimersByTimeAsync(11)
+    expect(host.shadowRoot).toHaveTextContent('0 0 0')
+
+    void queryClient
+      .getMutationCache()
+      .build(queryClient, {
+        mutationKey: key,
+        mutationFn: () => sleep(10).then(() => 'data'),
+      })
+      .execute(undefined)
+
+    predicate.mockClear()
+    expect([host.count(), host.count()]).toStrictEqual([1, 1])
+    expect(predicate).toHaveBeenCalledTimes(1)
+
+    await vi.advanceTimersByTimeAsync(0)
+    expect(host.shadowRoot).toHaveTextContent('1 1 1')
+    expect(predicate).toHaveBeenCalledTimes(1)
+
+    host.requestUpdate()
+    await host.updateComplete
+    expect(host.shadowRoot).toHaveTextContent('1 1 1')
+    expect(predicate).toHaveBeenCalledTimes(1)
+
+    await vi.advanceTimersByTimeAsync(11)
+    expect(host.shadowRoot).toHaveTextContent('0 0 0')
   })
 
   it('should prefer an explicit client over the provider context', async () => {
@@ -171,6 +346,7 @@ describe('useIsMutating', () => {
     expect(host.shadowRoot).toHaveTextContent('mutating: 1')
     await vi.advanceTimersByTimeAsync(10)
     expect(isMutating()).toBe(0)
+    await vi.advanceTimersByTimeAsync(1)
     expect(host.shadowRoot).toHaveTextContent('mutating: 0')
   })
 
@@ -256,7 +432,7 @@ describe('useIsMutating', () => {
     producer.mutation2.mutate()
     await vi.advanceTimersByTimeAsync(0)
     expect(host.shadowRoot).toHaveTextContent('mutating: 2')
-    await vi.advanceTimersByTimeAsync(10)
+    await vi.advanceTimersByTimeAsync(11)
     expect(host.shadowRoot).toHaveTextContent('mutating: 0')
   })
 

@@ -1,3 +1,4 @@
+import { subscribeToSnapshot } from '@tanstack/query-core'
 import { createValueAccessor, readAccessor } from './accessor.js'
 import { BaseController } from './controllers/BaseController.js'
 import type { QueryClient, QueryFilters } from '@tanstack/query-core'
@@ -15,6 +16,7 @@ export type IsFetchingAccessor = ValueAccessor<number> & { destroy: () => void }
 class IsFetchingController extends BaseController<number> {
   private queryClient: QueryClient | undefined
   private unsubscribe: (() => void) | undefined
+  private isOutdated = false
 
   constructor(
     host: ReactiveControllerHost,
@@ -48,11 +50,18 @@ class IsFetchingController extends BaseController<number> {
   }
 
   protected override onHostUpdate(): void {
-    if (typeof this.filters !== 'function') {
+    this.syncClient()
+
+    // A filter function can depend on host state, so always read it again
+    if (
+      typeof this.filters !== 'function' &&
+      this.unsubscribe &&
+      !this.isOutdated
+    ) {
       return
     }
 
-    this.setResult(this.syncClient() ? this.computeValue() : 0)
+    this.setResult(this.computeValue())
   }
 
   protected override onQueryClientChanged(): void {
@@ -65,6 +74,15 @@ class IsFetchingController extends BaseController<number> {
       this.subscribe()
       this.setResult(this.computeValue())
     }
+  }
+
+  override get current(): number {
+    // The batched update may not have run yet, so read the latest value
+    if (this.unsubscribe && this.isOutdated) {
+      this.setResultOnRead(this.computeValue())
+    }
+
+    return super.current
   }
 
   private syncClient(): boolean {
@@ -95,9 +113,15 @@ class IsFetchingController extends BaseController<number> {
       return
     }
 
-    this.unsubscribe = this.queryClient.getQueryCache().subscribe(() => {
-      this.setResult(this.computeValue())
-    })
+    const cache = this.queryClient.getQueryCache()
+    this.unsubscribe = subscribeToSnapshot(
+      (listener) =>
+        cache.subscribe(() => {
+          this.isOutdated = true
+          listener()
+        }),
+      () => this.setResult(this.isOutdated ? this.computeValue() : this.result),
+    )
   }
 
   private computeValue(): number {
@@ -105,7 +129,9 @@ class IsFetchingController extends BaseController<number> {
       return 0
     }
 
-    return this.queryClient.isFetching(readAccessor(this.filters))
+    const value = this.queryClient.isFetching(readAccessor(this.filters))
+    this.isOutdated = false
+    return value
   }
 }
 

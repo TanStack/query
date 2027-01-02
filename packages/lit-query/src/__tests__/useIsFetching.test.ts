@@ -88,6 +88,206 @@ describe('useIsFetching', () => {
     provider.remove()
   })
 
+  it.each(['object', 'function'] as const)(
+    'should render the fetching count on the first provider-backed render with %s options',
+    async (optionsType) => {
+      const key = createKey()
+      const renders: Array<number> = []
+      const filters = { queryKey: key }
+      void queryClient.query({
+        queryKey: key,
+        queryFn: () => sleep(10).then(() => 'data'),
+      })
+
+      class Consumer extends LitElement {
+        readonly fetching = useIsFetching(
+          this,
+          optionsType === 'object' ? filters : () => filters,
+        )
+
+        override render() {
+          renders.push(this.fetching())
+          return html`fetching: ${this.fetching()}`
+        }
+      }
+
+      customElements.define(generateElementName(), Consumer)
+      const provider = document.createElement(
+        providerTagName,
+      ) as QueryClientProvider
+      provider.client = queryClient
+      const consumer = new Consumer()
+      provider.append(consumer)
+      container.append(provider)
+      await provider.updateComplete
+      await consumer.updateComplete
+
+      expect(renders).toStrictEqual([1])
+
+      await vi.advanceTimersByTimeAsync(11)
+      expect(consumer.shadowRoot).toHaveTextContent('fetching: 0')
+
+      consumer.fetching.destroy()
+      provider.remove()
+    },
+  )
+
+  it('should render once when several queries start or finish fetching at the same time', async () => {
+    const key = createKey()
+    const renders: Array<number> = []
+
+    class Host extends LitElement {
+      readonly fetching = useIsFetching(this, { queryKey: key }, queryClient)
+
+      override render() {
+        renders.push(this.fetching())
+        return html`count: ${this.fetching()}`
+      }
+    }
+
+    customElements.define(generateElementName(), Host)
+    const host = new Host()
+    container.append(host)
+    await vi.advanceTimersByTimeAsync(0)
+
+    for (let i = 0; i < 10; i++) {
+      void queryClient.query({
+        queryKey: [...key, i],
+        queryFn: () => sleep(10).then(() => i),
+      })
+    }
+    await vi.advanceTimersByTimeAsync(0)
+    expect(host.shadowRoot).toHaveTextContent('count: 10')
+
+    await vi.advanceTimersByTimeAsync(11)
+    expect(host.shadowRoot).toHaveTextContent('count: 0')
+    expect(renders).toStrictEqual([0, 10, 0])
+  })
+
+  it('should render the current fetching count when the host updates before the batched notification', async () => {
+    const key = createKey()
+    const renders: Array<string> = []
+
+    class Host extends LitElement {
+      static override properties = { label: { attribute: false } }
+
+      declare label: string
+
+      readonly fetching = useIsFetching(this, { queryKey: key }, queryClient)
+
+      override render() {
+        renders.push(`${this.label}: ${this.fetching()}`)
+        return html`${this.label}: ${this.fetching()}`
+      }
+    }
+
+    customElements.define(generateElementName(), Host)
+    const host = new Host()
+    host.label = 'idle'
+    container.append(host)
+    await vi.advanceTimersByTimeAsync(0)
+
+    void queryClient.query({
+      queryKey: key,
+      queryFn: () => sleep(10).then(() => 'data'),
+    })
+    host.label = 'started'
+    await host.updateComplete
+    expect(host.shadowRoot).toHaveTextContent('started: 1')
+
+    await vi.advanceTimersByTimeAsync(0)
+    expect(renders).toStrictEqual(['idle: 0', 'started: 1'])
+
+    await vi.advanceTimersByTimeAsync(11)
+    expect(host.shadowRoot).toHaveTextContent('started: 0')
+  })
+
+  it('should not keep a fetching count that is outdated before the batched notification', async () => {
+    const key = createKey()
+    queryClient.setQueryData(key, 'data')
+
+    class Host extends LitElement {
+      static override properties = { enabled: { attribute: false } }
+
+      declare enabled: boolean
+
+      readonly fetching = useIsFetching(this, { queryKey: key }, queryClient)
+      // Starts fetching after 'useIsFetching' has read the count for the update
+      readonly query = createQueryController(
+        this,
+        () => ({
+          queryKey: key,
+          queryFn: () => Promise.resolve('data'),
+          enabled: this.enabled,
+        }),
+        queryClient,
+      )
+
+      override render() {
+        return html`count: ${this.fetching()}, data: ${this.query().data}`
+      }
+    }
+
+    customElements.define(generateElementName(), Host)
+    const host = new Host()
+    host.enabled = false
+    container.append(host)
+    await vi.advanceTimersByTimeAsync(0)
+    expect(host.shadowRoot).toHaveTextContent('count: 0, data: data')
+
+    host.enabled = true
+    await host.updateComplete
+    expect(host.shadowRoot).toHaveTextContent('count: 1, data: data')
+
+    await vi.advanceTimersByTimeAsync(1)
+    expect(queryClient.isFetching({ queryKey: key })).toBe(0)
+    expect(host.shadowRoot).toHaveTextContent('count: 0, data: data')
+  })
+
+  it('should only scan the query cache again after it has changed', async () => {
+    const key = createKey()
+    const predicate = vi.fn<() => boolean>(() => true)
+
+    class Host extends LitElement {
+      readonly count = useIsFetching(
+        this,
+        { queryKey: key, predicate },
+        queryClient,
+      )
+
+      override render() {
+        return html`${this.count()} ${this.count()} ${this.count()}`
+      }
+    }
+
+    customElements.define(generateElementName(), Host)
+    const host = new Host()
+    container.append(host)
+    await vi.advanceTimersByTimeAsync(11)
+    expect(host.shadowRoot).toHaveTextContent('0 0 0')
+
+    void queryClient.query({
+      queryKey: key,
+      queryFn: () => sleep(10).then(() => 'data'),
+    })
+
+    predicate.mockClear()
+    expect([host.count(), host.count()]).toStrictEqual([1, 1])
+    expect(predicate).toHaveBeenCalledTimes(1)
+
+    await vi.advanceTimersByTimeAsync(0)
+    expect(host.shadowRoot).toHaveTextContent('1 1 1')
+    expect(predicate).toHaveBeenCalledTimes(1)
+
+    host.requestUpdate()
+    await host.updateComplete
+    expect(host.shadowRoot).toHaveTextContent('1 1 1')
+    expect(predicate).toHaveBeenCalledTimes(1)
+
+    await vi.advanceTimersByTimeAsync(11)
+    expect(host.shadowRoot).toHaveTextContent('0 0 0')
+  })
+
   it('should prefer an explicit client over the provider context', async () => {
     const key = createKey()
     const providerClient = new QueryClient()
@@ -184,6 +384,7 @@ describe('useIsFetching', () => {
     await vi.advanceTimersByTimeAsync(10)
     expect(query().isSuccess).toBe(true)
     expect(isFetching()).toBe(0)
+    await vi.advanceTimersByTimeAsync(1)
     expect(host.shadowRoot).toHaveTextContent('fetching: 0')
   })
 
@@ -268,7 +469,7 @@ describe('useIsFetching', () => {
 
     await vi.advanceTimersByTimeAsync(0)
     expect(host.shadowRoot).toHaveTextContent('fetching: 2')
-    await vi.advanceTimersByTimeAsync(10)
+    await vi.advanceTimersByTimeAsync(11)
     expect(host.shadowRoot).toHaveTextContent('fetching: 0')
   })
 
