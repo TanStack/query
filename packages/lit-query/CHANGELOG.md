@@ -1,5 +1,15 @@
 # @tanstack/lit-query
 
+## 0.3.5
+
+### Patch Changes
+
+- [#13001](https://github.com/TanStack/query/pull/13001) [`e4629ba`](https://github.com/TanStack/query/commit/e4629ba0cceb80555f481bdacc4d5df2d6850aa2) - fix(types): propagate generic type parameters to the `useMutationState` select callback, and default the `error` type to `Error | null` instead of `unknown`
+
+- [#12854](https://github.com/TanStack/query/pull/12854) [`aaaedb6`](https://github.com/TanStack/query/commit/aaaedb65d387420d4f758123007e89b348e78f0f) - Resolve the `QueryClient` from `QueryClientProvider` before the host's first render so `createQueryController` and `createInfiniteQueryController` render `initialData` immediately, type `data` as never `undefined` in the `createQueryController` result when `initialData` is defined, and reject `infiniteQueryOptions` output, as `useQuery` does in React.
+- Updated dependencies [[`490a3cd`](https://github.com/TanStack/query/commit/490a3cd6f0808079aec7768a63e6f32e6006815d), [`e322467`](https://github.com/TanStack/query/commit/e322467f80117f0e69176c662f7a79d5297b78f7)]:
+  - @tanstack/query-core@5.109.1
+
 ## 0.3.4
 
 ### Patch Changes

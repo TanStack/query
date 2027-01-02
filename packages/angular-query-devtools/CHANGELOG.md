@@ -1,5 +1,13 @@
 # @tanstack/angular-query-devtools
 
+## 5.109.1
+
+### Patch Changes
+
+- Updated dependencies [[`3412fe3`](https://github.com/TanStack/query/commit/3412fe3f76f9b7915cf3477427fd3e3f4b059e13)]:
+  - @tanstack/query-devtools@5.109.1
+  - @tanstack/angular-query@5.109.1
+
 ## 5.109.0
 
 ### Patch Changes
