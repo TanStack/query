@@ -348,8 +348,8 @@ describe('mutationCache', () => {
   describe('find', () => {
     it('should stop calling the predicate after the first match', () => {
       const client = new QueryClient()
-      const first = Mutation.build(client, {})
-      Mutation.build(client, {})
+      const first = new Mutation(client, {})
+      new Mutation(client, {})
       const predicate = vi.fn<() => boolean>(() => true)
 
       expect(client.getMutationCache().find({ predicate })).toBe(first)
@@ -391,7 +391,7 @@ describe('mutationCache', () => {
           : a === b
       const testCache = new MutationCache({ mutationKey: { equalityFn } })
       const testClient = new QueryClient({ mutationCache: testCache })
-      const mutation = Mutation.build(testClient, {
+      const mutation = new Mutation(testClient, {
         mutationKey: ['todos', { status: 'done' }],
         mutationFn: () => Promise.resolve(),
       })
@@ -416,7 +416,7 @@ describe('mutationCache', () => {
       const hashFn = vi.fn<() => string>(() => 'custom-hash')
       const testCache = new MutationCache({ mutationKey: { hashFn } })
       const testClient = new QueryClient({ mutationCache: testCache })
-      const mutation = Mutation.build(testClient, {
+      const mutation = new Mutation(testClient, {
         mutationKey: key,
         mutationFn: () => Promise.resolve(),
       })
@@ -429,7 +429,7 @@ describe('mutationCache', () => {
 
     it('should not find a mutation without a key by an exact key', () => {
       const testCache = new MutationCache()
-      Mutation.build(new QueryClient({ mutationCache: testCache }), {})
+      new Mutation(new QueryClient({ mutationCache: testCache }), {})
 
       expect(testCache.find({ mutationKey: createKey() })).toBeUndefined()
     })
@@ -736,8 +736,8 @@ describe('mutationCache', () => {
     it('should notify subscribers after all mutations have been removed', () => {
       const testCache = new MutationCache()
       const testClient = new QueryClient({ mutationCache: testCache })
-      const mutation1 = Mutation.build(testClient, {})
-      const mutation2 = Mutation.build(testClient, {})
+      const mutation1 = new Mutation(testClient, {})
+      const mutation2 = new Mutation(testClient, {})
       const callback = vi.fn<
         () => Array<Mutation<unknown, Error, unknown, unknown>>
       >(() => testCache.getAll())
@@ -762,11 +762,11 @@ describe('mutationCache', () => {
     it('should preserve mutations added by removal subscribers', () => {
       const testCache = new MutationCache()
       const testClient = new QueryClient({ mutationCache: testCache })
-      const original = Mutation.build(testClient, {})
+      const original = new Mutation(testClient, {})
       const key = createKey()
       testCache.subscribe((event) => {
         if (event.type === 'removed' && event.mutation === original) {
-          Mutation.build(testClient, { mutationKey: key })
+          new Mutation(testClient, { mutationKey: key })
         }
       })
 
@@ -782,11 +782,11 @@ describe('mutationCache', () => {
       const testCache = new MutationCache()
       const testClient = new QueryClient({ mutationCache: testCache })
 
-      const mutation1 = Mutation.build(testClient, {
+      const mutation1 = new Mutation(testClient, {
         scope: { id: 'scope1' },
         mutationFn: () => Promise.resolve('data1'),
       })
-      const mutation2 = Mutation.build(testClient, {
+      const mutation2 = new Mutation(testClient, {
         scope: { id: 'scope1' },
         mutationFn: () => Promise.resolve('data2'),
       })
@@ -803,7 +803,7 @@ describe('mutationCache', () => {
       const testCache = new MutationCache()
       const testClient = new QueryClient({ mutationCache: testCache })
 
-      const mutation = Mutation.build(testClient, {
+      const mutation = new Mutation(testClient, {
         scope: { id: 'scope1' },
         mutationFn: () => Promise.resolve('data'),
       })
@@ -819,7 +819,7 @@ describe('mutationCache', () => {
       const testCache = new MutationCache()
       const testClient = new QueryClient({ mutationCache: testCache })
 
-      const mutation = Mutation.build(testClient, {
+      const mutation = new Mutation(testClient, {
         mutationFn: () => Promise.resolve('data'),
       })
 

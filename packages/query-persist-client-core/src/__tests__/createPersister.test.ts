@@ -64,11 +64,7 @@ function setupPersister(
 
   const queryFn = vi.fn<QueryFunction>()
 
-  const query = new Query({
-    client,
-    queryHash,
-    queryKey,
-  })
+  const query = new Query(client, { queryKey })
 
   return {
     client,
@@ -1111,7 +1107,6 @@ describe('createPersister', () => {
         dataUpdatedAt: 1,
         data: 'f',
       })
-      client.getQueryCache().add(query)
 
       await persister.persistQueryByKey(queryKey, client)
       await expect(storage.entries()).resolves.toHaveLength(1)
@@ -1140,7 +1135,6 @@ describe('createPersister', () => {
         dataUpdatedAt: Date.now(),
         data: 'foo',
       })
-      client.getQueryCache().add(query)
 
       await persister.persistQueryByKey(queryKey, client)
       await expect(storage.entries()).resolves.toHaveLength(1)
@@ -1225,7 +1219,6 @@ describe('createPersister', () => {
         dataUpdatedAt: 1,
         data: 'f',
       })
-      client.getQueryCache().add(query)
 
       await persister.persistQueryByKey(queryKey, client)
       await expect(storage.entries()).resolves.toHaveLength(1)
@@ -1350,6 +1343,7 @@ describe('createPersister', () => {
     it('should remove entries that cannot be deserialized', async () => {
       const storage = getFreshStorage()
       const { persister, client } = setupPersister(['foo'], { storage })
+      client.clear()
 
       await storage.setItem(`${PERSISTER_KEY_PREFIX}-["foo"]`, 'not-json{')
       await expect(storage.entries()).resolves.toHaveLength(1)

@@ -1,7 +1,8 @@
 import { Mutation } from './mutation'
+import { Query } from './query'
 import { noop } from './utils'
 import type { MutationState } from './mutation'
-import type { Query, QueryState } from './query'
+import type { QueryState } from './query'
 import type { QueryClient } from './queryClient'
 import type {
   DefaultError,
@@ -320,7 +321,7 @@ export function hydrate(
   options?: HydrateOptions,
 ): void {
   dehydratedState.mutations?.forEach(({ state, ...mutationOptions }) => {
-    Mutation.build(
+    new Mutation(
       client,
       {
         ...client.getDefaultOptions().hydrate?.mutations,
@@ -407,7 +408,7 @@ export const hydrateQueries = (
         }
       } else {
         // Restore query
-        query = queryCache.build(
+        query = new Query(
           client,
           {
             ...client.getDefaultOptions().hydrate?.queries,

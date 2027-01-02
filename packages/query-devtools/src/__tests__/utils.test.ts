@@ -1204,7 +1204,7 @@ describe('Utils tests', () => {
     }
 
     function buildMutation(overrides: Partial<Mutation['state']>): Mutation {
-      return Mutation.build(
+      return new Mutation(
         queryClient,
         {},
         { ...defaultMutationState, ...overrides },

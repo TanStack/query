@@ -285,7 +285,7 @@ describe('mutation', () => {
       onSettled,
     })
 
-    const mutation = Mutation.build<string, unknown, string, string>(
+    const mutation = new Mutation<string, unknown, string, string>(
       queryClient,
       {
         mutationKey: key,
@@ -358,7 +358,7 @@ describe('mutation', () => {
   it('should not add an existing observer with addObserver', () => {
     const mutationCache = queryClient.getMutationCache()
     const observer = new MutationObserver(queryClient, {})
-    const currentMutation = Mutation.build(queryClient, {})
+    const currentMutation = new Mutation(queryClient, {})
 
     const fn = vi.fn<(type: MutationCacheNotifyEvent['type']) => void>()
 
@@ -668,7 +668,7 @@ describe('mutation', () => {
 
       executeMutation(queryClient, options, 'first')
       const { state } = queryClient.getMutationCache().getAll()[0]!
-      Mutation.build(queryClient, options, {
+      new Mutation(queryClient, options, {
         ...(state as MutationState<string, Error, string>),
         variables: 'restored',
       })
@@ -1779,7 +1779,7 @@ describe('mutation', () => {
       sleep(10).then(() => 'data'),
     )
     // a mutation restored from a dehydrated pending state has no retryer yet
-    const mutation = Mutation.build(
+    const mutation = new Mutation(
       queryClient,
       { mutationFn },
       {

@@ -463,10 +463,7 @@ describe('core/utils', () => {
     it('should return false if mutationKey options is undefined', () => {
       const filters = { mutationKey: createKey() }
       const queryClient = new QueryClient()
-      const mutation = new Mutation({
-        client: queryClient,
-        options: {},
-      })
+      const mutation = new Mutation(queryClient, {})
 
       expect(matchMutation(filters, mutation)).toBe(false)
     })
@@ -475,7 +472,7 @@ describe('core/utils', () => {
       const mutationCache = new MutationCache({
         mutationKey: { equalityFn: (a, b) => a === b || b === '*' },
       })
-      const mutation = Mutation.build(new QueryClient({ mutationCache }), {
+      const mutation = new Mutation(new QueryClient({ mutationCache }), {
         mutationKey: ['addPost'],
       })
 

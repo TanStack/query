@@ -18,7 +18,7 @@ export function executeMutation<TVariables>(
   options: MutationOptions<any, any, TVariables, any>,
   variables: TVariables,
 ) {
-  return Mutation.build(queryClient, options).execute(variables)
+  return new Mutation(queryClient, options).execute(variables)
 }
 
 export function setIsServer(value: boolean) {

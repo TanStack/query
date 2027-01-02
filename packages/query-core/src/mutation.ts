@@ -16,12 +16,6 @@ import type { MutationFilters } from './utils'
 
 // TYPES
 
-interface MutationConfig<TData, TError, TVariables, TOnMutateResult> {
-  client: QueryClient
-  options: MutationOptions<TData, TError, TVariables, TOnMutateResult>
-  state?: MutationState<TData, TError, TVariables, TOnMutateResult>
-}
-
 /**
  * The raw state stored on a `Mutation` instance. This is the underlying state
  * that observer results (e.g. `MutationObserverResult`) are derived from.
@@ -167,7 +161,7 @@ let lastMutationId = 0
  * options, state (data/error/status), and the `MutationObserver`s currently
  * subscribed to it.
  *
- * Instances are created and managed internally by `MutationCache`; application
+ * Instances are created internally and live in the `MutationCache`; application
  * code typically interacts with mutations indirectly through `QueryClient` or
  * a framework hook like `useMutation`. Direct access to a `Mutation` instance
  * is possible via `mutationCache.find()`/`getAll()` for inspecting cache state.
@@ -194,35 +188,24 @@ export class Mutation<
   #retryer?: Retryer<TData> | null
 
   /**
-   * Creates a mutation with the client's defaults and adds it to the cache.
-   * @param client - Supplies defaults and the mutation cache.
+   * Creates a mutation with the client's defaults and adds it to the client's mutation cache.
+   * @param client - Supplies the defaults and the mutation cache.
    * @param options - The options for the new mutation.
    * @param state - The initial state, for example when hydrating a paused mutation.
-   * @returns The registered mutation.
    */
-  static build<TData, TError, TVariables, TOnMutateResult>(
+  constructor(
     client: QueryClient,
     options: MutationOptions<TData, TError, TVariables, TOnMutateResult>,
     state?: MutationState<TData, TError, TVariables, TOnMutateResult>,
-  ): Mutation<TData, TError, TVariables, TOnMutateResult> {
-    return new Mutation({
-      client,
-      options: defaultMutationOptions(client, options),
-      state,
-    })
-  }
-
-  constructor(
-    config: MutationConfig<TData, TError, TVariables, TOnMutateResult>,
   ) {
     super()
 
-    this.setOptions(config.options)
+    this.setOptions(defaultMutationOptions(client, options))
     this.observers = []
-    this.#client = config.client
-    this.#mutationCache = this.#client.getMutationCache()
+    this.#client = client
+    this.#mutationCache = client.getMutationCache()
     // Always a new object, because `useMutationState` tells mutations apart by their states
-    this.state = { ...(config.state ?? initialState) }
+    this.state = { ...(state ?? initialState) }
     this.scheduleGc()
     this.#mutationCache.add(this)
   }

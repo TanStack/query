@@ -38,8 +38,8 @@ describe('injectMutationState', () => {
 
   it('should publish selected mutation values unchanged and compare snapshot entries by identity', () => {
     const version = signal('before')
-    Mutation.build(queryClient, { mutationKey: ['a'] })
-    Mutation.build(queryClient, { mutationKey: ['b'] })
+    new Mutation(queryClient, { mutationKey: ['a'] })
+    new Mutation(queryClient, { mutationKey: ['b'] })
     let selected: Array<{ value: string }> = []
     const states = TestBed.runInInjectionContext(() =>
       injectMutationState(() => {
