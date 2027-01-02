@@ -684,6 +684,16 @@ export class Query<
     }
   }
 
+  #cancelRefetch(): void {
+    if (this.#fetchPromise) {
+      this.cancel({ silent: true })
+      // An abort listener can start a new fetch before cancel returns.
+      if (this.#retryer!.cancelled) {
+        this.#fetchPromise = undefined
+      }
+    }
+  }
+
   /**
    * Fetches the query, i.e. runs its `queryFn` (through any configured
    * retryer/behavior) and updates the query's state with the result.
@@ -717,8 +727,7 @@ export class Query<
       return this.#fetchPromise
     }
 
-    // Silently cancel current fetch if the user wants to cancel refetch
-    this.cancel({ silent: true })
+    this.#cancelRefetch()
 
     // Update config if passed, otherwise the config from the last execution is used
     if (options) {
@@ -849,8 +858,11 @@ export class Query<
             { type: 'fetch', meta: fetchOptions?.meta },
             fetchState(this.state, queryOptions, fetchOptions?.meta),
           )
-          // A listener can start another fetch
-          this.cancel({ silent: true })
+          // If cancelling a listener's fetch starts another one, share its result.
+          this.#cancelRefetch()
+          if (this.#fetchPromise) {
+            return this.#fetchPromise
+          }
           this.#retryer = retryer
           data = await retryer.promise
         } finally {

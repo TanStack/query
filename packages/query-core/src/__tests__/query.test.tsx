@@ -2662,6 +2662,59 @@ describe('query', () => {
     expect(queryClient.getQueryData(key)).toBe('run 3')
   })
 
+  it('should return to idle when a listener throws during a replacement fetch', async () => {
+    const key = createKey()
+    queryClient.setQueryData(key, 'cached')
+    const observer = new QueryObserver(queryClient, {
+      queryKey: key,
+      queryFn: () => sleep(10).then(() => 'data'),
+    })
+    const first = observer.refetch()
+    const unsubscribe = queryCache.subscribe((event) => {
+      if (event.type === 'updated' && event.action.type === 'fetch') {
+        throw new Error('listener')
+      }
+    })
+
+    const replacement = observer.refetch({ throwOnError: true })
+    unsubscribe()
+    await expect(replacement).rejects.toThrow('listener')
+    await first
+    expect(queryClient.getQueryState(key)).toMatchObject({
+      data: 'cached',
+      status: 'error',
+      fetchStatus: 'idle',
+    })
+  })
+
+  it('should keep the latest data when every abort listener fetches again', async () => {
+    const key = createKey()
+    queryClient.setQueryData(key, 'cached')
+    const query = queryCache.find({ queryKey: key })!
+    const requests: Array<PromiseWithResolvers<string>> = []
+    const first = query.fetch({
+      ...query.options,
+      queryFn: ({ signal }) => {
+        signal.addEventListener('abort', () => void query.fetch())
+        const request = Promise.withResolvers<string>()
+        requests.push(request)
+        return request.promise
+      },
+    })
+    const replacement = query.fetch(undefined, { cancelRefetch: true })
+
+    // The requests ignore cancellation and finish out of order.
+    expect(requests.length).toBeGreaterThan(1)
+    requests.pop()!.resolve('latest')
+    await expect(replacement).resolves.toBe('latest')
+    for (const request of requests) {
+      request.resolve('older')
+    }
+    await vi.advanceTimersByTimeAsync(0)
+    expect(queryClient.getQueryData(key)).toBe('latest')
+    await expect(first).resolves.toBe('latest')
+  })
+
   it('should show the new fetch when onSuccess of the cache fetches again and throws', async () => {
     const key = createKey()
     let first = true
