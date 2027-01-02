@@ -387,5 +387,7 @@ export function useQuery(
   }
 
   // Handle result property usage tracking
-  return observer.trackResult(result)
+  return defaultedOptions.notifyOnChangeProps
+    ? result
+    : observer.trackResult(result)
 }
