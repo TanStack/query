@@ -681,6 +681,13 @@ export class QueryObserver<
       }
     }
 
+    // If the observed query's own data was cleared (e.g. via resetQueries),
+    // discard its fallback even when placeholderData keeps `data` defined.
+    if (newState.data === undefined && this.#selectFallbackQuery === query) {
+      this.#selectFallback = undefined
+      this.#selectFallbackQuery = undefined
+    }
+
     // Select data if needed
     // this also runs placeholderData through the select function
     if (options.select && data !== undefined && !skipSelect) {

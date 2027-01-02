@@ -1068,6 +1068,49 @@ describe('queryObserver', () => {
     })
   })
 
+  it('should not resurrect pre-reset selected data when placeholderData is configured and select throws after reset', async () => {
+    const key = createKey()
+    let shouldThrow = false
+    const selectError = new Error('selector error')
+    const observer = new QueryObserver(queryClient, {
+      queryKey: key,
+      placeholderData: 0,
+      queryFn: () => sleep(10).then(() => (shouldThrow ? 2 : 1)),
+      select: (num) => {
+        if (num === 2) {
+          throw selectError
+        }
+        return `sel${num}`
+      },
+    })
+    const unsubscribe = observer.subscribe(() => {})
+    await vi.advanceTimersByTimeAsync(10)
+    expect(observer.getCurrentResult()).toMatchObject({
+      status: 'success',
+      data: 'sel1',
+      isPlaceholderData: false,
+    })
+
+    shouldThrow = true
+    queryClient.resetQueries({ queryKey: key })
+    expect(observer.getCurrentResult()).toMatchObject({
+      status: 'success',
+      data: 'sel0',
+      isPlaceholderData: true,
+    })
+
+    await vi.advanceTimersByTimeAsync(10)
+    unsubscribe()
+    expect(observer.getCurrentResult()).toMatchObject({
+      status: 'error',
+      data: undefined,
+      error: selectError,
+      isPlaceholderData: false,
+      isLoadingError: true,
+      isRefetchError: false,
+    })
+  })
+
   it('should structurally share the selector', async () => {
     const key = createKey()
     let count = 0
