@@ -98,6 +98,8 @@ class UsersDetails extends LitElement {
 
 The order of the results matches the order of the input queries.
 
+By default, reading a result property subscribes all queries to changes to that property, including results skipped by short-circuit expressions such as `results.some((result) => result.isPending)`. This applies in both rendering and `combine` functions. Use a query's `notifyOnChangeProps` option to override its automatic notification selection.
+
 ### Rendering Each Result
 
 The `createQueriesController` accessor has no `render` method because it holds several results, each with its own status. Pass each result to [`renderResult`](../reference/functions/renderResult.md) instead:
