@@ -954,7 +954,7 @@ export class Query<
  * @param fetchMeta - The metadata of the fetch.
  * @returns The query state for a starting fetch.
  */
-export function fetchState<
+export const fetchState = <
   TQueryFnData,
   TError,
   TData,
@@ -963,7 +963,7 @@ export function fetchState<
   state: QueryState<TData, TError>,
   options: QueryOptions<TQueryFnData, TError, TData, TQueryKey>,
   fetchMeta?: FetchMeta,
-) {
+) => {
   return {
     ...state,
     fetchFailureCount: 0,
@@ -989,14 +989,14 @@ export function fetchState<
  * @param options - The query options.
  * @returns The initial query state: `'success'` if `initialData` is set, otherwise `'pending'`.
  */
-function getDefaultState<
+const getDefaultState = <
   TQueryFnData,
   TError,
   TData,
   TQueryKey extends QueryKey,
 >(
   options: QueryOptions<TQueryFnData, TError, TData, TQueryKey>,
-): QueryState<TData, TError> {
+): QueryState<TData, TError> => {
   const data = resolveValue(options.initialData)
 
   return {

@@ -126,10 +126,10 @@ export function noop() {}
  * @param args - The arguments passed to `value` if it is a function.
  * @returns The resolved value.
  */
-export function resolveValue<TValue, TArgs extends Array<any>>(
+export const resolveValue = <TValue, TArgs extends Array<any>>(
   value: TValue | ((...args: TArgs) => TValue),
   ...args: TArgs
-): TValue {
+): TValue => {
   return typeof value === 'function'
     ? (value as (...args: TArgs) => TValue)(...args)
     : value
@@ -194,12 +194,12 @@ export function matchMutation(
  * @param keyConfig - The cache configuration that may provide a custom `hashFn`.
  * @returns The hash, a string that identifies the key in the cache.
  */
-export function hashKeyByOptions<
+export const hashKeyByOptions = <
   TCacheKey extends ReadonlyArray<unknown> = ReadonlyArray<unknown>,
 >(
   cacheKey: TCacheKey,
   keyConfig: CacheKeyConfig<TCacheKey> | undefined,
-): string {
+): string => {
   const hashFn = keyConfig?.hashFn ?? hashKey
   return hashFn(cacheKey)
 }
@@ -386,10 +386,10 @@ export type Identity = <TValue>(value: TValue) => TValue
  * @param b - The second object.
  * @returns `true` if both objects have the same keys, with strictly equal values for each key.
  */
-export function shallowEqualObjects<T extends Record<string, any>>(
+export const shallowEqualObjects = <T extends Record<string, any>>(
   a: T,
   b: T,
-): boolean {
+): boolean => {
   // Not with `for...in`, for the same reason as in `partialMatchKey`.
   const keys = Object.keys(b)
   return (
@@ -404,9 +404,9 @@ export function shallowEqualObjects<T extends Record<string, any>>(
  * @param value - The value to check.
  * @returns `true` if the value is a plain object.
  */
-export function isPlainObject(
+export const isPlainObject = (
   value: any,
-): value is Record<PropertyKey, unknown> {
+): value is Record<PropertyKey, unknown> => {
   if (!value || typeof value !== 'object') {
     return false
   }
@@ -427,10 +427,14 @@ export function isPlainObject(
  * @throws {Error} The error from the default structural sharing, e.g. when the data is not JSON serializable.
  * Outside production, it is also logged to the console.
  */
-export function replaceData<
+export const replaceData = <
   TData,
   TOptions extends QueryOptions<any, any, any, any>,
->(prevData: TData | undefined, data: TData, options: TOptions): TData {
+>(
+  prevData: TData | undefined,
+  data: TData,
+  options: TOptions,
+): TData => {
   if (data !== undefined && typeof options.structuralSharing === 'function') {
     return options.structuralSharing(prevData, data) as TData
   } else if (options.structuralSharing !== false) {
@@ -515,7 +519,7 @@ export type DefaultQueryFn = symbol & { '~type': 'defaultQueryFn' }
  * @param fetchOptions - The fetch options, which may carry an `initialPromise`.
  * @returns The function to call for the fetch.
  */
-export function ensureQueryFn<
+export const ensureQueryFn = <
   TQueryFnData = unknown,
   TQueryKey extends QueryKey = QueryKey,
 >(
@@ -527,7 +531,7 @@ export function ensureQueryFn<
     queryHash?: string
   },
   fetchOptions?: FetchOptions<TQueryFnData>,
-): QueryFunction<TQueryFnData, TQueryKey> {
+): QueryFunction<TQueryFnData, TQueryKey> => {
   if (process.env.NODE_ENV !== 'production') {
     if (options.queryFn === skipToken) {
       console.error(

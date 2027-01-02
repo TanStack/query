@@ -691,10 +691,10 @@ export class QueryObserver<
  * @param result - The new result. All results of an observer have the same keys.
  * @returns `prevResult` if all fields are strictly equal, otherwise `result`.
  */
-function keepResult<TResult extends object>(
+const keepResult = <TResult extends object>(
   prevResult: TResult | undefined,
   result: TResult,
-): TResult {
+): TResult => {
   for (const key in result) {
     if (result[key] !== prevResult?.[key]) {
       return result
@@ -714,7 +714,7 @@ function keepResult<TResult extends object>(
  * @param options - The observer options of the query to fetch.
  * @returns A promise that resolves with the result for the fetched query.
  */
-export function fetchOptimistic<
+export const fetchOptimistic = <
   TQueryFnData,
   TError,
   TData,
@@ -726,7 +726,7 @@ export function fetchOptimistic<
   options: NoInfer<
     ObserverOptionsInput<TQueryFnData, TError, TData, TQueryData, TQueryKey>
   >,
-): Promise<QueryObserverResult<TData, TError>> {
+): Promise<QueryObserverResult<TData, TError>> => {
   const defaultedOptions = client.defaultQueryOptions(options)
   const queryCache = client.getQueryCache()
   const query = queryCache.build(client, defaultedOptions)
@@ -761,12 +761,12 @@ export function fetchOptimistic<
  * @param prevOptions - The observer options before the change.
  * @returns `true` if the query should fetch.
  */
-function shouldFetch(
+const shouldFetch = (
   query: Query<any, any, any, any>,
   options: QueryObserverOptionsBase<any, any, any, any, any>,
   prevQuery?: Query<any, any, any, any> | false,
   prevOptions?: QueryObserverOptionsBase<any, any, any, any, any>,
-): boolean {
+): boolean => {
   if (prevQuery) {
     return (
       (query !== prevQuery ||
@@ -793,11 +793,11 @@ function shouldFetch(
  * @returns `true` if the query is enabled, not static, and the option is `'always'`, or is not
  * `false` and the query is stale.
  */
-function shouldFetchOn(
+const shouldFetchOn = (
   query: Query<any, any, any, any>,
   options: QueryObserverOptionsBase<any, any, any, any, any>,
   field: (typeof options)['refetchOnMount'],
-): boolean {
+): boolean => {
   return (
     resolveValue(options.enabled, query) !== false &&
     resolveValue(options.staleTime, query) !== 'static' &&
@@ -813,11 +813,11 @@ function shouldFetchOn(
  * stale, with `'always'` it always is.
  * @returns `true` if the query is enabled and its data is stale for `staleTime`.
  */
-function isStale(
+const isStale = (
   query: Query<any, any, any, any>,
   options: QueryObserverOptionsBase<any, any, any, any, any>,
   field?: (typeof options)['refetchOnMount'],
-): boolean {
+): boolean => {
   const value =
     resolveValue(options.enabled, query) !== false &&
     field &&
