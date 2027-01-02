@@ -1033,6 +1033,44 @@ describe('useSuspenseQuery', () => {
     expect(rendered.getByText('data from the list')).toBeInTheDocument()
   })
 
+  it('should refetch when switching to a query with data whose last refetch failed', async () => {
+    const key = createKey()
+    const queryFn = vi
+      .fn<() => Promise<string>>()
+      .mockRejectedValueOnce(new Error('refetch failed'))
+      .mockResolvedValue('fresh')
+    queryClient.setQueryData([key, 1], 'first')
+    queryClient.setQueryData([key, 2], 'cached', {
+      updatedAt: Date.now() - 5000,
+    })
+    await expect(
+      queryClient.query({ queryKey: [key, 2], queryFn, retry: false }),
+    ).rejects.toThrow('refetch failed')
+
+    function Page() {
+      const [id, setId] = useState(1)
+      const { data } = useSuspenseQuery({
+        queryKey: [key, id],
+        queryFn,
+        retry: false,
+      })
+
+      return <button onClick={() => setId(2)}>data: {data}</button>
+    }
+
+    const rendered = renderWithClient(
+      queryClient,
+      <Suspense fallback="loading">
+        <Page />
+      </Suspense>,
+    )
+
+    fireEvent.click(rendered.getByText('data: first'))
+    expect(rendered.getByText('data: cached')).toBeInTheDocument()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(rendered.getByText('data: fresh')).toBeInTheDocument()
+  })
+
   it('should throw a cached error without a new fetch when the key changes to a failed query', async () => {
     vi.spyOn(console, 'error').mockReturnValue(undefined)
     const key = createKey()

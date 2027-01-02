@@ -436,8 +436,9 @@ export function useQueries<T extends Array<any>, TCombinedResult>(
 
   React.useEffect(() => {
     // A component that starts to listen ends the reset, so the error boundary gets later errors again.
-    // oxlint-disable-next-line react/immutability -- the boundary shares this object so that the hooks can clear the flag
-    errorResetBoundary.isReset &&= isPassive || observer.hasListeners()
+    if (!isPassive && !observer.hasListeners()) {
+      errorResetBoundary.clearReset()
+    }
     // Commit the combine cache before subscription can start a fetch.
     reader.commit()
   })

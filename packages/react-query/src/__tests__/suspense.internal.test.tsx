@@ -2,6 +2,7 @@ import { QueryObserver } from '@tanstack/query-core'
 import { createKey, sleep } from '@tanstack/query-test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { QueryClient } from '..'
+import { createValue } from '../QueryErrorResetBoundary'
 import { getSuspensePromise } from '../suspense'
 
 describe('getSuspensePromise', () => {
@@ -26,7 +27,7 @@ describe('getSuspensePromise', () => {
       queryFn: () => sleep(10).then(() => 'data'),
     })
     const observer = new QueryObserver(queryClient, options)
-    const errorResetBoundary = { isReset: false }
+    const errorResetBoundary = createValue()
 
     const firstPromise = getSuspensePromise(
       observer.createResultReader(options).getSnapshot(),
@@ -55,7 +56,7 @@ describe('getSuspensePromise', () => {
       queryFn: () => sleep(10).then(() => 'data'),
     })
     const observer = new QueryObserver(queryClient, options)
-    const errorResetBoundary = { isReset: false }
+    const errorResetBoundary = createValue()
 
     const firstPromise = getSuspensePromise(
       observer.createResultReader(options).getSnapshot(),
