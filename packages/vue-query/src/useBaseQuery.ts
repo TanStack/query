@@ -222,13 +222,26 @@ export function useBaseQuery<
   }
   state.refetch = refetch
 
+  let suspenseFetchCount = 0
+
   const suspense = () => {
     return new Promise<QueryObserverResult<TData, TError>>(
       (resolve, reject) => {
         let stopWatch = () => {
           // noop
         }
+        let settled = false
+        let ownFetchCount = 0
+        const settle = () => {
+          settled = true
+          suspenseFetchCount -= ownFetchCount
+          ownFetchCount = 0
+        }
         const run = () => {
+          if (settled) {
+            stopWatch()
+            return
+          }
           // Apply the latest options before resolving `enabled`, so a query callback sees the current query.
           // fix #6133
           observer.setOptions(defaultedOptions.value)
@@ -243,9 +256,17 @@ export function useBaseQuery<
             )
             if (optimisticResult.isStale) {
               stopWatch()
-              observer
-                .fetchOptimistic(defaultedOptions.value)
-                .then(resolve, (error: TError) => {
+              suspenseFetchCount += 1
+              ownFetchCount += 1
+              observer.fetchOptimistic(defaultedOptions.value).then(
+                (result) => {
+                  if (settled) return
+                  settle()
+                  resolve(result)
+                },
+                (error: TError) => {
+                  if (settled) return
+                  settle()
                   if (
                     shouldThrowError(defaultedOptions.value.throwOnError, [
                       error,
@@ -256,9 +277,11 @@ export function useBaseQuery<
                   } else {
                     resolve(observer.getCurrentResult())
                   }
-                })
+                },
+              )
             } else {
               stopWatch()
+              settle()
               resolve(optimisticResult)
             }
           }
@@ -275,15 +298,15 @@ export function useBaseQuery<
   watch(
     () => state.error,
     (error) => {
-      if (
-        state.isError &&
-        !state.isFetching &&
-        shouldThrowError(defaultedOptions.value.throwOnError, [
-          error as TError,
-          observer.getCurrentQuery(),
-        ])
-      ) {
-        throw error
+      if (state.isError && !state.isFetching) {
+        const shouldThrow = shouldThrowError(
+          defaultedOptions.value.throwOnError,
+          [error as TError, observer.getCurrentQuery()],
+        )
+
+        if (shouldThrow && suspenseFetchCount === 0) {
+          throw error
+        }
       }
     },
   )

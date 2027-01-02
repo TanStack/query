@@ -1,7 +1,6 @@
 import {
   QueryObserver,
   experimental_streamedQuery,
-  noop,
   skipToken,
 } from '@tanstack/query-core'
 import { createKey, sleep } from '@tanstack/query-test-utils'
@@ -11,6 +10,7 @@ import {
   isReactive,
   isReadonly,
   isRef,
+  isVue2,
   isVue3,
   onScopeDispose,
   reactive,
@@ -774,6 +774,70 @@ describe('useQuery', () => {
         }),
       )
     })
+
+    it.runIf(isVue2)(
+      'should throw from error watcher when throwOnError returns true, which Vue 2 logs via console.error',
+      async () => {
+        const consoleErrorMock = vi
+          .spyOn(console, 'error')
+          .mockReturnValue(undefined)
+        const key = createKey()
+        const throwOnError = vi.fn<() => boolean>().mockReturnValue(true)
+        useQuery({
+          queryKey: key,
+          queryFn: () =>
+            sleep(10).then(() => Promise.reject(new Error('Some error'))),
+          retry: false,
+          throwOnError,
+        })
+
+        await vi.advanceTimersByTimeAsync(10)
+        expect(throwOnError).toHaveBeenCalledTimes(1)
+        expect(throwOnError).toHaveBeenCalledWith(
+          Error('Some error'),
+          expect.objectContaining({
+            state: expect.objectContaining({ status: 'error' }),
+          }),
+        )
+        expect(consoleErrorMock).toHaveBeenCalledWith(Error('Some error'))
+        consoleErrorMock.mockRestore()
+      },
+    )
+
+    it.runIf(isVue3)(
+      'should throw from error watcher when throwOnError returns true, which Vue 3 surfaces as an unhandled rejection',
+      async ({ onTestFinished }) => {
+        const key = createKey()
+        const throwOnError = vi.fn<() => boolean>().mockReturnValue(true)
+        useQuery({
+          queryKey: key,
+          queryFn: () =>
+            sleep(10).then(() => Promise.reject(new Error('Some error'))),
+          retry: false,
+          throwOnError,
+        })
+
+        const unhandledRejectionFn = vi.fn<NodeJS.UnhandledRejectionListener>()
+        process.on('unhandledRejection', unhandledRejectionFn)
+        onTestFinished(() => {
+          process.off('unhandledRejection', unhandledRejectionFn)
+        })
+
+        await vi.advanceTimersByTimeAsync(10)
+        expect(throwOnError).toHaveBeenCalledTimes(1)
+        expect(throwOnError).toHaveBeenCalledWith(
+          Error('Some error'),
+          expect.objectContaining({
+            state: expect.objectContaining({ status: 'error' }),
+          }),
+        )
+        expect(unhandledRejectionFn).toHaveBeenCalledTimes(1)
+        expect(unhandledRejectionFn).toHaveBeenCalledWith(
+          Error('Some error'),
+          expect.any(Promise),
+        )
+      },
+    )
   })
 
   describe('outside scope warning', () => {
@@ -897,7 +961,7 @@ describe('useQuery', () => {
       })
     })
 
-    it('should throw from suspense when throwOnError is true', async ({
+    it('should throw from suspense without rethrowing from the error watcher when throwOnError is true', async ({
       onTestFinished,
     }) => {
       const key = createKey()
@@ -910,10 +974,16 @@ describe('useQuery', () => {
         throwOnError,
       })
 
-      // The error watcher also throws, which Vue 3 surfaces as an unhandled rejection
-      process.on('unhandledRejection', noop)
+      // A rethrow from the error watcher would be logged via console.error on
+      // Vue 2 and surface as an unhandled rejection on Vue 3
+      const consoleErrorMock = vi
+        .spyOn(console, 'error')
+        .mockReturnValue(undefined)
+      const unhandledRejectionFn = vi.fn<NodeJS.UnhandledRejectionListener>()
+      process.on('unhandledRejection', unhandledRejectionFn)
       onTestFinished(() => {
-        process.off('unhandledRejection', noop)
+        consoleErrorMock.mockRestore()
+        process.off('unhandledRejection', unhandledRejectionFn)
       })
 
       await Promise.all([
@@ -935,7 +1005,155 @@ describe('useQuery', () => {
           state: expect.objectContaining({ status: 'error' }),
         }),
       )
+      expect(consoleErrorMock).not.toHaveBeenCalled()
+      expect(unhandledRejectionFn).not.toHaveBeenCalled()
     })
+
+    it.runIf(isVue2)(
+      'should throw from error watcher when a fetch started by an options change during suspense fails after suspense resolved, which Vue 2 logs via console.error',
+      async ({ onTestFinished }) => {
+        const key = createKey()
+        const id = ref('a')
+        const query = useQuery({
+          queryKey: [...key, id],
+          queryFn: () =>
+            id.value === 'a'
+              ? sleep(10).then(() => 'Some data')
+              : sleep(20).then(() => Promise.reject(new Error('Some error'))),
+          retry: false,
+          throwOnError: true,
+        })
+
+        const consoleErrorMock = vi
+          .spyOn(console, 'error')
+          .mockReturnValue(undefined)
+        onTestFinished(() => {
+          consoleErrorMock.mockRestore()
+        })
+
+        const suspensePromise = query.suspense()
+        id.value = 'b'
+        await vi.advanceTimersByTimeAsync(10)
+        await expect(suspensePromise).resolves.toMatchObject({
+          data: 'Some data',
+        })
+
+        await vi.advanceTimersByTimeAsync(10)
+        expect(query.error.value).toStrictEqual(Error('Some error'))
+        expect(consoleErrorMock).toHaveBeenCalledWith(Error('Some error'))
+      },
+    )
+
+    it.runIf(isVue3)(
+      'should throw from error watcher when a fetch started by an options change during suspense fails after suspense resolved, which Vue 3 surfaces as an unhandled rejection',
+      async ({ onTestFinished }) => {
+        const key = createKey()
+        const id = ref('a')
+        const query = useQuery({
+          queryKey: [...key, id],
+          queryFn: () =>
+            id.value === 'a'
+              ? sleep(10).then(() => 'Some data')
+              : sleep(20).then(() => Promise.reject(new Error('Some error'))),
+          retry: false,
+          throwOnError: true,
+        })
+
+        const unhandledRejectionFn = vi.fn<NodeJS.UnhandledRejectionListener>()
+        process.on('unhandledRejection', unhandledRejectionFn)
+        onTestFinished(() => {
+          process.off('unhandledRejection', unhandledRejectionFn)
+        })
+
+        const suspensePromise = query.suspense()
+        id.value = 'b'
+        await vi.advanceTimersByTimeAsync(10)
+        await expect(suspensePromise).resolves.toMatchObject({
+          data: 'Some data',
+        })
+
+        await vi.advanceTimersByTimeAsync(10)
+        expect(query.error.value).toStrictEqual(Error('Some error'))
+        expect(unhandledRejectionFn).toHaveBeenCalledTimes(1)
+        expect(unhandledRejectionFn).toHaveBeenCalledWith(
+          Error('Some error'),
+          expect.any(Promise),
+        )
+      },
+    )
+
+    it.runIf(isVue2)(
+      'should throw from error watcher when a fetch started by an options change after suspense resolved fails, which Vue 2 logs via console.error',
+      async ({ onTestFinished }) => {
+        const key = createKey()
+        const id = ref('a')
+        const query = useQuery({
+          queryKey: [...key, id],
+          queryFn: () =>
+            id.value === 'a'
+              ? sleep(10).then(() => 'Some data')
+              : sleep(10).then(() => Promise.reject(new Error('Some error'))),
+          retry: false,
+          throwOnError: true,
+        })
+
+        const consoleErrorMock = vi
+          .spyOn(console, 'error')
+          .mockReturnValue(undefined)
+        onTestFinished(() => {
+          consoleErrorMock.mockRestore()
+        })
+
+        const suspensePromise = query.suspense()
+        await vi.advanceTimersByTimeAsync(10)
+        await expect(suspensePromise).resolves.toMatchObject({
+          data: 'Some data',
+        })
+
+        id.value = 'b'
+        await vi.advanceTimersByTimeAsync(10)
+        expect(query.error.value).toStrictEqual(Error('Some error'))
+        expect(consoleErrorMock).toHaveBeenCalledWith(Error('Some error'))
+      },
+    )
+
+    it.runIf(isVue3)(
+      'should throw from error watcher when a fetch started by an options change after suspense resolved fails, which Vue 3 surfaces as an unhandled rejection',
+      async ({ onTestFinished }) => {
+        const key = createKey()
+        const id = ref('a')
+        const query = useQuery({
+          queryKey: [...key, id],
+          queryFn: () =>
+            id.value === 'a'
+              ? sleep(10).then(() => 'Some data')
+              : sleep(10).then(() => Promise.reject(new Error('Some error'))),
+          retry: false,
+          throwOnError: true,
+        })
+
+        const unhandledRejectionFn = vi.fn<NodeJS.UnhandledRejectionListener>()
+        process.on('unhandledRejection', unhandledRejectionFn)
+        onTestFinished(() => {
+          process.off('unhandledRejection', unhandledRejectionFn)
+        })
+
+        const suspensePromise = query.suspense()
+        await vi.advanceTimersByTimeAsync(10)
+        await expect(suspensePromise).resolves.toMatchObject({
+          data: 'Some data',
+        })
+
+        id.value = 'b'
+        await vi.advanceTimersByTimeAsync(10)
+        expect(query.error.value).toStrictEqual(Error('Some error'))
+        expect(unhandledRejectionFn).toHaveBeenCalledTimes(1)
+        expect(unhandledRejectionFn).toHaveBeenCalledWith(
+          Error('Some error'),
+          expect.any(Promise),
+        )
+      },
+    )
 
     it('should release suspense when setQueryData is called while fetch is in-flight', async () => {
       const key = createKey()
