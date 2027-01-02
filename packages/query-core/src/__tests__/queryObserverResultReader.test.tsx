@@ -428,7 +428,6 @@ describe('query observer result readers', () => {
     > = {
       queryKey: key,
       queryHash: JSON.stringify(key),
-      refetchOnReconnect: true,
       queryFn: ({ pageParam }) => sleep(10).then(() => pageParam),
       _subscribed: true,
       initialPageParam: 1,

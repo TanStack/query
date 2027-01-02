@@ -1699,6 +1699,22 @@ describe('queryObserver', () => {
     unsubscribe()
   })
 
+  it('should not refetch on reconnect by default when networkMode is always', () => {
+    const options = { queryKey: createKey(), queryFn: () => 'data' }
+    const observer = new QueryObserver(queryClient, options)
+    expect(observer.shouldFetchOnReconnect()).toBe(true)
+
+    observer.setOptions({ ...options, networkMode: 'always' })
+    expect(observer.shouldFetchOnReconnect()).toBe(false)
+
+    observer.setOptions({
+      ...options,
+      networkMode: 'always',
+      refetchOnReconnect: true,
+    })
+    expect(observer.shouldFetchOnReconnect()).toBe(true)
+  })
+
   it('should return true from shouldFetchOnWindowFocus when refetchOnWindowFocus is true', () => {
     const key = createKey()
 
