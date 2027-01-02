@@ -803,6 +803,314 @@ describe('queryObserver', () => {
     })
   })
 
+  it('should not leak the selected data of the previous query when select throws on a different query', async () => {
+    const key1 = createKey()
+    const key2 = createKey()
+    const key3 = createKey()
+    const selectError = new Error('invalid name')
+    const select = (data: { name: string }) => {
+      if (!data.name) {
+        throw selectError
+      }
+      return data.name
+    }
+
+    queryClient.setQueryData(key2, { name: '' })
+
+    const observer = new QueryObserver(queryClient, {
+      queryKey: key1,
+      queryFn: () => sleep(10).then(() => ({ name: 'Alice' })),
+      select,
+    })
+    const unsubscribe = observer.subscribe(() => {})
+    await vi.advanceTimersByTimeAsync(10)
+    expect(observer.getCurrentResult()).toMatchObject({
+      status: 'success',
+      data: 'Alice',
+      error: null,
+    })
+
+    // Switching directly to a cached query whose data causes select to throw
+    observer.setOptions({
+      queryKey: key2,
+      queryFn: () => sleep(10).then(() => ({ name: '' })),
+      select,
+    })
+    expect(observer.getCurrentResult()).toMatchObject({
+      status: 'error',
+      data: undefined,
+      error: selectError,
+      isLoadingError: true,
+      isRefetchError: false,
+    })
+
+    // Switching back to key1, then to an uncached query whose fetch causes select to throw
+    observer.setOptions({
+      queryKey: key1,
+      queryFn: () => sleep(10).then(() => ({ name: 'Alice' })),
+      select,
+    })
+    expect(observer.getCurrentResult()).toMatchObject({
+      status: 'success',
+      data: 'Alice',
+    })
+
+    observer.setOptions({
+      queryKey: key3,
+      queryFn: () => sleep(10).then(() => ({ name: '' })),
+      select,
+    })
+    await vi.advanceTimersByTimeAsync(10)
+    unsubscribe()
+    expect(observer.getCurrentResult()).toMatchObject({
+      status: 'error',
+      data: undefined,
+      error: selectError,
+      isLoadingError: true,
+      isRefetchError: false,
+    })
+  })
+
+  it('should not resurrect pre-reset selected data when select throws after resetting the query', async () => {
+    const key = createKey()
+    let shouldThrow = false
+    const selectError = new Error('selector error')
+    const observer = new QueryObserver(queryClient, {
+      queryKey: key,
+      queryFn: () => sleep(10).then(() => (shouldThrow ? 2 : 1)),
+      select: (num) => {
+        if (shouldThrow) {
+          throw selectError
+        }
+        return String(num)
+      },
+    })
+    const unsubscribe = observer.subscribe(() => {})
+    await vi.advanceTimersByTimeAsync(10)
+    expect(observer.getCurrentResult()).toMatchObject({
+      status: 'success',
+      data: '1',
+      error: null,
+    })
+
+    shouldThrow = true
+    queryClient.resetQueries({ queryKey: key })
+    await vi.advanceTimersByTimeAsync(10)
+    unsubscribe()
+    expect(observer.getCurrentResult()).toMatchObject({
+      status: 'error',
+      data: undefined,
+      error: selectError,
+      isLoadingError: true,
+      isRefetchError: false,
+    })
+  })
+
+  it('should not retain selected placeholderData as stale data when select throws on fetched data', async () => {
+    const key = createKey()
+    const selectError = new Error('selector error')
+    const observer = new QueryObserver(queryClient, {
+      queryKey: key,
+      queryFn: () => sleep(10).then(() => ({ count: 1 })),
+      placeholderData: { count: 0 },
+      select: (data) => {
+        if (data.count > 0) {
+          throw selectError
+        }
+        return String(data.count)
+      },
+    })
+    const unsubscribe = observer.subscribe(() => {})
+    expect(observer.getCurrentResult()).toMatchObject({
+      status: 'success',
+      data: '0',
+      isPlaceholderData: true,
+    })
+
+    await vi.advanceTimersByTimeAsync(10)
+    unsubscribe()
+    expect(observer.getCurrentResult()).toMatchObject({
+      status: 'error',
+      data: undefined,
+      error: selectError,
+      isPlaceholderData: false,
+      isLoadingError: true,
+      isRefetchError: false,
+    })
+  })
+
+  it('should keep stale selected data for the observed query after optimistic reads of another query', async () => {
+    const keyA = createKey()
+    const keyB = createKey()
+    const keyC = createKey()
+    const selectError = new Error('selector error')
+    let shouldThrow = false
+
+    const observer = new QueryObserver(queryClient, {
+      queryKey: keyA,
+      initialData: 1,
+      queryFn: () => sleep(10).then(() => 2),
+      select: (num) => {
+        if (shouldThrow) {
+          throw selectError
+        }
+        return String(num)
+      },
+    })
+    const unsubscribe = observer.subscribe(() => {})
+    expect(observer.getCurrentResult()).toMatchObject({
+      status: 'success',
+      data: '1',
+      error: null,
+    })
+
+    // Computing an optimistic result for a pending query or fetching another
+    // query without select must not discard keyA's stored select result.
+    observer.getOptimisticResult(
+      queryClient.defaultQueryOptions({
+        queryKey: keyC,
+        queryFn: () => sleep(10).then(() => 3),
+        select: (num: number) => String(num),
+      }),
+    )
+
+    shouldThrow = true
+    const refetchPromise = observer.refetch()
+    await observer.fetchOptimistic({
+      queryKey: keyB,
+      queryFn: () => Promise.resolve(99),
+    })
+
+    await vi.advanceTimersByTimeAsync(10)
+    await refetchPromise
+    unsubscribe()
+
+    expect(observer.getCurrentResult()).toMatchObject({
+      status: 'error',
+      data: '1',
+      error: selectError,
+      isLoadingError: false,
+      isRefetchError: true,
+    })
+  })
+
+  it('should preserve observed query fallback when optimistic selections hit memoization or throw for another query', async () => {
+    const keyA = createKey()
+    const keyB = createKey()
+    const keyC = createKey()
+    const selectError = new Error('selector error')
+    const select = (num: number) => {
+      if (num === 2) {
+        throw selectError
+      }
+      return String(num)
+    }
+
+    queryClient.setQueryData(keyA, 1)
+    queryClient.setQueryData(keyB, 1)
+    queryClient.setQueryData(keyC, 2)
+
+    const observer = new QueryObserver(queryClient, {
+      queryKey: keyA,
+      queryFn: () => Promise.resolve(1),
+      select,
+    })
+    const unsubscribe = observer.subscribe(() => {})
+    expect(observer.getCurrentResult()).toMatchObject({
+      status: 'success',
+      data: '1',
+      error: null,
+    })
+
+    // Memoization hit on keyB via getOptimisticResult and fetchOptimistic
+    const optimisticB = observer.getOptimisticResult(
+      queryClient.defaultQueryOptions({
+        queryKey: keyB,
+        queryFn: () => Promise.resolve(1),
+        select,
+      }),
+    )
+    expect(optimisticB).toMatchObject({ status: 'success', data: '1' })
+
+    const fetchedB = await observer.fetchOptimistic({
+      queryKey: keyB,
+      queryFn: () => Promise.resolve(1),
+      select,
+    })
+    expect(fetchedB).toMatchObject({ status: 'success', data: '1' })
+
+    // Throwing select on keyC must exclude keyA's data and keep keyA's fallback
+    const optimisticC = observer.getOptimisticResult(
+      queryClient.defaultQueryOptions({
+        queryKey: keyC,
+        queryFn: () => Promise.resolve(2),
+        select,
+      }),
+    )
+    expect(optimisticC).toMatchObject({
+      status: 'error',
+      data: undefined,
+      error: selectError,
+      isLoadingError: true,
+      isRefetchError: false,
+    })
+
+    // Updating observed keyA to a throwing value still retains keyA's prior '1'
+    queryClient.setQueryData(keyA, 2)
+    unsubscribe()
+
+    expect(observer.getCurrentResult()).toMatchObject({
+      status: 'error',
+      data: '1',
+      error: selectError,
+      isLoadingError: false,
+      isRefetchError: true,
+    })
+  })
+
+  it('should not resurrect pre-reset selected data when placeholderData is configured and select throws after reset', async () => {
+    const key = createKey()
+    let shouldThrow = false
+    const selectError = new Error('selector error')
+    const observer = new QueryObserver(queryClient, {
+      queryKey: key,
+      placeholderData: 0,
+      queryFn: () => sleep(10).then(() => (shouldThrow ? 2 : 1)),
+      select: (num) => {
+        if (num === 2) {
+          throw selectError
+        }
+        return `sel${num}`
+      },
+    })
+    const unsubscribe = observer.subscribe(() => {})
+    await vi.advanceTimersByTimeAsync(10)
+    expect(observer.getCurrentResult()).toMatchObject({
+      status: 'success',
+      data: 'sel1',
+      isPlaceholderData: false,
+    })
+
+    shouldThrow = true
+    queryClient.resetQueries({ queryKey: key })
+    expect(observer.getCurrentResult()).toMatchObject({
+      status: 'success',
+      data: 'sel0',
+      isPlaceholderData: true,
+    })
+
+    await vi.advanceTimersByTimeAsync(10)
+    unsubscribe()
+    expect(observer.getCurrentResult()).toMatchObject({
+      status: 'error',
+      data: undefined,
+      error: selectError,
+      isPlaceholderData: false,
+      isLoadingError: true,
+      isRefetchError: false,
+    })
+  })
+
   it('should structurally share the selector', async () => {
     const key = createKey()
     let count = 0
