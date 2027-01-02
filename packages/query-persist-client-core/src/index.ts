@@ -23,6 +23,7 @@ export {
 } from './createPersister'
 export type {
   PersistedQuery,
+  PersistQueryRetryer,
   MaybePromise,
   AsyncStorage,
   StoragePersisterOptions,
