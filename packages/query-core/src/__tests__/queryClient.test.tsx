@@ -3067,6 +3067,37 @@ describe('queryClient', () => {
       expect(observer.getCurrentResult().status).toBe('success')
     })
 
+    it('should resume paused networkMode always mutations while offline', async () => {
+      onlineManager.setOnline(false)
+      focusManager.setFocused(false)
+
+      let attempts = 0
+      const observer = new MutationObserver(queryClient, {
+        networkMode: 'always',
+        retry: 1,
+        retryDelay: 0,
+        mutationFn: async () => {
+          attempts++
+          if (attempts === 1) {
+            throw new Error('transient local error')
+          }
+          return 'saved'
+        },
+      })
+
+      void observer.mutate()
+      await vi.advanceTimersByTimeAsync(0)
+      expect(observer.getCurrentResult().isPaused).toBe(true)
+
+      focusManager.setFocused(true)
+      await queryClient.resumePausedMutations()
+      await vi.advanceTimersByTimeAsync(0)
+
+      expect(attempts).toBe(2)
+      expect(observer.getCurrentResult().status).toBe('success')
+      focusManager.setFocused(undefined)
+    })
+
     it('should resumePausedMutations when coming online after having restored cache (and resumed) while offline', async () => {
       const consoleErrorMock = vi.spyOn(console, 'error')
       consoleErrorMock.mockReturnValue(undefined)
