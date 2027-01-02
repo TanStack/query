@@ -8,9 +8,15 @@ title: queryOptions
 ## Overview
 
 ```ts
-function queryOptions<TQueryFnData = unknown, TError = Error, TData = TQueryFnData, TQueryKey extends readonly unknown[] = readonly unknown[]>(options: DefinedInitialDataOptions<TQueryFnData, TError, TData, TQueryKey>): DefinedInitialDataOptions<TQueryFnData, TError, TData, TQueryKey> & object;
-function queryOptions<TQueryFnData = unknown, TError = Error, TData = TQueryFnData, TQueryKey extends readonly unknown[] = readonly unknown[]>(options: UnusedSkipTokenOptions<TQueryFnData, TError, TData, TQueryKey>): UnusedSkipTokenOptions<TQueryFnData, TError, TData, TQueryKey> & object;
-function queryOptions<TQueryFnData = unknown, TError = Error, TData = TQueryFnData, TQueryKey extends readonly unknown[] = readonly unknown[]>(options: UndefinedInitialDataOptions<TQueryFnData, TError, TData, TQueryKey>): UndefinedInitialDataOptions<TQueryFnData, TError, TData, TQueryKey> & object;
+function queryOptions<TQueryFnData = unknown, TError = Error, TData = TQueryFnData, TQueryKey extends readonly unknown[] = readonly unknown[]>(options: DefinedInitialDataOptions<TQueryFnData, TError, TData, TQueryKey>): DefinedInitialDataOptions<TQueryFnData, TError, TData, TQueryKey> & {
+  queryKey: DataTag<TQueryKey, TQueryFnData, TError>;
+};
+function queryOptions<TQueryFnData = unknown, TError = Error, TData = TQueryFnData, TQueryKey extends readonly unknown[] = readonly unknown[]>(options: UnusedSkipTokenOptions<TQueryFnData, TError, TData, TQueryKey>): UnusedSkipTokenOptions<TQueryFnData, TError, TData, TQueryKey> & {
+  queryKey: DataTag<TQueryKey, TQueryFnData, TError>;
+};
+function queryOptions<TQueryFnData = unknown, TError = Error, TData = TQueryFnData, TQueryKey extends readonly unknown[] = readonly unknown[]>(options: UndefinedInitialDataOptions<TQueryFnData, TError, TData, TQueryKey>): UndefinedInitialDataOptions<TQueryFnData, TError, TData, TQueryKey> & {
+  queryKey: DataTag<TQueryKey, TQueryFnData, TError>;
+};
 ```
 
 - [`DefinedInitialDataOptions` → `DefinedInitialDataOptions & { queryKey }`](#call-signature-1): You can generally pass everything to `queryOptions` that you can also pass to `createQueryController`. These options can be shared across controllers and imperative APIs such as `queryClient.query`. `options.queryKey` is required and is the query key to generate options for.
@@ -24,10 +30,12 @@ See also: [Parameters](#parameters-summary) · [Returns](#returns-summary)
 ## Call Signature
 
 ```ts
-function queryOptions<TQueryFnData = unknown, TError = Error, TData = TQueryFnData, TQueryKey extends readonly unknown[] = readonly unknown[]>(options: DefinedInitialDataOptions<TQueryFnData, TError, TData, TQueryKey>): DefinedInitialDataOptions<TQueryFnData, TError, TData, TQueryKey> & object;
+function queryOptions<TQueryFnData = unknown, TError = Error, TData = TQueryFnData, TQueryKey extends readonly unknown[] = readonly unknown[]>(options: DefinedInitialDataOptions<TQueryFnData, TError, TData, TQueryKey>): DefinedInitialDataOptions<TQueryFnData, TError, TData, TQueryKey> & {
+  queryKey: DataTag<TQueryKey, TQueryFnData, TError>;
+};
 ```
 
-Defined in: [packages/lit-query/src/queryOptions.ts:136](https://github.com/TanStack/query/blob/main/packages/lit-query/src/queryOptions.ts#L136)
+Defined in: [packages/lit-query/src/queryOptions.ts:140](https://github.com/TanStack/query/blob/main/packages/lit-query/src/queryOptions.ts#L140)
 
 You can generally pass everything to `queryOptions` that you can also pass to
 `createQueryController`. These options can be shared across controllers and
@@ -35,7 +43,9 @@ imperative APIs such as `queryClient.query`. `options.queryKey` is required
 and is the query key to generate options for.
 
 This overload is selected when `initialData` is known to be defined, so the
-query is seeded in the cache with `initialData` and starts out `success`.
+query is seeded in the cache with `initialData` and starts out `success`. The
+resulting `data` is typed as never `undefined` (unless a `select` changes
+`TData` to include `undefined`).
 
 ### Type Parameters
 
@@ -67,7 +77,9 @@ defined.
 
 ### Returns
 
-[`DefinedInitialDataOptions`](../type-aliases/DefinedInitialDataOptions.md)\<`TQueryFnData`, `TError`, `TData`, `TQueryKey`\> & `object`
+[`DefinedInitialDataOptions`](../type-aliases/DefinedInitialDataOptions.md)\<`TQueryFnData`, `TError`, `TData`, `TQueryKey`\> & \{
+  `queryKey`: [`DataTag`](../type-aliases/DataTag.md)\<`TQueryKey`, `TQueryFnData`, `TError`\>;
+\}
 
 The same options object, typed so that `queryKey` carries the
 inferred data type.
@@ -92,12 +104,13 @@ class TodosView extends LitElement {
   private readonly todos = createQueryController(this, todosOptions)
 
   render() {
-    // The list stays visible alongside the error even if a refetch fails.
+    // `data` is `Todo[]`, never `undefined`, thanks to `initialData` — even if
+    // a refetch fails, so the list stays visible alongside the error.
     const query = this.todos()
 
     return html`
       ${query.isError ? html`<span>Error: ${query.error.message}</span>` : null}
-      <ul>${query.data?.map((todo) => html`<li>${todo.title}</li>`)}</ul>
+      <ul>${query.data.map((todo) => html`<li>${todo.title}</li>`)}</ul>
     `
   }
 }
@@ -108,10 +121,12 @@ class TodosView extends LitElement {
 ## Call Signature
 
 ```ts
-function queryOptions<TQueryFnData = unknown, TError = Error, TData = TQueryFnData, TQueryKey extends readonly unknown[] = readonly unknown[]>(options: UnusedSkipTokenOptions<TQueryFnData, TError, TData, TQueryKey>): UnusedSkipTokenOptions<TQueryFnData, TError, TData, TQueryKey> & object;
+function queryOptions<TQueryFnData = unknown, TError = Error, TData = TQueryFnData, TQueryKey extends readonly unknown[] = readonly unknown[]>(options: UnusedSkipTokenOptions<TQueryFnData, TError, TData, TQueryKey>): UnusedSkipTokenOptions<TQueryFnData, TError, TData, TQueryKey> & {
+  queryKey: DataTag<TQueryKey, TQueryFnData, TError>;
+};
 ```
 
-Defined in: [packages/lit-query/src/queryOptions.ts:192](https://github.com/TanStack/query/blob/main/packages/lit-query/src/queryOptions.ts#L192)
+Defined in: [packages/lit-query/src/queryOptions.ts:196](https://github.com/TanStack/query/blob/main/packages/lit-query/src/queryOptions.ts#L196)
 
 You can generally pass everything to `queryOptions` that you can also pass to
 `createQueryController`. These options can be shared across controllers and
@@ -150,7 +165,9 @@ can pass to `createQueryController`.
 
 ### Returns
 
-[`UnusedSkipTokenOptions`](../type-aliases/UnusedSkipTokenOptions.md)\<`TQueryFnData`, `TError`, `TData`, `TQueryKey`\> & `object`
+[`UnusedSkipTokenOptions`](../type-aliases/UnusedSkipTokenOptions.md)\<`TQueryFnData`, `TError`, `TData`, `TQueryKey`\> & \{
+  `queryKey`: [`DataTag`](../type-aliases/DataTag.md)\<`TQueryKey`, `TQueryFnData`, `TError`\>;
+\}
 
 The same options object, typed so that `queryKey` carries the
 inferred data type.
@@ -197,10 +214,12 @@ class PostView extends LitElement {
 ## Call Signature
 
 ```ts
-function queryOptions<TQueryFnData = unknown, TError = Error, TData = TQueryFnData, TQueryKey extends readonly unknown[] = readonly unknown[]>(options: UndefinedInitialDataOptions<TQueryFnData, TError, TData, TQueryKey>): UndefinedInitialDataOptions<TQueryFnData, TError, TData, TQueryKey> & object;
+function queryOptions<TQueryFnData = unknown, TError = Error, TData = TQueryFnData, TQueryKey extends readonly unknown[] = readonly unknown[]>(options: UndefinedInitialDataOptions<TQueryFnData, TError, TData, TQueryKey>): UndefinedInitialDataOptions<TQueryFnData, TError, TData, TQueryKey> & {
+  queryKey: DataTag<TQueryKey, TQueryFnData, TError>;
+};
 ```
 
-Defined in: [packages/lit-query/src/queryOptions.ts:286](https://github.com/TanStack/query/blob/main/packages/lit-query/src/queryOptions.ts#L286)
+Defined in: [packages/lit-query/src/queryOptions.ts:290](https://github.com/TanStack/query/blob/main/packages/lit-query/src/queryOptions.ts#L290)
 
 You can generally pass everything to `queryOptions` that you can also pass to
 `createQueryController`. These options can be shared across controllers and
@@ -239,7 +258,9 @@ you can pass to `createQueryController`.
 
 ### Returns
 
-[`UndefinedInitialDataOptions`](../type-aliases/UndefinedInitialDataOptions.md)\<`TQueryFnData`, `TError`, `TData`, `TQueryKey`\> & `object`
+[`UndefinedInitialDataOptions`](../type-aliases/UndefinedInitialDataOptions.md)\<`TQueryFnData`, `TError`, `TData`, `TQueryKey`\> & \{
+  `queryKey`: [`DataTag`](../type-aliases/DataTag.md)\<`TQueryKey`, `TQueryFnData`, `TError`\>;
+\}
 
 The same options object, typed so that `queryKey` carries the
 inferred data type.
@@ -343,7 +364,9 @@ Built from [`QueryObserverOptions`](../interfaces/QueryObserverOptions.md#proper
 
 ## Returns
 
-[`UndefinedInitialDataOptions`](../type-aliases/UndefinedInitialDataOptions.md)\<`TQueryFnData`, `TError`, `TData`, `TQueryKey`\> & `object`
+[`UndefinedInitialDataOptions`](../type-aliases/UndefinedInitialDataOptions.md)\<`TQueryFnData`, `TError`, `TData`, `TQueryKey`\> & \{
+  `queryKey`: [`DataTag`](../type-aliases/DataTag.md)\<`TQueryKey`, `TQueryFnData`, `TError`\>;
+\}
 
 The same options object, typed so that `queryKey` carries the
 inferred data type.

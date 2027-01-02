@@ -50,6 +50,9 @@ jobs:
   preview:
     name: Preview
     runs-on: ubuntu-latest
+    env:
+      # Keep Preview from completing Test's Nx Cloud run group.
+      NX_CI_EXECUTION_ENV: preview
     permissions:
       contents: read
       pull-requests: write
