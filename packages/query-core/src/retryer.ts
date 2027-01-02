@@ -249,11 +249,6 @@ export function createRetryer<TData = unknown, TError = DefaultError>(
 
         // Do we need to retry the request?
         const retry = config.retry ?? (isServerEnvironment() ? 0 : 3)
-        const retryDelay = config.retryDelay ?? defaultRetryDelay
-        const delay =
-          typeof retryDelay === 'function'
-            ? retryDelay(failureCount, error)
-            : retryDelay
         const shouldRetry =
           retry === true ||
           (typeof retry === 'number' && failureCount < retry) ||
@@ -264,6 +259,14 @@ export function createRetryer<TData = unknown, TError = DefaultError>(
           reject(error)
           return
         }
+
+        // Work out the delay only once a retry is certain, so a custom
+        // `retryDelay` is not called for a retry that never happens.
+        const retryDelay = config.retryDelay ?? defaultRetryDelay
+        const delay =
+          typeof retryDelay === 'function'
+            ? retryDelay(failureCount, error)
+            : retryDelay
 
         failureCount++
 
