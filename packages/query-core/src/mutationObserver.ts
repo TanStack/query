@@ -278,15 +278,18 @@ export class MutationObserver<
       variables: TVariables,
       options?: MutateOptions<TData, TError, TVariables, TOnMutateResult>,
     ): Promise<TData> => {
+      // First, because a listener of the `added` event can call `mutate` too
+      const mutation = Mutation.build(this.client, this.options)
+
       this.#mutateOptions = options
 
       this.#currentMutation?.removeObserver(this)
 
-      this.#currentMutation = Mutation.build(this.client, this.options)
+      this.#currentMutation = mutation
 
-      this.#currentMutation.addObserver(this)
+      mutation.addObserver(this)
 
-      return this.#currentMutation.execute(variables)
+      return mutation.execute(variables)
     },
   )
 

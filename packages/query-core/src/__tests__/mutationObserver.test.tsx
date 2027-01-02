@@ -873,4 +873,33 @@ describe('mutationObserver', () => {
 
     expect(results.at(-1)).toBe('second')
   })
+
+  it('should only pass the result of their own call to the callbacks when a listener mutates again', async () => {
+    const results: Array<[call: string, data: string]> = []
+    const observer = new MutationObserver(queryClient, {
+      mutationFn: (name: string) => sleep(10).then(() => name),
+    })
+    const unsubscribeObserver = observer.subscribe(vi.fn())
+    const mutate = (name: string) =>
+      void observer.mutate(name, {
+        onSuccess: (data) => results.push([name, data]),
+      })
+    let done = false
+    const unsubscribeCache = queryClient
+      .getMutationCache()
+      .subscribe((event) => {
+        if (!done && event.type === 'added') {
+          done = true
+          mutate('inner')
+        }
+      })
+
+    mutate('outer')
+    await vi.advanceTimersByTimeAsync(10)
+
+    // The observer follows the outer call, which adds its mutation last
+    expect(results).toStrictEqual([['outer', 'outer']])
+    unsubscribeCache()
+    unsubscribeObserver()
+  })
 })
