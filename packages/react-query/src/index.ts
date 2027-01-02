@@ -34,7 +34,6 @@ export {
   replaceEqualDeep,
   skipToken,
   streamedQuery,
-  subscribeToSnapshot,
   timeoutManager,
   unsetMarker,
 } from '@tanstack/query-core'

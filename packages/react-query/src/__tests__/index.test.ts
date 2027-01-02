@@ -13,6 +13,7 @@ describe('exports', () => {
       'fetchOptimistic',
       'hydrateQueries',
       'resolveValue',
+      'subscribeToSnapshot',
     ])
   })
 })

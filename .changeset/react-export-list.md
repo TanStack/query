@@ -1,6 +1,6 @@
 ---
 '@tanstack/query-core': patch
-'@tanstack/react-query': patch
+'@tanstack/react-query': major
 ---
 
-Reduce the size of an import of everything in `@tanstack/react-query`. It lists the values it re-exports from `@tanstack/query-core` one by one now, without the internal helpers for adapters.
+Reduce the bundle size when importing all of `@tanstack/react-query` by excluding internal adapter helpers. If you use `subscribeToSnapshot`, import it from `@tanstack/query-core` instead.
