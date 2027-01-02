@@ -95,8 +95,12 @@ export function streamedQuery<
     })
     const isRefetch = query.isFetched()
     if (isRefetch && refetchMode === 'reset') {
+      const { fetchFailureCount, fetchFailureReason } = query.state
       query.setState({
         ...query.resetState,
+        // Counts the failed attempts of this fetch
+        fetchFailureCount,
+        fetchFailureReason,
         fetchStatus: 'fetching',
       })
     }
