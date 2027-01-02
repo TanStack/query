@@ -1,7 +1,7 @@
-import { AST_NODE_TYPES, ESLintUtils } from '@typescript-eslint/utils'
+import { ASTUtils, AST_NODE_TYPES, ESLintUtils } from '@typescript-eslint/utils'
 import { detectTanstackQueryImports } from '../../utils/detect-react-query-imports'
 import { getDocsUrl } from '../../utils/get-docs-url'
-import type { TSESTree } from '@typescript-eslint/utils'
+import type { TSESLint, TSESTree } from '@typescript-eslint/utils'
 import type { ExtraRuleDocs } from '../../types'
 
 export const name = 'no-unstable-deps'
@@ -35,8 +35,8 @@ export const rule = createRule({
   defaultOptions: [],
 
   create: detectTanstackQueryImports((context, _options, helpers) => {
-    const trackedVariables: Record<string, string> = Object.create(null)
-    const trackedCustomHooks: Record<string, string> = Object.create(null)
+    const trackedVariables = new Map<TSESLint.Scope.Variable, string>()
+    const trackedCustomHooks = new Map<TSESLint.Scope.Variable, string>()
     const hookAliasMap: Record<string, string> = Object.create(null)
     const pendingVariableDeclarators: Array<TSESTree.VariableDeclarator> = []
     const pendingDependencyChecks: Array<{
@@ -71,30 +71,62 @@ export const rule = createRule({
     }
 
     /**
+     * Records the scope variable declared by `identifier` in `map`.
+     * @param map - The variable-to-hook map to update.
+     * @param declaration - The variable declarator or function declaration.
+     * @param identifier - The binding identifier node.
+     * @param queryHook - The query hook name to associate with the variable.
+     */
+    function trackDeclaredVariable(
+      map: Map<TSESLint.Scope.Variable, string>,
+      declaration: TSESTree.VariableDeclarator | TSESTree.FunctionDeclaration,
+      identifier: TSESTree.Identifier,
+      queryHook: string,
+    ) {
+      const variable = context.sourceCode
+        .getDeclaredVariables(declaration)
+        .find((v) => v.identifiers.includes(identifier))
+      if (variable !== undefined) {
+        map.set(variable, queryHook)
+      }
+    }
+
+    /**
      * Tracks the variables bound to a query hook's result, so they can be reported when used as
      * dependencies.
-     * @param pattern - The binding: an identifier, or an array pattern whose elements and rest
-     * element are tracked.
+     * @param declarator - The variable declarator whose identifier or array pattern elements and
+     * rest element are tracked.
      * @param queryHook - The name of the query hook the result comes from.
      */
     function collectVariableNames(
-      pattern: TSESTree.BindingName,
+      declarator: TSESTree.VariableDeclarator,
       queryHook: string,
     ) {
+      const pattern = declarator.id
       if (pattern.type === AST_NODE_TYPES.Identifier) {
-        trackedVariables[pattern.name] = queryHook
+        trackDeclaredVariable(trackedVariables, declarator, pattern, queryHook)
       } else if (pattern.type === AST_NODE_TYPES.ArrayPattern) {
         for (const element of pattern.elements) {
           if (element === null) {
             continue
           }
           if (element.type === AST_NODE_TYPES.Identifier) {
-            trackedVariables[element.name] = queryHook
+            trackDeclaredVariable(
+              trackedVariables,
+              declarator,
+              element,
+              queryHook,
+            )
           } else if (
             element.type === AST_NODE_TYPES.RestElement &&
             element.argument.type === AST_NODE_TYPES.Identifier
           ) {
-            trackedVariables[element.argument.name] = queryHook
+            trackDeclaredVariable(
+              trackedVariables,
+              declarator,
+              element.argument,
+              queryHook,
+            )
           }
         }
       }
@@ -174,7 +206,11 @@ export const rule = createRule({
       }
 
       if (callExpression.callee.type === AST_NODE_TYPES.Identifier) {
-        return trackedCustomHooks[callExpression.callee.name]
+        const variable = ASTUtils.findVariable(
+          context.sourceCode.getScope(callExpression.callee),
+          callExpression.callee,
+        )
+        return variable !== null ? trackedCustomHooks.get(variable) : undefined
       }
 
       return undefined
@@ -225,12 +261,18 @@ export const rule = createRule({
       depsArray: TSESTree.ArrayExpression,
     ) {
       depsArray.elements.forEach((dep) => {
-        if (
-          dep !== null &&
-          dep.type === AST_NODE_TYPES.Identifier &&
-          trackedVariables[dep.name] !== undefined
-        ) {
-          const queryHook = trackedVariables[dep.name]
+        if (dep === null || dep.type !== AST_NODE_TYPES.Identifier) {
+          return
+        }
+
+        const variable = ASTUtils.findVariable(
+          context.sourceCode.getScope(dep),
+          dep,
+        )
+        const queryHook =
+          variable !== null ? trackedVariables.get(variable) : undefined
+
+        if (queryHook !== undefined) {
           context.report({
             node: dep,
             messageId: 'noUnstableDeps',
@@ -270,7 +312,7 @@ export const rule = createRule({
 
         const queryHook = getReturnedQueryHook(node.body)
         if (queryHook !== undefined) {
-          trackedCustomHooks[node.id.name] = queryHook
+          trackDeclaredVariable(trackedCustomHooks, node, node.id, queryHook)
         }
       },
 
@@ -284,7 +326,7 @@ export const rule = createRule({
         ) {
           const queryHook = getReturnedQueryHook(node.init.body)
           if (queryHook !== undefined) {
-            trackedCustomHooks[node.id.name] = queryHook
+            trackDeclaredVariable(trackedCustomHooks, node, node.id, queryHook)
           }
         }
 
@@ -316,7 +358,7 @@ export const rule = createRule({
 
           const queryHook = getTrackedQueryHook(node.init)
           if (queryHook !== undefined) {
-            collectVariableNames(node.id, queryHook)
+            collectVariableNames(node, queryHook)
           }
         })
 

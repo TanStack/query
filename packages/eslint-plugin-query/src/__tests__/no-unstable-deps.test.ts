@@ -178,6 +178,59 @@ const baseTestCases = {
             }
           `,
         },
+        {
+          name: `should pass when another component uses an unrelated variable with the same name as a query result in ${reactHookAlias}`,
+          code: `
+            ${reactHookImport}
+            import { useQuery } from "@tanstack/react-query";
+
+            function UserProfile() {
+              const query = useQuery({ queryKey: ['user'], queryFn: () => 'user' });
+              return query.data;
+            }
+
+            function SearchBar({ query }: { query: string }) {
+              const callback = ${reactHookInvocation}(() => { query }, [query]);
+              return callback;
+            }
+          `,
+        },
+        {
+          name: `should pass when an inner scope shadows a query result variable in ${reactHookAlias}`,
+          code: `
+            ${reactHookImport}
+            import { useQuery } from "@tanstack/react-query";
+
+            function Component() {
+              const query = useQuery({ queryKey: ['user'], queryFn: () => 'user' });
+              function Inner({ query }: { query: string }) {
+                const callback = ${reactHookInvocation}(() => { query }, [query]);
+                return callback;
+              }
+              return Inner({ query: String(query.data) });
+            }
+          `,
+        },
+        {
+          name: `should pass when another component defines an unrelated local custom hook with the same name in ${reactHookAlias}`,
+          code: `
+            ${reactHookImport}
+            import { useQuery } from "@tanstack/react-query";
+
+            function ComponentA() {
+              const useItem = () => useQuery({ queryKey: ['item'], queryFn: () => 'item' });
+              const item = useItem();
+              return item.data;
+            }
+
+            function ComponentB() {
+              const useItem = () => 'stable';
+              const item = useItem();
+              const callback = ${reactHookInvocation}(() => { item }, [item]);
+              return callback;
+            }
+          `,
+        },
       ]),
   invalid: ({
     reactHookImport,
@@ -413,6 +466,57 @@ const baseTestCases = {
             {
               messageId: 'noUnstableDeps',
               data: { reactHook: reactHookAlias, queryHook: 'useQueries' },
+            },
+          ],
+        },
+        {
+          name: `two components reuse the same variable name for different query hooks in ${reactHookInvocation}`,
+          code: `
+            ${reactHookImport}
+            import { useMutation, useQuery } from "@tanstack/react-query";
+
+            function ComponentA() {
+              const result = useQuery({ queryKey: ['a'], queryFn: () => 'a' });
+              const callback = ${reactHookInvocation}(() => { result.refetch() }, [result]);
+              return callback;
+            }
+
+            function ComponentB() {
+              const result = useMutation({ mutationFn: (value: string) => value });
+              const callback = ${reactHookInvocation}(() => { result.mutate('a') }, [result]);
+              return callback;
+            }
+          `,
+          errors: [
+            {
+              messageId: 'noUnstableDeps',
+              data: { reactHook: reactHookAlias, queryHook: 'useQuery' },
+            },
+            {
+              messageId: 'noUnstableDeps',
+              data: { reactHook: reactHookAlias, queryHook: 'useMutation' },
+            },
+          ],
+        },
+        {
+          name: `nested function references outer query result without shadowing in ${reactHookInvocation}`,
+          code: `
+            ${reactHookImport}
+            import { useQuery } from "@tanstack/react-query";
+
+            function Component() {
+              const query = useQuery({ queryKey: ['a'], queryFn: () => 'a' });
+              function Inner() {
+                const callback = ${reactHookInvocation}(() => { query.refetch() }, [query]);
+                return callback;
+              }
+              return Inner;
+            }
+          `,
+          errors: [
+            {
+              messageId: 'noUnstableDeps',
+              data: { reactHook: reactHookAlias, queryHook: 'useQuery' },
             },
           ],
         },
