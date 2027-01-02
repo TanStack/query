@@ -709,10 +709,14 @@ export class QueryObserver<
     } else if (!options.select || data === undefined) {
       // a stored select result or error belongs to previously selected data;
       // once select is removed or that data is gone (query switch or reset),
-      // it must not leak into this result
+      // it must not leak into this result. Only clear #selectResult when it
+      // belongs to this query so getOptimisticResult/fetchOptimistic on another
+      // query does not discard the observed query's fallback data.
       this.#selectInput = undefined
-      this.#selectResult = undefined
-      this.#selectResultQuery = undefined
+      if (this.#selectResultQuery === query) {
+        this.#selectResult = undefined
+        this.#selectResultQuery = undefined
+      }
       this.#selectError = null
     }
 
