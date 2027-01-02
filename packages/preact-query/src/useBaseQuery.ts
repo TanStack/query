@@ -112,9 +112,8 @@ export function useBaseQuery<
 
   suspense?.read(reader, defaultedOptions, client, errorResetBoundary, observer)
 
-  useEffect(() => {
-    reader.commit()
-  }, [reader])
+  // oxlint-disable-next-line react/exhaustive-deps -- an inline function would keep the first result in memory, see `useSyncExternalStore`
+  useEffect(reader.commit, [reader])
 
   const result = useSyncExternalStore(
     useCallback(

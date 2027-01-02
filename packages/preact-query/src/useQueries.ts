@@ -409,9 +409,8 @@ export function useBaseQueries<
   suspense?.read(reader, defaultedQueries, client, errorResetBoundary)
 
   // Commit the combine cache before subscription can start a fetch.
-  useEffect(() => {
-    reader.commit()
-  }, [reader])
+  // oxlint-disable-next-line react/exhaustive-deps -- an inline function would keep the first results in memory, see `useSyncExternalStore`
+  useEffect(reader.commit, [reader])
 
   const results = useSnapshot(observer, reader.getSnapshot, shouldSubscribe)
 
